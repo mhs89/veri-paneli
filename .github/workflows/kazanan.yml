@@ -1,0 +1,60 @@
+name: Kazanan hisse analizi
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/project-thread-wbqhls]
+    paths: ["src/kazanan_analizi.py", "src/etiketler.py", "src/temel_test.py", ".github/workflows/kazanan.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  kazanan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: BIST'i yenen hisselerin ortak özellikleri (2020-2025)
+        run: python -m src.kazanan_analizi
+      - name: Birleşik strateji testi (onarılan mali tablo arşiviyle; main'deki sonuçla kıyas için)
+        run: python -m src.birlesik_test
+      - uses: actions/upload-artifact@v4
+        if: always() && env.KISISEL_REPO == ''
+        with:
+          name: kazanan-analizi
+          path: |
+            raporlar/kazanan_*
+            raporlar/birlesik_test_*
+      - name: Raporları ve onarılan mali tablo arşivini bu dala kaydet (main'e yalnızca PR ile gider)
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/kazanan_* raporlar/birlesik_test_* data/mali_arsiv/
+          git diff --cached --quiet || git commit -m "Kazanan analizi, birleşik test ve onarılan mali arşiv $(date +%F)"
+          git checkout -- data/ 2>/dev/null; git clean -fdq data/
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep $((i * 10)); done
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/kazanan_* raporlar/birlesik_test_* data/mali_arsiv/"
+          mesaj: "Kazanan analizi, birleşik test ve onarılan mali arşiv"
