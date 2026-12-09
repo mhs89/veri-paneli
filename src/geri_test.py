@@ -55,6 +55,7 @@ def simule_et(
     enflasyon: pd.Series | None = None,
     evren_kumesi: set[str] | None = None,
     korunma_getiri: pd.Series | None = None,
+    kapi_serisi: pd.Series | None = None,
 ) -> Sonuc:
     """fiyatlar: kod -> haftalık OHLC (Open, Low, Close, isteğe bağlı Volume). endeks: haftalık kapanış.
 
@@ -62,7 +63,10 @@ def simule_et(
     ilk N hisse aday olur (bugünkü endeks bileşimini geçmişe taşıma yanlılığını azaltır).
     kural["giris"]: "sonraki_acilis" (sinyal Cuma kapanışında, alım bir sonraki haftanın açılışında)
     veya "ayni_kapanis". kural["kayma"]: alım fiyatına eklenen kayma (ör. 0.003).
-    evren_kumesi: verilirse yalnızca bu hisseler aday olur (ör. bugünkü BIST 100, karşılaştırma için)."""
+    evren_kumesi: verilirse yalnızca bu hisseler aday olur (ör. bugünkü BIST 100, karşılaştırma için).
+    kapi_serisi: verilirse piyasa kapısı (haftalık True/False) 40 haftalık ortalama yerine bu seriden okunur
+    (ör. günlük EMA 20/50 kesişimi, src/ema_kapi_testi.py). kural["kapi_kapaninca_sat"]: kapı kapandığı
+    hafta tüm pozisyonlar satılır."""
     n = kural.get("pozisyon_sayisi", 5)
     donem = kural.get("donem_hafta", 4)
     stop = kural.get("stop_yuzde")            # None: zarar durdurma yok
@@ -82,6 +86,9 @@ def simule_et(
     # (kapıya bakmadan al) veya "kademeli" (düşüşte pozisyonun `kademe_orani` kadarı, kapı açılınca kalanı)
     kapi = kural.get("piyasa_kapisi", "teyit")
     kademe_orani = kural.get("kademe_orani", 0.5)
+    kapi_h = (kapi_serisi.reindex(endeks.index).ffill().fillna(False).astype(bool)
+              if kapi_serisi is not None else None)
+    kapaninca_sat = kural.get("kapi_kapaninca_sat", False)
 
     islem_bas = pd.Timestamp(kural["islem_baslangic"]) if kural.get("islem_baslangic") else None
     islem_bit = pd.Timestamp(kural["islem_bitis"]) if kural.get("islem_bitis") else None
@@ -172,7 +179,10 @@ def simule_et(
                 c = son_bilinen.at[t, kod]
                 sat(kod, t, c if pd.notna(c) else acik[kod].giris, "seçim çevresi koruma")
             bekleyen = []
-        yukselis = pd.notna(endeks_ort.iloc[i]) and endeks.iloc[i] > endeks_ort.iloc[i]
+        if kapi_h is not None:
+            yukselis = bool(kapi_h.iloc[i])
+        else:
+            yukselis = pd.notna(endeks_ort.iloc[i]) and endeks.iloc[i] > endeks_ort.iloc[i]
 
         # Geçen hafta sinyal verilen alımlar bu haftanın açılışında yapılır
         if bekleyen or bekleyen_ek:
@@ -209,6 +219,8 @@ def simule_et(
                 sat(kod, t, c, "süre doldu")
             elif hafta_no[kod] == inceleme and c / isl.giris < cita:
                 sat(kod, t, c, f"{inceleme}. hafta {cita_ad} gerisinde")
+            elif kapaninca_sat and not yukselis:
+                sat(kod, t, c, "piyasa kapısı kapandı")
             elif dusus_satisi and not yukselis and pd.notna(ort.at[t, kod]) and c < ort.at[t, kod]:
                 sat(kod, t, c, "piyasa düşüşte, ortalama altı")
 

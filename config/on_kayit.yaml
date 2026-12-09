@@ -57,3 +57,16 @@ kayitlar:
     hipotez: "Sektör rüzgârı (src/sektor_testi.py 09.12.2026 sürümü) eşit ağırlıklı sektör sepetini yener."
     kural: "Dosyadaki tanımlar, değiştirilmeden."
     olcut: "Dosyadaki ölçüt + basari_olcutleri"
+  - tarih: 2026-12-09
+    test: ema_kapi_testi
+    hipotez: "Günlük EMA 20/50 kesişimi, piyasaya giriş kapısı olarak BIST 100 40 haftalık ortalama kapısından daha iyidir."
+    kural: >-
+      src/ema_kapi_testi.py 09.12.2026 sürümü. EMA 20/50 kapısı: EMA20 EMA50'nin üstünde ve kapanış ikisinin de
+      üstündeyse açılır; EMA20 EMA50'nin altına inince veya kapanış EMA50'nin altına inince kapanır. Kapı açıkken
+      BIST 100'de, kapalıyken katılım fonunda (fon verisi yokken TÜFE). Girişte %0,2 komisyon + %0,3 kayma,
+      çıkışta %0,2. Hisse portföyünde aynı kapı mevcut momentum kurallarıyla (geri_test, uzaksa bekle +%25).
+    olcut: >-
+      Başarı için dördü birden: (1) 2006-2025'te reel yıllık getiri 40h kapısından yüksek, (2) 12 aylık pencerelerde
+      enflasyonu yenme oranı 40h kapısından düşük değil, (3) aynı giriş sayısı ve piyasada kalma oranıyla rastgele
+      kapıların en az %90'ından iyi, (4) Deflated Sharpe en az %95. Ek bilgi: giriş sayısı, 20 işlem günü içinde
+      kapanan ve zararla kapanan (yanlış) sinyal oranı.

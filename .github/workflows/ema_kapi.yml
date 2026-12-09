@@ -1,0 +1,59 @@
+name: EMA 20/50 kapi testi
+
+# Günlük EMA 20/50 kesişimi piyasa kapısı olarak 40 haftalık ortalama kapısıyla kıyas (src/ema_kapi_testi.py).
+# Elle ya da testin kodu değişince çalışır; rapor gizli repoya (ayarlıysa) kaydedilir.
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["src/ema_kapi_testi.py", ".github/workflows/ema_kapi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  ema-kapi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: EMA 20/50 kapı testi
+        run: python -m src.ema_kapi_testi
+      - uses: actions/upload-artifact@v4
+        if: env.KISISEL_REPO == ''
+        with:
+          name: ema-kapi-raporu
+          path: raporlar/ema_kapi_testi_*.md
+      - name: Raporu kaydet
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/ema_kapi_testi_*.md data/deneme_kaydi.csv
+          git diff --cached --quiet || git commit -m "EMA 20/50 kapı testi raporu $(date +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            echo "push reddedildi, $i. tekrar"; sleep $((i * 10))
+          done
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ema_kapi_testi_*.md data/deneme_kaydi.csv data/kilit_acilislari.csv"
+          mesaj: "EMA 20/50 kapı testi raporu"
