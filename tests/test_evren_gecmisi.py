@@ -109,3 +109,18 @@ def test_rapor_bos_ve_dolu(tmp_path):
     takvim, getir = _sahte_piyasa()
     eg.arsiv_guncelle(takvim[0].date(), takvim[-1].date(), tmp_path, getir=getir)
     assert "çıkan" in eg.rapor(eg.arsiv_oku(tmp_path), {"indirilen": 1}, "İŞLEM KODU;...")
+
+
+def test_arsiv_hata_siniri_ve_ilerleme_kaydi(tmp_path):
+    def bozuk(url):
+        raise TimeoutError("yanıt yok")
+    s = eg.arsiv_guncelle(date(2021, 1, 1), date(2021, 6, 30), tmp_path, getir=bozuk, ardisik_hata_siniri=10)
+    assert "hata" in s["durdu"] and s["indirilen"] == 0
+    takvim, getir = _sahte_piyasa(60)
+    s = eg.arsiv_guncelle(takvim[0].date(), takvim[-1].date(), tmp_path, getir=getir, sure_dk=0)
+    assert "süre" in s["durdu"] and len(list(tmp_path.glob("*.csv.gz"))) == 1     # ilk ay kaydedildi
+
+
+def test_rapor_erisim_tablosu(tmp_path):
+    y = [{"gun": "2020-01-02", "durum": 403, "tur": "text/html", "boyut": 10, "zip": False, "son_adres": "x"}]
+    assert "erişim" in eg.rapor(eg.arsiv_oku(tmp_path), {}, "", y)
