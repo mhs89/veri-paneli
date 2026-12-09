@@ -33,6 +33,11 @@ skor:
   tavan: 3.0                 # değerleme, kalite veya bilançoda 1,5 ve altı puan varsa toplam skor en fazla 3
   sektor_ici_min_hisse: 5    # sektörde bundan az hisse varsa tüm evrene göre sıralanır
 
+# Veri güvenilirliği (src/veri_guvenilirligi.py). V2-V3 (negatif özkaynak/FAVÖK) her zaman uygulanır.
+veri_guvenilirligi:
+  esas_faaliyet_v1: uyari    # uyari: yalnızca not | uygula: kârın çoğu faaliyet dışıysa F/K ve ROE puanlanmaz
+                             # (temel_test ile iki mod kıyaslanmadan "uygula"ya geçilmez)
+
 
 # Getirinin geçmesi gereken çıtalar.
 # Getiri potansiyeli varsayımları (her ay güncellenmeli)

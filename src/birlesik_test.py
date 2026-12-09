@@ -110,6 +110,9 @@ def olcutler(st: dict, bist: dict, sabit: dict, yuzdelik: float, st26: float, bi
 
 # ----------------------------------------------------------------- ana akış
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     from src import dagilim_testi as dt
     from src import evren as ev
     from src import temel_test as tt

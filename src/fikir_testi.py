@@ -174,7 +174,7 @@ def degerlendir(ad: str, s: pd.Series, bist: pd.Series, tufe: pd.Series | None, 
             "Rastgele portföylere göre yüzdelik": yuzdelik}
 
 
-def gecti_mi(r_ref: dict, r_oos: dict) -> str:
+def gecti_mi(r_ref: dict, r_oos: dict, kilitli: bool = False) -> str:
     if r_ref.get("Yıllık getiri") is None:
         return "veri yok"
     kos = [(r_ref.get("6 ayda enflasyonu %5+ yendiği dönem") or 0) >= ORAN,
@@ -184,6 +184,8 @@ def gecti_mi(r_ref: dict, r_oos: dict) -> str:
         kos.append(r_ref["Rastgele portföylere göre yüzdelik"] >= 0.90)
     oos_ok = (r_oos.get("Yıllık getiri") is None or r_oos.get("BIST 100 yıllık") is None
               or r_oos["Yıllık getiri"] >= r_oos["BIST 100 yıllık"])
+    if all(kos) and kilitli:
+        return "geliştirme döneminde geçti (kilitli dönem açılmadı)"
     if all(kos) and oos_ok:
         return "GEÇTİ"
     if all(kos):
@@ -322,6 +324,23 @@ def main() -> int:
     seriler["Kıyas: BIST 100 endeksi"] = endeks
     tufe = enflasyon
     bist = endeks
+    from src import dogruluk as dg
+
+    acik = dg.kilit_acik_mi("fikir_testi")
+    if acik:
+        dg.kilit_acilisi_kaydet("fikir_testi")
+    son_gun = idx[-1] if acik else min(idx[-1], REFERANS[1])
+    dsr_satir = []
+    for ad, s in seriler.items():
+        if ad.startswith("Kıyas") or ad.startswith("1. Endeksin"):
+            continue
+        fazla = dg.fazla_getiri(s, tufe, *REFERANS)
+        dg.deneme_kaydet("fikir_testi", ad, "6 ay", fazla)
+        dsr_satir.append(fazla)
+    n_deneme, v_sr = dg.deneme_sayisi(), dg.sharpe_varyansi("6 ay")
+    dsr_md = "\n".join(dg.dsr_md(ad, dg.deflated_sharpe(f, n_deneme, v_sr))
+                       for ad, f in zip([a for a in seriler if not (a.startswith("Kıyas") or a.startswith("1. Endeksin"))],
+                                        dsr_satir))
     satir_ref, satir_oos = [], []
     for ad, s in seriler.items():
         y = None
@@ -331,8 +350,8 @@ def main() -> int:
                 y = float((rastgele < v.iloc[-1] / v.iloc[0]).mean())
                 yuzdelik[ad] = y
         r = degerlendir(ad, s, bist, tufe, *REFERANS, yuzdelik=y)
-        o = degerlendir(ad, s, bist, tufe, REFERANS[1] + pd.Timedelta(days=1), idx[-1])
-        r["Sonuç"] = "kıyas" if ad.startswith("Kıyas") else gecti_mi(r, o)
+        o = degerlendir(ad, s, bist, tufe, REFERANS[1] + pd.Timedelta(days=1), idx[-1]) if acik else {}
+        r["Sonuç"] = "kıyas" if ad.startswith("Kıyas") else gecti_mi(r, o, kilitli=not acik)
         satir_ref.append(r)
         satir_oos.append({"Fikir": ad, "2026 getiri": (lambda q: q.iloc[-1] / q.iloc[0] - 1 if len(q) > 2 else None)(
             s[s.index > REFERANS[1]].dropna())})
@@ -340,7 +359,7 @@ def main() -> int:
     ref = pd.DataFrame(satir_ref)
     oos = pd.DataFrame(satir_oos)
     oos["BIST 100 (2026)"] = float(bist26.iloc[-1] / bist26.iloc[0] - 1) if len(bist26) > 2 else None
-    donem = dt.donemler({k: v for k, v in seriler.items() if not k.startswith("Kıyas")} | {"BIST 100": bist}, tufe, REFERANS[0], idx[-1])
+    donem = dt.donemler({k: v for k, v in seriler.items() if not k.startswith("Kıyas")} | {"BIST 100": bist}, tufe, REFERANS[0], son_gun)
 
     def yuzde(t: pd.DataFrame) -> pd.DataFrame:
         t = t.copy()
@@ -369,9 +388,11 @@ Temettü hariç fiyat getirisi; boşta kalan para katılım fonunda. Bilgi amaç
 
 {yuzde(ref.drop(columns=[c for c in ref.columns if c.startswith("6 ayda") or c.startswith("12 ayda") or c.startswith("Rastgele")])).merge(ref[["Fikir"] + [c for c in ref.columns if c.startswith("6 ayda") or c.startswith("12 ayda") or c.startswith("Rastgele")]], on="Fikir").to_markdown(index=False)}
 
-## 2026 kontrolü (kurallar bu dönemi görmedi)
+## Kilitli dönem (2026)
 
-{yuzde(oos).to_markdown(index=False)}
+{dg.kilit_md("fikir_testi", acik)}
+
+{yuzde(oos).to_markdown(index=False) if acik else ""}
 
 ## Her 6 aylık dönem
 
@@ -379,10 +400,17 @@ Temettü hariç fiyat getirisi; boşta kalan para katılım fonunda. Bilgi amaç
 
 ## Çoklu deneme riski
 
-Bu raporda {len(seriler) - 1} seri, bugüne kadar bu projede toplam 40'tan fazla kural ve varyant denendi. Bu kadar denemede
+Bu raporda {len(seriler) - 1} seri, bugüne kadar bu projede toplam yaklaşık {n_deneme} kural ve varyant denendi
+(config/on_kayit.yaml + data/deneme_kaydi.csv). Bu kadar denemede
 bazılarının şans eseri iyi görünmesi beklenir: tamamen rastgele seçilmiş 300 portföyün en iyi %10'u 2020-2025'te
 yıllık %{((np.quantile(rastgele, 0.9)) ** (1 / 6) - 1) * 100:.0f} ve üstü getirdi (ortanca %{((np.median(rastgele)) ** (1 / 6) - 1) * 100:.0f}).
-Bu yüzden bir fikri canlıya almak için hem bu ölçütü hem 2026 kontrolünü geçmesi şart; tek bir iyi sonuç yetmez.
+Bu yüzden bir fikri canlıya almak için hem bu ölçütü hem kilitli dönem kontrolünü geçmesi şart; tek bir iyi sonuç yetmez.
+
+### Deflated Sharpe (6 aylık, enflasyon üstü getiri, 2020-2025)
+
+{dsr_md}
+
+Gerçek olma olasılığı %95'in altındaysa sonuç denenen kural sayısı düşünüldüğünde şanstan ayırt edilemiyor.
 
 ## Test edilemeyenler ve sınırlar
 

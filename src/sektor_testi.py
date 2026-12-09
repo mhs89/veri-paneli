@@ -126,7 +126,8 @@ def dusus(s: pd.Series, a, b) -> float:
     return float((q / q.cummax() - 1).min()) if len(q) else np.nan
 
 
-def karar(ad: str, st: pd.Series, esit: pd.Series, rastgele: np.ndarray, donem: pd.DataFrame) -> tuple[bool, list]:
+def karar(ad: str, st: pd.Series, esit: pd.Series, rastgele: np.ndarray, donem: pd.DataFrame,
+          kilitli: bool = False) -> tuple[bool, list]:
     dy = yillik(st, *REFERANS) - yillik(esit, *REFERANS)
     fark = (pd.to_numeric(donem[ad], errors="coerce") - pd.to_numeric(donem["Eşit ağırlık (tüm sektörler)"], errors="coerce")).dropna()
     fark = fark[fark.abs() >= 0.005]
@@ -135,8 +136,10 @@ def karar(ad: str, st: pd.Series, esit: pd.Series, rastgele: np.ndarray, donem: 
     o26 = REFERANS[1] + pd.Timedelta(days=1)
     k = [(f"Eşit ağırlıktan yıllık en az 3 puan fazla ({dy*100:+.1f} puan)", dy >= 0.03),
          (f"Farklı 6 aylık dönemlerin en az %60'ında daha iyi (%{oran*100:.0f})", oran >= 0.6),
-         (f"Rastgele 3 sektör seçiminin en az %90'ından iyi (%{yuzde*100:.0f})", yuzde >= 0.9),
-         (f"2026'da eşit ağırlığın gerisinde kalmadı ({toplam(st, o26)*100:+.0f}% / {toplam(esit, o26)*100:+.0f}%)",
+         (f"Rastgele 3 sektör seçiminin en az %90'ından iyi (%{yuzde*100:.0f})", yuzde >= 0.9)]
+    if kilitli:
+        return all(v for _, v in k), k + [("Kilitli dönem (2026) açılmadı; son karar onunla birlikte verilir", True)]
+    k += [(f"2026'da eşit ağırlığın gerisinde kalmadı ({toplam(st, o26)*100:+.0f}% / {toplam(esit, o26)*100:+.0f}%)",
           toplam(st, o26) >= toplam(esit, o26))]
     return all(v for _, v in k), k
 
@@ -195,14 +198,27 @@ def main() -> int:
     rastgele = np.array([toplam(deger(sek_g, secimler(sek_g, faktor, tarihler, "rastgele", rng)), *REFERANS)
                          for _ in range(300)])
     bist = endeks / endeks.iloc[0]
-    donem = dt.donemler({**seriler, "BIST 100": bist}, enflasyon, REFERANS[0], idx[-1])
+    from src import dogruluk as dg
+
+    acik = dg.kilit_acik_mi("sektor_testi")
+    if acik:
+        dg.kilit_acilisi_kaydet("sektor_testi")
+    donem = dt.donemler({**seriler, "BIST 100": bist}, enflasyon, REFERANS[0], idx[-1] if acik else REFERANS[1])
+    dsr = {}
+    for ad, st in seriler.items():
+        if ad[:2] in ("A.", "B.", "C."):
+            f = dg.fazla_getiri(st, enflasyon, *REFERANS)
+            dg.deneme_kaydet("sektor_testi", ad, "6 ay", f)
+            dsr[ad] = f
+    dsr_md = "\n".join(dg.dsr_md(ad, dg.deflated_sharpe(f, dg.deneme_sayisi(), dg.sharpe_varyansi("6 ay")))
+                       for ad, f in dsr.items())
     o26 = REFERANS[1] + pd.Timedelta(days=1)
     ozet, kararlar = [], {}
     for ad, s in {**seriler, "BIST 100": bist}.items():
         ozet.append({"Strateji": ad, "Yıllık getiri 2020-2025": yillik(s, *REFERANS),
-                     "En büyük düşüş": dusus(s, *REFERANS), "2026": toplam(s, o26)})
+                     "En büyük düşüş": dusus(s, *REFERANS), "2026": toplam(s, o26) if acik else None})
         if ad[:2] in ("A.", "B.", "C."):
-            kararlar[ad] = karar(ad, s, seriler["Eşit ağırlık (tüm sektörler)"], rastgele, donem)
+            kararlar[ad] = karar(ad, s, seriler["Eşit ağırlık (tüm sektörler)"], rastgele, donem, kilitli=not acik)
 
     def y(v):
         return f"%{v*100:+.0f}" if v is not None and pd.notna(v) else "–"
@@ -231,6 +247,12 @@ Kurallar test öncesinde sabitlendi. Bilgi amaçlıdır, yatırım tavsiyesi de�
 {oz.to_markdown(index=False)}
 
 Rastgele 3 sektör seçen 300 portföyün 2020-2025 toplam getirisi: ortanca {y(float(np.median(rastgele)))}, en iyi %10 {y(float(np.quantile(rastgele, 0.9)))} ve üstü.
+
+{dg.kilit_md("sektor_testi", acik)}
+
+### Deflated Sharpe (6 aylık, enflasyon üstü getiri, 2020-2025)
+
+{dsr_md}
 
 ## Her 6 aylık dönem
 

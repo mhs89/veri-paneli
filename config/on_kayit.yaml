@@ -1,0 +1,59 @@
+# Ön kayıt: kurallar ve başarı ölçütleri sonuçlara bakmadan ÖNCE, tarihli olarak buraya yazılır.
+# Bir kural değişirse eski kaydı silme; yeni tarihli kayıt ekle (geçmiş görünür kalsın).
+# Okuyan kod: src/dogruluk.py
+
+surum: 1
+
+# Kurallar yalnızca bu dönemde ayarlanır (geliştirme).
+gelistirme_donemi:
+  baslangic: 2020-01-01
+  bitis: 2025-12-31
+
+# Bu tarihten sonraki sonuçlar raporda varsayılan olarak GİZLİ. Açmak: KILIDI_AC=<test adı> ortam
+# değişkeni + aşağıda o test için ön kayıt. Her açılış data/kilit_acilislari.csv'ye yazılır.
+kilitli_donem:
+  baslangic: 2026-01-01
+  # Kilit mekanizması gelmeden önce 2026 sonuçları raporlarda gösterildi (07-09.12.2026 raporları).
+  # Bu yüzden 2026 artık tam bağımsız değil; açılışlar dürüstçe sayılır.
+  onceki_acilislar:
+    temel_test: 2
+    fikir_testi: 2
+    sektor_testi: 1
+    birlesik_test: 2
+    geri_test: 2
+  # Hiç görülmemiş tek veri bundan sonrası: kurallar 09.12.2026 halleriyle dondurulup ileriye doğru izlenir.
+  temiz_ileri_test_baslangic: 2026-12-10
+
+# Deflated Sharpe için deneme sayısı: kayıt öncesi denenen kural/gösterge sayısı tahmini (temel_test 18,
+# adil_deger ~25, kazanan_analizi 25, fikir/filtre/sinyal/giriş/öncü/sektör/dağılım/kriz/birleşik ~70)
+# + data/deneme_kaydi.csv'deki farklı varyantlar.
+deneme:
+  kayit_oncesi_tahmini: 140
+
+basari_olcutleri:
+  ana: "6 ve 12 ayda enflasyonu (TÜFE) açık farkla yenmek"
+  ikincil: "BIST 100, BIST 50 ve BIST 30'dan daha iyi performans"
+  sans_kontrolu: "Aynı evrenden rastgele seçilen aynı sayıda hisseli portföylerin en az %90'ından iyi"
+  asiri_uyum: "Deflated Sharpe en az %95 (denenen tüm kurallar hesaba katılarak)"
+
+kayitlar:
+  - tarih: 2026-12-09
+    test: temel_test
+    hipotez: "Bilançosu güçlü, ucuz hisseler (A: mevcut skor, B: güçlü finans) 6-12 ayda enflasyonu ve endeksleri yener."
+    kural: "Her 6 ayda o gün açıklanmış bilanço ile en likit 100 hisse; spekülatif ve değer tuzağı elenir; ilk 10, eşit ağırlık."
+    olcut: "basari_olcutleri (dört madde)"
+  - tarih: 2026-12-09
+    test: adil_deger
+    hipotez: "Adil değer potansiyeli en yüksek 10 hisse 12 ayda enflasyonu ve likit evreni yener."
+    kural: "src/adil_deger.py 09.12.2026 sürümü; en az 3 model; ilk 10, eşit ağırlık."
+    olcut: "basari_olcutleri (dört madde)"
+  - tarih: 2026-12-09
+    test: fikir_testi
+    hipotez: "src/fikir_testi.py başındaki fikirler (09.12.2026 sürümü)."
+    kural: "Dosyadaki tanımlar, değiştirilmeden."
+    olcut: "Dosyadaki ölçüt + basari_olcutleri"
+  - tarih: 2026-12-09
+    test: sektor_testi
+    hipotez: "Sektör rüzgârı (src/sektor_testi.py 09.12.2026 sürümü) eşit ağırlıklı sektör sepetini yener."
+    kural: "Dosyadaki tanımlar, değiştirilmeden."
+    olcut: "Dosyadaki ölçüt + basari_olcutleri"

@@ -46,6 +46,9 @@ GORECELI_METRIKLER = {
     "net_borc_favok": True, "roe": False, "favok_marji": False, "nakit_donusumu": False,
 }
 
+# Negatifse anlamsız olan (sıralamada "en ucuz" sayılmaması gereken) çarpanlar
+POZITIF_OLMALI = ("fk", "pddd", "fd_favok")
+
 # Sabit eşikler: göreceli puan hesaplanamazsa (evren küçük) kullanılır.
 SABIT_ESIKLER = {
     "fd_favok": ([3, 5, 7, 10], True), "pddd": ([0.6, 1.0, 1.5, 2.5], True), "fk": ([4, 7, 10, 15], True),
@@ -84,7 +87,7 @@ def goreceli_puanlar(df: pd.DataFrame, grup_sutunu: str = "sektor_grubu", min_gr
         if metrik not in df:
             continue
         deger = pd.to_numeric(df[metrik], errors="coerce")
-        if metrik == "fk":
+        if metrik in POZITIF_OLMALI:
             deger = deger.where(deger > 0)
         if metrik in FINANSTA_UYGULANMAZ:
             deger = deger.where(~gruplar.map(finans_grubu_mu).astype(bool))
@@ -101,6 +104,8 @@ def goreceli_puanlar(df: pd.DataFrame, grup_sutunu: str = "sektor_grubu", min_gr
         puan = np.ceil(pct * 5).clip(1, 5)
         if metrik == "fk":
             puan = puan.where(~(pd.to_numeric(df[metrik], errors="coerce") <= 0), 1.0)
+        elif metrik in POZITIF_OLMALI:   # negatif özkaynak / FAVÖK "en ucuz" sayılmasın (veri güvenilirliği V2-V3)
+            puan = puan.where(~(pd.to_numeric(df[metrik], errors="coerce") <= 0))
         sonuc[metrik] = puan
     return sonuc
 
@@ -114,6 +119,8 @@ def _p(m: dict, gp: dict | None, metrik: str):
         return None
     if metrik == "fk" and deger <= 0:
         return 1
+    if metrik in POZITIF_OLMALI and deger <= 0:
+        return None
     esik, dusuk_iyi = SABIT_ESIKLER[metrik]
     return _kademe(deger, esik, dusuk_iyi)
 
@@ -227,12 +234,23 @@ def on_filtre(m: dict, kural: dict) -> FiltreSonucu:
 
 
 def degerlendir(kod: str, m: dict, kurallar: dict | None = None, gp: dict | None = None) -> dict:
+    from src import veri_guvenilirligi
+
     kurallar = kurallar or kurallari_oku()
     filtre = on_filtre(m, kurallar["on_filtre"])
+    finans = bool(m.get("banka")) or finans_grubu_mu(m.get("sektor_grubu")) or finans_grubu_mu(m.get("sektor"))
+    m, veri_notlari, veto = veri_guvenilirligi.uygula(m, finans=finans, v1=veri_guvenilirligi.v1_modu(kurallar))
+    if gp:
+        gp = {k: (None if k in ("fk", "roe") and m.get(k) is None else v) for k, v in gp.items()}
+        if veto:
+            gp = {k: (None if k in ("pddd", "fd_favok", "net_borc_favok") and m.get(k) is None else v)
+                  for k, v in gp.items()}
     puanlar = grup_puanlari(m, gp)
     skor_ayar = kurallar.get("skor", {})
-    skor, kapsam = toplam_skor(puanlar, kurallar["agirliklar"],
-                               skor_ayar.get("min_veri_kapsami", 0.6), skor_ayar.get("tavan", 3.0))
+    tavan = skor_ayar.get("tavan", 3.0)
+    skor, kapsam = toplam_skor(puanlar, kurallar["agirliklar"], skor_ayar.get("min_veri_kapsami", 0.6), tavan)
+    if veto and skor is not None:
+        skor = min(skor, tavan)
     nedenler = list(filtre.nedenler)
     if filtre.gecti and skor is None:
         nedenler.append(f"Veri yetersiz (kapsam %{kapsam*100:.0f})")
@@ -244,5 +262,6 @@ def degerlendir(kod: str, m: dict, kurallar: dict | None = None, gp: dict | None
         "veri_kapsami": kapsam,
         "deger_tuzagi": deger_tuzagi_mi(puanlar),
         "kirmizi_bayraklar": "; ".join(m.get("kirmizi_bayraklar") or []),
+        "veri_notlari": "; ".join(veri_notlari),
         **{f"p_{g}": (round(p, 2) if p is not None else None) for g, p in puanlar.items()},
     }

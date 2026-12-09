@@ -200,6 +200,9 @@ Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 
 
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     bugun = date.today()
     onceki = kayitlar()
     son = onceki[-1] if onceki else None

@@ -31,6 +31,8 @@ KALEMLER = {
     "faaliyet_nakit": ["işletme faaliyetlerinden", "faaliyetlerden elde edilen nakit akış"],
     "ozkaynak": ["ana ortaklığa ait özkaynaklar", "özkaynaklar"],
     "istirak_kari": ["özkaynak yöntemiyle değerlenen", "iştiraklerin kar", "iştirak kar"],
+    "esas_faaliyet": ["esas faaliyet kar", "faaliyet karı (zararı)", "net faaliyet kar"],
+    "vergi_oncesi": ["vergi öncesi kar"],
 }
 
 FINANSAL_ANAHTAR = ["holding", "banka", "sigorta", "mali", "finans", "yatırım ortaklı", "faktoring", "leasing", "kiralama",
@@ -68,15 +70,19 @@ def _ceyrek_sirala(seri: pd.Series) -> pd.Series:
 
 def tek_ceyrek(seri: pd.Series) -> pd.Series:
     """İş Yatırım çeyrek verisi yıl başından birikimlidir (Q2 = 6 aylık). Tek çeyreğe çevirir:
-    Q1 aynen, Qn = birikimli(Qn) - birikimli(Qn-1). Önceki çeyrek yoksa o dönem boş kalır."""
+    Q1 aynen, Qn = birikimli(Qn) - birikimli(Qn-1). Önceki çeyrek yoksa o dönem boş kalır.
+    TMS 29 döneminde birikimli(Qn-1) önce Qn sonu TL'sine çevrilir (src/tms29.py)."""
+    from src import tms29
+
     s = _ceyrek_sirala(seri.dropna())
+    sozluk = {str(k): float(v) for k, v in s.items()}
     sonuc = {}
     for donem, deger in s.items():
         d = str(donem)
-        if len(d) == 6 and d[4] == "Q" and d[5] in "234":
-            onceki = f"{d[:5]}{int(d[5]) - 1}"
-            if onceki in s.index:
-                sonuc[donem] = deger - s[onceki]
+        if len(d) == 6 and d[4] == "Q" and d[5] in "1234":
+            t = tms29.tek_ceyrek(sozluk, int(d[:4]), int(d[5]))
+            if t is not None:
+                sonuc[donem] = t
         else:
             sonuc[donem] = deger
     return pd.Series(sonuc, dtype=float)
@@ -118,6 +124,12 @@ def kalite_ve_bayraklar(gelir: pd.DataFrame, nakit: pd.DataFrame | None, bilanco
                 sonuc["nakit_donusumu"] = son["fn"] / son["net"]
                 if son["fn"] < 0.5 * son["net"]:
                     sonuc["kirmizi_bayraklar"].append("Kâr nakde dönmüyor (faaliyet nakit akışı net kârın yarısından az)")
+    # Esas faaliyet payı (veri güvenilirliği V1): aynı (son) sütunda esas faaliyet kârı / vergi öncesi kâr
+    ef, vo = kalem(gelir, "esas_faaliyet"), kalem(gelir, "vergi_oncesi")
+    if ef is not None and vo is not None:
+        ortak = pd.concat([ef, vo], axis=1, keys=["ef", "vo"]).dropna().sort_index()
+        if len(ortak) and ortak["vo"].iloc[-1] > 0:
+            sonuc["esas_faaliyet_payi"] = float(min(max(ortak["ef"].iloc[-1] / ortak["vo"].iloc[-1], -2.0), 3.0))
     oz = kalem(bilanco, "ozkaynak") if bilanco is not None else kalem(gelir, "ozkaynak")
     if net is not None and oz is not None and len(oz.dropna()) and len(net.dropna()):
         son_donem = _ceyrek_sirala(net.dropna()).index[-1]

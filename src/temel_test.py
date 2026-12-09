@@ -200,12 +200,11 @@ def _deger(v: dict, kalem: str, y: int, c: int):
 
 
 def ttm(v: dict, kalem: str, y: int, c: int) -> float | None:
-    """Son 12 ay (birikimli veriden): bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem."""
-    k = lambda yy, cc: _deger(v, kalem, yy, cc)
-    if c == 4:
-        return k(y, 4)
-    a, b, d = k(y, c), k(y - 1, 4), k(y - 1, c)
-    return None if None in (a, b, d) else a + b - d
+    """Son 12 ay (birikimli veriden): bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem.
+    TMS 29 döneminde bileşenler (y, c) sonu TL'sine çevrilir (src/tms29.py)."""
+    from src import tms29
+
+    return tms29.ttm(v.get(kalem) or {}, y, c)
 
 
 def _bol(a, b):
@@ -344,7 +343,13 @@ def _grup(df: pd.DataFrame, olcutler: list[tuple[str, bool]], eksik: float = 0.5
 
 
 def skor_mevcut(df: pd.DataFrame, agirlik: dict) -> pd.Series:
-    """Canlı skorun geçmişte hesaplanabilen kısmı (değerleme, kalite, bilanço, trend, risk), 1-5."""
+    """Canlı skorun geçmişte hesaplanabilen kısmı (değerleme, kalite, bilanço, trend, risk), 1-5.
+    Canlıdaki veri güvenilirliği kuralı V1 (src/veri_guvenilirligi.py) "uygula" modundaysa burada da uygulanır."""
+    from src.veri_guvenilirligi import ESAS_FAALIYET_ESIGI, v1_modu
+
+    if "esas_faaliyet_payi" in df and v1_modu() == "uygula":
+        disi = pd.to_numeric(df["esas_faaliyet_payi"], errors="coerce") < ESAS_FAALIYET_ESIGI
+        df = df.assign(fk=df["fk"].where(~disi), roe=df["roe"].where(~disi))
     fk = df["fk"].where(df["fk"] > 0)
     deg = _grup(df.assign(fk=fk), [("fk", False), ("pddd", False), ("fd_favok", False)], eksik=0.0)
     kal = _grup(df, [("roe", True), ("nakit_donusumu", True)])
@@ -472,6 +477,21 @@ def donem_tablosu(kesitler: dict[pd.Timestamp, pd.DataFrame], gunluk: dict, kiya
     return pd.DataFrame(satirlar)
 
 
+# ----------------------------------------------------------------- dürüstlük kontrolleri
+def durustluk(kesitler: dict[pd.Timestamp, pd.DataFrame], donem: pd.DataFrame, gunluk: dict,
+              test: str = "temel_test", tufe: str = "TÜFE", n: int = 10, kaydet: bool = True) -> str:
+    """Rastgele portföy kıyası (aynı tarih, aynı likit evren, aynı hisse sayısı) ve Deflated Sharpe
+    (enflasyon üstü 6 aylık getiriler, denenen tüm kurallar hesaba katılarak). src/dogruluk.py."""
+    from src import dogruluk as dg
+
+    evren: dict = {}
+    for ufuk, gun in (("6 ay", 182), ("12 ay", 365)):
+        for t, df in kesitler.items():
+            ileri = {k: ileri_getiri(gunluk[k], t, gun) for k in df.index if k in gunluk}
+            evren[(t, ufuk)] = pd.Series({k: v for k, v in ileri.items() if v is not None}, dtype=float)
+    return dg.durustluk_bolumu(test, donem, list(SKORLAR), evren, tufe=tufe, n=n, kaydet=kaydet)
+
+
 # ----------------------------------------------------------------- rapor
 def _y(v) -> str:
     return "–" if v is None or pd.isna(v) else f"%{v*100:+.0f}"
@@ -511,7 +531,10 @@ def gosterge_md(g: pd.DataFrame) -> str:
 
 
 def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.DataFrame, oos: pd.DataFrame,
-          kiyas: list[str], kapsama: dict, tufe: str = "TÜFE", bist: str = "BIST 100") -> str:
+          kiyas: list[str], kapsama: dict, tufe: str = "TÜFE", bist: str = "BIST 100",
+          durustluk_md: str = "", kilit_md: str = "") -> str:
+    from src import tms29
+
     p = [f"# Temel skor ve finansal göstergelerin geçmiş testi ({date.today():%d.%m.%Y})", "",
          "Her tarihte yalnızca **o gün açıklanmış bilanço** ve o günkü fiyat kullanıldı; evren o tarihteki en likit "
          "100 hisse. Alım ertesi işlem gününün açılışında. Temettü hariç. Bilgi amaçlıdır, yatırım tavsiyesi değildir.", "",
@@ -528,6 +551,8 @@ def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.Data
     for ad in SKORLAR:
         for ufuk in ("6 ay", "12 ay"):
             p.append(ozet_satiri(ref, ad, ufuk, tufe, bist))
+    if durustluk_md:
+        p += ["", durustluk_md]
     p += ["", "### Seçilen hisseler", "", "| Tarih | Bilanço | " + " | ".join(SKORLAR) + " |",
           "|---|---|" + "---|" * len(SKORLAR)]
     for _, r in donem.iterrows():
@@ -539,14 +564,17 @@ def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.Data
           gosterge_md(gosterge_ref), "",
           "### Aynı test, 6 ay", "", gosterge_md(gosterge_6ay), ""]
     if oos is not None and len(oos):
-        p += ["## 3. 2026 kontrolü (kurallar bu dönemi görmedi)", "", "### 6 ay sonra", "",
+        p += ["## 3. Kilitli dönem kontrolü", "", kilit_md, "", "### 6 ay sonra", "",
               donem_md(oos, "6 ay", kiyas), ""]
+    elif kilit_md:
+        p += ["## 3. Kilitli dönem", "", kilit_md, ""]
     p += ["## Sınırlar", "",
           "- Kurum hedefleri, yabancı akışı ve sektör makro puanı geçmişte bilinmediği için skorda yok.",
           "- Sıralama tüm likit evren içinde (sektör içi değil); bankalarda FAVÖK, marj ve nakit akışı kalemleri yok.",
           "- Piyasa değeri = o günkü düzeltilmiş fiyat × bugünkü pay sayısı (bedelli artırımlarda hafif hata).",
           "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı). 2023 sonrası tablolar enflasyon "
           "muhasebeli; 2024 öncesiyle karşılaştırma bu yüzden ayrı verildi.",
+          f"- {tms29.durum_notu() or 'TMS 29 dönemi hesaplanmadı.'}",
           "- Göstergeler ve skorlar test öncesinde tanımlandı; sonuçlara bakıp yeniden seçilmedi. Bir göstergeyi "
           "canlı skora eklemek ayrı bir karardır ve 2026 kontrolüyle birlikte değerlendirilmelidir."]
     return "\n".join(p) + "\n"
@@ -554,6 +582,9 @@ def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.Data
 
 # ----------------------------------------------------------------- ana akış
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     import borsapy as bp
 
     from src import veri
@@ -624,9 +655,18 @@ def main() -> int:
     g12 = gosterge_testi(ref, gunluk, kiyas["TÜFE"], 365)
     g6 = gosterge_testi(ref, gunluk, kiyas["TÜFE"], 182)
     donem = donem_tablosu({t: kesitler[t] for t in alti_ay if t in kesitler}, gunluk, kiyas)
-    oos_t = [t for t in kesitler if t > REFERANS[1]]
+    from src import dogruluk as dg
+
+    ref_donem = donem[pd.to_datetime(donem["Tarih"]) <= REFERANS[1]]
+    d_md = durustluk({t: kesitler[t] for t in alti_ay if t in kesitler and t <= REFERANS[1]}, ref_donem, gunluk)
+    acik = dg.kilit_acik_mi("temel_test")
+    if acik:
+        dg.kilit_acilisi_kaydet("temel_test")
+    oos_t = [t for t in kesitler if t >= dg.kilit_tarihi()] if acik else []
     oos = donem_tablosu({t: kesitler[t] for t in oos_t}, gunluk, kiyas) if oos_t else None
-    metin = rapor(g12, g6, donem, oos, [k for k in kiyas], kapsama)
+    donem = ref_donem   # kilitli dönem 1. bölümde de gösterilmez
+    metin = rapor(g12, g6, donem, oos, [k for k in kiyas], kapsama, durustluk_md=d_md,
+                  kilit_md=dg.kilit_md("temel_test", acik))
     yol = KOK / "raporlar" / f"temel_test_{date.today().isoformat()}.md"
     yol.write_text(metin, encoding="utf-8")
     print(metin)
