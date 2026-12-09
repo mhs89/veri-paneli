@@ -78,3 +78,159 @@ def test_rapor_metni():
     oz = st_.calistir(f, e, enf, KURAL, {"Kural": {}})
     md = st_.rapor(oz, 5, e.index[0], e.index[-1], 2, eski_alim=36)
     assert "36 alım gözlemi" in md and "| Kural | Tümü | 6 ay |" in md and "örneklem dışı" in md
+
+
+# ---------------------------------------------------------------- benzer projelerden adaylar ve kapılar
+
+def test_getiri_matrisi_ileri_getiri_ile_ayni():
+    f, e, _ = _piyasa(hafta=80)
+    kap = pd.DataFrame({k: v["Close"] for k, v in f.items()})
+    ac = pd.DataFrame({k: v["Open"] for k, v in f.items()})
+    gm = st_.getiri_matrisi(ac, kap, 26, kayma=0.003)
+    for t in [kap.index[0], kap.index[30], kap.index[53]]:
+        for k in "AC":
+            beklenen = st_.ileri_getiri(ac, kap, t, k, 26, 0.003)
+            assert abs(gm.at[t, k] - beklenen) < 1e-12
+    assert gm.iloc[-26:].isna().all().all()  # ufuk verinin dışında
+
+
+def test_yayilim_maliyeti_getiriyi_dusurur():
+    f, e, _ = _piyasa(hafta=80)
+    kap = pd.DataFrame({k: v["Close"] for k, v in f.items()})
+    ac = pd.DataFrame({k: v["Open"] for k, v in f.items()})
+    yay = pd.DataFrame(0.02, index=kap.index, columns=kap.columns)
+    fark = st_.getiri_matrisi(ac, kap, 26) - st_.getiri_matrisi(ac, kap, 26, yayilim=yay)
+    assert (fark.dropna() > 0).all().all()
+
+
+def test_abdi_ranaldo_sabit_farki_bulur():
+    # Gerçek orta fiyat sabitken kapanış alış ya da satış fiyatında: tahmin gerçek farka yakın olmalı
+    rng = np.random.default_rng(3)
+    n, fark = 400, 0.02
+    orta = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
+    kapanis = orta * (1 + fark / 2 * rng.choice([-1, 1], n))
+    g = pd.DataFrame({"High": orta * 1.01, "Low": orta * 0.99, "Close": kapanis},
+                     index=pd.bdate_range("2015-01-01", periods=n))
+    t = st_.abdi_ranaldo(g).dropna()
+    assert 0.01 < t.iloc[-1] < 0.03
+    assert st_.abdi_ranaldo(pd.DataFrame({"Close": [1, 2]})).empty
+
+
+def test_dusuk_oynaklik_ve_zirveye_yakinlik_secimi():
+    rng = np.random.default_rng(5)
+    idx = pd.date_range("2019-01-04", periods=120, freq="W-FRI")
+    f = {}
+    for k, s in {"SAKIN": 0.002, "ORTA": 0.03, "DELI": 0.08}.items():
+        c = 10 * np.exp(np.cumsum(0.003 + rng.normal(0, s, 120)))
+        f[k] = pd.DataFrame({"Open": c, "Close": c, "Volume": 1e6}, index=idx)
+    e = pd.Series(np.linspace(100, 200, 120), index=idx)
+    k = {**KURAL, "pozisyon_sayisi": 1, "likidite_ilk": 3}
+    sec, _ = st_.haftalik_secimler(f, e, {**k, "secim": "dusuk_oynaklik"})
+    assert sec["kod"].value_counts().index[0] == "SAKIN"
+    c = np.r_[np.linspace(10, 20, 60), np.linspace(20, 10, 60)]
+    f2 = {"ZIRVE": pd.DataFrame({"Open": np.linspace(10, 30, 120), "Close": np.linspace(10, 30, 120), "Volume": 1e6}, index=idx),
+          "DUSEN": pd.DataFrame({"Open": c, "Close": c, "Volume": 1e6}, index=idx)}
+    sec2, _ = st_.haftalik_secimler(f2, e, {**k, "likidite_ilk": 2, "secim": "zirveye_yakinlik"})
+    assert set(sec2[sec2["tarih"] > idx[70]]["kod"]) == {"ZIRVE"}
+
+
+def test_sok_kapisi_kur_sicramasinda_kapanir():
+    idx = pd.date_range("2019-01-04", periods=120, freq="W-FRI")
+    e = pd.Series(np.linspace(100, 200, 120), index=idx)
+    ort = e.rolling(4).mean()
+    kur = pd.Series(5.0, index=idx)
+    kur.iloc[80:] = 6.0  # +%20 sıçrama
+    k = st_.kapi_serisi(e, ort, {"kur_hafta": 4, "kur_esik": 0.10, "oynaklik_yuzdelik": 0.99}, kur)
+    assert k.iloc[70] and not k.iloc[81] and k.iloc[90]
+    assert st_.kapi_serisi(e, ort).iloc[81]  # şok kapısı yokken açık
+
+
+def test_kilitli_donem_ozetlere_girmez_ve_cikis_kilitten_once():
+    f, e, enf = _piyasa(hafta=160)
+    kilit = pd.Timestamp("2021-06-01")
+    sakla = {}
+    st_.calistir(f, e, enf, KURAL, {"Kural": {}}, kilit=kilit, gozlem_sakla=sakla)
+    o = sakla["Kural"]
+    bitis = o["tarih"] + pd.to_timedelta(o["ufuk"].map(st_.UFUKLAR) * 7, unit="D")
+    assert (bitis < kilit).all() and len(o)
+
+
+def test_kapilar_guclu_kural_gecer_rastgele_kural_gecmez(tmp_path, monkeypatch):
+    from src import dogruluk as dg
+    monkeypatch.setattr(dg, "DENEME_KAYDI", tmp_path / "d.csv")
+    f, e, enf = _piyasa(hafta=400)
+    sakla = {}
+    st_.calistir(f, e, enf, {**KURAL, "islem_bitis": "2030-01-01", "pozisyon_sayisi": 1}, {"Kural": {}},
+                 gozlem_sakla=sakla)
+    k = st_.kapilar(sakla["Kural"], "Kural", 1, deneme=1, kaydet=True)
+    assert k["6 ay"]["yuzdelik"] >= 0.9 and k["dsr"]["gozlem"] >= 10
+    assert (tmp_path / "d.csv").exists()
+    md = "\n".join(st_.kapilar_md("Kural", k))
+    assert "Kural" in md and "sonuç" in md
+    # rastgele seçim: evrenden ayırt edilemez
+    obs = sakla["Kural"].copy()
+    rng = np.random.default_rng(0)
+    obs["secim"] = [float(rng.choice(g)) if len(g) else np.nan for g in obs["evren_getiriler"]]
+    assert not st_.kapilar(obs, "Rastgele", 1, deneme=50)["gecti"]
+
+
+def test_ortusmeyen_aralik():
+    idx = pd.date_range("2020-01-03", periods=100, freq="W-FRI")
+    obs = pd.DataFrame({"tarih": idx, "ufuk": "6 ay", "secim_n": 1, "secim": 0.1, "enf": 0.05})
+    o = st_.ortusmeyen(obs)
+    assert len(o) == 4 and (o["tarih"].diff().dropna().dt.days >= 182).all()
+
+
+def test_sok_analizi_metni():
+    f, e, enf = _piyasa(hafta=200)
+    sakla = {}
+    st_.calistir(f, e, enf, {**KURAL, "islem_bitis": "2030-01-01"}, {"Sizin kurallar": {}}, gozlem_sakla=sakla)
+    acik = pd.Series(True, index=e.index)
+    sok = acik.copy()
+    sok.iloc[::3] = False
+    s = st_.sok_analizi(sakla["Sizin kurallar"], acik, sok)
+    assert len(s) == 2 and all("hafta" in x for x in s)
+
+
+def test_uzun_tarihce_iki_parca_ve_eski_parca_hatasi():
+    class Sahte:
+        def __init__(self, eski_hata=False):
+            self.eski_hata, self.cagri = eski_hata, []
+
+        def history(self, start=None, end=None, interval="1d"):
+            self.cagri.append((start, end))
+            if end and self.eski_hata:
+                raise RuntimeError("yok")
+            idx = pd.bdate_range(start, end or "2013-01-31")
+            return pd.DataFrame({"Close": 1.0}, index=idx)
+
+    n = Sahte()
+    df = st_.uzun_tarihce(n, "2008-01-01")
+    assert len(n.cagri) == 2 and df.index[0] == pd.Timestamp("2008-01-01") and df.index.is_unique
+    df2 = st_.uzun_tarihce(Sahte(eski_hata=True), "2008-01-01")
+    assert df2.index[0] >= pd.Timestamp("2010-01-01")
+    n3 = Sahte()
+    st_.uzun_tarihce(n3, "2012-01-01")
+    assert len(n3.cagri) == 1
+
+
+def test_borsadan_cikan_pay_ayrilis_kaybiyla_degerlenir():
+    idx = pd.date_range("2020-01-03", periods=10, freq="W-FRI")
+    kap = pd.DataFrame({"X": [10.0] * 5 + [np.nan] * 5, "Y": 10.0}, index=idx)
+    gm = st_.getiri_matrisi(kap, kap, 4, cikislar={"X": idx[4]})
+    assert abs(gm.at[idx[0], "X"] - 0.0) < 1e-12        # çıkış haftası (idx[4]) son işlemle aynı: kayıp yok
+    assert abs(gm.at[idx[1], "X"] - (-0.30)) < 1e-12    # çıkış günü son işlemden sonra: %30 kayıp
+    assert abs(gm.at[idx[1], "Y"]) < 1e-12
+
+
+def test_cikanlar_bulten_arsivinden_eklenir(monkeypatch):
+    gunler = pd.bdate_range("2016-01-01", "2017-06-30")
+    arsiv = pd.concat([
+        pd.DataFrame({"tarih": gunler, "kod": "KALAN", "kapanis": 10.0, "tutar": 1e6}),
+        pd.DataFrame({"tarih": gunler[:200], "kod": "CIKAN", "kapanis": 5.0, "tutar": 1e6}),
+    ])
+    monkeypatch.setattr(st_, "CIKISLAR", {})
+    f = {"KALAN": pd.DataFrame({"Close": [1.0]})}
+    ek = st_.fiyatlar_ekle_cikanlar(f, arsiv)
+    assert ek == ["CIKAN"] and "CIKAN" in f and st_.CIKISLAR["CIKAN"] == gunler[199]
+    assert st_.fiyatlar_ekle_cikanlar({}, pd.DataFrame()) == []

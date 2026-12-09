@@ -21,6 +21,7 @@ kilitli_donem:
     sektor_testi: 1
     birlesik_test: 2
     geri_test: 2
+    sinyal_testi: 1   # 09.12.2026 ilk çalıştırma (kilit bağlanmadan önce) 2026 satırlarını gösterdi
   # Hiç görülmemiş tek veri bundan sonrası: kurallar 09.12.2026 halleriyle dondurulup ileriye doğru izlenir.
   temiz_ileri_test_baslangic: 2026-12-10
 
@@ -57,3 +58,8 @@ kayitlar:
     hipotez: "Sektör rüzgârı (src/sektor_testi.py 09.12.2026 sürümü) eşit ağırlıklı sektör sepetini yener."
     kural: "Dosyadaki tanımlar, değiştirilmeden."
     olcut: "Dosyadaki ölçüt + basari_olcutleri"
+  - tarih: 2026-12-09
+    test: sinyal_testi
+    hipotez: "Momentum kuralının haftalık seçtiği ilk 5 hisse 6-12 ayda aynı haftanın en likit 100 hissesini ve TÜFE'yi yener. Benzer projelerden alınan adaylar da aynı ölçütle sınanır: düşük oynaklık (52h oynaklığı en düşük 5), 52 hafta zirvesine yakınlık (kapanış / 52h en yüksek, en büyük 5), Abdi-Ranaldo alış-satış farkıyla gerçekçi maliyet, şok kapısı (dolar/TL 4 haftada +%10 veya BIST 100 13h oynaklığı geçmişin %80 yüzdeliği üstü -> alım yok)."
+    kural: "src/sinyal_testi.py 09.12.2026 sürümü; parametreler sonuçlara bakılmadan sabitlendi, değiştirilmeden."
+    olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + kilitli 2026'da seçilen − evren > 0. Geçmeyen aday kurallara eklenmez."
