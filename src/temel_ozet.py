@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from src.sirket_raporu import _bol, _sayi, ceyreklestir, kalem
+from src import tms29
+from src.sirket_raporu import _bol, _sayi, ceyreklestir, donem_coz, kalem
 
 # Sonrakiler: banka, finans şirketi (katılım/tasarruf finansman, leasing, faktoring), sigorta
 SATIS = ("Satış Gelirleri", "Hasılat", "FAALİYET GELİRLERİ/GİDERLERİ TOPLAMI", "ESAS FAALİYET GELİRLERİ",
@@ -43,6 +44,33 @@ def _seri(df: pd.DataFrame | None, adaylar: tuple[str, ...], akim: bool = True) 
         return []
     ham = [kalem(df, *adaylar, sutun=i) for i in range(len(df.columns))]
     return ceyreklestir(ham, df.columns) if akim else ham
+
+
+def _birikimli(df: pd.DataFrame | None, adaylar: tuple[str, ...]) -> dict:
+    """Kaynaktaki birikimli değerler {'2024Q3': 9 aylık}. Sütunlar çeyrek değilse boş."""
+    if df is None or df.empty:
+        return {}
+    seri = {}
+    for i, c in enumerate(df.columns):
+        d = donem_coz(c)
+        if d is None:
+            return {}
+        seri[tms29.anahtar(*d)] = kalem(df, *adaylar, sutun=i)
+    return seri
+
+
+def _son12(df: pd.DataFrame | None, adaylar: tuple[str, ...], bas: int = 0) -> float | None:
+    """Son 12 ay (bas. sütundaki çeyrek itibarıyla). TMS 29 döneminde bileşenler aynı dönem sonu TL'sine
+    çevrilir (tms29.ttm); dört tek çeyreği toplamak farklı tarihlerin TL'sini toplardı. Hesaplanamazsa
+    eski yönteme (dört tek çeyreğin toplamı) düşer."""
+    if df is not None and not df.empty and len(df.columns) > bas:
+        d = donem_coz(df.columns[bas])
+        seri = _birikimli(df, adaylar)
+        if d is not None and seri:
+            v = tms29.ttm(seri, *d)
+            if v is not None:
+                return float(v)
+    return _ttm(_seri(df, adaylar), bas)
 
 
 def _ttm(degerler: list[float | None], bas: int = 0) -> float | None:
@@ -71,8 +99,16 @@ def gelir_serileri(gelir_q: pd.DataFrame | None) -> pd.DataFrame:
         favok.append(None if taban is None else taban + abs(a or 0.0))
     df = pd.DataFrame({"satis": satis, "brut_kar": brut, "esas_faaliyet": esas, "favok": favok, "net_kar": net},
                       index=[str(c) for c in gelir_q.columns]).iloc[::-1]
+    adaylar = {"satis": (SATIS,), "brut_kar": (BRUT,), "esas_faaliyet": (ESAS_FAALIYET,), "net_kar": (NET_KAR,)}
     for c in list(df.columns):
         df[f"{c}_yillik"] = df[c].rolling(4, min_periods=4).sum()
+        if c in adaylar:  # TMS 29: son 12 ay birikimli rakamlardan, aynı TL birimiyle (tms29.ttm)
+            seri = _birikimli(gelir_q, *adaylar[c])
+            for donem in df.index:
+                d = donem_coz(donem)
+                v = tms29.ttm(seri, *d) if d and seri else None
+                if v is not None and not pd.isna(df.at[donem, f"{c}_yillik"]):
+                    df.at[donem, f"{c}_yillik"] = v
     return df.dropna(how="all", subset=["satis", "net_kar"])
 
 
@@ -81,12 +117,12 @@ def akis(gelir_q: pd.DataFrame | None) -> list[dict]:
 
     Her adım: {ad, deger, tur: "toplam" | "artis" | "azalis"}. Hesaplanamazsa boş liste.
     """
-    hasilat = _ttm(_seri(gelir_q, SATIS))
-    brut = _ttm(_seri(gelir_q, BRUT))
-    net = _ttm(_seri(gelir_q, NET_KAR))
+    hasilat = _son12(gelir_q, SATIS)
+    brut = _son12(gelir_q, BRUT)
+    net = _son12(gelir_q, NET_KAR)
     if hasilat is None or brut is None or net is None:
         return []
-    faaliyet = _ttm(_seri(gelir_q, NET_FAALIYET)) or _ttm(_seri(gelir_q, ESAS_FAALIYET))
+    faaliyet = _son12(gelir_q, NET_FAALIYET) or _son12(gelir_q, ESAS_FAALIYET)
     adimlar = [{"ad": "Hasılat", "deger": hasilat, "tur": "toplam"},
                {"ad": "Satış maliyeti", "deger": brut - hasilat, "tur": "azalis" if brut <= hasilat else "artis"},
                {"ad": "Brüt kâr", "deger": brut, "tur": "toplam"}]
@@ -106,7 +142,7 @@ def ozet(info: dict | None, bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFram
     info = dict(info or {})
     sermaye = kalem(bilanco_q, "Ödenmiş Sermaye")
     ana_ozkaynak = kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
-    net_ttm = _ttm(_seri(gelir_q, NET_KAR))
+    net_ttm = _son12(gelir_q, NET_KAR)
     dolasim = _sayi(info.get("floatShares"))
     if dolasim is not None and dolasim > 1:  # yüzde olarak gelmiş
         dolasim /= 100
@@ -159,8 +195,8 @@ def karne(bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFrame | None, nakit_q:
     """Altı başlıkta 1–5 puan (5 en iyi). Hesaplanamayan başlığın puanı None."""
     satis = _seri(gelir_q, SATIS)
     net = _seri(gelir_q, NET_KAR)
-    satis_ttm, satis_ttm_once = _ttm(satis), _ttm(satis, 4)
-    net_ttm = _ttm(net)
+    satis_ttm, satis_ttm_once = _son12(gelir_q, SATIS), _son12(gelir_q, SATIS, 4)
+    net_ttm = _son12(gelir_q, NET_KAR)
     ozk = kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
     ozk_once = (kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar", sutun=4)
                 or kalem(bilanco_q, *OZKAYNAK, sutun=4))
@@ -189,7 +225,7 @@ def karne(bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFrame | None, nakit_q:
                   "aciklama": f"{'Gelir' if banka else 'Satış'} büyümesi {_yuzde(buyume)}, özkaynak büyümesi {_yuzde(ozk_buyume)} (yıllık, nominal)"})
 
     # 3) Nakit akışı
-    isletme = _ttm(_seri(nakit_q, ISLETME_NAKIT))
+    isletme = _son12(nakit_q, ISLETME_NAKIT)
     if isletme is None and nakit_q is not None and not nakit_q.empty:
         isletme = kalem(nakit_q, *ISLETME_NAKIT)
     donusum = _bol(isletme, net_ttm) if net_ttm and net_ttm > 0 else None

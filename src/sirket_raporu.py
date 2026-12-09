@@ -201,20 +201,18 @@ def ceyreklestir(degerler: list[float | None], sutunlar) -> list[float | None]:
     """İş Yatırım çeyreklik gelir/nakit tablolarında değerler yıl başından birikimlidir
     (Q2 = 6 aylık, Q3 = 9 aylık, Q4 = yıllık). Her çeyreği yalnızca o çeyreğe ait tutara çevirir:
     Qn − Q(n−1) (aynı yıl). Önceki çeyreği olmayan dönem None olur. Sütunlar çeyrek değilse dokunmaz.
+
+    TMS 29 dönemi (2023Q4 sonrası): her rapor kendi dönem sonunun TL'siyle yazıldığı için Q(n−1) önce
+    TÜFE oranıyla Qn sonunun TL'sine taşınır (src/tms29.tek_ceyrek). Basit çıkarma tek çeyrek satış ve kârı
+    %8-19 şişkin gösteriyordu (en çok 4. çeyrekte). TÜFE yüklenmemişse eski basit hesap kullanılır.
     """
+    from src import tms29
+
     donemler = [donem_coz(c) for c in sutunlar]
     if not donemler or any(d is None for d in donemler):
         return list(degerler)
-    konum = {d: i for i, d in enumerate(donemler)}
-    sonuc = []
-    for i, (yil, ceyrek) in enumerate(donemler):
-        v = degerler[i]
-        if v is None or ceyrek == 1:
-            sonuc.append(v)
-            continue
-        j = konum.get((yil, ceyrek - 1))
-        sonuc.append(None if j is None or degerler[j] is None else v - degerler[j])
-    return sonuc
+    seri = {tms29.anahtar(*d): v for d, v in zip(donemler, degerler)}
+    return [tms29.tek_ceyrek(seri, *d) for d in donemler]
 
 
 def _seri(df: pd.DataFrame, *adaylar: str, adet: int = 4) -> list[float]:

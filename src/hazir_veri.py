@@ -141,8 +141,9 @@ ENDEKSLER = ("XU030", "XU100", "XYLDZ")
 
 
 def uret(kodlar: list[str] | None = None, es_zamanli: int = 4) -> dict[str, tuple[object, datetime]]:
-    from src import evren, metrikler, sirket_raporu as sr
+    from src import evren, metrikler, sirket_raporu as sr, tms29
 
+    tms29.yukle()  # hazır raporlardaki tek çeyrek / son 12 ay rakamları TMS 29 düzeltmeli olsun (ağ yoksa düzeltmesiz)
     kayitlar: dict[str, tuple[object, datetime]] = {}
 
     def koy(ad, fn):
