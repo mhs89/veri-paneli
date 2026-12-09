@@ -962,7 +962,7 @@ def _fmt(v, basamak=2):
 
 
 def oran_metrikleri(r: sr.Rapor) -> None:
-    adlar = ("fk", "pddd") if r.banka else ("fk", "pddd", "fd_favok")
+    adlar = sr.oran_kriterleri(r)
     kolonlar = st.columns(len(adlar))
     for kol, ad in zip(kolonlar, adlar):
         deger, med = r.oranlar.get(ad), r.medyanlar.get(ad)

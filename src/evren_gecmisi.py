@@ -78,6 +78,30 @@ def _sayi(s: pd.Series) -> pd.Series:
     return pd.to_numeric(t, errors="coerce")
 
 
+def _tarih_coz(s: pd.Series) -> pd.Series:
+    """Bülten tarih sütunu: önce YYYY-AA-GG (ISO), olmazsa GG.AA.YYYY. dayfirst ISO'yu ters okur."""
+    t = s.astype(str).str.strip()
+    iso = pd.to_datetime(t, format="%Y-%m-%d", errors="coerce")
+    return iso.fillna(pd.to_datetime(t, format="%d.%m.%Y", errors="coerce"))
+
+
+def _ay_tarihini_onar(df: pd.DataFrame, ay: str) -> pd.DataFrame:
+    """Eski kayıtlar: gün ve ay yer değiştirmişse (dosya ayıyla uyuşmuyorsa) düzelt."""
+    try:
+        yil, ay_no = (int(x) for x in ay.split("-")[:2])
+    except ValueError:
+        return df
+    t = df["tarih"]
+    yanlis = t.notna() & ((t.dt.year != yil) | (t.dt.month != ay_no))
+    if yanlis.any():
+        ters = pd.to_datetime(
+            dict(year=t[yanlis].dt.year, month=t[yanlis].dt.day, day=t[yanlis].dt.month), errors="coerce")
+        uyar = ters.notna() & (ters.dt.year == yil) & (ters.dt.month == ay_no)
+        df.loc[ters[uyar].index, "tarih"] = ters[uyar]
+        df = df.drop(index=ters[~uyar].index)
+    return df
+
+
 # ----------------------------------------------------------------- bülten
 def bulten_cozumle(metin: str, tarih: date | None = None) -> pd.DataFrame:
     """Bülten CSV metni -> [tarih, kod, kapanis, tutar]. Yalnızca paylar (kod sonu .E varsa onlar)."""
@@ -92,7 +116,7 @@ def bulten_cozumle(metin: str, tarih: date | None = None) -> pd.DataFrame:
     if hisse.any():
         df, kod = df[hisse], kod[hisse].str[:-2]
     sonuc = pd.DataFrame({
-        "tarih": pd.to_datetime(df[ad["tarih"]], dayfirst=True, errors="coerce") if ad["tarih"] else pd.Timestamp(tarih),
+        "tarih": pd.Timestamp(tarih) if tarih is not None else _tarih_coz(df[ad["tarih"]]) if ad["tarih"] else pd.NaT,
         "kod": kod.values,
         "kapanis": _sayi(df[ad["kapanis"]]).values,
         "tutar": _sayi(df[ad["tutar"]]).values if ad["tutar"] else np.nan,
@@ -158,7 +182,7 @@ def _ay_dosyasi(klasor: Path, y: int, m: int) -> Path:
 
 def _ay_yaz(klasor: Path, y: int, m: int, parcalar: list[pd.DataFrame]) -> None:
     yol = _ay_dosyasi(klasor, y, m)
-    eski = pd.read_csv(yol, parse_dates=["tarih"]) if yol.exists() else None
+    eski = _ay_tarihini_onar(pd.read_csv(yol, parse_dates=["tarih"]), f"{y:04d}-{m:02d}") if yol.exists() else None
     yeni = pd.concat(([eski] if eski is not None else []) + parcalar, ignore_index=True)
     yeni = yeni.drop_duplicates(["tarih", "kod"], keep="last").sort_values(["tarih", "kod"])
     with gzip.open(yol, "wt", encoding="utf-8") as f:
@@ -221,7 +245,8 @@ def arsiv_guncelle(bas: date = BASLANGIC, bit: date | None = None, klasor: Path 
 
 
 def arsiv_oku(klasor: Path = KLASOR, bas=None, bit=None) -> pd.DataFrame:
-    parcalar = [pd.read_csv(y, parse_dates=["tarih"]) for y in sorted(klasor.glob("*.csv.gz"))]
+    parcalar = [_ay_tarihini_onar(pd.read_csv(y, parse_dates=["tarih"]), y.name.split(".")[0])
+                for y in sorted(klasor.glob("*.csv.gz"))]
     if not parcalar:
         return pd.DataFrame(columns=["tarih", "kod", "kapanis", "tutar"])
     df = pd.concat(parcalar, ignore_index=True)

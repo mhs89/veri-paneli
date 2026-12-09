@@ -175,3 +175,21 @@ def test_canli_raporlar_sure_dolunca_beklenmez(monkeypatch):
     bas = time.time()
     az.canli_tamamla(g, es_zamanli=2, sure_dk=1 / 60)
     assert time.time() - bas < 2.5 and set(g.raporlar) == {"HIZLI"}
+
+
+def test_finans_sirketlerinde_fdfavok_ve_borc_maddesi_yok():
+    """Denetimin 09.12 bulgusu: ISMEN, A1CAP (aracı kurum), KTLEV (faktoring), ISGSY (yatırım ortaklığı)
+    raporunda FD/FAVÖK ve "Borç durumu" sanayi şirketi gibi yorumlanıyordu."""
+    ayar = sr.ayarlari_oku()["bilanco_esikleri"]
+    b = {"ozkaynak": 1e9, "ozkaynak_orani": 0.3, "net_borc": -5e8, "cari_oran": 1.3, "net_borc_ozkaynak": -0.5}
+    for sektor in ("Aracı kurum", "Finansal kiralama/faktoring", "Yatırım ortaklığı", "Sigorta"):
+        assert sr.oran_kriterleri(_rapor(sektor=sektor)) == ("fk", "pddd")
+        basliklar = {m.baslik for m in sr.bilanco_yorumu(b, 20.0, 10.0, 0.3, ayar, False, sektor)}
+        assert not basliklar & {"Borç durumu", "Kısa vadeli ödeme gücü"}, sektor
+        r = _rapor(kod="X", sektor=sektor, banka=False,
+                   oran_maddeleri=[sr.Madde("F/K", "iyi", "")], bilanco_maddeleri=sr.bilanco_yorumu(b, 20.0, 10.0, 0.3, ayar, False, sektor))
+        assert not az.finansal_kontrolu("X", sektor, r)
+    assert sr.oran_kriterleri(_rapor(sektor="Holding")) == ("fk", "pddd")
+    sanayi = {m.baslik for m in sr.bilanco_yorumu(b, 20.0, 10.0, 0.3, ayar, False, "Ulaştırma")}
+    assert {"Borç durumu", "Kısa vadeli ödeme gücü"} <= sanayi
+    assert sr.oran_kriterleri(_rapor(sektor="Ulaştırma")) == ("fk", "pddd", "fd_favok")

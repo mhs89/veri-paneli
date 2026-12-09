@@ -124,3 +124,18 @@ def test_arsiv_hata_siniri_ve_ilerleme_kaydi(tmp_path):
 def test_rapor_erisim_tablosu(tmp_path):
     y = [{"gun": "2020-01-02", "durum": 403, "tur": "text/html", "boyut": 10, "zip": False, "son_adres": "x"}]
     assert "erişim" in eg.rapor(eg.arsiv_oku(tmp_path), {}, "", y)
+
+
+def test_bulten_iso_tarih_gun_ay_karismaz():
+    """Gerçek bülten tarihi YYYY-AA-GG; dayfirst ile 2015-12-02 -> 2015-02-12 olmamalı."""
+    metin = "TARIH;ISLEM  KODU;BULTEN ADI;KAPANIS FIYATI\n2015-12-02;AAA.E;AAA;1,5\n"
+    assert eg.bulten_cozumle(metin)["tarih"].iloc[0] == pd.Timestamp("2015-12-02")
+    assert eg.bulten_cozumle(metin, date(2015, 12, 2))["tarih"].iloc[0] == pd.Timestamp("2015-12-02")
+
+
+def test_eski_ters_tarihli_ay_dosyasi_okurken_onarilir(tmp_path):
+    df = pd.DataFrame({"tarih": pd.to_datetime(["2015-02-12", "2015-12-15"]), "kod": ["AAA", "AAA"],
+                       "kapanis": [1.0, 2.0], "tutar": [1.0, 1.0]})
+    df.to_csv(tmp_path / "2015-12.csv.gz", index=False)
+    oku = eg.arsiv_oku(tmp_path)
+    assert sorted(oku["tarih"]) == [pd.Timestamp("2015-12-02"), pd.Timestamp("2015-12-15")]

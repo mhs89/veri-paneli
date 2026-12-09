@@ -43,8 +43,11 @@ jobs:
           KR=$(python -c "import yaml; print(yaml.safe_load(open('config/arayuz.yaml'))['github'].get('kisisel_repo') or '')")
           KAYNAK=origin
           if [ -n "$KR" ] && [ -n "$KISISEL_TOKEN" ]; then KAYNAK="https://x-access-token:${KISISEL_TOKEN}@github.com/${KR}.git"; fi
-          git fetch -q --depth 1 "$KAYNAK" hazir-veri && git show FETCH_HEAD:hazir.pkl.gz > /tmp/hazir.pkl.gz \
-            || echo "hazır veri paketi yok; her şey canlı hesaplanacak"
+          # Ayrı boş repoda çekilir: checkout'un bu repoya yazdığı GITHUB_TOKEN başlığı gizli repoda geçersizdir
+          # ve URL'deki KISISEL_TOKEN'ı ezer (09.12.2026: paket hiç okunamıyordu, denetim raporsuz kaldı).
+          rm -rf /tmp/paket && git init -q /tmp/paket
+          git -C /tmp/paket fetch -q --depth 1 "$KAYNAK" hazir-veri && git -C /tmp/paket show FETCH_HEAD:hazir.pkl.gz > /tmp/hazir.pkl.gz \
+            && echo "hazır veri paketi alındı" || echo "hazır veri paketi yok; şirket raporları denetlenmeyecek"
       # Dakika tasarrufu (09.12.2026, Actions kotası): şirket raporları canlı üretilmez, sabahki hazır veri
       # paketindekiler (izlenenler) denetlenir; BIST 100'ün tamamı tarama verisiyle denetlenir. Birkaç dakika sürer.
       # Tüm BIST 100'ün raporlarıyla tam denetim için elle: "Run workflow" + python -m src.akil_sagligi --canli (~1 saat).
