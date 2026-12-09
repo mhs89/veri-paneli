@@ -190,3 +190,25 @@ def test_sok_analizi_metni():
     sok.iloc[::3] = False
     s = st_.sok_analizi(sakla["Sizin kurallar"], acik, sok)
     assert len(s) == 2 and all("hafta" in x for x in s)
+
+
+def test_uzun_tarihce_iki_parca_ve_eski_parca_hatasi():
+    class Sahte:
+        def __init__(self, eski_hata=False):
+            self.eski_hata, self.cagri = eski_hata, []
+
+        def history(self, start=None, end=None, interval="1d"):
+            self.cagri.append((start, end))
+            if end and self.eski_hata:
+                raise RuntimeError("yok")
+            idx = pd.bdate_range(start, end or "2013-01-31")
+            return pd.DataFrame({"Close": 1.0}, index=idx)
+
+    n = Sahte()
+    df = st_.uzun_tarihce(n, "2008-01-01")
+    assert len(n.cagri) == 2 and df.index[0] == pd.Timestamp("2008-01-01") and df.index.is_unique
+    df2 = st_.uzun_tarihce(Sahte(eski_hata=True), "2008-01-01")
+    assert df2.index[0] >= pd.Timestamp("2010-01-01")
+    n3 = Sahte()
+    st_.uzun_tarihce(n3, "2012-01-01")
+    assert len(n3.cagri) == 1

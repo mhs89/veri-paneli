@@ -433,6 +433,29 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
     return "\n".join(satirlar) + "\n"
 
 
+PARCA_SINIRI = "2010-01-01"   # tek istekte çok eski başlangıç birçok hissede boş dönüyor: iki parçada istenir
+
+
+def uzun_tarihce(nesne, baslangic: str, ad: str = "", sinir: str = PARCA_SINIRI) -> pd.DataFrame:
+    """Günlük tarihçe; sınırdan eskisi ayrı istenir ve birleştirilir. Eski parça alınamazsa yeni parça yeter."""
+    parcalar = []
+    if pd.Timestamp(baslangic) < pd.Timestamp(sinir):
+        try:
+            eski = nesne.history(start=baslangic, end=(pd.Timestamp(sinir) - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+                                 interval="1d")
+            if eski is not None and len(eski):
+                parcalar.append(eski)
+        except Exception as e:
+            print(f"[bilgi] {ad} {sinir} öncesi alınamadı: {type(e).__name__}", file=sys.stderr)
+        baslangic = sinir
+    parcalar.append(nesne.history(start=baslangic, interval="1d"))
+    dolu = [x for x in parcalar if x is not None and len(x)]
+    if not dolu:
+        return parcalar[-1]
+    df = pd.concat(dolu)
+    return df[~df.index.duplicated(keep="last")].sort_index()
+
+
 def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
     """2020 öncesine uzanan haftalık veri (borsapy'nin "max" dönemi 10 yılla sınırlı; başlangıç tarihi verilir,
     kaynak ne kadar eskiye gidiyorsa oradan başlar; reel getiri için TÜFE'nin başladığı tarih sınırdır).
@@ -446,8 +469,7 @@ def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
 
     def bir(kod):
         try:
-            g = veri.kurumsal_islem_duzelt(veri._standartlastir(
-                bp.Ticker(kod).history(start=baslangic, interval="1d")), kod)
+            g = veri.kurumsal_islem_duzelt(veri._standartlastir(uzun_tarihce(bp.Ticker(kod), baslangic, kod)), kod)
             if len(g) <= 200:
                 return kod, None
             h = geri_test._haftalik(g)
@@ -459,7 +481,7 @@ def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
 
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         fiyatlar = {k: v for k, v in h.map(bir, evren) if v is not None}
-    endeks = geri_test._haftalik(veri._standartlastir(bp.Index("XU100").history(start=baslangic)))["Close"]
+    endeks = geri_test._haftalik(veri._standartlastir(uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"]
     tufe = bp.Inflation().tufe(start=baslangic)
     tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
     enflasyon = (1 + tufe["MonthlyInflation"].sort_index() / 100).cumprod().resample("W-FRI").last().ffill()
@@ -495,7 +517,7 @@ def main() -> int:
     try:
         evren = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
         veri_ = uzun_veri(evren, ayar.get("baslangic", "2000-01-01"))
-        if len(veri_[0]) < 50 or len(veri_[1]) < 300:
+        if len(veri_[0]) < 300 or len(veri_[1]) < 300:  # likit 100 evreni için yüzlerce hisse gerekir
             raise ValueError(f"uzun veri yetersiz ({len(veri_[0])} hisse, {len(veri_[1])} hafta)")
     except Exception as e:
         print(f"[uyari] uzun veri alınamadı, 10 yıllık veriyle devam: {type(e).__name__}: {e}", file=sys.stderr)
