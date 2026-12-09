@@ -128,9 +128,11 @@ def abdi_ranaldo(gunluk: pd.DataFrame, pencere: int = 63) -> pd.Series:
 
 
 def getiri_matrisi(acilis: pd.DataFrame, kapanis: pd.DataFrame, hafta: int, kayma: float = 0.0,
-                   yayilim: pd.DataFrame | None = None) -> pd.DataFrame:
+                   yayilim: pd.DataFrame | None = None, cikislar: dict | None = None,
+                   ayrilis: float = -0.30) -> pd.DataFrame:
     """ileri_getiri'nin tüm tarih ve hisseler için hızlı hali. yayilim verilirse alımda ve satışta yarım
-    fark (o haftanın tahmini) ayrıca ödenir."""
+    fark (o haftanın tahmini) ayrıca ödenir. cikislar {kod: son işlem tarihi}: elde tutulurken borsadan
+    çıkan pay son fiyatından `ayrilis` kayıpla değerlenir (src/evren_gecmisi.AYRILIS_GETIRISI)."""
     al = acilis.shift(-1).where(acilis.shift(-1).notna(), kapanis.shift(-1))
     cik = kapanis.ffill().shift(-hafta)
     al = al.where(al > 0)
@@ -138,6 +140,11 @@ def getiri_matrisi(acilis: pd.DataFrame, kapanis: pd.DataFrame, hafta: int, kaym
         y = (yayilim.reindex_like(kapanis).ffill().fillna(0) / 2).shift(-1)
         al = al * (1 + y)
         cik = cik * (1 - (yayilim.reindex_like(kapanis).ffill().fillna(0) / 2).shift(-hafta))
+    if cikislar:
+        cik_tarihi = pd.Series(kapanis.index, index=kapanis.index).shift(-hafta)
+        for kod, son in cikislar.items():
+            if kod in cik.columns and son is not None:
+                cik.loc[cik_tarihi > pd.Timestamp(son), kod] *= 1 + ayrilis
     g = cik / (al * (1 + kayma)) - 1
     g.iloc[len(g) - hafta:] = np.nan
     return g
@@ -174,7 +181,7 @@ def gozlemler(fiyatlar: dict[str, pd.DataFrame], endeks: pd.Series, enflasyon: p
     secim_hafta = {t: g["kod"].tolist() for t, g in secim.groupby("tarih")} if len(secim) else {}
     satirlar = []
     for ad, h in UFUKLAR.items():
-        gm = getiri_matrisi(acilis, kapanis, h, kayma, yayilim) - komisyon
+        gm = getiri_matrisi(acilis, kapanis, h, kayma, yayilim, kural.get("_cikislar")) - komisyon
         for t, likit in evren.items():
             i = tarihler.get_loc(t)
             if i + h >= len(tarihler):
@@ -399,10 +406,12 @@ def sok_analizi(obs: pd.DataFrame, kapi_ma: pd.Series, kapi_sok: pd.Series) -> l
 
 def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp, n: int,
           eski_alim: int | None = None, durustluk: list[str] | None = None, kilit: list[str] | None = None,
-          sok: list[str] | None = None) -> str:
+          sok: list[str] | None = None, cikan_sayisi: int = 0) -> str:
     satirlar = [
         f"# Sinyal düzeyinde geniş örneklem testi – {date.today():%d.%m.%Y}", "",
-        f"Veri: {bas:%m.%Y} – {bit:%m.%Y}, {evren_sayisi} hisse (bugün işlem görenler). Her hafta kuralın seçeceği "
+        f"Veri: {bas:%m.%Y} – {bit:%m.%Y}, {evren_sayisi} hisse ("
+        + (f"bugün işlem görenler + 2015 sonundan beri borsadan çıkan {cikan_sayisi} pay" if cikan_sayisi
+           else "bugün işlem görenler") + "). Her hafta kuralın seçeceği "
         f"ilk {n} hisse ayrı gözlemdir; alım ertesi haftanın açılışında, kayma ve komisyon düşülür, temettü hariç. "
         "Bilgi amaçlıdır, yatırım tavsiyesi değildir.", "",
         "**Neden bu test?** Portföy testi 2020-2025'te yalnızca "
@@ -423,7 +432,10 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
         *(["## Kilitli dönem (2026)", "", *kilit, ""] if kilit else []),
         *(["## Şok kapısı (kur ve oynaklık sıçraması) işe yarıyor mu?", "", *sok, ""] if sok else []),
         "## Sınırlar", "",
-        "- Borsadan çıkan (batan, birleşen) şirketler veride yok: sonuçlar olduğundan iyi görünebilir.",
+        ("- Borsadan çıkan paylar yalnız 2015 sonundan beri var (Borsa İstanbul bülteni); elde tutulurken çıkan pay "
+         "son fiyatından %30 kayıpla değerlenir. 2015 öncesinde çıkanlar yok: o yıllar biraz iyimser olabilir."
+         if cikan_sayisi else
+         "- Borsadan çıkan (batan, birleşen) şirketler veride yok: sonuçlar olduğundan iyi görünebilir."),
         "- Evren her tarihte o tarihteki işlem hacmine göre en likit 100 hissedir (bugünkü endeks listesi değil).",
         "- Temel skor (F/K, kalite, bilanço) bu teste girmez; onun geniş testi temel_test raporundadır.",
         "- Gerçekçi maliyet senaryosu alış-satış farkını günlük yüksek/düşük/kapanıştan tahmin eder (Abdi-Ranaldo); "
@@ -431,6 +443,36 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
         "- Piyasa kapısı kapalı haftalarda (BIST 100 40 haftalık ortalamasının altında) seçim yapılmaz.",
     ]
     return "\n".join(satirlar) + "\n"
+
+
+CIKISLAR: dict[str, pd.Timestamp] = {}   # uzun_veri doldurur: borsadan çıkan pay -> son işlem günü
+
+
+def fiyatlar_ekle_cikanlar(fiyatlar: dict, arsiv: pd.DataFrame | None = None) -> list[str]:
+    """Borsa İstanbul bülten arşivinden (src/evren_gecmisi, 2015 sonundan beri) borsadan çıkan payları
+    haftalık fiyat olarak ekler; son işlem günleri CIKISLAR'a yazılır. Arşiv yoksa hiçbir şey eklenmez."""
+    from src import evren_gecmisi as eg
+
+    try:
+        arsiv = eg.arsiv_oku() if arsiv is None else arsiv
+    except Exception as e:
+        print(f"[uyari] bülten arşivi okunamadı: {type(e).__name__}: {e}", file=sys.stderr)
+        return []
+    if arsiv is None or arsiv.empty:
+        return []
+    from src import geri_test
+
+    eklenen = []
+    for kod, g in eg.cikan_fiyatlari(arsiv).items():
+        if kod in fiyatlar:
+            continue
+        h = geri_test._haftalik(g)
+        if len(h) < 13:
+            continue
+        fiyatlar[kod] = h
+        CIKISLAR[kod] = pd.Timestamp(g.attrs.get("son_islem", g.index[-1]))
+        eklenen.append(kod)
+    return eklenen
 
 
 PARCA_SINIRI = "2010-01-01"   # tek istekte çok eski başlangıç birçok hissede boş dönüyor: iki parçada istenir
@@ -481,6 +523,7 @@ def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
 
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         fiyatlar = {k: v for k, v in h.map(bir, evren) if v is not None}
+    fiyatlar_ekle_cikanlar(fiyatlar)
     endeks = geri_test._haftalik(veri._standartlastir(uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"]
     tufe = bp.Inflation().tufe(start=baslangic)
     tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
@@ -517,7 +560,7 @@ def main() -> int:
     try:
         evren = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
         veri_ = uzun_veri(evren, ayar.get("baslangic", "2000-01-01"))
-        if len(veri_[0]) < 300 or len(veri_[1]) < 300:  # likit 100 evreni için yüzlerce hisse gerekir
+        if len(veri_[0]) - len(CIKISLAR) < 300 or len(veri_[1]) < 300:  # likit 100 evreni için yüzlerce hisse gerekir
             raise ValueError(f"uzun veri yetersiz ({len(veri_[0])} hisse, {len(veri_[1])} hafta)")
     except Exception as e:
         print(f"[uyari] uzun veri alınamadı, 10 yıllık veriyle devam: {type(e).__name__}: {e}", file=sys.stderr)
@@ -536,7 +579,7 @@ def main() -> int:
         print(f"[uyari] dolar/TL alınamadı, şok kapısı yalnız oynaklıkla: {type(e).__name__}: {e}", file=sys.stderr)
         kur = None
     n = ayar.get("ilk_n", kural.get("pozisyon_sayisi", 5))
-    kural = {**kural, "_kur": kur}
+    kural = {**kural, "_kur": kur, "_cikislar": dict(CIKISLAR)}
     senaryolar = senaryolar_(n)
 
     kilit_t = dg.kilit_tarihi()
@@ -574,7 +617,7 @@ def main() -> int:
         sok = sok_analizi(gozlem["Sizin kurallar"], kapi_ma, kapi_sok)
 
     metin = rapor(ozetler, len(fiyatlar), endeks.index[0], endeks.index[-1], n, ayar.get("eski_alim_sayisi"),
-                  durustluk=durustluk, kilit=kilit_md, sok=sok)
+                  durustluk=durustluk, kilit=kilit_md, sok=sok, cikan_sayisi=len(CIKISLAR))
     yol = KOK / "raporlar" / f"sinyal_testi_{date.today().isoformat()}.md"
     yol.parent.mkdir(exist_ok=True)
     yol.write_text(metin, encoding="utf-8")

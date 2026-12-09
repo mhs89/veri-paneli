@@ -212,3 +212,25 @@ def test_uzun_tarihce_iki_parca_ve_eski_parca_hatasi():
     n3 = Sahte()
     st_.uzun_tarihce(n3, "2012-01-01")
     assert len(n3.cagri) == 1
+
+
+def test_borsadan_cikan_pay_ayrilis_kaybiyla_degerlenir():
+    idx = pd.date_range("2020-01-03", periods=10, freq="W-FRI")
+    kap = pd.DataFrame({"X": [10.0] * 5 + [np.nan] * 5, "Y": 10.0}, index=idx)
+    gm = st_.getiri_matrisi(kap, kap, 4, cikislar={"X": idx[4]})
+    assert abs(gm.at[idx[0], "X"] - 0.0) < 1e-12        # çıkış haftası (idx[4]) son işlemle aynı: kayıp yok
+    assert abs(gm.at[idx[1], "X"] - (-0.30)) < 1e-12    # çıkış günü son işlemden sonra: %30 kayıp
+    assert abs(gm.at[idx[1], "Y"]) < 1e-12
+
+
+def test_cikanlar_bulten_arsivinden_eklenir(monkeypatch):
+    gunler = pd.bdate_range("2016-01-01", "2017-06-30")
+    arsiv = pd.concat([
+        pd.DataFrame({"tarih": gunler, "kod": "KALAN", "kapanis": 10.0, "tutar": 1e6}),
+        pd.DataFrame({"tarih": gunler[:200], "kod": "CIKAN", "kapanis": 5.0, "tutar": 1e6}),
+    ])
+    monkeypatch.setattr(st_, "CIKISLAR", {})
+    f = {"KALAN": pd.DataFrame({"Close": [1.0]})}
+    ek = st_.fiyatlar_ekle_cikanlar(f, arsiv)
+    assert ek == ["CIKAN"] and "CIKAN" in f and st_.CIKISLAR["CIKAN"] == gunler[199]
+    assert st_.fiyatlar_ekle_cikanlar({}, pd.DataFrame()) == []
