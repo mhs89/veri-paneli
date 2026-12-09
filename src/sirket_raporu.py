@@ -421,7 +421,15 @@ def _kademe(deger: float | None, iyi: float, orta: float, yuksek_iyi: bool) -> s
     return "iyi" if deger <= iyi else ("orta" if deger <= orta else "zayif")
 
 
-FINANS_SEKTORLERI = ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring")
+FINANS_SEKTORLERI = ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring", "Yatırım ortaklığı")
+# FAVÖK'ün anlamlı olmadığı sektörler (adil_aralik.FAVOKSUZ ile aynı + GYO): FD/FAVÖK yorumlanmaz.
+FAVOKSUZ_SEKTORLER = FINANS_SEKTORLERI + ("Holding", "GYO")
+
+
+def oran_kriterleri(r) -> tuple[str, ...]:
+    """Raporda yorumlanan çarpanlar. Akıl sağlığı denetimi (09.12.2026): aracı kurum, faktoring ve yatırım
+    ortaklığında FD/FAVÖK "sektöre göre %90 ucuz" diye yorumlanıyordu."""
+    return ("fk", "pddd") if r.banka or r.sektor in FAVOKSUZ_SEKTORLER else ("fk", "pddd", "fd_favok")
 ENFLASYON_KIYASI_SEKTORLERI = ("Banka", "Sigorta")
 
 
@@ -447,8 +455,9 @@ def bilanco_yorumu(b: dict, roe: float | None, roe_medyan: float | None, enflasy
         metin += ". Bankalarda bu oran doğal olarak düşüktür; asıl ölçü sermaye yeterlilik oranıdır"
     maddeler.append(Madde("Özkaynak", durum, metin + "."))
 
-    # Borç
-    if not banka:
+    # Borç: finans şirketlerinde (aracı kurum, faktoring, sigorta, yatırım ortaklığı) borç ve nakit işin kendisidir
+    # (müşteri varlıkları, fonlama); "net nakit / borç yükü" sanayi ölçütü yanıltır (denetim 09.12.2026).
+    if not finans:
         nbo = b.get("net_borc_ozkaynak")
         if b.get("net_borc") is not None and b["net_borc"] < 0:
             maddeler.append(Madde("Borç durumu", "iyi", f"Net nakit pozisyonunda: nakit ve yatırımlar finansal borçtan {_tl(-b['net_borc'])} fazla."))
@@ -459,11 +468,10 @@ def bilanco_yorumu(b: dict, roe: float | None, roe_medyan: float | None, enflasy
         else:
             maddeler.append(Madde("Borç durumu", "bilinmiyor", "Finansal borç veya nakit kalemi okunamadı."))
         co = b.get("cari_oran")
-        if not finans:
-            d = _kademe(co, esikler["cari_oran"]["iyi"], esikler["cari_oran"]["orta"], True)
-            aciklama = {"iyi": "kısa vadeli borçlarını rahat öder", "orta": "kısa vadeli borçlarını karşılıyor ama tampon az",
-                        "zayif": "kısa vadeli borçları dönen varlıklarından fazla", "bilinmiyor": "hesaplanamadı"}[d]
-            maddeler.append(Madde("Kısa vadeli ödeme gücü", d, f"Cari oran {_sayi_metni(co, 2)}: {aciklama}."))
+        d = _kademe(co, esikler["cari_oran"]["iyi"], esikler["cari_oran"]["orta"], True)
+        aciklama = {"iyi": "kısa vadeli borçlarını rahat öder", "orta": "kısa vadeli borçlarını karşılıyor ama tampon az",
+                    "zayif": "kısa vadeli borçları dönen varlıklarından fazla", "bilinmiyor": "hesaplanamadı"}[d]
+        maddeler.append(Madde("Kısa vadeli ödeme gücü", d, f"Cari oran {_sayi_metni(co, 2)}: {aciklama}."))
 
     # Kârlılık
     if roe is not None:
@@ -706,7 +714,7 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
 
     esik = ayar["sektor_karsilastirma"]["ucuz_pahali_esigi"]
     r.oran_maddeleri = [oran_yorumu(a, r.oranlar.get(a), r.medyanlar.get(a), esik)
-                        for a in (("fk", "pddd") if r.banka else ("fk", "pddd", "fd_favok"))]
+                        for a in oran_kriterleri(r)]
 
     adim(0.86, "Bilanço ve gelir tablosu")
     bil, gy, gc = mali_tablolar(kod, r.banka)
