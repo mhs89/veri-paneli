@@ -1,0 +1,814 @@
+"""Sektör karşılaştırmalı şirket raporu ve "kriterlerimize uyuyor mu" kontrolü.
+
+Kaynaklar (borsapy üzerinden):
+- İş Yatırım gelişmiş hisse arama: sektör üyeleri ve tüm piyasanın F/K, PD/DD, FD/FAVÖK, ROE değerleri
+- İş Yatırım mali tablolar: özkaynak, finansal borç, nakit, cari oran, kâr
+- src.metrikler + src.temel_skor: bizim skor kartımız
+
+Kullanım:
+    python -m src.sirket_raporu THYAO      # raporu ekrana yazar
+"""
+from __future__ import annotations
+
+import math
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+KOK = Path(__file__).resolve().parent.parent
+AYARLAR_YOLU = KOK / "config" / "arayuz.yaml"
+
+# İş Yatırım tarama kriteri kimlikleri (borsapy CRITERIA_MAP ile aynı)
+ORAN_KRITERLERI = {
+    "fk": ("28", -1000, 10000),
+    "pddd": ("30", -100, 1000),
+    "fd_favok": ("29", -100, 1000),
+    "roe": ("422", -200, 500),
+    "piyasa_degeri": ("8", 0, 50_000_000),  # mn TL
+    "temettu": ("33", 0, 100),
+}
+FIYAT_KRITERI = ("7", "0", "1000000", "False")
+
+ORAN_ADLARI = {
+    "fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "roe": "Özkaynak kârlılığı (ROE, %)",
+    "piyasa_degeri": "Piyasa değeri (mn TL)", "temettu": "Temettü verimi (%)",
+}
+
+
+def ayarlari_oku(yol: Path = AYARLAR_YOLU) -> dict:
+    with open(yol, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+# ---------------------------------------------------------------- yardımcılar
+
+def normalize(metin: str) -> str:
+    """Türkçe karakterleri sadeleştirip karşılaştırılabilir hale getirir."""
+    tablo = str.maketrans("İIıŞşĞğÜüÖöÇç", "iiissgguuoocc")
+    return re.sub(r"[^a-z0-9]", "", str(metin).translate(tablo).lower())
+
+
+def normalize_metin(metin: str) -> str:
+    """Türkçe karakterleri sadeleştirir, boşlukları korur ('TÜRK HAVA' -> 'turk hava')."""
+    tablo = str.maketrans("İIıŞşĞğÜüÖöÇç", "iiissgguuoocc")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", str(metin).translate(tablo).lower())).strip()
+
+
+def _sayi(v) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(f) or math.isinf(f) else f
+
+
+def _bol(a, b) -> float | None:
+    a, b = _sayi(a), _sayi(b)
+    if a is None or not b:
+        return None
+    return a / b
+
+
+# ---------------------------------------------------------------- sektör ve oranlar
+
+def _saglayici():
+    from borsapy._providers.isyatirim_screener import get_screener_provider
+
+    return get_screener_provider()
+
+
+def sektorler() -> list[dict]:
+    """[{'id': '0001', 'name': 'Bankacılık'}, ...]"""
+    return [s for s in _saglayici().get_sectors() if s.get("id") and s.get("name")]
+
+
+def sektor_uyeleri(sektor_id: str) -> pd.DataFrame:
+    sonuc = _saglayici().screen(criterias=[FIYAT_KRITERI], sector=sektor_id)
+    df = pd.DataFrame(sonuc or [], columns=None)
+    if df.empty:
+        return pd.DataFrame(columns=["symbol", "name"])
+    return df[["symbol", "name"]].drop_duplicates("symbol")
+
+
+def deger_sutunu(df: pd.DataFrame, kriter_id: str) -> str | None:
+    """Tek kriterli bir aramada değeri taşıyan sütunu bulur (sütun adı kaynağa göre değişebiliyor)."""
+    adaylar = [c for c in df.columns if str(c).startswith("criteria_")]
+    for c in adaylar:
+        if str(c) == f"criteria_{kriter_id}" or str(c).endswith(f"_{kriter_id}"):
+            return c
+    sayisal = [c for c in adaylar if pd.to_numeric(df[c], errors="coerce").notna().any()]
+    return sayisal[-1] if len(sayisal) == 1 else (sayisal[-1] if sayisal else None)
+
+
+def piyasa_oranlari() -> pd.DataFrame:
+    """Tüm BIST için F/K, PD/DD, FD/FAVÖK, ROE, piyasa değeri, temettü (index: hisse kodu).
+
+    Her oran ayrı istenir: bir oranı boş olan hisse (ör. bankada FD/FAVÖK) diğerlerinden düşmesin.
+    """
+    prov = _saglayici()
+    parcalar = []
+    for ad, (kid, alt, ust) in ORAN_KRITERLERI.items():
+        try:
+            df = pd.DataFrame(prov.screen(criterias=[(kid, str(alt), str(ust), "False")]) or [])
+        except Exception as e:  # tek oran gelmezse rapor yine çıkar
+            print(f"[uyari] {ad} oranı alınamadı: {e}", file=sys.stderr)
+            continue
+        if df.empty:
+            continue
+        sutun = deger_sutunu(df, kid)
+        if sutun is None:
+            continue
+        s = pd.to_numeric(df.set_index("symbol")[sutun], errors="coerce").rename(ad)
+        parcalar.append(s[~s.index.duplicated()])
+    return pd.concat(parcalar, axis=1) if parcalar else pd.DataFrame()
+
+
+def sektor_bul(kod: str, ipucu: str | None = None, liste: list[dict] | None = None,
+               uyeler_fn=None) -> tuple[str | None, pd.DataFrame]:
+    """Hissenin İş Yatırım sektörünü ve sektördeki tüm şirketleri döndürür.
+
+    `ipucu` (KAP sektör adı) benzer bir İş Yatırım sektörüne denk gelirse önce o denenir.
+    """
+    liste = liste if liste is not None else sektorler()
+    uyeler_fn = uyeler_fn or sektor_uyeleri
+    kod = kod.upper()
+    if ipucu:
+        n = normalize(ipucu)
+        liste = sorted(liste, key=lambda s: 0 if (normalize(s["name"]) in n or n in normalize(s["name"])) else 1)
+    for s in liste:
+        try:
+            uyeler = uyeler_fn(s["id"])
+        except Exception:
+            continue
+        if kod in set(uyeler["symbol"]):
+            return s["name"], uyeler
+    return None, pd.DataFrame(columns=["symbol", "name"])
+
+
+def sektor_medyanlari(oranlar: pd.DataFrame) -> dict[str, float | None]:
+    """Sektör medyanı. F/K, PD/DD, FD/FAVÖK'te zarar eden/negatif değerler hariç tutulur."""
+    sonuc = {}
+    for ad in ORAN_KRITERLERI:
+        if ad not in oranlar:
+            sonuc[ad] = None
+            continue
+        s = oranlar[ad].dropna()
+        if ad in ("fk", "pddd", "fd_favok"):
+            s = s[s > 0]
+        sonuc[ad] = float(s.median()) if len(s) else None
+    return sonuc
+
+
+# ---------------------------------------------------------------- mali tablolar
+
+# Banka / finans / sigorta tablolarındaki madde numarası: "XVI. ", "16.1 ", "   13.1 ", "III - ", "A- ", "1.1- "
+_NUMARA = re.compile(r"^\s*(?:[IVXL]+\s*[.\-]|[A-Z]\s*-|\d+(?:\.\d+)*\s*[.\-]?)\s*(?=\S)")
+
+
+def kalem(df: pd.DataFrame, *adaylar: str, topla: bool = False, sutun: int = 0) -> float | None:
+    """Mali tablodan bir kalemin değerini bulur. Önce tam eşleşme, sonra 'ile başlayan'; bulunamazsa
+    aynısını madde numarası atılmış adlarla dener (banka tablosunda '16.1 Ödenmiş Sermaye').
+
+    topla=True: aynı adlı tüm satırları toplar (ör. kısa + uzun vadeli 'Finansal Borçlar').
+    """
+    if df is None or df.empty or sutun >= len(df.columns):
+        return None
+    adlar = [normalize(i) for i in df.index]
+    sade = [normalize(_NUMARA.sub("", str(i))) for i in df.index]
+    col = df.iloc[:, sutun]
+    for kural, liste in (("tam", adlar), ("baslar", adlar), ("tam", sade), ("baslar", sade)):
+        for aday in adaylar:
+            n = normalize(aday)
+            idx = [i for i, a in enumerate(liste) if (a == n if kural == "tam" else a.startswith(n))]
+            degerler = [_sayi(col.iloc[i]) for i in idx]
+            degerler = [d for d in degerler if d is not None]
+            if degerler:
+                return sum(degerler) if topla else degerler[0]
+    return None
+
+
+def donem_coz(sutun) -> tuple[int, int] | None:
+    """'2026Q3' -> (2026, 3). Çeyrek sütunu değilse None."""
+    m = re.fullmatch(r"(\d{4})Q([1-4])", str(sutun))
+    return (int(m[1]), int(m[2])) if m else None
+
+
+def ceyreklestir(degerler: list[float | None], sutunlar) -> list[float | None]:
+    """İş Yatırım çeyreklik gelir/nakit tablolarında değerler yıl başından birikimlidir
+    (Q2 = 6 aylık, Q3 = 9 aylık, Q4 = yıllık). Her çeyreği yalnızca o çeyreğe ait tutara çevirir:
+    Qn − Q(n−1) (aynı yıl). Önceki çeyreği olmayan dönem None olur. Sütunlar çeyrek değilse dokunmaz.
+    """
+    donemler = [donem_coz(c) for c in sutunlar]
+    if not donemler or any(d is None for d in donemler):
+        return list(degerler)
+    konum = {d: i for i, d in enumerate(donemler)}
+    sonuc = []
+    for i, (yil, ceyrek) in enumerate(donemler):
+        v = degerler[i]
+        if v is None or ceyrek == 1:
+            sonuc.append(v)
+            continue
+        j = konum.get((yil, ceyrek - 1))
+        sonuc.append(None if j is None or degerler[j] is None else v - degerler[j])
+    return sonuc
+
+
+def _seri(df: pd.DataFrame, *adaylar: str, adet: int = 4) -> list[float]:
+    if df is None or df.empty:
+        return []
+    out = []
+    for i in range(min(adet, len(df.columns))):
+        v = kalem(df, *adaylar, sutun=i)
+        if v is not None:
+            out.append(v)
+    return out
+
+
+def bilanco_ozeti(bilanco: pd.DataFrame, gelir_yillik: pd.DataFrame | None = None,
+                  gelir_ceyrek: pd.DataFrame | None = None, banka: bool = False) -> dict:
+    """Mali tablolardan rapor için gereken rakamlar (TL)."""
+    o: dict = {"donem": str(bilanco.columns[0]) if bilanco is not None and len(bilanco.columns) else None}
+    o["toplam_varlik"] = kalem(bilanco, "TOPLAM VARLIKLAR", "Toplam Aktifler", "AKTİF TOPLAMI")
+    o["ozkaynak"] = kalem(bilanco, "Özkaynaklar", "ÖZKAYNAKLAR", "Toplam Özkaynaklar")
+    o["ana_ortaklik_ozkaynak"] = kalem(bilanco, "Ana Ortaklığa Ait Özkaynaklar")
+    o["ozkaynak_1y_once"] = kalem(bilanco, "Özkaynaklar", "ÖZKAYNAKLAR", "Toplam Özkaynaklar", sutun=4)
+    if not banka:
+        o["donen_varlik"] = kalem(bilanco, "Dönen Varlıklar")
+        o["kv_yukumluluk"] = kalem(bilanco, "Kısa Vadeli Yükümlülükler")
+        o["nakit"] = kalem(bilanco, "Nakit ve Nakit Benzerleri")
+        o["finansal_yatirim"] = kalem(bilanco, "Finansal Yatırımlar") or 0.0  # ilk satır: kısa vadeli
+        o["finansal_borc"] = kalem(bilanco, "Finansal Borçlar", topla=True)
+        if o["finansal_borc"] is not None and o["nakit"] is not None:
+            o["net_borc"] = o["finansal_borc"] - o["nakit"] - (o["finansal_yatirim"] or 0)
+        o["cari_oran"] = _bol(o["donen_varlik"], o["kv_yukumluluk"])
+        o["net_borc_ozkaynak"] = _bol(o.get("net_borc"), o["ozkaynak"])
+        o["borc_ozkaynak"] = _bol(o["finansal_borc"], o["ozkaynak"])
+    o["ozkaynak_orani"] = _bol(o["ozkaynak"], o["toplam_varlik"])
+    if o["ozkaynak"] and o["ozkaynak_1y_once"]:
+        o["ozkaynak_buyume_1y"] = o["ozkaynak"] / o["ozkaynak_1y_once"] - 1
+
+    if gelir_yillik is not None and not gelir_yillik.empty:
+        o["yil"] = str(gelir_yillik.columns[0])
+        satis = _seri(gelir_yillik, "Satış Gelirleri", "Hasılat", adet=2)
+        net = _seri(gelir_yillik, "Ana Ortaklık Payları", "DÖNEM KARI (ZARARI)", "Net Dönem Karı", adet=2)
+        if satis:
+            o["satis"] = satis[0]
+        if len(satis) == 2 and satis[1]:
+            o["satis_buyume"] = satis[0] / satis[1] - 1
+        if net:
+            o["net_kar"] = net[0]
+        if len(net) == 2 and net[1]:
+            o["net_kar_onceki"] = net[1]
+        if satis and net and satis[0]:
+            o["net_marj"] = net[0] / satis[0]
+    if gelir_ceyrek is not None and not gelir_ceyrek.empty and not banka:
+        ham = [kalem(gelir_ceyrek, "FAALİYET KARI (ZARARI)", "Esas Faaliyet Karı", "Net Faaliyet Kar/Zararı",
+                     sutun=i) for i in range(len(gelir_ceyrek.columns))]
+        fk = [v for v in ceyreklestir(ham, gelir_ceyrek.columns) if v is not None][:4]
+        if fk:
+            o["faaliyet_kari_son4"] = fk
+    return o
+
+
+GRUP_SANAYI, GRUP_FINANS, GRUP_FINANS_DIGER = "XI_29", "UFRS", "XI_29K"
+FINANS_GRUPLARI = (GRUP_FINANS, GRUP_FINANS_DIGER)
+CEYREK_ADEDI = 12
+_UZUN_ONBELLEK: dict = {}
+_UZUN_SURE = 6 * 3600
+
+
+def _grup_sirasi(banka: bool) -> tuple[str, ...]:
+    return ((GRUP_FINANS, GRUP_SANAYI, GRUP_FINANS_DIGER) if banka
+            else (GRUP_SANAYI, GRUP_FINANS, GRUP_FINANS_DIGER))
+
+
+def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFrame:
+    """İş Yatırım'dan `adet` çeyreklik tablo (en yeni ilk sütunda).
+
+    Kaynak tek istekte en çok 4 dönem verir (borsapy de 4 döndürür); 4'erli istekleri yan yana ekler.
+    Tablo; bilanço, gelir ve nakit akışını birlikte içerir. Değerler gelir/nakitte birikimlidir.
+    """
+    import time
+
+    anahtar = (kod.upper(), grup, adet)
+    kayit = _UZUN_ONBELLEK.get(anahtar)
+    if kayit and time.time() - kayit[0] < _UZUN_SURE:
+        return kayit[1].copy()
+    from datetime import datetime
+
+    from borsapy._providers.isyatirim import get_isyatirim_provider
+
+    p = get_isyatirim_provider()
+    donemler = p._get_periods(datetime.now().year, True, count=5)[:adet]
+    parcalar: list[pd.DataFrame] = []
+    for i in range(0, len(donemler), 4):
+        df = p._fetch_financial_table(symbol=kod.upper(), table_name="", financial_group=grup,
+                                      periods=donemler[i:i + 4])
+        if df is None or df.empty or (parcalar and list(df.index) != list(parcalar[0].index)):
+            break
+        parcalar.append(df)
+    if not parcalar:
+        sonuc = pd.DataFrame()
+    else:
+        # Aynı adlı kalemler (kısa/uzun vadeli 'Finansal Borçlar') olduğu için sıra ile birleştirilir.
+        sonuc = pd.concat([d.reset_index(drop=True) for d in parcalar], axis=1)
+        sonuc.index = parcalar[0].index
+        sonuc = sonuc.loc[:, ~sonuc.columns.duplicated()].dropna(axis=1, how="all")
+    _UZUN_ONBELLEK[anahtar] = (time.time(), sonuc)
+    return sonuc.copy()
+
+
+def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.DataFrame, str | None, str | None]:
+    """Mali tabloyu getirir; bir tablo formatı boş dönerse sıradakini dener.
+
+    İş Yatırım'da sanayi şirketleri XI_29, bankalar UFRS, diğer finans şirketleri (katılım/tasarruf finansman,
+    faktoring, leasing…) XI_29K formatındadır. Çeyreklikte 12 çeyrek istenir (kaynak birikimli verir;
+    çeyreğe çevirmek için `ceyreklestir`). Dönüş: (tablo, kullanılan_format, hata_metni).
+    """
+    fn = {"bilanco": ticker.get_balance_sheet, "gelir": ticker.get_income_stmt, "nakit": ticker.get_cashflow}[tur]
+    kod = getattr(ticker, "_symbol", None)
+    hatalar = []
+    for grup in _grup_sirasi(banka):
+        if ceyreklik and isinstance(kod, str):
+            try:
+                df = uzun_ceyrekler(kod, grup)
+                if not df.empty:
+                    return df, grup, None
+            except Exception as e:  # özel yol bozulursa borsapy'nin kendi (4 çeyreklik) yoluna düş
+                print(f"[uyari] {kod} {grup} uzun çeyrek: {type(e).__name__}: {e}", file=sys.stderr)
+        try:
+            df = fn(quarterly=ceyreklik, financial_group=grup)
+            if isinstance(df, pd.DataFrame) and not df.empty:
+                return df, grup, None
+            hatalar.append(f"{grup}: boş")
+        except Exception as e:
+            hatalar.append(f"{grup}: {type(e).__name__}")
+    return pd.DataFrame(), None, "; ".join(hatalar)
+
+
+def mali_tablolar(kod: str, banka: bool) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    import borsapy as bp
+
+    t = bp.Ticker(kod)
+    sonuc = []
+    for tur, ceyrek in (("bilanco", True), ("gelir", False), ("gelir", True)):
+        df, _, hata = tablo_getir(t, tur, ceyrek, banka)
+        if hata:
+            print(f"[uyari] {kod} mali tablo ({tur}): {hata}", file=sys.stderr)
+        sonuc.append(df)
+    return tuple(sonuc)
+
+
+# ---------------------------------------------------------------- yorum
+
+@dataclass
+class Madde:
+    baslik: str
+    durum: str          # iyi | orta | zayif | bilinmiyor
+    metin: str
+
+
+def _yuzde(v: float | None, isaret: bool = False) -> str:
+    if v is None:
+        return "–"
+    return f"%{v*100:+.0f}".replace("%+", "+%").replace("%-", "-%") if isaret else f"%{v*100:.0f}"
+
+
+def _tl(v: float | None) -> str:
+    if v is None:
+        return "–"
+    a = abs(v)
+    if a >= 1e9:
+        s = f"{v/1e9:,.1f} milyar TL"
+    elif a >= 1e6:
+        s = f"{v/1e6:,.0f} milyon TL"
+    else:
+        s = f"{v:,.0f} TL"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _sayi_metni(v: float | None, basamak: int = 1) -> str:
+    return "–" if v is None else f"{v:.{basamak}f}".replace(".", ",")
+
+
+def oran_yorumu(ad: str, deger: float | None, medyan: float | None, esik: float) -> Madde:
+    etiket = ORAN_ADLARI[ad]
+    if deger is None:
+        return Madde(etiket, "bilinmiyor", "Veri alınamadı.")
+    if ad in ("fk", "fd_favok") and deger <= 0:
+        return Madde(etiket, "zayif", f"{etiket} {_sayi_metni(deger)}: şirket son 12 ayda zarar etmiş veya FAVÖK'ü negatif, bu oran anlamlı değil.")
+    if medyan is None:
+        return Madde(etiket, "bilinmiyor", f"{etiket} {_sayi_metni(deger)}; sektör ortalaması hesaplanamadı.")
+    fark = deger / medyan - 1
+    if ad == "pddd" and deger < 1:
+        ek = " Piyasa değeri, defterdeki özkaynağının altında."
+    else:
+        ek = ""
+    if fark <= -esik:
+        return Madde(etiket, "iyi", f"{etiket} {_sayi_metni(deger)}, sektör ortalaması {_sayi_metni(medyan)}. Sektöre göre {_yuzde(-fark)} daha ucuz.{ek}")
+    if fark >= esik:
+        return Madde(etiket, "zayif", f"{etiket} {_sayi_metni(deger)}, sektör ortalaması {_sayi_metni(medyan)}. Sektöre göre {_yuzde(fark)} daha pahalı.{ek}")
+    return Madde(etiket, "orta", f"{etiket} {_sayi_metni(deger)}, sektör ortalaması {_sayi_metni(medyan)}. Sektörle aynı seviyede.{ek}")
+
+
+def _kademe(deger: float | None, iyi: float, orta: float, yuksek_iyi: bool) -> str:
+    if deger is None:
+        return "bilinmiyor"
+    if yuksek_iyi:
+        return "iyi" if deger >= iyi else ("orta" if deger >= orta else "zayif")
+    return "iyi" if deger <= iyi else ("orta" if deger <= orta else "zayif")
+
+
+FINANS_SEKTORLERI = ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring")
+ENFLASYON_KIYASI_SEKTORLERI = ("Banka", "Sigorta")
+
+
+def bilanco_yorumu(b: dict, roe: float | None, roe_medyan: float | None, enflasyon: float,
+                   esikler: dict, banka: bool, sektor: str | None = None) -> list[Madde]:
+    """roe ve roe_medyan YÜZDE gelir (İş Yatırım: 25 = %25). ROE–enflasyon kıyası yalnızca bankalarda ve
+    sigortalarda yapılır: TMS 29 uygulayan şirketlerde özkaynak enflasyona göre şiştiği için yanıltıcıdır.
+    Finans şirketlerinde (sigorta, aracı kurum, faktoring) cari oran anlamlı değildir."""
+    finans = banka or sektor in FINANS_SEKTORLERI
+    maddeler = []
+
+    # Özkaynak
+    oo = b.get("ozkaynak_orani")
+    durum = _kademe(oo, esikler["ozkaynak_orani"]["iyi"], esikler["ozkaynak_orani"]["orta"], True)
+    if banka and oo is not None:
+        durum = "orta"  # bankalarda özkaynak/aktif doğal olarak düşüktür
+    metin = f"Özkaynak {_tl(b.get('ozkaynak'))}"
+    if oo is not None:
+        metin += f"; varlıkların {_yuzde(oo)}'i özkaynakla finanse ediliyor"
+    if b.get("ozkaynak_buyume_1y") is not None:
+        metin += f"; son 1 yılda {_yuzde(b['ozkaynak_buyume_1y'], True)} değişti (enflasyon beklentisi {_yuzde(enflasyon)})"
+    if banka:
+        metin += ". Bankalarda bu oran doğal olarak düşüktür; asıl ölçü sermaye yeterlilik oranıdır"
+    maddeler.append(Madde("Özkaynak", durum, metin + "."))
+
+    # Borç
+    if not banka:
+        nbo = b.get("net_borc_ozkaynak")
+        if b.get("net_borc") is not None and b["net_borc"] < 0:
+            maddeler.append(Madde("Borç durumu", "iyi", f"Net nakit pozisyonunda: nakit ve yatırımlar finansal borçtan {_tl(-b['net_borc'])} fazla."))
+        elif nbo is not None:
+            d = _kademe(nbo, esikler["net_borc_ozkaynak"]["iyi"], esikler["net_borc_ozkaynak"]["orta"], False)
+            aciklama = {"iyi": "borç yükü düşük", "orta": "borç yükü orta", "zayif": "borç yükü yüksek"}[d]
+            maddeler.append(Madde("Borç durumu", d, f"Net finansal borç {_tl(b.get('net_borc'))}, özkaynağın {_yuzde(nbo)}'i kadar; {aciklama}."))
+        else:
+            maddeler.append(Madde("Borç durumu", "bilinmiyor", "Finansal borç veya nakit kalemi okunamadı."))
+        co = b.get("cari_oran")
+        if not finans:
+            d = _kademe(co, esikler["cari_oran"]["iyi"], esikler["cari_oran"]["orta"], True)
+            aciklama = {"iyi": "kısa vadeli borçlarını rahat öder", "orta": "kısa vadeli borçlarını karşılıyor ama tampon az",
+                        "zayif": "kısa vadeli borçları dönen varlıklarından fazla", "bilinmiyor": "hesaplanamadı"}[d]
+            maddeler.append(Madde("Kısa vadeli ödeme gücü", d, f"Cari oran {_sayi_metni(co, 2)}: {aciklama}."))
+
+    # Kârlılık
+    if roe is not None:
+        r = roe / 100
+        rm = roe_medyan / 100 if roe_medyan is not None else None
+        metin = f"Özkaynak kârlılığı (ROE) {_yuzde(r)}"
+        if rm is not None:
+            metin += f", sektör ortalaması {_yuzde(rm)}"
+        if banka or sektor in ENFLASYON_KIYASI_SEKTORLERI:
+            d = "iyi" if r >= enflasyon + 0.05 else ("orta" if r >= enflasyon - 0.05 else "zayif")
+            metin += f". Enflasyon beklentisi {_yuzde(enflasyon)}; ROE bunun {'üstünde' if r > enflasyon else 'altında'}."
+        elif rm is not None:
+            d = "iyi" if r >= rm + 0.05 else ("orta" if r >= rm - 0.05 else "zayif")
+            metin += (f". Sektörün {'üstünde' if r > rm else 'altında'} (enflasyon muhasebesi nedeniyle ROE enflasyonla "
+                      "kıyaslanmaz).")
+        else:
+            d = "iyi" if r >= 0.15 else ("orta" if r > 0 else "zayif")
+            metin += "."
+        maddeler.append(Madde("Kârlılık", d, metin))
+    net = b.get("net_kar")
+    if net is not None:
+        d = "iyi" if net > 0 and (b.get("net_kar_onceki") is None or net >= b["net_kar_onceki"]) else ("orta" if net > 0 else "zayif")
+        metin = f"{b.get('yil', 'Son yıl')} net kâr {_tl(net)}"
+        if b.get("net_kar_onceki") is not None:
+            metin += f" (önceki yıl {_tl(b['net_kar_onceki'])})"
+        if b.get("satis_buyume") is not None:
+            metin += f"; satışlar {_yuzde(b['satis_buyume'], True)} değişti (nominal)"
+        maddeler.append(Madde("Kâr ve satışlar", d, metin + "."))
+    fk4 = b.get("faaliyet_kari_son4") or []
+    if fk4:
+        zarar = sum(1 for v in fk4 if v < 0)
+        maddeler.append(Madde("Son 4 çeyrek faaliyet kârı", "iyi" if zarar == 0 else "zayif",
+                              "Son 4 çeyreğin hepsinde faaliyet kârı var." if zarar == 0 else f"Son 4 çeyreğin {zarar} tanesinde faaliyet zararı var."))
+    return maddeler
+
+
+# ---------------------------------------------------------------- kriter kontrolü
+
+GRUP_ACIKLAMA = {
+    "p_degerleme": "Değerleme (ucuzluk)", "p_kalite": "Kârlılık ve kalite", "p_bilanco": "Bilanço sağlamlığı", "p_trend_goreceli_guc": "Trend / BIST100'e göre güç",
+    "p_asagi_yon_riski": "Düşük risk", "p_fon_yabanci_akisi": "Fon / yabancı akışı", "p_kurum_hedef_revizyon": "Kurum hedef revizyonu", "p_makro_sektor": "Makro / sektör görünümü",
+}
+
+
+def kriter_karari(skor_sonucu: dict, esikler: dict) -> tuple[str, str]:
+    """(durum, açıklama). durum: uygun | sinirda | uygun_degil | elendi | veri_yok"""
+    neden = skor_sonucu.get("elenme_nedeni") or ""
+    if skor_sonucu.get("on_filtre") and skor_sonucu.get("skor") is None and neden:
+        return "veri_yok", f"{neden}; güvenilir karar verilemiyor."
+    if not skor_sonucu.get("on_filtre"):
+        return "elendi", f"Ön filtreden geçemedi: {skor_sonucu.get('elenme_nedeni') or 'neden belirtilmedi'}."
+    skor, kapsam = skor_sonucu.get("skor"), skor_sonucu.get("veri_kapsami") or 0
+    if skor is None or kapsam < esikler["min_veri_kapsami"]:
+        return "veri_yok", f"Verilerin yalnızca %{kapsam*100:.0f}'i gelebildi; güvenilir karar verilemiyor."
+    if skor >= esikler["uygun_skor"]:
+        return "uygun", f"Skor {skor:.2f} / 5. Eşik {esikler['uygun_skor']}; kriterlerimize uyuyor."
+    if skor >= esikler["sinirda_skor"]:
+        return "sinirda", f"Skor {skor:.2f} / 5. Uygun eşiği {esikler['uygun_skor']}; sınırda, izlemeye değer."
+    return "uygun_degil", f"Skor {skor:.2f} / 5. Eşik {esikler['uygun_skor']}; kriterlerimize uymuyor."
+
+
+# ---------------------------------------------------------------- rapor
+
+@dataclass
+class Rapor:
+    kod: str
+    ad: str | None = None
+    sektor: str | None = None
+    banka: bool = False
+    oranlar: dict = field(default_factory=dict)
+    medyanlar: dict = field(default_factory=dict)
+    sektor_tablosu: pd.DataFrame = field(default_factory=pd.DataFrame)
+    sektor_sira: dict = field(default_factory=dict)
+    bilanco: dict = field(default_factory=dict)
+    oran_maddeleri: list[Madde] = field(default_factory=list)
+    bilanco_maddeleri: list[Madde] = field(default_factory=list)
+    skor: dict = field(default_factory=dict)
+    karar: tuple[str, str] = ("veri_yok", "")
+    metrik: dict = field(default_factory=dict)
+    uyarilar: list[str] = field(default_factory=list)
+    sektor_kaynak: str = ""
+    medyan_kaynak: str = ""   # sektör ortalamasının hangi emsallerden hesaplandığı
+
+
+def endeks_emsalleri(kod: str) -> tuple[str | None, pd.DataFrame]:
+    """İş Yatırım sektörü bulunamazsa yedek: BIST sektör endeksinin üyeleri, endeks yoksa aynı sektör grubu."""
+    bos = pd.DataFrame(columns=["symbol", "name"])
+    try:
+        from src import evren, sektor_durumu
+
+        ad, endeks = sektor_durumu.sektor_bul(kod)
+        harita = None
+        if not ad:  # sektör endeksinde yoksa elle / şirket adından eşleme (yalnızca sektör kıyası için)
+            from src import sektor_eslesme
+
+            try:
+                import borsapy as bp
+
+                adlar = {str(r["ticker"]).upper(): str(r.get("name") or "") for _, r in bp.companies().iterrows()}
+            except Exception:
+                adlar = {}
+            harita = sektor_eslesme.tamamla(evren.sektor_haritasi(), adlar, [kod])
+            ad, endeks = harita.get(kod.upper()), None
+        if not ad:
+            return None, bos
+        if endeks:
+            uyeler = set(evren.endeks_uyeleri(endeks))
+        else:  # sektör endeksi yoksa aynı sektör grubundaki tüm hisseler
+            uyeler = {k for k, v in (harita or evren.sektor_haritasi()).items() if v == ad}
+        uyeler = sorted(uyeler | {kod.upper()})
+        if len(uyeler) < 2:
+            return None, bos
+        return ad, pd.DataFrame({"symbol": uyeler, "name": [None] * len(uyeler)})
+    except Exception as e:
+        print(f"[uyari] {kod} sektör endeksi yedeği: {e}", file=sys.stderr)
+        return None, bos
+
+
+def sektor_tablosu(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame, adet: int) -> pd.DataFrame:
+    t = uyeler.set_index("symbol").join(oranlar, how="left")
+    if "piyasa_degeri" in t:
+        t = t.sort_values("piyasa_degeri", ascending=False)
+    ust = t.head(adet)
+    if kod in t.index and kod not in ust.index:
+        ust = pd.concat([ust, t.loc[[kod]]])
+    return ust
+
+
+EMSAL_BUYUKLUK_KAT = 10.0
+EMSAL_MIN = 3
+
+
+def benzer_buyuklukte_emsaller(kod: str, tum: pd.DataFrame, adet: int) -> tuple[pd.DataFrame, str]:
+    """Sektör ortalaması için emsaller: piyasa değeri şirketin 1/10'u ile 10 katı arasındakiler; bunlar
+    3'ten azsa sektörün en büyük `adet` şirketi (sektör tablosunda gösterilenler).
+
+    Akıl sağlığı denetimi (09.12.2026): ortalama tüm sektörden alınınca TUPRS 200 kat, THYAO 38 kat, MPARK 46 kat
+    küçük şirketlerle kıyaslanıyordu; "sektöre göre %90 ucuz" gibi yorumlar bu yüzden yanıltıcıydı.
+    """
+    digerleri = tum.drop(index=kod, errors="ignore")
+    if "piyasa_degeri" not in tum or kod not in tum.index or pd.isna(tum.at[kod, "piyasa_degeri"]) \
+            or tum.at[kod, "piyasa_degeri"] <= 0:
+        return digerleri, f"Sektör ortalaması: sektördeki {len(digerleri)} şirket."
+    pdg = float(tum.at[kod, "piyasa_degeri"])
+    p = pd.to_numeric(digerleri["piyasa_degeri"], errors="coerce")
+    yakin = digerleri[(p >= pdg / EMSAL_BUYUKLUK_KAT) & (p <= pdg * EMSAL_BUYUKLUK_KAT)]
+    if len(yakin) >= EMSAL_MIN:
+        return yakin, (f"Sektör ortalaması: piyasa değeri şirketin 1/10'u ile 10 katı arasındaki "
+                       f"{len(yakin)} şirket ({', '.join(map(str, yakin.index[:8]))}{'…' if len(yakin) > 8 else ''}).")
+    buyuk = digerleri.loc[p.sort_values(ascending=False).index[:adet]]
+    return buyuk, (f"Sektör ortalaması: benzer büyüklükte yeterli şirket yok; sektörün en büyük {len(buyuk)} şirketi "
+                   f"({', '.join(map(str, buyuk.index[:8]))}{'…' if len(buyuk) > 8 else ''}).")
+
+
+def sektor_siralamasi(kod: str, tablo_tum: pd.DataFrame) -> dict:
+    """Hissenin sektördeki sırası: F/K ve PD/DD'de ucuzdan pahalıya, ROE'de yüksekten düşüğe."""
+    sira = {}
+    for ad, artan in (("fk", True), ("pddd", True), ("fd_favok", True), ("roe", False)):
+        if ad not in tablo_tum or kod not in tablo_tum.index or pd.isna(tablo_tum.at[kod, ad]):
+            continue
+        s = tablo_tum[ad].dropna()
+        if ad != "roe":
+            s = s[s > 0]
+        if kod not in s.index:
+            continue
+        sirali = s.sort_values(ascending=artan)
+        sira[ad] = (list(sirali.index).index(kod) + 1, len(sirali))
+    return sira
+
+
+def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[dict] | None = None,
+            evren_df: pd.DataFrame | None = None, skor_hesapla: bool = True, ilerleme=None) -> Rapor:
+    """Tek hisse için tam rapor. `oranlar`, `sektor_listesi` ve `evren_df` önbellekten verilebilir.
+
+    Skor, taramayla aynı olsun diye doğrudan tarama.puanla ile hesaplanır (tek kaynak).
+    `evren_df` (src.evren.evren_verisi) verilirse puanlar tüm BIST'e göre sektör içi sıralamayla çıkar.
+    """
+    from src import metrikler, tarama, temel_skor
+
+    def adim(oran: float, metin: str) -> None:
+        if ilerleme:
+            try:
+                ilerleme(oran, metin)
+            except Exception:
+                pass
+
+    kod = kod.upper().strip()
+    ayar = ayarlari_oku()
+    kurallar = temel_skor.kurallari_oku()
+    try:  # son açıklanan TÜFE daha yüksekse onu kullanır (getiri modülü, tek kaynak)
+        from src import getiri
+
+        enflasyon = getiri.varsayimlari_guncelle(dict(kurallar["getiri_varsayimlari"]))["enflasyon_12ay"]
+    except Exception:
+        enflasyon = kurallar["getiri_varsayimlari"]["enflasyon_12ay"]
+    r = Rapor(kod=kod, banka=kod in metrikler.BANKALAR)
+
+    if skor_hesapla:
+        adim(0.30, "Puan kartı: şirket bilgileri")
+        try:
+            df = tarama.puanla([kod], evren_df=evren_df)
+            r.skor = {k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in df.iloc[0].to_dict().items()}
+            r.metrik = r.skor
+            r.karar = kriter_karari(r.skor, ayar["kriter_karari"])
+        except Exception as e:
+            r.uyarilar.append(f"Skor hesaplanamadı: {e}")
+
+    if oranlar is None:
+        oranlar = metrikler._guvenli(piyasa_oranlari, pd.DataFrame(), etiket="piyasa oranları")
+    if oranlar is None or oranlar.empty:
+        r.uyarilar.append("Sektör oranları (İş Yatırım) alınamadı.")
+        oranlar = pd.DataFrame()
+
+    adim(0.78, "Sektör kıyası")
+    ipucu = r.metrik.get("sektor")
+    sektor, uyeler = metrikler._guvenli(lambda: sektor_bul(kod, ipucu, sektor_listesi),
+                                        (None, pd.DataFrame(columns=["symbol", "name"])), etiket=f"{kod} sektör")
+    r.sektor = sektor or ipucu
+    ad_satiri = uyeler[uyeler["symbol"] == kod]["name"] if not uyeler.empty else []
+    r.ad = ad_satiri.iloc[0] if len(ad_satiri) else None
+    if r.sektor and "banka" in normalize(r.sektor):
+        r.banka = True
+    if not sektor:
+        sektor, uyeler = endeks_emsalleri(kod)
+        if sektor:
+            r.sektor = sektor
+            r.sektor_kaynak = f"Emsaller: {sektor} sektöründeki şirketler (BIST sektör endeksi ya da şirket adına göre eşleme)."
+        else:
+            r.uyarilar.append("Hissenin sektörü bulunamadı; sektör kıyası yapılamadı.")
+
+    if not oranlar.empty:
+        r.oranlar = {k: (_sayi(oranlar.at[kod, k]) if kod in oranlar.index and k in oranlar else None) for k in ORAN_KRITERLERI}
+    if not uyeler.empty and not oranlar.empty:
+        tum = uyeler.set_index("symbol").join(oranlar, how="left")
+        emsal, r.medyan_kaynak = benzer_buyuklukte_emsaller(kod, tum, ayar["sektor_karsilastirma"]["gosterilecek_rakip"])
+        r.medyanlar = sektor_medyanlari(emsal)
+        r.sektor_kaynak = f"{r.sektor_kaynak} {r.medyan_kaynak}".strip()  # ekranda sektör tablosunun altında görünür
+        r.sektor_tablosu = sektor_tablosu(kod, uyeler, oranlar, ayar["sektor_karsilastirma"]["gosterilecek_rakip"])
+        r.sektor_sira = sektor_siralamasi(kod, tum)
+
+    esik = ayar["sektor_karsilastirma"]["ucuz_pahali_esigi"]
+    r.oran_maddeleri = [oran_yorumu(a, r.oranlar.get(a), r.medyanlar.get(a), esik)
+                        for a in (("fk", "pddd") if r.banka else ("fk", "pddd", "fd_favok"))]
+
+    adim(0.86, "Bilanço ve gelir tablosu")
+    bil, gy, gc = mali_tablolar(kod, r.banka)
+    if bil.empty:
+        r.uyarilar.append("Bilanço alınamadı.")
+    r.bilanco = bilanco_ozeti(bil, gy, gc, r.banka) if not bil.empty else {}
+    r.bilanco_maddeleri = bilanco_yorumu(r.bilanco, r.oranlar.get("roe"), r.medyanlar.get("roe"),
+                                         enflasyon, ayar["bilanco_esikleri"], r.banka, r.sektor)
+    return r
+
+
+KARAR_BASLIK = {
+    "uygun": "✅ Kriterlerimize uyuyor", "sinirda": "🟡 Sınırda", "uygun_degil": "❌ Kriterlerimize uymuyor",
+    "elendi": "⛔ Ön filtrede elendi", "veri_yok": "❔ Veri yetersiz",
+}
+DURUM_ISARET = {"iyi": "🟢", "orta": "🟡", "zayif": "🔴", "bilinmiyor": "⚪"}
+
+
+def ozet_cumle(r: Rapor) -> str:
+    """Raporun en üstündeki tek paragraflık özet."""
+    def ad(m: Madde) -> str:
+        return m.baslik if "/" in m.baslik else m.baslik.lower()
+
+    iyi = [ad(m) for m in r.oran_maddeleri + r.bilanco_maddeleri if m.durum == "iyi"]
+    zayif = [ad(m) for m in r.oran_maddeleri + r.bilanco_maddeleri if m.durum == "zayif"]
+    parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, {r.sektor or 'sektörü bilinmeyen'} sektöründe."]
+    if iyi:
+        parca.append("Güçlü yanları: " + ", ".join(iyi) + ".")
+    if zayif:
+        parca.append("Zayıf yanları: " + ", ".join(zayif) + ".")
+    if r.skor:
+        parca.append(KARAR_BASLIK[r.karar[0]].split(" ", 1)[1] + ".")
+    return " ".join(parca)
+
+
+def skor_uyarilari(skor: dict) -> list[str]:
+    """Değer tuzağı ve kırmızı bayrak uyarıları (skor kartından)."""
+    out = []
+    if skor.get("deger_tuzagi"):
+        out.append("Değer tuzağı riski: ucuz görünüyor ama kalite veya trend zayıf.")
+    out += [f"Kırmızı bayrak: {b.strip()}" for b in str(skor.get("kirmizi_bayraklar") or "").split(";") if b.strip()]
+    return out
+
+
+def markdown(r: Rapor) -> str:
+    satirlar = [f"# {r.kod} şirket raporu", "", ozet_cumle(r), ""]
+    if r.skor:
+        satirlar += ["## Kriterlerimize uyuyor mu?", "", f"**{KARAR_BASLIK[r.karar[0]]}.** {r.karar[1]}", ""]
+        satirlar += [f"- ⚠️ {u}" for u in skor_uyarilari(r.skor)]
+        for k, ad in GRUP_ACIKLAMA.items():
+            v = r.skor.get(k)
+            satirlar.append(f"- {ad}: {'–' if v is None else f'{v:.1f} / 5'}")
+        satirlar.append("")
+    satirlar += [f"## Değerleme: sektörle kıyas ({r.sektor or '–'})", ""]
+    satirlar += [f"- {DURUM_ISARET[m.durum]} **{m.baslik}:** {m.metin}" for m in r.oran_maddeleri]
+    if r.medyan_kaynak:
+        satirlar.append(f"- {r.medyan_kaynak}")
+    for ad, (s, n) in r.sektor_sira.items():
+        satirlar.append(f"- {ORAN_ADLARI[ad]} sıralaması: sektördeki {n} şirket içinde {s}. {'(1 = en ucuz)' if ad != 'roe' else '(1 = en kârlı)'}")
+    satirlar += ["", f"## Bilanço ({r.bilanco.get('donem') or '–'})", ""]
+    satirlar += [f"- {DURUM_ISARET[m.durum]} **{m.baslik}:** {m.metin}" for m in r.bilanco_maddeleri]
+    if not r.sektor_tablosu.empty:
+        t = r.sektor_tablosu.rename(columns={**ORAN_ADLARI, "name": "Şirket"})
+        satirlar += ["", "## Sektördeki büyük şirketler", "", t.round(2).to_markdown()]
+    if r.uyarilar:
+        satirlar += ["", "## Uyarılar", ""] + [f"- {u}" for u in r.uyarilar]
+    satirlar += ["", "_Veriler İş Yatırım, KAP ve TradingView'dan borsapy ile alınır; gecikmeli veya hatalı olabilir. Yatırım tavsiyesi değildir._"]
+    return "\n".join(satirlar)
+
+
+def main(argv: list[str]) -> int:
+    kod = (argv[1] if len(argv) > 1 else "THYAO").upper()
+    print(markdown(olustur(kod)))
+    return 0
+
+
+def temel_tablolar(kod: str, banka: bool) -> dict:
+    """borsapy: özet bilgiler ve çeyreklik bilanço / gelir / nakit akışı tabloları (format yedekli)."""
+    import borsapy as bp
+
+    t = bp.Ticker(kod)
+    info = {}
+    for anahtar in ("trailingPE", "priceToBook", "enterpriseToEbitda", "marketCap", "floatShares", "netDebt",
+                    "foreignRatio", "fiftyTwoWeekHigh", "fiftyTwoWeekLow"):
+        try:
+            info[anahtar] = t.info.get(anahtar)
+        except Exception:
+            info[anahtar] = None
+    sonuc = {"info": info, "hatalar": {}, "format": None}
+    for tur in ("bilanco", "gelir", "nakit"):
+        df, grup, hata = tablo_getir(t, tur, True, banka)
+        sonuc[tur] = df if not df.empty else None
+        sonuc["format"] = sonuc["format"] or grup
+        if hata:
+            sonuc["hatalar"][tur] = hata
+    # Finans formatındaysa (UFRS) satış/FAVÖK/cari oran gibi kalemler yoktur: karne buna göre
+    sonuc["finans_formati"] = sonuc["format"] in FINANS_GRUPLARI
+    return sonuc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+

@@ -1,0 +1,50 @@
+# Bilanço öncesi öncü göstergeler: hangi hisse hangi aylık sektör verisine bağlı.
+# Yalnızca bilgi ve geri test içindir; skoru ve kararı etkilemez (geri test sonucu raporlar/oncu_test_*.md).
+#
+# Sektör verisi: TÜİK sanayi üretim endeksi (takvim etkisinden arındırılmış, EVDS), yıllık % değişim.
+# Yolcu geliri: ödemeler dengesi, hava yolu yolcu taşımacılığı gelirleri (dolar, EVDS), yıllık % değişim.
+# Kur etkisi: şirketin geçmiş satışlarının reel kura duyarlılığı (kendi bilançolarından) x son çeyreğin reel kur değişimi.
+# Marj ivmesi: son açıklanan çeyreğin brüt marjı eksi bir yıl önceki aynı çeyreğin brüt marjı.
+
+seriler:
+  BCD:   {ad: "Toplam sanayi üretimi", evds: TP.TSANAYTKVM2021.BCD}
+  C10:   {ad: "Gıda üretimi", evds: TP.TSANAYTKVM2021.C10}
+  C11:   {ad: "İçecek üretimi", evds: TP.TSANAYTKVM2021.C11}
+  C13:   {ad: "Tekstil üretimi", evds: TP.TSANAYTKVM2021.C13}
+  C17:   {ad: "Kâğıt üretimi", evds: TP.TSANAYTKVM2021.C17}
+  C19:   {ad: "Rafineri ürünleri üretimi", evds: TP.TSANAYTKVM2021.C19}
+  C20:   {ad: "Kimya üretimi", evds: TP.TSANAYTKVM2021.C20}
+  C22:   {ad: "Lastik ve plastik üretimi", evds: TP.TSANAYTKVM2021.C22}
+  C23:   {ad: "Çimento, cam, seramik üretimi", evds: TP.TSANAYTKVM2021.C23}
+  C24:   {ad: "Demir-çelik ve ana metal üretimi", evds: TP.TSANAYTKVM2021.C24}
+  C26:   {ad: "Elektronik üretimi", evds: TP.TSANAYTKVM2021.C26}
+  C27:   {ad: "Elektrikli teçhizat üretimi", evds: TP.TSANAYTKVM2021.C27}
+  C2751: {ad: "Beyaz eşya üretimi", evds: TP.TSANAYTKVM2021.C2751}
+  C28:   {ad: "Makine üretimi", evds: TP.TSANAYTKVM2021.C28}
+  C29:   {ad: "Otomotiv üretimi", evds: TP.TSANAYTKVM2021.C29}
+  C293:  {ad: "Otomotiv yan sanayi üretimi", evds: TP.TSANAYTKVM2021.C293}
+  D35:   {ad: "Elektrik üretimi", evds: TP.TSANAYTKVM2021.D35}
+  YOLCU_GELIR: {ad: "Hava yolu yolcu gelirleri (dolar)", evds: TP.ODEAYRSUNUM6.Q32}
+  USD:   {ad: "Dolar/TL (ortalama)", evds: TP.DK.USD.A.YTL}
+
+eslesme:
+  C23: [OYAKC, AKCNS, CIMSA, BTCIM, NUHCM, SISE, KONYA, BUCIM, QUAGR]
+  C24: [EREGL, KRDMD, ISDMR, KCAER, BRSAN, CEMTS]
+  C29: [FROTO, TOASO, OTKAR, KARSN]
+  C293: [EGEEN, BFREN, FMIZP, JANTS]
+  C28: [TTRAK]
+  C2751: [ARCLK, VESBE]
+  C27: [ASTOR, EUPWR]
+  C26: [VESTL]
+  C10: [ULKER, TATGD, BANVT, PNSUT, TUKAS]
+  C11: [AEFES, CCOLA]
+  C19: [TUPRS]
+  C20: [PETKM, SASA, GUBRF, ALKIM, BAGFS]
+  C22: [BRISA]
+  C13: [KORDS]
+  C17: [KARTN]
+  D35: [AKSEN, ENJSA, ZOREN, AYDEM, ODAS]
+  YOLCU_GELIR: [THYAO, PGSUS, TAVHL]
+
+# Kur duyarlılığı: en az bu kadar geçmiş çeyrekle hesaplanır (yalnızca o güne kadar açıklanmış çeyrekler).
+kur_min_ceyrek: 8

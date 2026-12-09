@@ -1,0 +1,10 @@
+# borsapy repodaki yerel kopyadan kurulur (vendor/borsapy, sürüm 0.6.0). Bkz. vendor/borsapy/KAYNAK.md
+./vendor/borsapy
+yfinance>=0.2
+pandas>=2.2
+pyyaml>=6.0
+pytest>=8.0
+tabulate>=0.9
+streamlit[auth]>=1.66   # web arayüzü (streamlit_app.py) + Google ile giriş (Authlib)
+pyflakes>=3.0       # testlerde tanımsız ad kontrolü
+pypdf>=4

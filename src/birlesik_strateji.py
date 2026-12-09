@@ -1,0 +1,252 @@
+"""Birleşik strateji – canlı (8 Ara 2026, kullanıcı kararı: "uygulayalım").
+
+Kurallar `src/birlesik_test.py` ile aynıdır (test edilen hâli değiştirilmeden):
+  - Dağılım reel faize göre: eksi -> %70 hisse / %15 altın / %15 katılım fonu; 0-5 puan -> %60/%20/%20;
+    5 puan ve üstü -> %40/%20/%40.
+  - Hisse tarafı: bugünkü BIST 100, spekülatifler hariç; puan = momentum + temettü verimi + esas faaliyet kârı payı
+    sıralarının ortalaması; 6 hisse BIST 30'dan, 4 hisse diğerlerinden, eşit ağırlık.
+  - Yılda iki dengeleme: Ocak ve Temmuz'un ilk haftalık çalışmasında. Arada hedef değişmez.
+Çıkış kuralı (kullanıcı onayı, 8 Ara 2026): Temmuz dengelemesinde strateji, başlangıcından beri basit %60/%20/%20'nin
+gerisindeyse basit dağılıma dönülür (hisse payı BIST 100 endeksi). Basit dağılım her zaman karşılaştırma için izlenir.
+
+    python -m src.birlesik_strateji -> data/birlesik/*.json, data/birlesik/takip.csv, raporlar/birlesik_son.md
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src.birlesik_test import DAGILIM, SABIT, hisse_sec, puanla, rejim
+
+KOK = Path(__file__).resolve().parent.parent
+KLASOR = KOK / "data" / "birlesik"
+RAPOR = KOK / "raporlar" / "birlesik_son.md"
+
+
+# ----------------------------------------------------------------- kayıtlar
+def kayitlar(klasor: Path | None = None) -> list[dict]:
+    klasor = klasor or KLASOR
+    if not klasor.exists():
+        return []
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(klasor.glob("dengeleme_*.json"))]
+
+
+def yarim_yil(t: date) -> tuple[int, int]:
+    return (t.year, 1 if t.month <= 6 else 2)
+
+
+def dengeleme_gerekli(bugun: date, son: dict | None) -> bool:
+    """İlk kayıt yoksa hemen; sonra yalnızca Ocak veya Temmuz'da, son kayıt önceki yarıyıldansa."""
+    if son is None:
+        return True
+    return bugun.month in (1, 7) and yarim_yil(date.fromisoformat(son["tarih"])) != yarim_yil(bugun)
+
+
+def donem_getirisi(kayit: dict, fiyat: dict[str, float]) -> dict[str, float]:
+    """Kayıttan bugüne strateji ve basit dağılımın getirisi (fiyat bulunmayan varlık 0 getiri sayılır)."""
+    def r(ad, giris):
+        f = fiyat.get(ad)
+        return f / giris - 1 if f and giris else 0.0
+    d = kayit["dagilim"]
+    hisseler = kayit["hisseler"]
+    if kayit.get("mod") == "sabit":
+        hisse_r = r("BIST100", kayit["fiyatlar"].get("BIST100"))
+    else:
+        hisse_r = float(np.mean([r(h["kod"], h["fiyat"]) for h in hisseler])) if hisseler else 0.0
+    from src import vergi
+    alt, fon_brut = r("altin", kayit["fiyatlar"].get("altin")), r("fon", kayit["fiyatlar"].get("fon"))
+    fon = vergi.net_getiri(fon_brut)          # fon kazancından stopaj; hisse ve altında stopaj yok
+    b100 = r("BIST100", kayit["fiyatlar"].get("BIST100"))
+    st = d["hisse"] * hisse_r + d["altin"] * alt + d["fon"] * fon
+    sab = SABIT["hisse"] * b100 + SABIT["altin"] * alt + SABIT["fon"] * fon
+    return {"strateji": st, "sabit": sab, "bist100": b100,
+            "strateji_brut": st + d["fon"] * (fon_brut - fon), "sabit_brut": sab + SABIT["fon"] * (fon_brut - fon)}
+
+
+def toplam_deger(kayitlar_: list[dict], fiyat: dict[str, float]) -> dict[str, float]:
+    """Başlangıçtan bugüne birikimli değer (1 = başlangıç)."""
+    v = {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0, "strateji_brut": 1.0, "sabit_brut": 1.0}
+    for i, k in enumerate(kayitlar_):
+        g = k.get("kapanis_getiri") if i < len(kayitlar_) - 1 else donem_getirisi(k, fiyat)
+        if g:
+            for a in v:
+                v[a] *= 1 + g.get(a, g.get(a.replace("_brut", ""), 0.0))
+    return v
+
+
+def mod_sec(bugun: date, onceki: list[dict], deger: dict[str, float]) -> tuple[str, str]:
+    """Çıkış kuralı: yalnızca Temmuz dengelemesinde bakılır. Bir kez basit dağılıma dönülünce orada kalınır."""
+    simdiki = onceki[-1].get("mod", "birlesik") if onceki else "birlesik"
+    if simdiki == "sabit":
+        return "sabit", "daha önce çıkış kuralıyla basit dağılıma dönüldü"
+    if bugun.month == 7 and onceki and deger["strateji"] < deger["sabit"]:
+        return "sabit", (f"Temmuz kontrolü: strateji başlangıçtan beri %{(deger['strateji']-1)*100:+.0f}, basit dağılım "
+                         f"%{(deger['sabit']-1)*100:+.0f}; kurala göre basit %60/%20/%20'ye dönülüyor")
+    if bugun.month == 7 and onceki:
+        return "birlesik", (f"Temmuz kontrolü geçti: strateji %{(deger['strateji']-1)*100:+.0f}, basit dağılım "
+                            f"%{(deger['sabit']-1)*100:+.0f}")
+    return "birlesik", ""
+
+
+# ----------------------------------------------------------------- canlı veri
+def _reel_faiz() -> float | None:
+    import borsapy as bp
+    try:
+        f = bp.TCMB().history("policy", period="max")
+        sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
+        faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna().sort_index()
+        faiz = faiz / 100 if faiz.median() > 1 else faiz
+        t = bp.Inflation().tufe(start=(date.today() - pd.Timedelta(days=400)).isoformat()).sort_index()
+        tufe = pd.to_numeric(t["YearlyInflation"], errors="coerce").dropna() / 100
+        return float(faiz.iloc[-1] - tufe.iloc[-1])
+    except Exception as e:
+        print(f"[uyari] reel faiz: {e}", file=sys.stderr)
+        return None
+
+
+def veri_topla():
+    from src import evren as ev
+    from src.fikir_testi import _temettuler
+    from src.geri_test import veri_hazirla
+    from src.temel_skor import kurallari_oku
+
+    kural = kurallari_oku()["geri_test"]
+    fiyatlar, endeks, karsilastirma, _, _ = veri_hazirla({**kural, "evren_endeks": "XU100", "periyot": "2y"})
+    bist100 = ev.endeks_uyeleri("XU100") or set(fiyatlar)
+    bist30 = ev.endeks_uyeleri("XU030")
+    kapanis = pd.DataFrame({k: v["Close"] for k, v in fiyatlar.items() if k in bist100}).reindex(endeks.index)
+    altin = karsilastirma.get("Gram altın")
+    fon_ad = next((k for k in karsilastirma if k.startswith("Katılım fonu")), None)
+    fon = karsilastirma.get(fon_ad) if fon_ad else None
+    temettu = _temettuler(sorted(kapanis.columns))
+    return kapanis, endeks, bist30, altin, fon, fon_ad, temettu
+
+
+def hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun: date) -> tuple[list[str], pd.Series, dict]:
+    from src import temel_test as tt
+    from src.teknik_filtreler import spekulatif
+
+    t = kapanis.index[-1]
+    spek = spekulatif(kapanis).fillna(False)
+    uygun = [k for k in kapanis.columns if pd.notna(kapanis.at[t, k]) and not bool(spek.at[t, k])
+             and kapanis[k].notna().sum() >= 30]
+    momentum = kapanis.pct_change(26, fill_method=None).sub(endeks.pct_change(26), axis=0).loc[t]
+    yq, cq = tt.aciklanmis_son_ceyrek(bugun)
+    ceyrekler, (y, c) = [], (yq - 2, 1)
+    while (y, c) <= (yq, cq):
+        ceyrekler.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+    esas = {}
+    for k in uygun:
+        try:
+            esas[k] = tt.gostergeler(tt.mali_veri(k, ceyrekler), yq, cq, None).get("esas_faaliyet_payi")
+        except Exception as e:
+            print(f"[uyari] {k} bilanço: {e}", file=sys.stderr)
+    tem = {k: (temettu[k][temettu[k].index > t - pd.Timedelta(days=365)].sum() / kapanis.at[t, k])
+           for k in uygun if k in temettu}
+    puan = puanla(uygun, momentum, pd.Series(tem, dtype=float), pd.Series(esas, dtype=float))
+    secim = hisse_sec(puan, bist30)
+    return secim, puan, DAGILIM[rejim(reel)]
+
+
+# ----------------------------------------------------------------- rapor
+def rapor(son: dict, deger: dict, bugun: date, not_: str) -> str:
+    d = son["dagilim"]
+    if son.get("mod") == "sabit":
+        hisse_md = f"- BIST 100 endeksi (endeks fonu ile), %{d['hisse']*100:.0f}"
+    else:
+        pay = d["hisse"] / max(len(son["hisseler"]), 1)
+        hisse_md = "\n".join(f"| {h['kod']} | {'BIST 30' if h.get('bist30') else 'BIST 100'} | %{pay*100:.0f} | "
+                             f"{h['fiyat']:.2f} | {h.get('puan', 0):.2f} |" for h in son["hisseler"])
+        hisse_md = "| Hisse | Grup | Pay | Dengeleme fiyatı | Puan |\n|---|---|---|---|---|\n" + hisse_md
+    yy = yarim_yil(bugun)
+    sonraki = date(yy[0], 7, 1) if yy[1] == 1 else date(yy[0] + 1, 1, 1)
+    rf = son.get("reel_faiz")
+    return f"""# Birleşik strateji ({bugun:%d.%m.%Y})
+
+**Mod:** {'Birleşik strateji' if son.get('mod', 'birlesik') == 'birlesik' else 'Basit %60 / %20 / %20 (çıkış kuralı)'} ·
+**Son dengeleme:** {date.fromisoformat(son['tarih']):%d.%m.%Y} · **Sonraki dengeleme:** {'Ocak' if sonraki.month == 1 else 'Temmuz'} {sonraki.year} ilk haftası
+
+Reel faiz {f'%{rf*100:+.1f}' if rf is not None else 'bilinmiyor'} -> dağılım **%{d['hisse']*100:.0f} hisse,
+%{d['altin']*100:.0f} gram altın, %{d['fon']*100:.0f} katılım fonu**. Arada hedef değişmez; dengeleme günü bu paylara dönülür.
+{('> ' + not_) if not_ else ''}
+
+## Hisse tarafı
+
+{hisse_md}
+
+## Başlangıçtan beri (kağıt üzerinde, temettü hariç)
+
+| | Vergi sonrası | Vergi öncesi |
+|---|---|---|
+| Birleşik strateji | %{(deger['strateji']-1)*100:+.1f} | %{(deger.get('strateji_brut', deger['strateji'])-1)*100:+.1f} |
+| Basit %60/%20/%20 (karşılaştırma) | %{(deger['sabit']-1)*100:+.1f} | %{(deger.get('sabit_brut', deger['sabit'])-1)*100:+.1f} |
+| BIST 100 | %{(deger['bist100']-1)*100:+.1f} | %{(deger['bist100']-1)*100:+.1f} |
+
+Vergi: katılım fonu kazancından %17,5 stopaj; BIST hisse alım-satım kazancı ve gram altında stopaj yok
+(temettü %15 stopajlı, burada temettü hariç). Çıkış kuralı vergi sonrası değerlere bakar.
+
+**Çıkış kuralı:** Temmuz dengelemesinde strateji basit %60/%20/%20'nin gerisindeyse basit dağılıma dönülür.
+
+Kurallar 2020-2025 verisiyle test edildi (`raporlar/birlesik_test_*.md`): yıllık %71 (basit dağılım %48, BIST 100 %47),
+en büyük düşüş %-21. 6 aylık dönemlerde enflasyonu açık farkla yenme ölçütünü az farkla kaçırdı (%55, hedef %60).
+Bilgi amaçlıdır, yatırım tavsiyesi değildir.
+"""
+
+
+def main() -> int:
+    bugun = date.today()
+    onceki = kayitlar()
+    son = onceki[-1] if onceki else None
+    kapanis, endeks, bist30, altin, fon, fon_ad, temettu = veri_topla()
+    fiyat = {k: float(v) for k, v in kapanis.iloc[-1].dropna().items()}
+    fiyat["BIST100"] = float(endeks.dropna().iloc[-1])
+    if altin is not None and len(altin.dropna()):
+        fiyat["altin"] = float(altin.dropna().iloc[-1])
+    if fon is not None and len(fon.dropna()):
+        fiyat["fon"] = float(fon.dropna().iloc[-1])
+    deger = toplam_deger(onceki, fiyat) if onceki else {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0}
+    not_ = ""
+    if dengeleme_gerekli(bugun, son):
+        if son is not None:
+            son["kapanis_getiri"] = donem_getirisi(son, fiyat)
+            (KLASOR / f"dengeleme_{son['tarih']}.json").write_text(json.dumps(son, ensure_ascii=False, indent=1), encoding="utf-8")
+        mod, not_ = mod_sec(bugun, onceki, deger)
+        reel = _reel_faiz()
+        secim, puan, dag = hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun)
+        if mod == "sabit":
+            dag, secim = dict(SABIT), []
+        yeni = {"tarih": bugun.isoformat(), "mod": mod, "reel_faiz": reel, "rejim": rejim(reel), "dagilim": dag,
+                "hisseler": [{"kod": k, "fiyat": fiyat.get(k), "puan": round(float(puan.get(k, np.nan)), 3),
+                              "bist30": k in bist30} for k in secim],
+                "fiyatlar": {k: fiyat.get(k) for k in ("BIST100", "altin", "fon")}, "fon_kodu": fon_ad, "not": not_}
+        KLASOR.mkdir(parents=True, exist_ok=True)
+        (KLASOR / f"dengeleme_{bugun.isoformat()}.json").write_text(json.dumps(yeni, ensure_ascii=False, indent=1),
+                                                                     encoding="utf-8")
+        onceki = kayitlar()
+        son = onceki[-1]
+        deger = toplam_deger(onceki, fiyat)
+        print(f"[bilgi] dengeleme yapıldı: {mod}, {', '.join(secim)}", file=sys.stderr)
+    takip = KLASOR / "takip.csv"
+    satir = pd.DataFrame([{"tarih": bugun.isoformat(), **{k: round(v, 5) for k, v in deger.items()}}])
+    eski = pd.read_csv(takip) if takip.exists() else pd.DataFrame()
+    pd.concat([eski, satir]).drop_duplicates("tarih", keep="last").to_csv(takip, index=False)
+    metin = rapor(son, deger, bugun, son.get("not", "") or not_)
+    RAPOR.write_text(metin, encoding="utf-8")
+    print(metin)
+    return 0
+
+
+def hedef(klasor: Path | None = None) -> dict | None:
+    """Arayüz ve portföy için: son dengelemenin hedefi (dağılım, hisseler, mod). Kayıt yoksa None."""
+    k = kayitlar(klasor)
+    return k[-1] if k else None
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

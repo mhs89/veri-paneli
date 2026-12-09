@@ -1,0 +1,138 @@
+# Analiz kuralları. Vade: 6–12 ay.
+# Ağırlık ve eşikler sezgiseldir; Aşama 4'teki geri testten sonra güncellenecek.
+
+vade_ay: {min: 6, max: 12}
+
+# Ön filtre: puanlamaya girmeden elenir.
+on_filtre:
+  min_ortalama_islem_hacmi_tl: 50_000_000   # 20 günlük ortalama
+  faaliyet_zarari_son_4_ceyrek: false         # son 4 çeyrekte faaliyet zararı olmamalı
+  altman_z_tehlike_bolgesi: false             # bankalar hariç
+
+# Temel skor ağırlıkları (toplam 1.0). Puanlar 1–5.
+agirliklar:
+  degerleme: 0.20            # sektör içi sıralama; FD/FAVÖK, PD/DD, F/K, temettü
+  kalite: 0.20               # ROE, FAVÖK marjı, nakit dönüşümü; kırmızı bayraklar puan düşürür
+  bilanco: 0.15
+  trend_goreceli_guc: 0.15   # son 6–12 ay BIST 100'e göre performans
+  asagi_yon_riski: 0.10
+  fon_yabanci_akisi: 0.05
+  kurum_hedef_revizyon: 0.05 # yalnızca revizyon yönü; hedef fiyata aşırı ağırlık verilmez
+  makro_sektor: 0.10         # sektörün makro rüzgarı (faiz, kur, konut, ihracat, dış talep)
+
+tarama:
+  min_hacim_mn_usd: 1.0         # İş Yatırım 3 aylık ortalama hacim (mn $)
+  min_piyasa_degeri_mn_tl: 5000
+  aday_sayisi: 40               # BIST 100'den ayrıntılı puanlanacak aday sayısı
+  rapor_ilk: 15
+  disi_aday_sayisi: 20          # BIST 100 dışından ayrıntılı puanlanacak aday sayısı
+  disi_rapor_ilk: 10
+
+skor:
+  min_veri_kapsami: 0.6      # altında skor verilmez ("veri yetersiz")
+  tavan: 3.0                 # değerleme, kalite veya bilançoda 1,5 ve altı puan varsa toplam skor en fazla 3
+  sektor_ici_min_hisse: 5    # sektörde bundan az hisse varsa tüm evrene göre sıralanır
+
+
+# Getirinin geçmesi gereken çıtalar.
+# Getiri potansiyeli varsayımları (her ay güncellenmeli)
+getiri_varsayimlari:
+  enflasyon_12ay: 0.30          # Kasım 2026 yıllık TÜFE %30,08; piyasa beklentisi ~%30. Son açıklanan TÜFE daha yüksekse otomatik o kullanılır
+  katilim_fonu_12ay: 0.33       # fon kodu yoksa kullanılan varsayım
+  katilim_fon_kodu: KTV         # Kuveyt Türk Portföy Kısa Vadeli Kira Sertifikaları Katılım Fonu (kullanıcının fonu); "otomatik": büyük katılım para piyasası fonları (src/katilim_fonu.py)
+
+# Vergi (stopaj), gerçek kişi: getiriler vergi sonrası net karşılaştırılır (src/vergi.py)
+vergi:
+  fon_stopaj: 0.175        # katılım / para piyasası fonu kazancı (Karar 11107, 27.03.2026)
+  hisse_alim_satim: 0.0    # BIST hisse alım-satım kazancı
+  temettu_stopaj: 0.15     # hisse temettüsü (testler temettü hariç)
+  altin: 0.0               # gram altın
+
+karsilastirma:
+  - BIST100
+  - katilim_fonu   # kullanıcının KTV/katılım fonu (faize girilmiyor); fon kodu: KTV
+  - gram-altin
+  - USD
+
+teknik:
+  periyot: haftalik
+  ema: [50, 200]           # günlük karşılığı; haftalıkta 10 ve 40 hafta
+  rsi_periyot: 14
+  rsi_asiri_alim: 70
+  rsi_asiri_satim: 30
+  atr_periyot: 14
+  stop_atr_katsayi: 2.5
+  goreceli_guc_hafta: 26
+
+piyasa_rejimi:
+  endeks: XU100
+  kural: "Endeks 40 haftalık ortalamanın altındaysa yeni alımları azalt"
+
+portfoy:
+  hisse_basina_max: 0.15
+  sektor_basina_max: 0.30
+  hisse_basina_max_kayip: null    # kullanıcı kararı (8 Ara 2026): %10 stop kaldırıldı; ölçüt 6 ve 12 ayda enflasyonu yenmek
+  emtia_payi: null               # sabit değil, aşağıdaki dinamik dağılıma göre
+  faiz_araci_kullanma: true      # mevduat/repo/tahvil önerilmez; park yeri katılım fonu
+  hisse_filtresi: tum_bist       # katılım endeksi filtresi yok (kullanıcı kararı)
+
+# Dinamik dağılım: sabit oran yok, piyasa koşuluna göre geçiş önerilir. Karar kullanıcıda.
+dinamik_dagilim:
+  park_yeri: katilim_fonu
+  durumlar:
+    fonda_bekle: "Varsayılan; güçlü fırsat yok"
+    hisseye_gec: "BIST 100 yükseliş rejiminde ve tarama yüksek puanlı hisse buldu"
+    altina_gec: "Hisse tarafında satış sinyali, altın güçleniyor (Fed indirimi, kur baskısı)"
+    fona_don: "Endeks düşüş rejiminde veya risk artışı (sert kur hareketi, faiz şoku)"
+
+satis:
+  kademeli: ["1/3 en düşük kurum hedefinde", "1/3 ortalama hedefte", "kalan: tez bozulması veya 12. ay"]
+  zaman_gozden_gecirme_ay: 6     # 6. ayda enflasyonun gerisindeyse gözden geçir
+  max_tutma_ay: 12
+  stop_yuzde_max: null           # stop yok (kullanıcı kararı)
+  basari_olcutu: "6 ve 12 ayda enflasyonu açık farkla yenmek"
+
+# Geçmiş veri testi (src/geri_test.py)
+geri_test:
+  periyot: 10y
+  islem_baslangic: "2020-01-01"   # referans dönemi: 2020-2025 (kullanıcı kararı). 2026 örneklem dışı kontrol
+  islem_bitis: "2025-12-31"
+  evren_endeks: XUTUM       # tüm BIST; her tarihte o tarihteki hacme göre en likit 'likidite_ilk' hisse aday
+  likidite_ilk: 100
+  giris: sonraki_acilis     # sinyal Cuma kapanışı, alım sonraki haftanın açılışı
+  kayma: 0.003              # alım fiyatına eklenen kayma
+  pozisyon_sayisi: 5
+  donem_hafta: 4            # kaç haftada bir yeni alım taraması
+  stop_yuzde: null          # zarar durdurma yok (kullanıcı kararı, 8 Ara 2026)
+  inceleme_olcutu: enflasyon # 26. haftada enflasyonun gerisindeyse sat
+  dusus_satisi: false       # piyasa düşüşte diye satma; 6-12 ay tut
+  ezme_esigi: 0.10          # reel getiri %10'u geçerse 'enflasyonu açık farkla yendi'
+  komisyon: 0.002           # alım ve satışta ayrı ayrı
+  goreceli_guc_hafta: 26
+  ortalama_hafta: 40
+  inceleme_hafta: 26
+  max_tutma_hafta: 52
+  nakit_fon_kodu: KTV  # nakit katılım para piyasası fonunda bekler (TEFAS kodu ya da "otomatik")
+  senaryolar:               # aynı test farklı ayarlarla (karşılaştırma için)
+    "Sizin kurallar (stopsuz)": {}
+    "Eski yöntem (bugünkü BIST 100, aynı kapanış)": {likidite_ilk: null, sadece_bugunku_xu100: true, giris: ayni_kapanis, kayma: 0}
+    "%10 stoplu (eski kural)": {stop_yuzde: 0.10, inceleme_olcutu: endeks, dusus_satisi: true}
+    "%20 stoplu": {stop_yuzde: 0.20}
+    "Sadece 12 ay tut": {inceleme_hafta: 999}
+    "Spekülatifler hariç (6 ayda +%100 veya oynaklık >%70)": {spek_filtre: {max_getiri_26h: 1.0, max_oynaklik: 0.70}}
+    "Spekülatifler hariç + sadece 12 ay tut": {spek_filtre: {max_getiri_26h: 1.0, max_oynaklik: 0.70}, inceleme_hafta: 999}
+    "Spekülatifler hariç, canlı tanım (6 ayda endeksin %100 önünde)": {spek_filtre: {tanim: canli, max_goreceli_26h: 1.0}}
+    "Kâr hedefinde çık (+%40)": {kar_al: 0.40}
+    "Ortalamadan uzaksa bekle (40h ort. +%25 üstü alınmaz)": {max_ort_uzaklik: 0.25}   # uygulamadaki giriş kartı kuralı
+    "Spekülatifler hariç + uzaksa bekle (+%25)": {spek_filtre: {max_getiri_26h: 1.0, max_oynaklik: 0.70}, max_ort_uzaklik: 0.25}
+    "Kâr hedefinde çık (+%60)": {kar_al: 0.60}
+    "Kâr hedefinde çık (+%60), sadece 12 ay tut": {kar_al: 0.60, inceleme_hafta: 999}
+    "8 hisse, 13 haftada bir": {pozisyon_sayisi: 8, donem_hafta: 13}
+    "Tepe hariç (4 ölçütten en az 2'si)": {tepe_filtre: {en_az: 2}}
+    "Spekülatifler ve tepe hariç": {spek_filtre: {max_getiri_26h: 1.0, max_oynaklik: 0.70}, tepe_filtre: {en_az: 2}}
+    "Spekülatifler ve tepe hariç (tek ölçüt yeter)": {spek_filtre: {max_getiri_26h: 1.0, max_oynaklik: 0.70}, tepe_filtre: {en_az: 1}}
+
+# Birleşik strateji (canlı, 8 Ara 2026, kullanıcı kararı). Kurallar src/birlesik_test.py ile aynı; değiştirmeden önce test.
+# Dengeleme: Ocak ve Temmuz. Çıkış kuralı: Temmuz'da basit %60/%20/%20'nin gerisindeyse ona dönülür.
+birlesik_strateji:
+  aktif: true

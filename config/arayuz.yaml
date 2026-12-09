@@ -1,0 +1,28 @@
+# Web uygulaması (streamlit_app.py) ve şirket raporu ayarları.
+# Skor kartının kendisi config/kurallar.yaml içindedir; burası yalnızca "uyuyor mu" kararının eşikleri.
+
+kriter_karari:
+  uygun_skor: 3.5          # skor bu ve üstüyse "Kriterlere uyuyor"
+  sinirda_skor: 3.0        # bu ile uygun_skor arasıysa "Sınırda"
+  min_veri_kapsami: 0.6    # altındaysa "Veri yetersiz, karar verilemedi"
+
+sektor_karsilastirma:
+  ucuz_pahali_esigi: 0.20  # sektör medyanından %20 düşük = ucuz, %20 yüksek = pahalı
+  gosterilecek_rakip: 12   # tabloda piyasa değerine göre en büyük kaç şirket
+
+bilanco_esikleri:
+  ozkaynak_orani: {iyi: 0.50, orta: 0.30}        # özkaynak / toplam varlık
+  net_borc_ozkaynak: {iyi: 0.50, orta: 1.00}     # net finansal borç / özkaynak (negatif = net nakit)
+  cari_oran: {iyi: 1.50, orta: 1.00}             # dönen varlık / kısa vadeli yükümlülük
+
+# "Taramayı GitHub'da çalıştır" düğmesi için (isteğe bağlı).
+# Token Streamlit'te Settings > Secrets içine GITHUB_TOKEN olarak girilir, buraya yazılmaz.
+github:
+  repo: mhs89/veri-paneli
+  is_akisi: haftalik.yml
+  dal: main
+  # Kişisel veriler (portföy, favoriler, sektör notları, portföy raporu, hazır veri paketi) için ayrı GİZLİ repo.
+  # Boşsa yukarıdaki repo kullanılır. Ana repo herkese açıksa mutlaka doldurun; Actions için o repoya
+  # erişen ince ayarlı token "KISISEL_TOKEN" adıyla Actions secret olarak eklenir.
+  kisisel_repo: mhs89/veri-paneli-ozel
+  kisisel_dal: main

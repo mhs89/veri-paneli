@@ -1,0 +1,85 @@
+# Makro alarm eşikleri ve olayların sektör etkileri.
+# Eşikler bilinçli olarak geniştir: yalnızca gerçekten sert hareketlerde alarm verilir.
+
+gostergeler:
+  - {kod: USD, ad: "Dolar/TL", kaynak: fx, gunluk_esik: 0.02, haftalik_esik: 0.04, yon: yukari}
+  - {kod: XU100, ad: "BIST 100", kaynak: endeks, gunluk_esik: 0.04, haftalik_esik: 0.08, yon: asagi}
+  - {kod: gram-altin, ad: "Gram altın", kaynak: fx, gunluk_esik: 0.03, haftalik_esik: 0.06, yon: iki}
+  - {kod: BRENT, ad: "Brent petrol", kaynak: fx, gunluk_esik: 0.05, haftalik_esik: 0.10, yon: iki}
+  - {kod: "^VIX", ad: "VIX (küresel korku endeksi)", kaynak: yahoo, seviye_esik: 30}
+
+takvim:
+  ulkeler: [TR, US]
+  onem: high
+  gun: 7          # önümüzdeki kaç günün önemli olayları listelensin
+
+# Olay -> sektör etkisi. Haftalık Claude yorumu bu tabloyu kullanır.
+# (+) olumlu, (-) olumsuz, (±) karışık. Genel eğilimdir, her şirket için geçerli olmayabilir.
+sektor_etkileri:
+  tcmb_faiz_indirimi:
+    olumlu: [bankalar, "borçlu şirketler", "gayrimenkul/GYO", "otomotiv ve beyaz eşya (kredili satış)", perakende]
+    olumsuz: ["net nakdi yüksek şirketlerin faiz geliri"]
+  tcmb_faiz_artirimi:
+    olumlu: ["net nakdi yüksek şirketler"]
+    olumsuz: [bankalar, "borçlu şirketler", "gayrimenkul/GYO", "otomotiv ve beyaz eşya"]
+  fed_faiz_indirimi:
+    olumlu: ["gelişen piyasalar ve BIST (yabancı girişi)", altın]
+    olumsuz: []
+  fed_faiz_artirimi:
+    olumlu: []
+    olumsuz: ["gelişen piyasalar ve BIST (yabancı çıkışı)", altın, "dolar borçlu şirketler"]
+  tl_sert_deger_kaybi:
+    olumlu: ["ihracatçılar (otomotiv yan sanayi, beyaz eşya, demir-çelik)", "döviz geliri olanlar (THYAO, PGSUS, ENKAI, TUPRS)", altın]
+    olumsuz: ["dövizli borcu yüksek şirketler", "ithalatçılar", perakende, bankalar]
+  petrol_yukselisi:
+    olumlu: ["rafineri (TUPRS, marj genişlerse)"]
+    olumsuz: ["havayolları (THYAO, PGSUS)", "petrokimya girdi maliyeti", "cari açık ve TL"]
+  savas_jeopolitik_risk:
+    olumlu: [altın, "savunma sanayi (ASELS)"]
+    olumsuz: ["havayolları ve turizm", "BIST geneli (risk primi)", TL]
+  siyasi_kriz_turkiye:
+    olumlu: [altın, "döviz geliri olanlar"]
+    olumsuz: [bankalar, "BIST geneli", TL, "yabancı payı yüksek hisseler"]
+
+# Sektör grubu (src/evren.py SEKTOR_ENDEKSLERI adları) -> neye duyarlı. Portföy ve hisse raporunda
+# "önceden bilgim olsun" uyarısı olarak gösterilir.
+sektor_duyarliligi:
+  Banka: ["TCMB faiz indirimi ve düşen enflasyon olumlu (marj, kredi büyümesi)", "Sert TL değer kaybı ve siyasi kriz olumsuz (risk primi, yabancı çıkışı)", "Kredi büyüme sınırları / makroihtiyati düzenlemeler olumsuz"]
+  Sigorta: ["Yüksek faiz portföy gelirini destekler", "Doğal afet ve hasar frekansı olumsuz"]
+  "Finansal kiralama/faktoring": ["Faiz indirimi fonlama maliyetini düşürür (olumlu)", "Kredi sıkılaştırması olumsuz"]
+  "Aracı kurum": ["Borsa işlem hacmi artışı olumlu", "Halka arz takvimi canlanırsa olumlu"]
+  GYO: ["Yüksek faiz ve zayıf konut satışları olumsuz", "Faiz indirimi ve konut kredisi canlanması olumlu", "Konut satış istatistikleri (TÜİK, ayın ortası) izlenmeli"]
+  Holding: ["Genelde BIST genelini izler; iştiraklerin sektör haberleri belirleyici", "Holding iskontosu açılıp kapanabilir"]
+  "Metal ana": ["Güçlü ABD/AB büyümesi ve küresel çelik fiyatları olumlu", "TL reel değer kazancı ihracatçı marjını daraltır", "Çin talebi ve AB karbon vergisi (SKDM) izlenmeli"]
+  "Metal eşya, makine": ["Avrupa otomotiv ve sanayi talebi belirleyici", "Kredi faizleri iç talebi (otomotiv, beyaz eşya) etkiler", "Savunma siparişleri (ilgili şirketler) olumlu"]
+  "Kimya, petrol, plastik": ["Petrol fiyatı ve rafineri marjları belirleyici", "Doğalgaz/enerji maliyeti artışı olumsuz"]
+  "Gıda, içecek": ["Savunmacı sektör; enflasyon fiyat geçişkenliği önemli", "Asgari ücret ve hammadde maliyetleri marjı etkiler"]
+  Tekstil: ["TL reel değer kazancı ve yüksek işçilik maliyeti olumsuz", "Avrupa talebi belirleyici"]
+  "Taş, toprak (çimento)": ["İnşaat ve deprem bölgesi yatırımları olumlu", "Enerji (kömür, elektrik) maliyeti olumsuz", "İhracat payı yüksek olanlar kurdan yararlanır"]
+  "Kağıt, basım": ["Selüloz fiyatları ve ihracat talebi belirleyici"]
+  Elektrik: ["Regüle tarifeler ve elektrik fiyatlarına (PTF) duyarlı", "Yenilenebilir teşvikler (YEKDEM) olumlu, dövizli borç yüksekse kur riski"]
+  "İletişim": ["Fiyat artışlarının enflasyona yetişmesi belirleyici", "Regülasyon ve frekans ihaleleri izlenmeli"]
+  "Ulaştırma": ["Petrol yükselişi (yakıt maliyeti) olumsuz", "Turizm sezonu ve dış talep olumlu; döviz geliri kur artışından yararlanır", "Jeopolitik risk ve savaş olumsuz"]
+  Turizm: ["Jeopolitik risk olumsuz", "TL reel değer kazancı rekabeti azaltır (olumsuz)", "Sezon rezervasyon verileri izlenmeli"]
+  "İnşaat": ["Yüksek faiz olumsuz", "Kamu ihaleleri ve yurt dışı projeler olumlu"]
+  Ticaret: ["İç talep ve tüketici kredileri belirleyici", "Faiz indirimi olumlu"]
+  "Bilişim": ["Kamu ve banka BT yatırımları olumlu", "Yazılım ihracatında kur avantajı"]
+  Spor: ["Sportif başarı ve yayın gelirleri belirleyici; yüksek oynaklık"]
+
+# Siyasi ve piyasa olayları takvimi (geçmiş + bilinen gelecek). tur: secim (önceden bilinen),
+# kriz (önceden bilinmeyen şok), politika (ekonomi yönetimi / para politikası değişimi).
+# Geçmiş testte seçimlerin çevresinde pozisyon azaltmanın faydası bu listeyle ölçülür.
+siyasi_takvim:
+  - {tarih: "2020-03-11", tur: kriz, ad: "COVID-19 küresel çöküşü"}
+  - {tarih: "2020-11-07", tur: politika, ad: "TCMB başkanı ve Hazine bakanı değişimi (faiz artırımına dönüş)"}
+  - {tarih: "2021-03-20", tur: kriz, ad: "TCMB başkanı Ağbal görevden alındı"}
+  - {tarih: "2021-11-23", tur: kriz, ad: "TL kur şoku (düşük faiz politikası)"}
+  - {tarih: "2021-12-20", tur: politika, ad: "Kur korumalı mevduat açıklandı"}
+  - {tarih: "2023-02-06", tur: kriz, ad: "Kahramanmaraş depremleri (borsa kapandı)"}
+  - {tarih: "2023-03-03", tur: kriz, ad: "Muhalefet ittifakında aday krizi (seçim belirsizliği)"}
+  - {tarih: "2023-05-14", tur: secim, ad: "Genel seçim ve Cumhurbaşkanlığı 1. tur"}
+  - {tarih: "2023-05-28", tur: secim, ad: "Cumhurbaşkanlığı 2. tur"}
+  - {tarih: "2023-06-03", tur: politika, ad: "Yeni ekonomi yönetimi (ortodoks politikaya dönüş)"}
+  - {tarih: "2024-03-31", tur: secim, ad: "Yerel seçimler"}
+  - {tarih: "2025-03-19", tur: kriz, ad: "İBB başkanı gözaltı, siyasi kriz (devre kesici)"}
+  - {tarih: "2028-05-14", tur: secim, ad: "Olağan genel ve Cumhurbaşkanlığı seçimi (planlanan; erken seçim olabilir)"}

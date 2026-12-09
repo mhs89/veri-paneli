@@ -1,0 +1,8 @@
+# Sabit izleme listesi. Asıl liste gizli depodaki config/takip_listesi.yaml dosyasındadır.
+hisseler: []
+
+emtia:
+  - {kod: gram-altin, ad: Gram altın}
+  - {kod: ons-altin, ad: Ons altın}
+  - {kod: gram-gumus, ad: Gram gümüş}
+  - {kod: USD, ad: Dolar/TL}

@@ -1,0 +1,27 @@
+name: Gizli repodaki dosyaları al
+description: config/arayuz.yaml > github.kisisel_repo ayarlıysa gizli repoyu _kisisel/ altına indirir, portfoy/ raporlar/ data/ config/ klasörlerini çalışma alanına kopyalar ve KISISEL_REPO ortam değişkenini kurar.
+inputs:
+  token:
+    description: Gizli repoya okuma/yazma izni olan token (secrets.KISISEL_TOKEN)
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KISISEL_TOKEN: ${{ inputs.token }}
+      run: |
+        KR=$(sed -n 's/^  kisisel_repo: *//p' config/arayuz.yaml | tr -d "\"' ")
+        if [ -z "$KR" ]; then exit 0; fi
+        if [ -z "$KISISEL_TOKEN" ]; then
+          echo "::warning::kisisel_repo ayarlı ama KISISEL_TOKEN secret'ı yok; gizli dosyalar alınamadı"
+          exit 0
+        fi
+        git clone -q "https://x-access-token:${KISISEL_TOKEN}@github.com/${KR}.git" _kisisel
+        git -C _kisisel config user.name "github-actions[bot]"
+        git -C _kisisel config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        for d in portfoy raporlar data config; do  # config: gizli repodaki ayar dosyaları (ör. takip listesi) açıktakilerin yerine
+          if [ -d "_kisisel/$d" ]; then mkdir -p "$d" && cp -r "_kisisel/$d/." "$d/"; fi
+        done
+        echo "KISISEL_REPO=$KR" >> "$GITHUB_ENV"

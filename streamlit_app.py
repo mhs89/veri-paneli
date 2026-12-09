@@ -1,0 +1,3708 @@
+"""Borsa Takip – telefondan kullanılabilen web arayüzü.
+
+Yerelde:  streamlit run streamlit_app.py
+Bulutta:  Streamlit Community Cloud bu dosyayı ana dosya olarak çalıştırır (bkz. README, "Telefondan kullanım").
+"""
+from __future__ import annotations
+
+import tempfile
+import json
+import threading
+import time
+import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from pathlib import Path
+
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import pandas as pd
+import streamlit as st
+
+from src import sirket_raporu as sr
+from src.kurum_tahmin import ONERI_RENK, oneri_grubu, tahmin_ozeti
+
+KOK = Path(__file__).resolve().parent
+RAPORLAR = KOK / "raporlar"
+
+st.set_page_config(page_title="Borsa Takip", page_icon="📈", layout="centered", initial_sidebar_state="collapsed")
+
+st.markdown(
+    """
+    <style>
+    .block-container {padding-top: 2.6rem; padding-bottom: 3rem; max-width: 760px;}
+    .kart {border-radius: 14px; padding: 14px 16px; margin: 8px 0; border: 1px solid rgba(128,128,128,.25);}
+    .kart h3 {margin: 0 0 4px 0; font-size: 1.15rem;}
+    .kart p {margin: 0; font-size: .95rem; line-height: 1.45;}
+    .uygun {background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.5);}
+    .sinirda {background: rgba(234,179,8,.12); border-color: rgba(234,179,8,.5);}
+    .uygun_degil, .elendi {background: rgba(239,68,68,.10); border-color: rgba(239,68,68,.45);}
+    .veri_yok {background: rgba(148,163,184,.12);}
+    .madde {padding: 8px 0; border-bottom: 1px solid rgba(128,128,128,.15); font-size: .95rem; line-height: 1.45;}
+    .kucuk {font-size: .8rem; opacity: .7;}
+    div[data-testid="stMetricValue"] {font-size: 1.35rem;}
+    .kutular {display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px 0;}
+    .kutu {border-radius: 12px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.25); min-width: 0;}
+    .kutu .ad {font-size: .72rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+    .kutu .deger {font-size: 1.02rem; font-weight: 700; margin: 2px 0;}
+    .kutu .deg {font-size: .78rem; font-weight: 600;}
+    .yukari {background: rgba(34,197,94,.10); border-color: rgba(34,197,94,.45);} .yukari .deg {color: #16a34a;}
+    .asagi {background: rgba(239,68,68,.09); border-color: rgba(239,68,68,.40);} .asagi .deg {color: #dc2626;}
+    .favori {display: flex; justify-content: space-between; align-items: center; border-radius: 12px; padding: 10px 14px;
+             margin: 6px 0 2px 0; border: 1px solid rgba(128,128,128,.25);}
+    .favori .kod {font-size: 1.15rem; font-weight: 700;} .favori .sag {text-align: right;}
+    .favori .fiyat {font-size: 1.1rem; font-weight: 700;}
+    /* Favori satırları: telefonda da tek satır (sütunlar alt alta düşmesin) */
+    [class*="st-key-favsatir_"] [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .35rem; align-items: center;}
+    [class*="st-key-favsatir_"] [data-testid="stColumn"] {min-width: 0 !important; width: auto !important;}
+    [class*="st-key-favsatir_"] [data-testid="stColumn"]:first-child {flex: 1 1 auto !important;}
+    [class*="st-key-favsatir_"] [data-testid="stColumn"]:not(:first-child) {flex: 0 0 auto !important;}
+    [class*="st-key-favsatir_"] button {padding: 2px 10px; min-height: 2rem;}
+    .etiket {display:inline-block; padding:2px 9px; margin:2px 4px 2px 0; border-radius:999px; font-size:.85rem;
+  background:rgba(127,127,127,.15); border:1px solid rgba(127,127,127,.3);}
+.favsatir {display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .95rem;}
+    .favsatir .kod {font-weight: 700;} .favsatir.yukari .deg {color: #16a34a;} .favsatir.asagi .deg {color: #dc2626;}
+    .favsatir.yukari, .favsatir.asagi {background: none; border: none;}
+    /* Markdown tabloları telefonda taşmasın: yatay kaydırma */
+    div[data-testid="stMarkdownContainer"] table {display: block; overflow-x: auto; white-space: nowrap; font-size: .85rem;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# ---------------------------------------------------------------- erişim
+
+def _sir(ad: str, varsayilan=None):
+    try:
+        return st.secrets.get(ad, varsayilan)
+    except Exception:  # secrets dosyası hiç yoksa
+        return varsayilan
+
+
+def giris_kontrolu() -> bool:
+    """Streamlit'te UYGULAMA_SIFRESI tanımlıysa şifre ister. Tanımlı değilse açık geçer."""
+    sifre = _sir("UYGULAMA_SIFRESI")
+    if not sifre or st.session_state.get("giris"):
+        return True
+    st.title("📈 Borsa Takip")
+    girilen = st.text_input("Şifre", type="password")
+    if st.button("Giriş", type="primary", use_container_width=True):
+        if girilen == sifre:
+            st.session_state["giris"] = True
+            st.rerun()
+        st.error("Şifre yanlış.")
+    return False
+
+
+KISISEL_ANAHTARLAR = ("portfoy", "portfoy_sha", "portfoy_degerlendirme", "portfoy_degerlendirme_zaman",
+                      "favoriler", "favori_sha", "sektor_notlari", "sektor_not_sha")
+
+
+def google_girisi_kurulu() -> bool:
+    """Streamlit Secrets'ta [auth] bölümü varsa Google ile giriş açılır."""
+    try:
+        return "auth" in st.secrets
+    except Exception:
+        return False
+
+
+def _eposta() -> str | None:
+    """Google ile giriş yapmış kullanıcının e-postası (küçük harf); giriş yoksa None."""
+    try:
+        kullanici = getattr(st, "user", None)
+        if not kullanici or not kullanici.get("is_logged_in"):
+            return None
+        eposta = kullanici.get("email")
+        return str(eposta).strip().lower() if eposta else None
+    except Exception:
+        return None
+
+
+def sahip_mi() -> bool:
+    """Uygulama sahibi mi? Google girişindeki e-posta, Secrets'taki SAHIP_EPOSTA ile aynı olmalı.
+
+    Sahip; haftalık portföy raporuna giren ana portföyü, kişisel raporları ve GitHub taramasını görür.
+    SAHIP_EPOSTA tanımlı değilse kimse sahip sayılmaz (kişisel veri gizli kalır).
+
+    Geçiş dönemi: Secrets'ta [auth] (Google girişi) yoksa uygulama tek kişilik çalışır, herkes sahip
+    sayılır (PR 32 öncesindeki gibi). Google girişi kurulunca ayrım kendiliğinden devreye girer.
+    """
+    if not google_girisi_kurulu():
+        return True
+    eposta, sahip_eposta = _eposta(), _sir("SAHIP_EPOSTA")
+    return bool(eposta and sahip_eposta and eposta == str(sahip_eposta).strip().lower())
+
+
+def kullanici_yollari() -> tuple[str, str, str] | None:
+    """Giriş yapan kullanıcının portföy ve favori dosyaları. Herkesin kendi dosyası vardır, karışmaz.
+
+    Sahip mevcut portfoy/pozisyonlar.yaml ve portfoy/favoriler.yaml dosyalarını kullanır (haftalık rapor
+    bunları okur). Diğer kullanıcılar portfoy/kullanicilar/<e-postanın özeti>/ altında saklanır; dosya
+    adında e-posta görünmez. Giriş yoksa None: portföy yalnızca tarayıcı oturumunda durur.
+    """
+    from src import portfoy_kayit as pk
+
+    if not google_girisi_kurulu():  # tek kişilik mod
+        return pk.YOL, pk.FAVORI_YOL, pk.SEKTOR_NOT_YOL
+    eposta = _eposta()
+    if not eposta:
+        return None
+    if sahip_mi():
+        return pk.YOL, pk.FAVORI_YOL, pk.SEKTOR_NOT_YOL
+    klasor = pk.kullanici_klasoru(eposta, _sir("KULLANICI_TUZU"))
+    return f"{klasor}/pozisyonlar.yaml", f"{klasor}/favoriler.yaml", f"{klasor}/sektor_notlari.yaml"
+
+
+def _kisisel_temizle() -> None:
+    for k in KISISEL_ANAHTARLAR:
+        st.session_state.pop(k, None)
+
+
+def kimlik_degisti_mi() -> None:
+    """Aynı tarayıcıda giriş/çıkış olursa önceki kişinin portföyü ekranda kalmasın."""
+    kimlik = _eposta() or ""
+    if "_kimlik" in st.session_state and st.session_state["_kimlik"] != kimlik:
+        _kisisel_temizle()
+    st.session_state["_kimlik"] = kimlik
+
+
+def giris_bolumu(yer: str) -> None:
+    if not google_girisi_kurulu():
+        return
+    eposta = _eposta()
+    if eposta:
+        k1, k2 = st.columns([3, 1])
+        k1.caption(f"👤 {eposta}" + (" · sahip" if sahip_mi() else ""))
+        if k2.button("Çıkış", key=f"cikis_{yer}"):
+            _kisisel_temizle()
+            st.logout()
+        return
+    if st.button("🔐 Google ile giriş yap", key=f"giris_{yer}", use_container_width=True):
+        st.login()
+
+
+# ---------------------------------------------------------------- hazır veri (yeniden başlatmada kaybolmaz)
+
+@st.cache_resource(ttl=1800, show_spinner=False)
+def hazir_paket() -> dict:
+    """GitHub'daki hazır veri paketi (hazir-veri dalı, günde 2 kez Actions üretir). Alınamazsa {}.
+
+    Yerelde hazir_cikti/hazir.pkl.gz varsa (betik elle çalıştırıldıysa) o da okunur, yenisi geçerli olur.
+    """
+    from src import hazir_veri as hv
+
+    kayitlar: dict = {}
+    yerel = hv.yerel_yol()
+    if yerel.exists():
+        kayitlar.update(hv.paket_oku(yerel.read_bytes()))
+    token = _sir("GITHUB_TOKEN")
+    if token:
+        try:
+            from src import portfoy_kayit as pk
+
+            repo, _ = pk.kisisel_repo(sr.ayarlari_oku()["github"])  # paket favori/portföy kodlarını içerir
+            istek = urllib.request.Request(
+                f"https://api.github.com/repos/{repo}/contents/{hv.DOSYA_ADI}?ref={hv.DAL}",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw"})
+            with urllib.request.urlopen(istek, timeout=30) as y:
+                uzak = hv.paket_oku(y.read())
+            for ad, (veri, zaman) in uzak.items():
+                if ad not in kayitlar or kayitlar[ad][1] < zaman:
+                    kayitlar[ad] = (veri, zaman)
+        except Exception as e:
+            print(f"[uyari] hazır veri paketi indirilemedi: {type(e).__name__}: {e}", file=sys.stderr)
+    return kayitlar
+
+
+def _yerel_dosya(ad: str) -> Path | None:
+    from src import hazir_veri as hv
+
+    klasor = hv.yerel_klasor()
+    return klasor / f"{re.sub(r'[^A-Za-z0-9_]', '_', ad)}.pkl.gz" if klasor else None
+
+
+def yerel_kaydet(ad: str, veri) -> None:
+    """Canlı hesaplanan sonucu diske de yazar: uygulama aynı makinede yeniden başlarsa kaybolmaz."""
+    from src import hazir_veri as hv
+
+    try:
+        dosya = _yerel_dosya(ad)
+        if dosya is None:
+            return
+        dosya.parent.mkdir(parents=True, exist_ok=True)
+        dosya.write_bytes(hv.paket_yaz({ad: (veri, datetime.now(TR_SAAT))}))
+    except Exception:
+        pass
+
+
+def hazir_kayit(ad: str):
+    """(veri, zaman): paketteki ya da diskteki en yeni taze kayıt; yoksa None."""
+    from src import hazir_veri as hv
+
+    adaylar = []
+    try:
+        k = hv.kayit_al(hazir_paket(), ad)
+        if k:
+            adaylar.append(k)
+    except Exception:
+        pass
+    try:
+        dosya = _yerel_dosya(ad)
+        if dosya is not None and dosya.exists():
+            k = hv.kayit_al(hv.paket_oku(dosya.read_bytes()), ad)
+            if k:
+                adaylar.append(k)
+    except Exception:
+        pass
+    return max(adaylar, key=lambda k: k[1]) if adaylar else None
+
+
+# ---------------------------------------------------------------- önbellekli veri
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def piyasa_oranlari() -> pd.DataFrame:
+    hazir = hazir_kayit("ortak_oranlar")
+    return hazir[0] if hazir is not None else sr.piyasa_oranlari()
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def sektor_listesi() -> list[dict]:
+    hazir = hazir_kayit("ortak_sektorler")
+    return hazir[0] if hazir is not None else sr.sektorler()
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def evren():
+    """Tüm BIST oranları (sektör içi puanlama için). Alınamazsa None: puanlar mutlak eşiklerle çıkar."""
+    from src import evren as ev
+
+    hazir = hazir_kayit("ortak_evren")
+    if hazir is not None:
+        return hazir[0]
+    try:
+        return ev.evren_verisi(tanilama=False)
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def veri_dogrulama() -> dict:
+    """Hazır veri paketindeki çapraz veri kontrolü {kod: {durum, aciklama, fiyat_tarihi}}; yoksa {}.
+
+    Kontrol GitHub'da paket üretilirken yapılır; burada ağ çağrısı yoktur."""
+    hazir = hazir_kayit("dogrulama")
+    return hazir[0] if hazir is not None and isinstance(hazir[0], dict) else {}
+
+
+def dogrulama_kaydi(kod: str) -> dict | None:
+    try:
+        return veri_dogrulama().get(kod)
+    except Exception:
+        return None
+
+
+def dogrulama_rozeti(kod: str) -> None:
+    """Hisse sayfasında: veri şüpheli / eski / oranlar farklı uyarısı (tutarlıysa hiçbir şey göstermez)."""
+    from src import capraz_kontrol as ck
+
+    r = ck.rozet(dogrulama_kaydi(kod))
+    if r is None:
+        return
+    baslik, aciklama = r
+    durum = dogrulama_kaydi(kod)["durum"]
+    metin = f"**{baslik}.** {aciklama}"
+    if durum in ("şüpheli", "eski"):
+        st.warning(metin + " Kararı vermeden önce fiyatı aracı kurumunuzdan kontrol edin.", icon="🔎")
+    else:
+        st.caption(metin)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def rapor(kod: str, _ilerleme=None) -> sr.Rapor:
+    """_ilerleme(oran, metin): adım bildirimi (önbellek anahtarına girmez; önbellekteyse hiç çağrılmaz)."""
+    bildir = _ilerleme or (lambda oran, metin: None)
+    # Birbirinden bağımsız üç ortak veri aynı anda alınır (önbellekteyse anında döner)
+    isler = {ad: arka_plan(f) for ad, f in (("oranlar", piyasa_oranlari), ("liste", sektor_listesi), ("evren", evren))}
+
+    def sonuc(ad):
+        try:
+            return isler[ad].result()
+        except Exception:
+            return None
+
+    bildir(0.03, "Tüm BIST oranları (ilk açılışta 1–2 dk)")
+    evren_df = sonuc("evren")
+    bildir(0.20, "Sektör oranları")
+    oranlar = sonuc("oranlar")
+    bildir(0.25, "Sektör listesi")
+    liste = sonuc("liste")
+    _ILERLEME.adim = bildir  # puan kartının iç adımları (fiyat, kurum, bilanço) aynı çubuğa yazılır
+    _canli_veriyi_on_yukle(kod)
+    try:
+        return sr.olustur(kod, oranlar=oranlar, sektor_listesi=liste, evren_df=evren_df, ilerleme=bildir)
+    finally:
+        _ILERLEME.adim = None
+
+
+# ---------------------------------------------------------------- canlı rapor hızı
+# Ölçüm (09.12.2026, KTLEV canlı rapor 577 sn): puan kartı ve rapor aynı hissenin verisini (İş Yatırım şirket
+# kartı, temettü, 3 mali tablo, kurum hedefleri, KAP künyesi) sırayla ve her biri için yeni bir borsapy.Ticker ile
+# alıyordu; Ticker kendi önbelleğini paylaşmadığı için aynı sayfalar tekrar indiriliyordu.
+# Çözüm: (1) aynı hisse için birkaç dakika aynı Ticker nesnesi kullanılır, (2) bu veriler raporun başında
+# aynı anda istenir; puan kartı sırası gelince hazır bulur. Skor ve kurallar değişmez.
+
+TICKER_OMRU = 300      # sn: aynı hissenin Ticker nesnesi bu süre paylaşılır
+TICKER_AZAMI = 60      # bellekte en fazla bu kadar hisse (tarama sırasında şişmesin)
+FIYAT_TAZELIK = 15 * 60  # sn: seans içinde disk fiyat önbelleği bu süreden eskiyse yeniden alınır
+
+
+def _ortak_ticker_fabrikasi(asil, omur: float = TICKER_OMRU, azami: int = TICKER_AZAMI, saat=time.time):
+    """borsapy.Ticker yerine: aynı sembol için `omur` saniye aynı nesneyi döndürür."""
+    from collections import OrderedDict
+
+    bellek: OrderedDict = OrderedDict()
+    kilit = threading.Lock()
+
+    def Ticker(sembol, *a, **k):
+        if a or k or not isinstance(sembol, str):
+            return asil(sembol, *a, **k)
+        anahtar = sembol.upper().strip()
+        simdi = saat()
+        with kilit:
+            kayit = bellek.get(anahtar)
+            if kayit is not None and simdi - kayit[1] < omur:
+                bellek.move_to_end(anahtar)
+                return kayit[0]
+            t = asil(sembol)
+            bellek[anahtar] = (t, simdi)
+            bellek.move_to_end(anahtar)
+            while len(bellek) > azami:
+                bellek.popitem(last=False)
+            return t
+
+    Ticker._ortak = True
+    Ticker._asil = asil
+    return Ticker
+
+
+def fiyat_onbellegi_bayat_mi(yazilma: datetime, simdi: datetime, tazelik: float = FIYAT_TAZELIK) -> bool:
+    """Günlük fiyat dosyası (gün içinde bir kez yazılır) bayatladı mı? Saatler İstanbul saatidir.
+
+    Hafta içi seans (10:00–18:20) başladıktan sonra, dosya son fiyat değişiminden `tazelik` saniyeden daha
+    önce yazılmışsa bayattır. Sabah seans öncesi yazılan dosya dünkü kapanışı taşır; bu yüzden gün içinde
+    hisse sayfası eski fiyatı (ör. KTLEV 13,30 iken 12,16) gösteriyordu.
+    """
+    if simdi.weekday() >= 5:
+        return False
+    acilis = simdi.replace(hour=10, minute=0, second=0, microsecond=0)
+    kapanis = simdi.replace(hour=18, minute=20, second=0, microsecond=0)
+    if simdi < acilis:
+        return False
+    son_degisim = min(simdi, kapanis)
+    return (son_degisim - yazilma).total_seconds() > tazelik
+
+
+def _taze_fiyat_sarmalayicisi(asil, yol_bul):
+    """veri.fiyat_gecmisi: seans içinde bayat disk önbelleğini silip yeniden alır (aynı imza)."""
+    if getattr(asil, "_taze", False):
+        return asil
+    tz = ZoneInfo("Europe/Istanbul")
+
+    def fiyat_gecmisi(kod, periyot="5y", onbellek=True):
+        if onbellek:
+            try:
+                yol = yol_bul(kod, periyot)
+                if yol.exists():
+                    yazilma = datetime.fromtimestamp(yol.stat().st_mtime, tz)
+                    if fiyat_onbellegi_bayat_mi(yazilma, datetime.now(tz)):
+                        yol.unlink(missing_ok=True)
+            except Exception:
+                pass
+        return asil(kod, periyot, onbellek)
+
+    fiyat_gecmisi._taze = True
+    return fiyat_gecmisi
+
+
+@st.cache_resource(show_spinner=False)
+def canli_yamalari_kur() -> bool:
+    """Ortak Ticker ve taze fiyat (uygulama açılışında bir kez). Testlerde kurulmaz (sahte veriyi bozmasın)."""
+    if "pytest" in sys.modules:
+        return False
+    try:
+        import borsapy as bp
+
+        if not getattr(bp.Ticker, "_ortak", False):
+            bp.Ticker = _ortak_ticker_fabrikasi(bp.Ticker)
+        _borsapy_tek_ucus()
+    except Exception:
+        pass
+    try:
+        from src import veri
+
+        veri.fiyat_gecmisi = _taze_fiyat_sarmalayicisi(veri.fiyat_gecmisi, veri._onbellek_yolu)
+    except Exception:
+        pass
+    _sureli_mali_tablolar()
+    return True
+
+
+@st.cache_resource(show_spinner=False)
+def _on_yukleme_havuzu() -> ThreadPoolExecutor:
+    return ThreadPoolExecutor(max_workers=16, thread_name_prefix="on_yukleme")
+
+
+_CANLI_RAPOR = {"sayi": 0}
+_CANLI_KILIT = threading.Lock()
+
+
+def _canli_veriyi_on_yukle(kod: str) -> list:
+    """Puan kartı ve raporun tek tek bekleyeceği ağ isteklerini aynı anda başlatır (sonuçları beklemez).
+
+    Hepsi borsapy'nin kendi önbelleğine ya da ortak Ticker nesnesine yazılır; sırayla çalışan
+    puan kartı aynı veriyi istediğinde beklemez. Hata olursa sessizce geçer (puan kartı kendisi yeniden dener).
+    """
+    try:
+        import borsapy as bp
+        from src import metrikler, sektor_durumu, veri
+    except Exception:
+        return []
+    t = bp.Ticker(kod)
+    banka = kod in metrikler.BANKALAR
+    isler = [
+        lambda: t.info._load_extended(), lambda: t.info._load_dividends(),
+        lambda: t.analyst_price_targets, lambda: t.recommendations_summary, lambda: t.recommendations,
+        lambda: t.quarterly_income_stmt, lambda: t.quarterly_cashflow, lambda: t.quarterly_balance_sheet,
+        lambda: sr.mali_tablolar(kod, banka), lambda: sektor_durumu.sektor_puani(kod),
+        lambda: veri.fiyat_gecmisi(kod, "2y"), lambda: veri.endeks_gecmisi("XU100", "2y"),
+    ]
+    # Mali tablolar birkaç biçimde (sanayi, banka, diğer finans) sırayla denenir; KTLEV gibi finans şirketlerinde
+    # yanlış biçim denemeleri dakikalar sürüyordu. Hepsi aynı anda istenir, sıralı deneme hazır bulur.
+    for grup in sr._grup_sirasi(banka):
+        isler.append(lambda g=grup: sr.uzun_ceyrekler(kod, g))
+        for ad, ceyrek in (("get_balance_sheet", True), ("get_income_stmt", False), ("get_income_stmt", True)):
+            isler.append(lambda g=grup, ad=ad, c=ceyrek: getattr(t, ad)(quarterly=c, financial_group=g))
+
+    def calis(f):
+        try:
+            return f()
+        except Exception:
+            return None
+
+    return [_on_yukleme_havuzu().submit(calis, f) for f in isler]
+
+
+def _kopya(x):
+    if isinstance(x, pd.DataFrame):
+        return x.copy()
+    if isinstance(x, tuple):
+        return tuple(_kopya(v) for v in x)
+    if isinstance(x, dict):
+        return dict(x)
+    return x
+
+
+def _tek_ucus(fn, omur: float = 300, bekleme: float = 240, saat=time.time):
+    """Aynı argümanla aynı anda gelen çağrılar tek ağ isteğini paylaşır; sonuç `omur` saniye saklanır.
+
+    Ölçümde ön yükleme ile puan kartı aynı İş Yatırım sayfasını aynı anda ayrı ayrı istiyordu (ilk istek
+    bitmeden ikincisi başlıyordu). Hata saklanmaz: o an bekleyenler aynı hatayı alır, sonraki çağrı yeniden dener.
+    """
+    if getattr(fn, "_tek_ucus", False):
+        return fn
+    bellek: dict = {}
+    kilit = threading.Lock()
+
+    def sarili(*a, **k):
+        try:
+            anahtar = repr((a, sorted(k.items())))
+        except Exception:
+            return fn(*a, **k)
+        simdi = saat()
+        with kilit:
+            for eski in [x for x, v in bellek.items() if v["bitis"] is not None and simdi - v["bitis"] >= omur]:
+                bellek.pop(eski, None)
+            kayit = bellek.get(anahtar)
+            sahip = kayit is None
+            if sahip:
+                kayit = {"olay": threading.Event(), "bitis": None, "sonuc": None, "hata": None}
+                bellek[anahtar] = kayit
+        if sahip:
+            try:
+                kayit["sonuc"] = fn(*a, **k)
+            except BaseException as e:
+                kayit["hata"] = e
+            finally:
+                kayit["bitis"] = saat()
+                if kayit["hata"] is not None:
+                    with kilit:
+                        if bellek.get(anahtar) is kayit:
+                            bellek.pop(anahtar, None)
+                kayit["olay"].set()
+        elif not kayit["olay"].wait(bekleme):
+            return fn(*a, **k)
+        if kayit["hata"] is not None:
+            raise kayit["hata"]
+        return _kopya(kayit["sonuc"])
+
+    sarili._tek_ucus = True
+    sarili.__wrapped__ = fn
+    return sarili
+
+
+def _sureli_mali_tablolar() -> None:
+    """sr.mali_tablolar: ön yüklemede alınan tablolar rapor içinde tekrar indirilmesin (10 dk, eşzamanlı tek istek)."""
+    sr.mali_tablolar = _tek_ucus(sr.mali_tablolar, 600)
+    sr.uzun_ceyrekler = _tek_ucus(sr.uzun_ceyrekler, 600)
+
+
+def _borsapy_tek_ucus() -> None:
+    """borsapy'nin yavaş İş Yatırım / hedeffiyat / KAP isteklerini tek uçuşlu yapar (yalnız bu uygulamada)."""
+    from borsapy import ticker as bt
+    from borsapy._providers import hedeffiyat, isyatirim, kap
+
+    hedefler = [(isyatirim.IsYatirimProvider, ("_fetch_financial_table", "get_financial_statements",
+                                               "get_company_metrics", "get_dividends", "get_recommendations")),
+                (hedeffiyat.HedeFiyatProvider, ("get_price_targets", "get_recommendations_summary")),
+                (type(kap.get_kap_provider()), ("get_company_details",)),
+                (bt.EnrichedInfo, ("_load_extended", "_load_dividends"))]
+    for sinif, adlar in hedefler:
+        for ad in adlar:
+            f = getattr(sinif, ad, None)
+            if f is not None:
+                setattr(sinif, ad, _tek_ucus(f))
+
+
+@st.cache_resource(show_spinner=False)
+def _havuz() -> ThreadPoolExecutor:
+    return ThreadPoolExecutor(max_workers=8, thread_name_prefix="veri")
+
+
+@st.cache_resource(show_spinner=False)
+def _rapor_havuzu() -> ThreadPoolExecutor:
+    """Hisse raporları için ayrı havuz (rapor içindeki ortak veri işleri _havuz'da çalışır; kilitlenmesin)."""
+    return ThreadPoolExecutor(max_workers=4, thread_name_prefix="rapor")
+
+
+def arka_plan(fn, *a):
+    """Önbellekli bir veri fonksiyonunu ayrı iş parçacığında başlatır (oturum bağlamıyla)."""
+    try:
+        from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
+
+        ctx = get_script_run_ctx()
+    except Exception:
+        ctx = None
+
+    def calis():
+        if ctx is not None:
+            add_script_run_ctx(threading.current_thread(), ctx)
+        return fn(*a)
+
+    return _havuz().submit(calis)
+
+
+ISITMA_ARALIGI = 55 * 60
+
+
+ISITMA_ESZAMANLI = 3
+ISITMA_GECIKME = 45
+
+
+def _isit_hisse(kod: str) -> None:
+    from src import metrikler
+
+    # Kullanıcı canlı rapor beklerken arka plan ısıtması aynı kaynaklara yüklenmesin (en fazla 5 dk bekler)
+    bekle_bitis = time.time() + 300
+    while _CANLI_RAPOR["sayi"] > 0 and time.time() < bekle_bitis:
+        time.sleep(2)
+    try:
+        if hazir_kayit(f"rapor_{kod}") is None:  # hazır pakette tazesi varsa yeniden hesaplanmaz
+            yerel_kaydet(f"rapor_{kod}", rapor(kod))
+        temel_veri(kod, kod in metrikler.BANKALAR)
+    except Exception:
+        pass
+
+
+def _isit_ortak() -> None:
+    """Sayfaların ilk açılışta beklettiği ortak veriler (şirket listesi, sektör/endeks üyeleri, KAP akışı…)."""
+    isler = [hisse_listesi, sirket_adlari, sektor_haritasi, piyasa_ozeti, dis_etken_serileri,
+             lambda: endeks_1y("XU100")]
+    isler += [lambda e=e: endeks_uyeleri(e) for e in ENDEKS_FILTRELERI.values()]
+
+    def calis(f):
+        try:
+            f()
+        except Exception:
+            pass
+
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="isitma_ortak") as havuz:
+        list(havuz.map(calis, isler))
+    calis(lambda: kap_listesi(3))  # en ağırı (100 hissenin KAP akışı) en sona, tek başına
+
+
+def _isit_dongu() -> None:
+    """Ortak verileri ve takip listesindeki hisselerin raporlarını arka planda hazır tutar.
+
+    Uygulama yeniden başlayınca (yeni sürüm) önbellek boşalır: hisseler 3'erli paralel hazırlanır,
+    ortak veriler (tüm BIST) ilk hissenin raporu içinde zaten aynı anda alınır.
+    """
+    # İlk açan kullanıcının sayfasıyla aynı kaynaklara yüklenip onu yavaşlatmasın diye biraz beklenir
+    time.sleep(ISITMA_GECIKME)
+    while True:
+        bas = time.time()
+        _isit_ortak()
+        try:
+            kodlar = takip_listesi()
+        except Exception:
+            kodlar = []
+        try:
+            with ThreadPoolExecutor(max_workers=ISITMA_ESZAMANLI, thread_name_prefix="isitma") as havuz:
+                list(havuz.map(_isit_hisse, kodlar))
+        except Exception:
+            pass
+        time.sleep(max(ISITMA_ARALIGI - (time.time() - bas), 60))
+
+
+@st.cache_resource(show_spinner=False)
+def isiticiyi_baslat() -> bool:
+    """Uygulama açılınca bir kez başlar; testlerde çalışmaz."""
+    if "pytest" in sys.modules:
+        return False
+    threading.Thread(target=_isit_dongu, name="isitici", daemon=True).start()
+    return True
+
+
+_ILERLEME = threading.local()
+
+
+def _ilerleme_izleyicisini_kur() -> None:
+    """metrikler.topla'yı, o an çalışan oturuma 'şu hisse başladı' haberi veren ince bir sarmalayıcıyla değiştirir.
+
+    Haber yalnızca aynı iş parçacığında bir dinleyici kayıtlıysa gider; diğer oturumları etkilemez.
+    Tarama kodu değişmez, skor hesabı aynen çalışır.
+    """
+    from src import metrikler
+
+    if getattr(metrikler.topla, "_izleniyor", False):
+        return
+    asil = metrikler.topla
+
+    def sarili(kod, *a, **k):
+        dinleyici = getattr(_ILERLEME, "dinleyici", None)
+        if dinleyici:
+            try:
+                dinleyici(kod)
+            except Exception:
+                pass
+        return asil(kod, *a, **k)
+
+    sarili._izleniyor = True
+    metrikler.topla = sarili
+
+    # Hisse raporu: puan kartının her veri adımı (etiketiyle) yüzde çubuğuna yazılır
+    asil_guvenli = metrikler._guvenli
+
+    def guvenli(fn, varsayilan=None, etiket=None):
+        adim = getattr(_ILERLEME, "adim", None)
+        if adim and etiket:
+            for anahtar, (oran, metin) in PUAN_ADIMLARI.items():
+                if anahtar in etiket:
+                    try:
+                        adim(oran, metin)
+                    except Exception:
+                        pass
+                    break
+        return asil_guvenli(fn, varsayilan, etiket)
+
+    metrikler._guvenli = guvenli
+
+    # 1. aşama (tüm BIST oranları): her oran sorgusunu bildirir; uygulamada önbellek hazırsa onu kullanır
+    from src import evren as ev
+
+    if getattr(ev._ekran, "_izleniyor", False):
+        return
+    asil_ekran, asil_evren = ev._ekran, ev.evren_verisi
+
+    def ekran(*a, **k):
+        asama = getattr(_ILERLEME, "asama", None)
+        if asama:
+            try:
+                asama()
+            except Exception:
+                pass
+        return asil_ekran(*a, **k)
+
+    def evren_verisi(*a, **k):
+        if getattr(_ILERLEME, "onbellek", False):
+            _ILERLEME.onbellek = False  # evren() içeride yine bu fonksiyonu çağırır: asıl hesaba gitsin
+            try:
+                hazir = evren()
+            finally:
+                _ILERLEME.onbellek = True
+            if hazir is not None and not hazir.empty:
+                return hazir.copy()
+        return asil_evren(*a, **k)
+
+    ekran._izleniyor = True
+    ev._ekran, ev.evren_verisi = ekran, evren_verisi
+    try:
+        _yavas_cagrilari_sakla()
+    except Exception:
+        pass
+
+
+_SURELI_BELLEK: dict = {}
+
+
+def _sureli(fn, saniye: float = 12 * 3600):
+    """Ağ çağrısı yapan saf bir fonksiyonu süreç içinde belli süre saklar (sonuç None ise saklamaz)."""
+    if getattr(fn, "_sureli", False):
+        return fn
+
+    def sarili(*a):
+        anahtar = (fn.__module__, fn.__name__, a)
+        k = _SURELI_BELLEK.get(anahtar)
+        if k and time.time() - k[1] < saniye:
+            return k[0]
+        sonuc = fn(*a)
+        if sonuc is not None:
+            _SURELI_BELLEK[anahtar] = (sonuc, time.time())
+        return sonuc
+
+    sarili._sureli = True
+    return sarili
+
+
+def _yavas_cagrilari_sakla() -> None:
+    """Her hisse raporunda yeniden alınan ama gün içinde değişmeyen veriler (TÜFE, katılım fonu getirisi)."""
+    from src import getiri
+
+    getiri.son_yillik_tufe = _sureli(getiri.son_yillik_tufe)
+    getiri.fon_getirisi_12ay = _sureli(getiri.fon_getirisi_12ay)
+    _sureli_mali_tablolar()
+
+
+PUAN_ADIMLARI = {  # metrikler/tarama etiketindeki ifade -> (oran, ekrandaki adım)
+    "info": (0.34, "Şirket bilgileri ve oranlar"), "analist hedefi": (0.42, "Kurum hedef fiyatları"),
+    "fiyat geçmişi": (0.50, "Fiyat geçmişi"), "teknik": (0.56, "Teknik göstergeler"),
+    "kurum önerileri": (0.61, "Kurum önerileri"), "İş Yatırım önerisi": (0.64, "Kurum önerileri"),
+    "sektör görünümü": (0.67, "Sektör görünümü"), "bilanço": (0.72, "Bilanço puanı"),
+}
+
+
+def _sure(sn: float) -> str:
+    sn = int(max(sn, 0))
+    return f"{sn // 60} dk {sn % 60:02d} sn" if sn >= 60 else f"{sn} sn"
+
+
+def tarama_calistir(kodlar: tuple[str, ...]) -> pd.DataFrame:
+    """Taramayı çalıştırır, ilerlemeyi ekranda canlı gösterir."""
+    from src import tarama, temel_skor
+
+    _ilerleme_izleyicisini_kur()
+    tum_bist = kodlar == ("__TUM_BIST__",)
+    if tum_bist:
+        ayar = temel_skor.kurallari_oku().get("tarama", {})
+        toplam = ayar.get("aday_sayisi", 40) + ayar.get("disi_aday_sayisi", 20) + len(tarama.takip_listesi())
+    else:
+        toplam = len(kodlar)
+
+    cubuk = st.progress(0.0, text="Hazırlanıyor…")
+    bilgi = st.empty()
+    baslangic = time.time()
+    durum = {"n": 0, "ilk": None}
+
+    def dinleyici(kod: str) -> None:
+        simdi = time.time()
+        if durum["ilk"] is None:
+            durum["ilk"] = simdi
+        durum["n"] += 1
+        n = durum["n"]
+        bitti = n - 1
+        hisse_basi = (simdi - durum["ilk"]) / bitti if bitti else None
+        kalan = f" · tahmini {_sure(hisse_basi * (toplam - bitti))} kaldı" if hisse_basi else ""
+        ust = "en fazla " if tum_bist else ""
+        oran = min(bitti / toplam, 1.0)
+        on = "2. aşama: " if tum_bist else ""
+        cubuk.progress(oran, text=f"{on}{bitti}/{ust}{toplam} hisse bitti (%{oran * 100:.0f}) · şimdi: {kod}{kalan}")
+        bilgi.caption(f"Geçen süre {_sure(simdi - baslangic)}. Sayfayı kapatmayın; telefon ekranı kapanırsa tarama yarıda kalabilir.")
+
+    from src import evren as ev
+
+    olcut_sayisi = len(ev.OLCUTLER)
+    asama_durum = {"n": 0}
+
+    def asama() -> None:
+        asama_durum["n"] += 1
+        n = min(asama_durum["n"], olcut_sayisi)
+        cubuk.progress((n - 1) / olcut_sayisi,
+                       text=f"1. aşama: tüm BIST'in oranları alınıyor · {n}/{olcut_sayisi} (%{(n - 1) / olcut_sayisi * 100:.0f})")
+        bilgi.caption(f"Geçen süre {_sure(time.time() - baslangic)}.")
+
+    if tum_bist:
+        cubuk.progress(0.0, text="1. aşama: tüm BIST'in oranları alınıyor…")
+    _ILERLEME.dinleyici, _ILERLEME.asama, _ILERLEME.onbellek = dinleyici, asama, tum_bist
+    try:
+        if tum_bist:
+            df, _ = tarama.evren_taramasi()
+        else:
+            df = tarama.puanla(list(kodlar), evren_df=evren())
+    finally:
+        _ILERLEME.dinleyici = _ILERLEME.asama = None
+        _ILERLEME.onbellek = False
+    cubuk.progress(0.99, text="Bilgi etiketleri…")
+    try:
+        df = tarama_etiketleri(df)
+    except Exception as e:
+        print(f"[uyari] tarama etiketleri: {type(e).__name__}: {e}", file=sys.stderr)
+    cubuk.progress(1.0, text=f"Bitti · {len(df)} hisse · {_sure(time.time() - baslangic)}")
+    bilgi.empty()
+    return df
+
+
+def tarama_etiketleri(df: pd.DataFrame) -> pd.DataFrame:
+    """'etiket' ve 'etiket_aciklama' sütunları (src.etiketler; skora girmez). Bilanço sürprizi haftalık taramada."""
+    from src import etiketler, veri
+
+    if df.empty or "kod" not in df:
+        return df
+    df = df.copy()
+    df["etiket"], df["etiket_aciklama"] = "", ""
+    sira = etiketler.piyasa_degeri_sirasi(evren())
+    endeks = veri.endeks_gecmisi("XU100", "5y")
+    if endeks is None or endeks.empty:
+        return df
+    e = endeks["Close"]
+
+    def bir(i_kod):
+        i, kod = i_kod
+        try:
+            o = etiketler.fiyat_olcumleri(veri.fiyat_gecmisi(kod, "5y")["Close"], e)
+        except Exception:
+            return i, "", ""
+        dt = bool(df.at[i, "deger_tuzagi"]) if "deger_tuzagi" in df and pd.notna(df.at[i, "deger_tuzagi"]) else None
+        et = etiketler.etiketle(o, sira.get(kod)) + etiketler.etiketle_temel(dt, None)
+        return i, ", ".join(et), " ".join(etiketler.aciklama(t, o) for t in et)
+
+    with ThreadPoolExecutor(max_workers=8) as h:
+        for i, et, ac in h.map(bir, list(df["kod"].items())):
+            df.at[i, "etiket"], df.at[i, "etiket_aciklama"] = et, ac
+    return df
+
+
+def eski_takip_listesi() -> list[str]:
+    """config/takip_listesi.yaml: projenin başındaki sabit liste (haftalık tarama da bunu kullanır)."""
+    from src import tarama
+
+    return tarama.takip_listesi()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def kriter_listesi() -> tuple[str | None, list[dict]]:
+    """Son tam BIST taramasında kriterlerimize uyan hisseler (skor ≥ uygun eşiği).
+
+    Kaynak: haftalık taramanın dondurduğu data/takip/liste_<tarih>.csv (en yenisi). Spekülatif / tedbirli
+    hisseler taramanın ön filtresinde zaten elenir. Dönüş: (GG.AA.YYYY, [{kod, skor, bolum}]).
+    """
+    from src import canli_takip
+
+    try:
+        listeler = canli_takip.listeler()
+    except Exception:
+        return None, []
+    if not listeler:
+        return None, []
+    tarih = max(listeler)
+    df = listeler[tarih]
+    esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
+    df = df[pd.to_numeric(df["skor"], errors="coerce") >= esik].sort_values("skor", ascending=False)
+    return tarih.strftime("%d.%m.%Y"), [{"kod": str(r["kod"]).upper(), "skor": float(r["skor"]),
+                                         "bolum": r.get("bolum")} for _, r in df.iterrows()]
+
+
+def takip_listesi() -> list[str]:
+    """Takip listesi: son taramada kriterlere uyan hisseler; tarama kaydı yoksa eski sabit liste."""
+    _, uyanlar = kriter_listesi()
+    return [u["kod"] for u in uyanlar] or eski_takip_listesi()
+
+
+# ---------------------------------------------------------------- görünüm parçaları
+
+def kart(sinif: str, baslik: str, metin: str) -> None:
+    st.markdown(f'<div class="kart {sinif}"><h3>{baslik}</h3><p>{metin}</p></div>', unsafe_allow_html=True)
+
+
+def maddeler(liste: list[sr.Madde]) -> None:
+    html = "".join(
+        f'<div class="madde">{sr.DURUM_ISARET[m.durum]} <b>{m.baslik}</b><br>{m.metin}</div>' for m in liste
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def _fmt(v, basamak=2):
+    return "–" if v is None or (isinstance(v, float) and pd.isna(v)) else f"{v:.{basamak}f}".replace(".", ",")
+
+
+def oran_metrikleri(r: sr.Rapor) -> None:
+    adlar = ("fk", "pddd") if r.banka else ("fk", "pddd", "fd_favok")
+    kolonlar = st.columns(len(adlar))
+    for kol, ad in zip(kolonlar, adlar):
+        deger, med = r.oranlar.get(ad), r.medyanlar.get(ad)
+        fark = None
+        if deger and med and deger > 0:
+            fark = f"{(deger / med - 1) * 100:+.0f}% sektöre göre"
+        kol.metric(sr.ORAN_ADLARI[ad], _fmt(deger), fark, delta_color="inverse",
+                   help=f"Sektör ortalaması (medyan): {_fmt(med)}")
+
+
+def skor_cubuklari(skor: dict) -> None:
+    for k, ad in sr.GRUP_ACIKLAMA.items():
+        v = skor.get(k)
+        if v is None:
+            st.caption(f"{ad}: veri yok")
+            continue
+        st.progress(min(max((v - 1) / 4, 0.0), 1.0), text=f"{ad}: {v:.1f} / 5")
+
+
+def sektor_tablosu_goster(r: sr.Rapor) -> None:
+    if r.sektor_tablosu.empty:
+        st.info("Sektör tablosu alınamadı.")
+        return
+    t = r.sektor_tablosu.copy()
+    t.index.name = "Hisse"
+    t = t.rename(columns={"name": "Şirket", "fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK",
+                          "roe": "ROE %", "piyasa_degeri": "Piy. değ. (mn TL)", "temettu": "Temettü %"})
+    sutunlar = [c for c in ["F/K", "PD/DD", "FD/FAVÖK", "ROE %", "Temettü %", "Piy. değ. (mn TL)", "Şirket"] if c in t]
+    t = t[sutunlar]
+    medyan = {c: v for c, v in zip(["F/K", "PD/DD", "FD/FAVÖK", "ROE %", "Piy. değ. (mn TL)", "Temettü %"],
+                                    [r.medyanlar.get(k) for k in ("fk", "pddd", "fd_favok", "roe", "piyasa_degeri", "temettu")])}
+    t.loc["SEKTÖR ORT."] = [medyan.get(c) if c != "Şirket" else "medyan" for c in sutunlar]
+
+    def vurgula(satir):
+        if satir.name == r.kod:
+            return ["background-color: rgba(59,130,246,.25); font-weight: 600"] * len(satir)
+        if satir.name == "SEKTÖR ORT.":
+            return ["font-style: italic; background-color: rgba(148,163,184,.18)"] * len(satir)
+        return [""] * len(satir)
+
+    bicim = {c: "{:,.2f}" for c in sutunlar if c not in ("Şirket", "Piy. değ. (mn TL)")}
+    bicim["Piy. değ. (mn TL)"] = "{:,.0f}"
+    st.dataframe(t.style.apply(vurgula, axis=1).format(bicim, na_rep="–"), use_container_width=True)
+
+
+def bilanco_rakamlari(b: dict) -> None:
+    if not b:
+        return
+    satirlar = [
+        ("Toplam varlık", b.get("toplam_varlik")), ("Özkaynak", b.get("ozkaynak")),
+        ("Finansal borç", b.get("finansal_borc")), ("Nakit", b.get("nakit")), ("Net borç", b.get("net_borc")),
+        ("Son yıl satış", b.get("satis")), ("Son yıl net kâr", b.get("net_kar")),
+    ]
+    df = pd.DataFrame([(a, sr._tl(v)) for a, v in satirlar if v is not None], columns=["Kalem", "Tutar"])
+    st.dataframe(df, hide_index=True, use_container_width=True)
+    st.caption(f"Bilanço dönemi: {b.get('donem') or '–'}. Gelir tablosu yılı: {b.get('yil') or '–'}.")
+
+
+# ---------------------------------------------------------------- sekmeler
+
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💼 Portföy", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+
+
+def hisseye_git(kod: str) -> None:
+    """Başka bir sayfadan tek hisse raporuna geçer (düğme geri çağrısı)."""
+    st.session_state["sorgu_kodu"] = kod
+    st.session_state["sayfa"] = SAYFALAR[1]
+    # Kutuda eski bir hisse adı kalıp raporla çelişmesin
+    st.session_state["hisse_secim"] = None
+    st.session_state.pop("arama_secenekleri", None)
+
+
+def _kutudan_ara() -> None:
+    """Kutudaki seçimi yükler. Hem kutu değişince hem 'Ara'ya basınca çağrılır; aynı hisse yeniden
+    seçilse de çalışır (önceki seçimle karşılaştırma yapılmaz)."""
+    secim = st.session_state.get("hisse_secim")
+    if not secim:
+        return
+    if " · " in secim:
+        st.session_state["sorgu_kodu"] = _secimden_kod(secim)
+        st.session_state.pop("arama_secenekleri", None)
+    else:
+        st.session_state["aranan"] = secim
+
+
+def _takipten_sec() -> None:
+    """Takip listesinden seçilen hisseyi yükler; düğme bırakılır ki aynı hisse tekrar seçilebilsin."""
+    kod = st.session_state.get("hizli_secim")
+    st.session_state["hizli_secim"] = None
+    if kod:
+        st.session_state["sorgu_kodu"] = kod
+        st.session_state["hisse_secim"] = None
+        st.session_state.pop("arama_secenekleri", None)
+
+
+def rapor_dugmesi(kod: str, anahtar: str) -> None:
+    st.button(f"🔎 {kod} raporunu aç", key=anahtar, on_click=hisseye_git, args=(kod,), use_container_width=True)
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def sirket_ara(sorgu: str) -> pd.DataFrame:
+    import borsapy as bp
+
+    return bp.search_companies(sorgu).head(8)
+
+
+def aramayi_coz(sorgu: str) -> tuple[str | None, pd.DataFrame]:
+    """Kod veya şirket adı → (kesin kod ya da None, seçenekler)."""
+    q = sorgu.strip()
+    kod_gibi = re.fullmatch(r"[A-Za-z0-9]{3,6}", q) is not None
+    try:
+        sonuc = sirket_ara(q)
+    except Exception:
+        sonuc = pd.DataFrame(columns=["ticker", "name"])
+    if not sonuc.empty and q.upper() in set(sonuc["ticker"].astype(str).str.upper()):
+        return q.upper(), sonuc
+    if kod_gibi and sonuc.empty:
+        return q.upper(), sonuc
+    if len(sonuc) == 1:
+        return str(sonuc["ticker"].iloc[0]).upper(), sonuc
+    return None, sonuc
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def sirket_ciftleri() -> list[tuple[str, str]]:
+    """(kod, şirket adı) KAP listesi: hazır pakette varsa oradan (ilk açılış beklemesin)."""
+    hazir = hazir_kayit("ortak_sirketler")
+    if hazir is not None and hazir[0]:
+        return list(hazir[0])
+    import borsapy as bp
+
+    df = bp.companies()
+    return [(str(r["ticker"]).strip().upper(), str(r.get("name") or "").strip()) for _, r in df.iterrows()]
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def hisse_listesi() -> list[str]:
+    """Tüm BIST şirketleri, 'KOD · Şirket Adı' biçiminde (KAP listesi). Alınamazsa takip listesi."""
+    try:
+        etiketler = []
+        for kod, ad in sirket_ciftleri():
+            # KAP adları büyük harf ve çoğunlukla Türkçe karaktersiz; hem Türkçe hem sade yazımla bulunsun
+            sade = sr.normalize_metin(ad)
+            etiket = f"{kod} · {ad.title()}"
+            if sade and sade.lower() not in etiket.lower():
+                etiket += f" ({sade})"
+            etiketler.append(etiket)
+        if etiketler:
+            return sorted(set(etiketler))
+    except Exception:
+        pass
+    return takip_listesi()
+
+
+def _secimden_kod(secim: str) -> str:
+    return secim.split(" · ", 1)[0].strip()
+
+
+@st.cache_data(ttl=900, show_spinner=False)  # fiyata bağlı: seans içinde 15 dk'dan eski kalmasın
+def seviye_analizi(kod: str) -> dict | None:
+    try:
+        from src import seviyeler
+    except ImportError:
+        return None
+    return seviyeler.analiz(kod)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def sektor_ozeti(kod: str) -> dict | None:
+    try:
+        from src import sektor_durumu
+    except ImportError:
+        return None
+    return sektor_durumu.ozet(kod)
+
+
+BOLGE_SINIF = {"Alım bölgesi": "uygun", "Trend yukarı (desteğe uzak)": "sinirda", "Pahalı / uzak": "uygun_degil",
+               "Trend aşağı": "uygun_degil", "Kararsız": "veri_yok"}
+ALIM_CEVABI = {
+    "Alım bölgesi": "✅ Evet: yükselen trendde ve desteğe yakın.",
+    "Trend yukarı (desteğe uzak)": "🟡 Henüz değil: trend yukarı ama fiyat desteğin epey üstünde.",
+    "Pahalı / uzak": "🔴 Hayır: fiyat ortalamalarının çok üstünde, geri çekilme beklenebilir.",
+    "Trend aşağı": "🔴 Hayır: düşüş trendi sürüyor.",
+    "Kararsız": "⚪ Net değil: fiyat ortalamaların arasında, belirgin trend yok.",
+}
+UYARI_ISARET = {"olumlu": "🟢", "olumsuz": "🔴", "bilgi": "ℹ️"}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def piyasa_rejimi_bilgisi() -> str | None:
+    """BIST 100 40 haftalık ortalamanın üstünde mi (yukselis / dusus / bilinmiyor)."""
+    from src import teknik, veri
+    try:
+        return teknik.piyasa_durumu(veri.endeks_gecmisi("XU100", "2y")).get("rejim")
+    except Exception:
+        return None
+
+
+GIRIS_SINIF = {"uygun": "uygun", "bekle": "sinirda", "bilinmiyor": "veri_yok"}
+
+
+def giris_karti(d: dict) -> None:
+    """Kurallı giriş zamanı kartı (piyasa kapısı + 40 haftalık ortalama teyidi + giriş bölgesi). Bilgi amaçlı."""
+    try:
+        from src import seviyeler
+        g = seviyeler.giris_zamani(d, piyasa_rejimi_bilgisi())
+    except Exception:
+        return
+    if g.get("durum") == "bekle" and g.get("piyasa_acik") is False:
+        sinif = "uygun_degil"
+    else:
+        sinif = GIRIS_SINIF.get(g.get("durum"), "veri_yok")
+    kart(sinif, g["baslik"], g["aciklama"] + " Günlük osilatör sayımı ('Teknik' sekmesi) bu kurala girmez. "
+         "Yatırım tavsiyesi değildir.")
+
+
+def seviye_metni(d: dict) -> str | None:
+    try:
+        from src import seviyeler
+        return seviyeler.metin(d)
+    except Exception:
+        return None
+
+
+def rsi_etiketi(rsi) -> tuple[str, str, str] | None:
+    """Haftalık RSI için (kart sınıfı, başlık, açıklama). Yalnızca bilgi; puanı etkilemez."""
+    if not isinstance(rsi, (int, float)) or pd.isna(rsi):
+        return None
+    deger = f"Haftalık RSI {rsi:.0f}".replace(".", ",")
+    if rsi >= 70:
+        return "uygun_degil", f"🔴 Aşırı ısınmış ({deger})", "Fiyat kısa sürede çok yükseldi; geri çekilme olabilir. Yeni alım için acele etmeyin."
+    if rsi <= 30:
+        return "uygun", f"🟢 Aşırı satım bölgesinde ({deger})", "Düşüş yorulmuş olabilir; ama dönüş işareti gelmeden alım için acele etmeyin."
+    if rsi <= 35:
+        return "sinirda", f"🟡 Aşırı satıma yakın ({deger})", "Satış baskısı yüksek; 30'un altına inerse aşırı satım bölgesine girer."
+    return "veri_yok", f"⚪ Nötr ({deger})", "Ne aşırı ısınmış ne aşırı satılmış."
+
+
+def rsi_karti(rsi) -> None:
+    e = rsi_etiketi(rsi)
+    if e:
+        kart(e[0], e[1], e[2] + " Yalnızca bilgi; puanı etkilemez.")
+
+
+def teknik_ozet_bolumu(kod: str) -> None:
+    """Hisse sayfasında hemen görünen kısa teknik durum: alım bölgesinde miyiz, destek/direnç, ortalamalar."""
+    try:
+        d = seviye_analizi(kod)
+    except Exception as e:
+        st.caption(f"Teknik seviyeler hesaplanamadı: {e}")
+        return
+    if not d:
+        return
+    bolge = d.get("bolge") or "Kararsız"
+    st.markdown("##### 📍 Alım bölgesinde miyiz?")
+    kart(BOLGE_SINIF.get(bolge, "veri_yok"), ALIM_CEVABI.get(bolge, bolge), "")
+    giris_karti(d)
+    rsi_karti(d.get("rsi_haftalik"))
+    metin = seviye_metni(d)
+    if metin:
+        st.markdown(metin)
+    st.caption("Ayrıntılı tablo 'Al/sat seviyeleri' sekmesinde. Yatırım tavsiyesi değildir.")
+
+
+def seviye_bolumu(kod: str) -> None:
+    try:
+        d = seviye_analizi(kod)
+    except Exception as e:
+        st.warning(f"Seviyeler hesaplanamadı: {e}")
+        return
+    if not d:
+        st.info("Destek/direnç hesabı alınamadı.")
+        return
+    bolge = d.get("bolge") or "Kararsız"
+    kart(BOLGE_SINIF.get(bolge, "veri_yok"), f"📍 {bolge}", d.get("yorum") or "")
+    giris_karti(d)
+    rsi_karti(d.get("rsi_haftalik"))
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Fiyat", _fmt(d.get("fiyat")))
+    k2.metric("Aşağı hedef", _fmt(d.get("asagi_hedef")),
+              f"{d['asagi_risk'] * 100:+.0f}%" if isinstance(d.get("asagi_risk"), (int, float)) else None)
+    k3.metric("Yukarı hedef", _fmt(d.get("yukari_hedef")))
+
+    def tablo(ad: str, liste) -> None:
+        if not liste:
+            return
+        df = pd.DataFrame(liste).rename(columns={"seviye": "Seviye (TL)", "test": "Kaç kez test edildi", "uzaklik": "Uzaklık"})
+        if "Uzaklık" in df:
+            df["Uzaklık"] = df["Uzaklık"].map(lambda v: f"{v * 100:+.1f}%" if isinstance(v, (int, float)) else v)
+        st.markdown(f"**{ad}**")
+        st.dataframe(df, hide_index=True, use_container_width=True)
+
+    tablo("Destekler (düşüşte durabileceği yerler)", d.get("destekler"))
+    tablo("Dirençler (yükselişte zorlanabileceği yerler)", d.get("direncler"))
+    ort = [("50 günlük ort.", d.get("ort50g")), ("200 günlük ort.", d.get("ort200g")),
+           ("40 haftalık ort.", d.get("ema40h")), ("Haftalık RSI", d.get("rsi_haftalik"))]
+    st.caption(" · ".join(f"{a}: {_fmt(v)}" for a, v in ort if v is not None))
+    st.caption("Seviyeler geçmiş fiyat hareketlerinden hesaplanır; kesin değildir, yatırım tavsiyesi değildir.")
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def kurum_raporlari(kod: str) -> dict | None:
+    try:
+        from src import kurum_raporlari as kr
+    except ImportError:
+        return None
+    return kr.liste(kod)
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
+    from src import veri
+    df = veri.fiyat_gecmisi(kod, "1y")
+    return df if isinstance(df, pd.DataFrame) and not df.empty else None
+
+
+def tahmin_grafigi(fiyatlar: pd.DataFrame, ozet: dict) -> None:
+    """Son 1 yıl fiyat + son fiyattan en yüksek / ortalama / en düşük hedefe kesikli çizgiler."""
+    import altair as alt
+
+    kapanis = fiyatlar["Close"].dropna()
+    if kapanis.empty:
+        return
+    gecmis = pd.DataFrame({"tarih": pd.to_datetime(kapanis.index).tz_localize(None), "fiyat": kapanis.values})
+    son_t, son_f = gecmis["tarih"].iloc[-1], float(gecmis["fiyat"].iloc[-1])
+    ileri = son_t + pd.Timedelta(days=120)
+    hedefler = [("En yüksek", ozet["en_yuksek"], "#1f9d55"), ("Ortalama", ozet["ort"], "#8a8f98"),
+                ("En düşük", ozet["en_dusuk"], "#d64545")]
+    cizgiler = pd.DataFrame([{"ad": ad, "tarih": t, "fiyat": f, "renk": renk}
+                             for ad, h, renk in hedefler for t, f in ((son_t, son_f), (ileri, h))])
+    uclar = pd.DataFrame([{"ad": ad, "tarih": ileri, "fiyat": h, "renk": renk,
+                           "etiket": f"{_fmt(h)}"} for ad, h, renk in hedefler])
+    degerler = list(gecmis["fiyat"]) + [h for _, h, _ in hedefler]
+    alt_s, ust_s = min(degerler), max(degerler)
+    pay = (ust_s - alt_s) * 0.08 or 1
+    y = alt.Y("fiyat:Q", title=None, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False))
+    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True))
+    taban = alt.Chart(gecmis).mark_line(color="#3b82f6").encode(x=x, y=y)
+    kesik = alt.Chart(cizgiler).mark_line(strokeDash=[4, 4]).encode(
+        x=x, y=y, detail="ad:N", color=alt.Color("renk:N", scale=None))
+    noktalar = alt.Chart(uclar).mark_circle(size=70).encode(x=x, y=y, color=alt.Color("renk:N", scale=None),
+                                                           tooltip=["ad", "etiket"])
+    yazilar = alt.Chart(uclar).mark_text(align="left", dx=6, fontSize=11).encode(
+        x=x, y=y, text="etiket:N", color=alt.Color("renk:N", scale=None))
+    st.altair_chart((taban + kesik + noktalar + yazilar).properties(height=230), use_container_width=True)
+
+
+def _oneri_rozeti(grup: str, metin: str) -> str:
+    import html as _h
+    renk, zemin = ONERI_RENK.get(grup, ONERI_RENK["–"])
+    return (f"<span style='background:{zemin};color:{renk};border-radius:6px;padding:1px 8px;"
+            f"font-weight:600;font-size:.85em'>{_h.escape(metin or grup)}</span>")
+
+
+def kurum_raporlari_bolumu(kod: str) -> None:
+    import html as _h
+
+    try:
+        k = kurum_raporlari(kod)
+    except Exception as e:
+        st.caption(f"Aracı kurum raporları alınamadı: {e}")
+        return
+    if k is None:
+        return
+    raporlar = k.get("raporlar") or []
+    fiyatlar = None
+    try:
+        fiyatlar = fiyat_gecmisi_1y(kod)
+    except Exception:
+        pass
+    fiyat = float(fiyatlar["Close"].dropna().iloc[-1]) if fiyatlar is not None else None
+    o = tahmin_ozeti(raporlar, fiyat)
+    if not o["n"]:
+        st.caption("Bu hisse için kurum hedef fiyatı bulunamadı.")
+        rapor_linkleri(raporlar)
+    else:
+        pot = (o["ort"] / fiyat - 1) if fiyat else None
+        st.markdown(
+            f"**Ortalama hedef: {_fmt(o['ort'])} TL**" + (f" ({_yuzde_metni(pot)} potansiyel)" if pot is not None else "")
+            + f"  \nEn yüksek <span style='color:#1f9d55'><b>{_fmt(o['en_yuksek'])}</b></span> · "
+            f"en düşük <span style='color:#d64545'><b>{_fmt(o['en_dusuk'])}</b></span> · "
+            f"{o['n']} kurum ({o['sayac']['AL']} al, {o['sayac']['TUT']} tut, {o['sayac']['SAT']} sat)",
+            unsafe_allow_html=True)
+        if fiyatlar is not None:
+            try:
+                tahmin_grafigi(fiyatlar, o)
+            except Exception as e:
+                st.caption(f"Grafik çizilemedi: {e}")
+        st.markdown("**Aracı kurum analizleri** · " + ("tüm kayıtlar (son 3 ayda yok)" if o["tum_donem"] else "son 3 ay"))
+        satirlar = []
+        for x in o["satirlar"]:
+            pot_metin = _yuzde_metni(x["potansiyel"])
+            renk = ONERI_RENK["AL"][0] if (x["potansiyel"] or 0) > 0 else ONERI_RENK["SAT"][0]
+            link = (f" · <a href='{_h.escape(x['link'])}' target='_blank'>rapor ↗</a>"
+                    if isinstance(x.get("link"), str) and x["link"].startswith("http") else "")
+            satirlar.append(
+                f"<div class='madde'><b>{_h.escape(str(x['kurum']))}</b> {_oneri_rozeti(x['grup'], x['oneri'])}"
+                f"<br><span class='kucuk'>{x['tarih_metni']}{link}</span>"
+                f"<span style='float:right'>Hedef <b>{_fmt(x['hedef'])}</b> · "
+                f"<span style='color:{renk}'>{pot_metin}</span></span></div>")
+        st.markdown("".join(satirlar), unsafe_allow_html=True)
+        st.caption("Hedefler kurumların kendi tahminleridir; genelde 12 aylıktır. Yatırım tavsiyesi değildir.")
+    if k.get("sayfa"):
+        st.link_button("📑 Tüm kurum raporlarını aç", k["sayfa"], use_container_width=True)
+
+
+def rapor_linkleri(raporlar: list[dict], en_fazla: int = 15) -> None:
+    """Hedef fiyatı olmayan kurum raporlarını da kurum, tarih, öneri ve rapor bağlantısıyla listeler."""
+    import html as _h
+
+    satirlar = []
+    for r in raporlar[:en_fazla]:
+        link = r.get("link")
+        bag = (f" · <a href='{_h.escape(link)}' target='_blank'>rapor ↗</a>"
+               if isinstance(link, str) and link.startswith("http") else "")
+        oneri = r.get("oneri")
+        satirlar.append(f"<div class='madde'><b>{_h.escape(str(r.get('kurum') or '–'))}</b>"
+                        + (f" {_oneri_rozeti(oneri_grubu(oneri), oneri)}" if oneri else "")
+                        + f"<br><span class='kucuk'>{_h.escape(str(r.get('tarih') or '–'))}{bag}</span></div>")
+    if satirlar:
+        st.markdown("**Kurum raporları**")
+        st.markdown("".join(satirlar), unsafe_allow_html=True)
+
+
+def sektor_haber_bolumu(kod: str) -> None:
+    try:
+        o = sektor_ozeti(kod)
+    except Exception as e:
+        st.warning(f"Sektör durumu alınamadı: {e}")
+        return
+    if not o:
+        st.info("Sektör durumu alınamadı.")
+        return
+    st.caption(f"Sektör: {o.get('sektor') or '–'}" + (f" · Endeks: {o['endeks']}" if o.get("endeks") else ""))
+    uyarilar = o.get("uyarilar") or []
+    if uyarilar:
+        st.markdown("".join(f'<div class="madde">{UYARI_ISARET.get(u.get("tur"), "•")} {u.get("metin", "")}</div>'
+                            for u in uyarilar), unsafe_allow_html=True)
+    else:
+        st.caption("Sektör için özel bir uyarı yok.")
+    kap = o.get("kap") or []
+    if kap:
+        st.markdown("**Son KAP bildirimleri**")
+        for h in kap[:10]:
+            isaret = UYARI_ISARET.get(h.get("tur"), "•")
+            etiket = f" `{h['etiket']}`" if h.get("etiket") else ""
+            baslik = f"[{h.get('baslik', '')}]({h['url']})" if h.get("url") else h.get("baslik", "")
+            st.markdown(f"{isaret} {h.get('tarih', '')} · {baslik}{etiket}")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def kap_sinyali(kod: str) -> dict | None:
+    try:
+        from src import kap_sinyalleri
+    except ImportError:
+        return None
+    return kap_sinyalleri.hisse(kod)
+
+
+def _tarih_metni(v) -> str:
+    return v.strftime("%d.%m.%Y") if hasattr(v, "strftime") else (str(v) if v else "")
+
+
+def kap_rozetleri(kod: str) -> None:
+    """Tedbir (kırmızı) ve pay geri alımı (yeşil) uyarıları."""
+    try:
+        k = kap_sinyali(kod)
+    except Exception:
+        return
+    if not k:
+        return
+    if k.get("tedbir"):
+        st.error(f"⛔ Tedbir / VBTS: {k.get('tedbir_baslik') or 'Borsa tedbiri var'}"
+                 + (f" ({_tarih_metni(k.get('tedbir_tarih'))})" if k.get("tedbir_tarih") else ""))
+    n90 = k.get("geri_alim_90g") or 0
+    if n90 or k.get("geri_alim_program"):
+        st.success(f"🔁 Pay geri alımı: son 90 günde {n90} bildirim"
+                   + (f", son {_tarih_metni(k.get('geri_alim_son'))}" if k.get("geri_alim_son") else "")
+                   + (" · aktif program var" if k.get("geri_alim_program") else ""))
+
+
+def adil_deger_nedeni(s: dict) -> str:
+    """Adil değer çıkmadığında nedeni sade dille."""
+    modeller = s.get("modeller") or []
+    kullanilan = [m for m in modeller if m.get("kullanildi")]
+    uc = [m for m in modeller if not m.get("kullanildi")]
+    if not modeller:
+        return ("Şirketin kârı, özkaynağı ya da çarpanları hesap için uygun değil (ör. zarar ediyor ya da veri eksik); "
+                "bu yüzden hiçbir model sonuç veremedi.")
+    if uc:
+        oranlar = ", ".join(f"{m['potansiyel'] * 100:+.0f}%" for m in uc)
+        ters = any(m["potansiyel"] > 0 for m in modeller) and any(m["potansiyel"] < 0 for m in modeller)
+        metin = (f"{len(modeller)} modelden {len(uc)} tanesi aşırı uçta kaldı ({oranlar}). Fiyat son aylarda çok sert "
+                 "hareket ettiği ya da kâr çok dalgalı olduğu için modeller birbirinden çok uzak çıktı")
+        metin += ", hatta biri ucuz biri pahalı diyor" if ters else ""
+        return metin + "; güvenilir bir adil değer verilemiyor."
+    if len(kullanilan) < 2:
+        return "Yalnızca bir model sonuç verdi; tek modelle adil değer verilmiyor (en az 2 model gerekir)."
+    return s.get("neden") or "Yeterli veri yok."
+
+
+UYGUN_EMSAL_YOK = "tüm likit hisseler"
+BELIRSIZ_FARK = 0.5   # modeller arası fark bundan büyükse tek adil fiyat verilmez
+
+
+def adil_deger_duzelt(s: dict, fiyat: float | None, sektor: str | None = None) -> dict:
+    """Uygun benzer şirket bulunamayan (tüm piyasaya düşen) sektör modellerini ve sektöre uygun olmayan
+    modelleri (finans/holdingde FAVÖK, GYO'da PD/DD dışı) çıkarır; ortancayı yeniden hesaplar."""
+    from src import adil_aralik as aa
+
+    s = dict(s)
+    modeller = []
+    for m in s.get("modeller") or []:
+        m = dict(m)
+        ad = m.get("model") or ""
+        if m.get("kullanildi") and UYGUN_EMSAL_YOK in (m.get("emsal") or ""):
+            m["kullanildi"] = False
+            m["neden"] = "uygun benzer şirket yok, kullanılmadı"
+        elif m.get("kullanildi") and ((sektor in aa.FAVOKSUZ and "FAVÖK" in ad)
+                                      or (sektor in aa.YALNIZ_PDDD and "PD/DD" not in ad)):
+            m["kullanildi"] = False
+            m["neden"] = f"{sektor} şirketlerinde bu model anlamlı değil, kullanılmadı"
+        modeller.append(m)
+    s["modeller"] = modeller
+    gecerli = [m["potansiyel"] for m in modeller if m["kullanildi"]]
+    s["model_sayisi"] = len(gecerli)
+    if len(gecerli) >= 2:
+        import numpy as np
+        s["potansiyel"] = float(np.median(gecerli))
+        s["belirsizlik"] = float(max(gecerli) - min(gecerli))
+        s["adil_fiyat"] = fiyat * (1 + s["potansiyel"]) if fiyat else None
+    else:
+        s["potansiyel"] = s["adil_fiyat"] = s["belirsizlik"] = None
+    return s
+
+
+def adil_aralik_bolumu(kod: str, r, ev) -> None:
+    """Sektöre göre adil değer aralığı (iş modeline göre benzerler, marj ve son 3 bilanço)."""
+    from src import adil_aralik as aa
+    from src import temel_ozet as to
+
+    fiyat = r.metrik.get("kapanis")
+    nb = (r.bilanco or {}).get("net_borc") if not r.banka else None
+    trend = None
+    try:
+        tv = temel_veri(kod, r.banka)
+        trend = aa.marj_trendi(to.gelir_serileri(tv.get("gelir")))
+        if nb is None and not r.banka:
+            nb = (tv.get("info") or {}).get("netDebt")
+    except Exception:
+        pass
+    s = aa.hesapla(kod, ev, fiyat, nb, trend)
+    st.markdown("**Sektöre göre adil aralık**")
+    if not s["modeller"]:
+        st.markdown(s["neden"] or "Aralık verilemiyor.")
+        return
+    if s.get("alt") is None:
+        st.markdown(f"**Belirsiz.** {s['neden']}")
+    else:
+        _adil_aralik_ozeti(s, fiyat)
+    satirlar = []
+    for m in s["modeller"]:
+        a, o, u = m["bant"]
+        soluk = "" if m.get("kullanildi", True) else "opacity:.45;"
+        ek = "" if m.get("kullanildi", True) else f" (fiyata göre {m['potansiyel'] * 100:+.0f}%, aşırı uçta, kullanılmadı)"
+        satirlar.append(f"<div style='{soluk}margin:2px 0'>• <b>{m['model']}</b>: {_fmt(m['fiyatlar'][0])} – "
+                        f"{_fmt(m['fiyatlar'][2])} TL<span class='kucuk'> · normal bant {_fmt(a)}–{_fmt(u)}, "
+                        f"hedef {_fmt(m['hedef'])}, şu an {_fmt(m['simdi'])} · {m['kaynak']}{ek}</span></div>")
+    st.markdown("".join(satirlar), unsafe_allow_html=True)
+    st.caption(f"Benzer şirketler: {', '.join(s['uyeler'][:12])}. {s['yontem']}")
+
+
+def _adil_aralik_ozeti(s: dict, fiyat: float | None) -> None:
+    from src import adil_aralik as aa
+
+    c1, c2 = st.columns(2)
+    c1.metric("Adil aralık", f"{_fmt(s['alt'])} – {_fmt(s['ust'])} TL")
+    pot = s["orta"] / fiyat - 1 if fiyat else None
+    c2.metric("Belirsizlik", s["belirsizlik"].capitalize(),
+              f"orta nokta {pot * 100:+.0f}%" if pot is not None else None, delta_color="off")
+    st.markdown(aa.ozet_metni(s, fiyat))
+
+
+def adil_deger_bolumu(kod: str, r) -> None:
+    """Adil değer: yalnızca bilgi; puanı ve kararı etkilemez."""
+    from src.adil_deger import TEST_NOTU, canli_adil_deger
+    from src import adil_aralik as aa
+
+    nb = (r.bilanco or {}).get("net_borc") if not r.banka else None
+    ev = evren()
+    if ev is not None and "sektor" in ev:
+        # Sektör endeksinde olmayan hisseler emsalsiz kalmasın; iş modeline göre alt sektör varsa o geçerli
+        # (yalnızca bu bilgi ekranı için kopya)
+        try:
+            ev = ev.copy()
+            ev["sektor"] = ev["sektor"].fillna(ev.index.to_series().map(sektor_haritasi()))
+            alt = aa.alt_sektor_haritasi()
+            ev["sektor"] = ev.index.to_series().map(alt).fillna(ev["sektor"])
+        except Exception:
+            pass
+    st.info(TEST_NOTU, icon="ℹ️")
+    try:
+        adil_aralik_bolumu(kod, r, ev)
+    except Exception as e:
+        st.caption(f"Adil aralık hesaplanamadı: {e}")
+    try:
+        sektor = ev["sektor"].get(kod) if ev is not None and "sektor" in ev else None
+        s = adil_deger_duzelt(canli_adil_deger(kod, ev, fiyat=r.metrik.get("kapanis"), net_borc_tl=nb),
+                              r.metrik.get("kapanis"), sektor)
+    except Exception as e:
+        st.info(f"Adil değer hesaplanamadı: {e}")
+        return
+    with st.expander("Diğer modeller (bugünkü sektör çarpanları ve kendi geçmişi)"):
+        if s.get("potansiyel") is None:
+            st.markdown(f"**Ortak sonuç çıkmadı.** {adil_deger_nedeni(s)}")
+        elif (s.get("belirsizlik") or 0) > BELIRSIZ_FARK:
+            st.markdown(f"**Belirsiz.** Modeller birbirinden {s['belirsizlik'] * 100:.0f} puan ayrışıyor; "
+                        "tek bir adil fiyat vermek yanıltıcı olur. Yukarıdaki aralığa bakın.")
+        else:
+            c1, c2 = st.columns(2)
+            c1.metric("Modellerin ortancası", f"{s['potansiyel'] * 100:+.0f}%")
+            c2.metric("Adil fiyat", f"{_fmt(s['adil_fiyat'])} TL" if s.get("adil_fiyat") else "–")
+            st.caption(f"{s['model_sayisi']} model kullanıldı. Modeller arası fark {s['belirsizlik'] * 100:.0f} puan.")
+        if s.get("modeller"):
+            satirlar = []
+            for m in s["modeller"]:
+                renk = "" if m["kullanildi"] else "opacity:.45;"
+                ek = "" if m["kullanildi"] else f" ({m.get('neden') or 'aşırı uçta, kullanılmadı'})"
+                hedef = f" · hedef çarpan {_fmt(m['hedef_carpan'])}" if m.get("hedef_carpan") else ""
+                emsal = f" · {m['emsal']}" if m.get("emsal") else ""
+                satirlar.append(f"<div style='{renk}margin:2px 0'>• <b>{m['model']}</b>: {m['potansiyel'] * 100:+.0f}%"
+                                f"<span class='kucuk'>{hedef}{emsal}{ek}</span></div>")
+            st.markdown("".join(satirlar), unsafe_allow_html=True)
+        if r.banka:
+            st.caption("Bankalarda yalnızca F/K ve PD/DD modelleri çalışır.")
+
+
+def sekme_hisse() -> None:
+    st.subheader("Hisse sorgula")
+    st.caption("Kutuya hisse kodunu ya da şirket adının birkaç harfini yazın (ör. *turk hava*), listeden seçin. "
+               "Bizim kriterlere uyup uymadığını ve sektörüne göre durumunu gösterir.")
+    liste = hisse_listesi()
+    # Tam liste geldiyse yalnızca listeden seçilir; liste alınamadıysa serbest yazıya izin verilir
+    st.selectbox("Hisse kodu veya şirket adı", liste, index=None, key="hisse_secim", on_change=_kutudan_ara,
+                 placeholder="Yazmaya başlayın: THYAO veya turk hava…", accept_new_options=len(liste) < 100)
+    st.button("🔎 Ara", type="primary", use_container_width=True, on_click=_kutudan_ara)
+    aranan = (st.session_state.pop("aranan", "") or "").strip()
+    if aranan:
+        kod, secenekler = aramayi_coz(aranan)
+        if kod:
+            st.session_state["sorgu_kodu"] = kod
+            st.session_state.pop("arama_secenekleri", None)
+        elif not secenekler.empty:
+            st.session_state["arama_secenekleri"] = secenekler
+            st.session_state.pop("sorgu_kodu", None)
+        else:
+            st.session_state.pop("arama_secenekleri", None)
+            st.warning(f"“{aranan}” için hisse bulunamadı. Kodu kontrol edin (ör. THYAO).")
+    secenekler = st.session_state.get("arama_secenekleri")
+    if isinstance(secenekler, pd.DataFrame) and not secenekler.empty and not st.session_state.get("sorgu_kodu"):
+        st.markdown("**Hangisini kastettiniz?**")
+        for _, r in secenekler.iterrows():
+            st.button(f"{r['ticker']} · {str(r['name']).title()}", key=f"sec_{r['ticker']}",
+                      on_click=hisseye_git, args=(str(r["ticker"]).upper(),), use_container_width=True)
+
+    with st.expander("Takip listesinden seç"):
+        st.pills("Takip listesi", takip_listesi(), key="hizli_secim", label_visibility="collapsed",
+                 on_change=_takipten_sec)
+    kod = st.session_state.get("sorgu_kodu")
+    if not kod:
+        return
+
+    from src import metrikler
+
+    # Temel ve kurum verileri rapora paralel başlar; sekmeler açılınca önbellekten gelir
+    arka_plan(temel_veri, kod, kod in metrikler.BANKALAR)
+    arka_plan(kurum_raporlari, kod)
+    # Önce hazır veri (günde 2 kez hazırlanır; yeniden başlatmada kaybolmaz). "Canlı güncelle" ile baştan hesaplanır
+    hazir = None if st.session_state.get(f"canli_{kod}") else hazir_kayit(f"rapor_{kod}")
+    if hazir is not None:
+        r, zaman = hazir
+        hisse_raporu_goster(kod, r, zaman)
+        return
+    _ilerleme_izleyicisini_kur()
+    cubuk = st.empty()
+    durum = {"oran": 0.0, "bas": time.time()}
+
+    def ilerleme(oran: float, metin: str) -> None:  # arka plandaki rapor işinden çağrılır; ekrana ana akış yazar
+        durum["oran"], durum["metin"] = max(durum["oran"], min(oran, 1.0)), metin
+
+    # Rapor ayrı iş parçacığında hazırlanır, ekran çubuğu buradan yarım saniyede bir güncellenir
+    # (önbellekli fonksiyonun içinden ekrana yazılamaz)
+    with _CANLI_KILIT:
+        _CANLI_RAPOR["sayi"] += 1
+    is_ = _rapor_havuzu().submit(rapor, kod, ilerleme)
+
+    def bitti(_):
+        with _CANLI_KILIT:
+            _CANLI_RAPOR["sayi"] = max(_CANLI_RAPOR["sayi"] - 1, 0)
+
+    is_.add_done_callback(bitti)
+    try:
+        while not is_.done():
+            gecen = int(time.time() - durum["bas"])
+            cubuk.progress(durum["oran"], text=f"{kod} · %{durum['oran'] * 100:.0f} · "
+                                               f"{durum.get('metin') or 'Hazırlanıyor'}… ({gecen} sn)")
+            time.sleep(0.4)
+        r = is_.result()
+    except Exception as e:
+        cubuk.empty()
+        st.error(f"{kod} için rapor hazırlanamadı: {e}")
+        return
+    cubuk.empty()
+    yerel_kaydet(f"rapor_{kod}", r)
+    hisse_raporu_goster(kod, r, None)
+
+
+def _canli_guncelle(kod: str) -> None:
+    st.session_state[f"canli_{kod}"] = True
+    # Fiyata bağlı bölümler (alım bölgesi, seviyeler, grafik, son fiyat) da bu hisse için baştan alınır
+    for fn, args in ((seviye_analizi, (kod,)), (fiyat_gecmisi_1y, (kod,)), (son_fiyat, (kod,)), (rapor, (kod,))):
+        try:
+            fn.clear(*args)
+        except Exception:
+            pass
+
+
+ETIKET_ISARET = {"Kaymağı yenmiş": "🍰", "Dinlenmiş büyük": "😴", "Spekülatif / sert hareketli": "🎢",
+                 "Değer tuzağı": "🪤", "Bilanço sürprizi": "📈"}
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def hisse_etiketleri(kod: str, deger_tuzagi: bool | None) -> list[dict]:
+    """Bilgi etiketleri (skora girmez): hazır pakette varsa oradan, yoksa canlı."""
+    from src import etiketler
+
+    hazir = hazir_kayit(f"etiket_{kod}")
+    if hazir is not None and hazir[0] is not None:
+        return hazir[0]
+    sira = etiketler.piyasa_degeri_sirasi(evren()).get(kod)
+    sonuc = etiketler.hisse_etiketleri(kod, sira, deger_tuzagi=deger_tuzagi)
+    yerel_kaydet(f"etiket_{kod}", sonuc)
+    return sonuc
+
+
+def etiket_bolumu(kod: str, r) -> None:
+    try:
+        liste = hisse_etiketleri(kod, (r.skor or {}).get("deger_tuzagi") if isinstance(r.skor, dict) else None)
+    except Exception:
+        return
+    if not liste:
+        return
+    rozetler = " ".join(f"<span class='etiket'>{ETIKET_ISARET.get(e['etiket'], '🏷️')} {e['etiket']}</span>"
+                        for e in liste)
+    st.markdown(rozetler, unsafe_allow_html=True)
+    with st.expander("Etiketler ne demek?"):
+        for e in liste:
+            st.markdown(f"**{e['etiket']}:** {e['ne_demek']} " + (f"<span class='kucuk'>{e['aciklama']}</span>"
+                        if e.get("aciklama") else ""), unsafe_allow_html=True)
+        st.caption("Bilgi etiketleridir; skoru ve kararı etkilemez. Geçmiş sonuçlar: raporlar/kazanan_analizi_*.md.")
+
+
+def _rapor_verilerini_baslat(kod: str, r) -> None:
+    """Rapordaki bölümlerin (sekmeler dahil, Streamlit hepsini birlikte çizer) ağ verileri aynı anda istenir;
+    bölümler sırası gelince önbellekten alır."""
+    dt = (r.skor or {}).get("deger_tuzagi") if isinstance(r.skor, dict) else None
+    for fn, args in ((hisse_etiketleri, (kod, dt)), (kap_sinyali, (kod,)), (kurum_raporlari, (kod,)),
+                     (kap_bildirim_listesi, (kod,)),
+                     (hisse_haberleri, (kod, r.ad)), (fiyat_gecmisi_1y, (kod,)), (temel_veri, (kod, r.banka)),
+                     (endeks_1y, ("XU100",)), (dis_etken_serileri, ())):
+        try:
+            arka_plan(fn, *args)
+        except Exception:
+            pass
+
+
+def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
+    """Hisse raporunun gövdesi (hazır ya da canlı veriyle aynı görünüm)."""
+    _rapor_verilerini_baslat(kod, r)
+    st.markdown(f"#### {kod}" + (f" · {r.ad}" if r.ad else ""))
+    try:
+        favoriler = favorileri_yukle()
+    except Exception:
+        favoriler = []
+    if kod in favoriler:
+        st.button("★ Favorilerden çıkar", key=f"fav_rapor_{kod}", on_click=favori_cikar, args=(kod,))
+    else:
+        st.button("⭐ Favoriye ekle", key=f"fav_rapor_{kod}", on_click=favori_ekle, args=(kod,))
+    if hazir_zaman is not None:
+        k1, k2 = st.columns([3, 2], vertical_alignment="center")
+        k1.caption(f"📦 Hazır veri · {hazir_zaman:%d.%m.%Y %H:%M} (hafta içi sabah ve akşam güncellenir). "
+                   "Fiyat ve teknik bölümler canlıdır.")
+        k2.button("🔄 Canlı güncelle", key=f"canli_btn_{kod}", on_click=_canli_guncelle, args=(kod,),
+                  use_container_width=True)
+    rozet = ""
+    try:
+        rozet = endeks_rozetleri(kod)
+    except Exception:
+        pass
+    fiyat = None
+    try:
+        fiyat = son_fiyat(kod)[0]  # Özet'teki favorilerle aynı kaynak (anlık); alınamazsa rapordaki kapanış
+    except Exception:
+        pass
+    fiyat = fiyat or r.metrik.get("kapanis")
+    st.caption(f"Sektör: {r.sektor or 'bulunamadı'}" + (f" · Fiyat: {_fmt(fiyat)} TL" if fiyat else "")
+               + (f" · {rozet}" if rozet else ""))
+    kap_rozetleri(kod)
+    dogrulama_rozeti(kod)
+    hisse_sektor_notlari(kod)
+
+    if r.skor:
+        kart(r.karar[0], sr.KARAR_BASLIK[r.karar[0]], r.karar[1])
+        for u in sr.skor_uyarilari(r.skor):
+            st.warning(u, icon="⚠️")
+    etiket_bolumu(kod, r)
+    st.write(sr.ozet_cumle(r))
+    teknik_ozet_bolumu(kod)
+    hareket_bolumu(kod, r.ad)
+
+    t1, t5, t8, t7, t9, t10, t2, t6, t3, t4 = st.tabs(["Kriterler", "Al/sat seviyeleri", "Teknik", "Kurum tahminleri", "Temel",
+                                                       "Adil değer", "Sektör kıyası", "Sektör & haberler", "Bilanço", "Rapor"])
+    with t5:
+        seviye_bolumu(kod)
+    with t8:
+        teknik_gorunum_bolumu(kod)
+    with t9:
+        temel_bolumu(kod, r.banka)
+    with t10:
+        adil_deger_bolumu(kod, r)
+    with t7:
+        kurum_raporlari_bolumu(kod)
+    with t6:
+        sektor_haber_bolumu(kod)
+        hisse_haberleri_bolumu(kod, r.ad)
+    with t1:
+        if r.skor:
+            st.caption(f"Veri kapsamı: %{(r.skor.get('veri_kapsami') or 0) * 100:.0f}. Puanlar 1–5, 5 en iyi; "
+                       "oranlar sektöründeki şirketlere göre puanlanır.")
+            skor_cubuklari(r.skor)
+            m = r.metrik
+            if m.get("hedef_ort") and m.get("kapanis"):
+                st.markdown(f"**Kurum hedef ortalaması:** {_fmt(m['hedef_ort'])} TL "
+                            f"(bugünkü fiyata göre {m.get('hedef_potansiyel', 0) * 100:+.0f}%)")
+            if m.get("kurum_dagilim"):
+                st.markdown(f"**Kurum önerileri (AL/TUT/SAT):** {m['kurum_dagilim']} · görüş: {m.get('konsensus') or '–'}")
+        else:
+            st.info("Skor hesaplanamadı.")
+    with t2:
+        if r.sektor_kaynak:
+            st.caption(r.sektor_kaynak)
+        oran_metrikleri(r)
+        maddeler(r.oran_maddeleri)
+        for ad, (s, n) in r.sektor_sira.items():
+            st.caption(f"{sr.ORAN_ADLARI[ad]}: sektördeki {n} şirket içinde {s}. sırada "
+                       f"({'1 = en kârlı' if ad == 'roe' else '1 = en ucuz'})")
+        st.markdown("**Sektördeki büyük şirketler**")
+        sektor_tablosu_goster(r)
+    with t3:
+        maddeler(r.bilanco_maddeleri)
+        bilanco_rakamlari(r.bilanco)
+    with t4:
+        md = sr.markdown(r)
+        st.download_button("⬇️ Raporu indir (.md)", md, file_name=f"{kod}_rapor.md", use_container_width=True)
+        st.markdown(md)
+
+    for u in r.uyarilar:
+        st.warning(u)
+    if st.button("🔄 Verileri yenile", key="yenile_hisse"):
+        rapor.clear()
+        st.rerun()
+
+
+def _gh_istek(token: str, yol: str, veri: dict | None = None) -> tuple[int, dict | None]:
+    istek = urllib.request.Request(
+        f"https://api.github.com/{yol}", data=json.dumps(veri).encode() if veri is not None else None,
+        method="POST" if veri is not None else "GET",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+    )
+    with urllib.request.urlopen(istek, timeout=20) as yanit:
+        govde = yanit.read()
+        return yanit.status, (json.loads(govde) if govde else None)
+
+
+def github_tetikle(token: str, ayar: dict, is_akisi: str | None = None) -> tuple[bool, str]:
+    try:
+        durum, _ = _gh_istek(token, f"repos/{ayar['repo']}/actions/workflows/{is_akisi or ayar['is_akisi']}/dispatches",
+                             {"ref": ayar["dal"]})
+        return durum == 204, f"HTTP {durum}"
+    except Exception as e:
+        return False, str(e)
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def son_calisma(token: str, repo: str, is_akisi: str) -> dict | None:
+    """İş akışının son çalışması: durum (queued / in_progress / completed), sonuç, zaman."""
+    try:
+        _, veri = _gh_istek(token, f"repos/{repo}/actions/workflows/{is_akisi}/runs?per_page=1")
+    except Exception:
+        return None
+    runs = (veri or {}).get("workflow_runs") or []
+    if not runs:
+        return None
+    r = runs[0]
+    return {"durum": r.get("status"), "sonuc": r.get("conclusion"), "zaman": r.get("created_at"), "url": r.get("html_url")}
+
+
+RAPOR_IS_AKISLARI = [
+    ("makro.yml", "Makro, emtia ve portföy raporları", "3–5 dakika"),
+    ("haftalik.yml", "Tarama raporu", "yaklaşık 20 dakika"),
+    ("geri_test.yml", "Geçmiş veri testi", "yaklaşık 10 dakika"),
+]
+CALISMA_DURUMU = {"queued": "⏳ sırada", "in_progress": "🔄 çalışıyor", "waiting": "⏳ bekliyor", "pending": "⏳ bekliyor"}
+
+
+def _calisma_metni(c: dict | None) -> str:
+    if not c:
+        return "Son çalışma bilgisi yok."
+    if c["durum"] != "completed":
+        return f"Şu an {CALISMA_DURUMU.get(c['durum'], c['durum'])}."
+    zaman = ""
+    try:
+        zaman = datetime.fromisoformat(str(c["zaman"]).replace("Z", "+00:00")).astimezone().strftime("%d.%m.%Y %H:%M")
+    except ValueError:
+        pass
+    sonuc = "✅ başarılı" if c.get("sonuc") == "success" else f"⚠️ {c.get('sonuc') or 'bilinmiyor'}"
+    return f"Son çalışma {zaman}: {sonuc}."
+
+
+def rapor_yenile_bolumu() -> None:
+    """Sahip için: raporları GitHub'da şimdi yeniden üret."""
+    if not sahip_mi():
+        return
+    token, ayar = _sir("GITHUB_TOKEN"), sr.ayarlari_oku()["github"]
+    with st.expander("🔄 Raporları şimdi yenile"):
+        if not token:
+            st.caption("Bu düğmeler için Streamlit ayarlarına GITHUB_TOKEN eklenmeli (README'de anlatılıyor).")
+            return
+        for dosya, ad, sure in RAPOR_IS_AKISLARI:
+            c = son_calisma(token, ayar["repo"], dosya)
+            calisiyor = bool(c and c["durum"] != "completed")
+            k1, k2 = st.columns([3, 2])
+            k1.markdown(f"**{ad}**  \n<span class='kucuk'>{_calisma_metni(c)} Süre: {sure}.</span>",
+                        unsafe_allow_html=True)
+            if k2.button("Şimdi yenile", key=f"yenile_{dosya}", disabled=calisiyor, use_container_width=True):
+                ok, mesaj = github_tetikle(token, ayar, dosya)
+                son_calisma.clear()
+                if ok:
+                    st.success(f"{ad} başlatıldı. Rapor {sure} içinde güncellenir; sonra bu sayfayı yenileyin.")
+                elif "403" in mesaj:
+                    st.error("İzin yok: GitHub token'ına 'Actions: Read and write' izni eklenmeli.")
+                else:
+                    st.error(f"Başlatılamadı: {mesaj}")
+        st.caption("Raporlar bitince GitHub'a yazılır, uygulama birkaç dakika içinde yeni hâlini gösterir.")
+
+
+def tarama_kartlari(df: pd.DataFrame) -> None:
+    from src import tarama
+
+    e = sr.ayarlari_oku()["kriter_karari"]
+    if len(df) > 40:
+        st.caption(f"{len(df)} hisseden ilk 40'ı gösteriliyor; tamamı aşağıdaki tabloda.")
+    for _, s in df.head(40).iterrows():
+        if not s["on_filtre"]:
+            durum = "elendi"
+        elif pd.isna(s["skor"]) or (s["veri_kapsami"] or 0) < e["min_veri_kapsami"]:
+            durum = "veri_yok"
+        elif s["skor"] >= e["uygun_skor"]:
+            durum = "uygun"
+        elif s["skor"] >= e["sinirda_skor"]:
+            durum = "sinirda"
+        else:
+            durum = "uygun_degil"
+        skor = "–" if pd.isna(s["skor"]) else f"{s['skor']:.2f}"
+        yorum = tarama.hisse_yorumu(s).split(":** ", 1)[-1]
+        uyarilar = sr.skor_uyarilari(s.to_dict())
+        if s.get("tedbir") is True:
+            uyarilar.append("Borsa tedbiri (VBTS) var")
+        dk = dogrulama_kaydi(s["kod"])
+        if dk and dk.get("durum") in ("şüpheli", "eski"):
+            uyarilar.append("Veri şüpheli: kaynaklar farklı fiyat veriyor" if dk["durum"] == "şüpheli"
+                            else "Fiyat eski olabilir")
+        if isinstance(s.get("geri_alim"), str) and s["geri_alim"]:
+            yorum += f"<br>🔁 {s['geri_alim']}"
+        if uyarilar:
+            yorum += "<br>⚠️ " + "<br>⚠️ ".join(uyarilar)
+        if isinstance(s.get("etiket"), str) and s["etiket"]:
+            yorum += "<br>" + " ".join(f"<span class='etiket'>{ETIKET_ISARET.get(e.strip(), '🏷️')} {e.strip()}</span>"
+                                       for e in s["etiket"].split(","))
+        sektor = f" · {s['sektor']}" if isinstance(s.get("sektor"), str) else ""
+        if isinstance(s.get("bolum"), str):
+            sektor += f" · {s['bolum']}"
+        kart(durum, f"{s['kod']} · skor {skor}{sektor}", yorum)
+        rapor_dugmesi(s["kod"], f"tr_{s['kod']}")
+
+
+def sekme_tarama() -> None:
+    st.subheader("Tarama")
+    st.caption("Takip listesindeki hisseleri bizim skor kartıyla puanlar. İstediğiniz zaman buradan çalıştırabilirsiniz.")
+    tarih, uyanlar = kriter_listesi()
+    if uyanlar:
+        esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
+        st.markdown(f"**Takip listesi:** {tarih} tarihli tüm BIST taramasında kriterlerimize uyan "
+                    f"(skor {_sayi_tr(esik, 1)} ve üstü) {len(uyanlar)} hisse. Her hafta yeni taramayla kendiliğinden güncellenir.")
+        st.caption(" · ".join(f"{u['kod']} {_sayi_tr(u['skor'], 2)}" for u in uyanlar))
+        liste = [u["kod"] for u in uyanlar]
+    else:
+        st.caption("Henüz kayıtlı tüm BIST taraması yok; eski sabit liste kullanılıyor.")
+        liste = eski_takip_listesi()
+    eski = eski_takip_listesi()
+    if uyanlar and st.toggle(f"Eski sabit listeyi de ekle ({len(eski)} hisse)", key="eski_liste_ekle"):
+        liste = liste + eski
+    ek = st.text_input("Kendi eklemek istediğiniz kodlar (isteğe bağlı)", placeholder="ör. ASELS, BIMAS",
+                       key="tarama_ek_kodlar")
+    kodlar = tuple(dict.fromkeys(liste + [k.strip().upper() for k in ek.replace(";", ",").split(",") if k.strip()]))
+
+    calistir = None
+    if st.button(f"▶️ Takip listesini tara ({len(kodlar)} hisse)", type="primary", use_container_width=True):
+        calistir = kodlar
+    if st.button("🌐 Tüm BIST'i tara (5–15 dakika sürer)", use_container_width=True):
+        calistir = ("__TUM_BIST__",)
+    if calistir:
+        try:
+            df = tarama_calistir(calistir)
+            st.session_state["tarama_sonucu"] = (df, datetime.now().strftime("%d.%m.%Y %H:%M"))
+        except Exception as e:
+            st.error(f"Tarama yarıda kaldı: {type(e).__name__}: {e}. Veri sitelerinden biri yanıt vermemiş olabilir; "
+                     "birkaç dakika sonra tekrar deneyin.")
+    sonuc = st.session_state.get("tarama_sonucu")
+    if sonuc:
+        df, zaman = sonuc
+        st.success(f"Son tarama · {zaman} · {len(df)} hisse")
+        uyeler = endeks_filtresi("tarama_endeks")
+        if uyeler is not None:
+            df = df[df["kod"].astype(str).str.upper().isin(uyeler)]
+            st.caption(f"Süzülen: {len(df)} hisse")
+        tarama_kartlari(df)
+        from src import tarama
+
+        with st.expander("Tablo görünümü"):
+            st.dataframe(tarama.okunur_tablo(df), hide_index=True, use_container_width=True)
+
+    if not sahip_mi():
+        return
+    token, ayar = _sir("GITHUB_TOKEN"), sr.ayarlari_oku()["github"]
+    with st.expander("GitHub'da çalıştır ve rapor olarak kaydet"):
+        if not token:
+            st.caption("Bu düğme için Streamlit ayarlarına GITHUB_TOKEN eklenmeli (README'de anlatılıyor). "
+                       "Yukarıdaki düğme token olmadan da çalışır.")
+        elif st.button("☁️ GitHub taramasını başlat", use_container_width=True):
+            ok, mesaj = github_tetikle(token, ayar)
+            (st.success if ok else st.error)(
+                "Başlatıldı; rapor 5–10 dakika içinde Raporlar sekmesine düşer." if ok else f"Başlatılamadı: {mesaj}")
+
+
+# ---------------------------------------------------------------- portföy
+
+ONERI_SINIF = {"EKLE": "uygun", "TUT": "veri_yok", "AZALT": "sinirda", "ÇIK": "uygun_degil", "CIK": "uygun_degil"}
+ONERI_ISARET = {"EKLE": "🟢 EKLE", "TUT": "⚪ TUT", "AZALT": "🟠 AZALT", "ÇIK": "🔴 ÇIK", "CIK": "🔴 ÇIK"}
+
+
+def _depo():
+    from src import portfoy_kayit as pk
+
+    token, yollar = _sir("GITHUB_TOKEN"), kullanici_yollari()
+    if not token or not yollar:
+        return None
+    repo, dal = pk.kisisel_repo(sr.ayarlari_oku()["github"])
+    return pk.GitHubDeposu(token, repo, dal, yol=yollar[0])
+
+
+def portfoy_yukle(zorla: bool = False) -> list[dict]:
+    from src import portfoy_kayit as pk
+
+    if "portfoy" in st.session_state and not zorla:
+        return st.session_state["portfoy"]
+    depo = _depo()
+    if depo:
+        poz, sha = depo.oku()
+        st.session_state["portfoy_sha"] = sha
+    else:
+        poz = pk.yerel_oku() if sahip_mi() else []  # misafir sahibin dosyasını görmez
+    st.session_state["portfoy"] = poz
+    return poz
+
+
+def portfoy_kaydet(poz: list[dict], mesaj: str) -> None:
+    depo = _depo()
+    if depo:
+        try:
+            st.session_state["portfoy_sha"] = depo.yaz(poz, st.session_state.get("portfoy_sha"), mesaj)
+        except RuntimeError as e:
+            if "409" in str(e) or "sha" in str(e).lower():  # başka yerden değişmiş: tazele, tekrar dene
+                _, sha = depo.oku()
+                st.session_state["portfoy_sha"] = depo.yaz(poz, sha, mesaj)
+            else:
+                raise
+    st.session_state["portfoy"] = poz
+    st.session_state.pop("portfoy_degerlendirme", None)
+
+
+def portfoy_degerlendir(poz: list[dict]) -> pd.DataFrame | None:
+    """Hesap katmanı (src.portfoy.degerlendir) varsa onu çağırır; yoksa None."""
+    try:
+        from src import portfoy
+    except ImportError:
+        return None
+    fn = getattr(portfoy, "degerlendir", None)
+    if fn is None:
+        return None
+    return fn(poz, evren_df=evren())
+
+
+def _yuzde_metni(v) -> str:
+    return "–" if v is None or (isinstance(v, float) and pd.isna(v)) else f"{v * 100:+.1f}%".replace(".", ",")
+
+
+def _kz(r: pd.Series, ad: str) -> str:
+    """Kâr/zarar oranı. Oran sütunu (ör. -0.087) yoksa yüzde sütununu (ör. -8.7) kullanır."""
+    v = r.get(ad)
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        y = r.get(f"{ad}_yuzde")
+        v = None if y is None or (isinstance(y, float) and pd.isna(y)) else y / 100
+    return _yuzde_metni(v)
+
+
+def _adet(v) -> str:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return "–"
+    return f"{f:,.0f}".replace(",", ".") if f.is_integer() else f"{f:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def piyasa_bandi(df: pd.DataFrame) -> None:
+    """Piyasa yönü (yükseliş / düşüş) cümlesi; düşüşte sarı uyarı olarak."""
+    p = df.attrs.get("piyasa") if isinstance(df.attrs.get("piyasa"), dict) else {}
+    metin = p.get("metin")
+    rejim = p.get("rejim")
+    if not metin and "piyasa_metni" in df and len(df):
+        metin, rejim = df["piyasa_metni"].iloc[0], df["piyasa_rejimi"].iloc[0] if "piyasa_rejimi" in df else None
+    if not isinstance(metin, str) or not metin:
+        return
+    (st.warning if rejim == "dusus" else st.info)(metin, icon="📉" if rejim == "dusus" else "📈")
+
+
+def portfoy_kartlari(df: pd.DataFrame) -> None:
+    piyasa_bandi(df)
+    for _, r in df.iterrows():
+        oneri = str(r.get("oneri") or "TUT").upper()
+        ust = f"{r['kod']} · {ONERI_ISARET.get(oneri, oneri)}"
+        satirlar = [
+            f"Maliyet {_fmt(r.get('ort_maliyet'))} TL · Fiyat {_fmt(r.get('kapanis'))} TL · Adet {_adet(r.get('adet'))}",
+            f"Kâr/zarar {_kz(r, 'kar_zarar')} (enflasyon sonrası {_kz(r, 'reel_kar_zarar')})"
+            + (f" · {int(r['tutma_gun'])} gündür elde" if pd.notna(r.get("tutma_gun")) else ""),
+        ]
+        bedelsiz = r.get("bedelsiz")
+        if isinstance(bedelsiz, (list, tuple)) and bedelsiz:
+            satirlar += [f"<span class='kucuk'>🎁 {b} (kâr/zarar buna göre)</span>" for b in bedelsiz]
+        skor, skor_ort = r.get("skor"), r.get("skor_ort")
+        if isinstance(skor, (int, float)) and pd.notna(skor):
+            satirlar.append(f"Skor {skor:.1f}" + (f" · son 4 tarama ortalaması {skor_ort:.1f} (öneri buna göre)"
+                                                 if isinstance(skor_ort, (int, float)) and pd.notna(skor_ort) else ""))
+        if r.get("tedbir") is True:
+            satirlar.append(f"⛔ <b>Tedbir:</b> {r.get('tedbir_baslik') or 'Borsa tedbiri var'}")
+        if isinstance(r.get("geri_alim_90g"), (int, float)) and r["geri_alim_90g"] > 0:
+            satirlar.append(f"🔁 Şirket kendi payını geri alıyor (90 günde {int(r['geri_alim_90g'])} bildirim)")
+        if isinstance(r.get("teknik_bolge"), str):
+            satirlar.append(f"<b>Fiyat bölgesi:</b> {r['teknik_bolge']}")
+        sev = r.get("seviyeler")
+        if isinstance(sev, dict) and (sev.get("asagi_hedef") or sev.get("yukari_hedef")):
+            satirlar.append(f"Aşağıda {_fmt(sev.get('asagi_hedef'))} TL destek, yukarıda {_fmt(sev.get('yukari_hedef'))} TL direnç")
+        if r.get("gerekce"):
+            satirlar.append(f"<b>Neden:</b> {r['gerekce']}")
+        uyarilar = r.get("uyarilar")
+        if isinstance(uyarilar, (list, tuple)) and uyarilar:
+            satirlar += [f"⚠️ {u}" for u in uyarilar]
+        kart(ONERI_SINIF.get(oneri, "veri_yok"), ust, "<br>".join(satirlar))
+        if isinstance(sev, dict) and sev.get("bolge"):
+            metin = seviye_metni(sev)
+            if metin:
+                with st.expander(f"{r['kod']} teknik seviyeler"):
+                    st.markdown(f"**Alım bölgesinde miyiz?** {ALIM_CEVABI.get(sev['bolge'], sev['bolge'])}")
+                    st.markdown(metin)
+        kap = r.get("kap")
+        if isinstance(kap, (list, tuple)) and kap:
+            with st.expander(f"{r['kod']} son KAP bildirimleri"):
+                for h in kap[:5]:
+                    baslik = f"[{h.get('baslik', '')}]({h['url']})" if h.get("url") else h.get("baslik", "")
+                    st.markdown(f"{UYARI_ISARET.get(h.get('tur'), '•')} {h.get('tarih', '')} · {baslik}")
+        rapor_dugmesi(r["kod"], f"pf_{r['kod']}")
+
+
+def sekme_portfoy() -> None:
+    from src import portfoy_kayit as pk
+
+    st.subheader("Portföyüm")
+    depo = _depo()
+    if not kullanici_yollari():
+        st.info("Giriş yapmadınız: girdikleriniz yalnızca bu tarayıcı oturumunda durur ve sayfa kapanınca "
+                "silinir." + (" Kalıcı ve size özel portföy için Google ile giriş yapın." if google_girisi_kurulu() else ""))
+        giris_bolumu("portfoy")
+    elif not sahip_mi() and depo:
+        st.caption("Portföyünüz size ayrı saklanır; başka kullanıcılar göremez.")
+    if kullanici_yollari() and not depo:
+        st.info("Kayıt kalıcı değil: Streamlit ayarlarına GITHUB_TOKEN eklenmedi. Girdikleriniz uygulama yeniden "
+                "başlayınca silinir. Kurulum adımları README'de, 'Portföy kaydı' bölümünde.")
+    try:
+        poz = portfoy_yukle()
+    except Exception as e:
+        st.error(f"Portföy okunamadı: {e}")
+        poz = st.session_state.setdefault("portfoy", [])
+
+    with st.expander("➕ Alım ekle", expanded=not poz):
+        with st.form("alim", clear_on_submit=True):
+            kod = st.text_input("Hisse kodu", placeholder="ör. THYAO", max_chars=6)
+            k1, k2 = st.columns(2)
+            adet = k1.number_input("Adet (lot)", min_value=0.0, step=1.0, format="%.0f")
+            maliyet = k2.number_input("Alış fiyatı (TL)", min_value=0.0, step=0.01, format="%.2f")
+            tarih = st.date_input("Alış tarihi", format="DD.MM.YYYY")
+            notu = st.text_input("Not (isteğe bağlı)")
+            if st.form_submit_button("Kaydet", type="primary", use_container_width=True):
+                try:
+                    yeni = pk.dogrula({"kod": kod, "adet": adet, "maliyet": maliyet, "tarih": tarih, "not": notu})
+                    portfoy_kaydet(poz + [yeni], f"Portföy: {yeni['kod']} alımı eklendi")
+                    st.success(f"{yeni['kod']} eklendi.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(str(e))
+
+    if not poz:
+        st.caption("Henüz pozisyon yok. Aldığınız hisseleri yukarıdan ekleyin.")
+        return
+
+    st.markdown("**Kayıtlı alımlar**")
+    etiketler = [f"{p['kod']} · {p['adet']} adet × {_fmt(p['maliyet'])} TL · {p['tarih']}" + (f" · {p['not']}" if p.get("not") else "")
+                 for p in poz]
+    st.markdown("\n".join(f"- {e}" for e in etiketler))
+    with st.expander("🗑️ Bir alımı sil (sattıysanız)"):
+        secim = st.selectbox("Alım", range(len(poz)), format_func=lambda i: etiketler[i], key="silinecek")
+        if st.button("Seçili alımı sil", use_container_width=True):
+            portfoy_kaydet(poz[:secim] + poz[secim + 1:], f"Portföy: {poz[secim]['kod']} kaydı silindi")
+            st.rerun()
+
+    if st.button("📊 Portföyü değerlendir (tut / ekle / azalt / çık)", type="primary", use_container_width=True):
+        with st.spinner("Hisseler puanlanıyor…"):
+            try:
+                st.session_state["portfoy_degerlendirme"] = portfoy_degerlendir(poz)
+                st.session_state["portfoy_degerlendirme_zaman"] = datetime.now().strftime("%d.%m.%Y %H:%M")
+                if st.session_state["portfoy_degerlendirme"] is None:
+                    st.info("Tut / ekle / azalt / çık hesabı henüz hazır değil; bir sonraki güncellemeyle gelecek.")
+            except Exception as e:
+                st.error(f"Değerlendirme yapılamadı: {type(e).__name__}: {e}")
+    df = st.session_state.get("portfoy_degerlendirme")
+    if isinstance(df, pd.DataFrame) and not df.empty:
+        st.caption(f"Değerlendirme · {st.session_state.get('portfoy_degerlendirme_zaman')}. Öneriler kurallardan çıkar, "
+                   "yatırım tavsiyesi değildir.")
+        portfoy_kartlari(df)
+
+
+# ---------------------------------------------------------------- özet: piyasa, favoriler
+
+def _yon(v) -> str:
+    return "yukari" if isinstance(v, (int, float)) and v > 0 else ("asagi" if isinstance(v, (int, float)) and v < 0 else "")
+
+
+def _degisim(v) -> str:
+    if not isinstance(v, (int, float)) or pd.isna(v):
+        return "–"
+    return ("▲ " if v > 0 else "▼ " if v < 0 else "") + f"{v * 100:+.2f}%".replace(".", ",")
+
+
+def _sayi_tr(v, basamak: int = 2) -> str:
+    if not isinstance(v, (int, float)) or pd.isna(v):
+        return "–"
+    return f"{v:,.{basamak}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def piyasa_ozeti() -> list[dict] | None:
+    try:
+        from src import piyasa
+    except ImportError:
+        return None
+    return piyasa.ozet()
+
+
+ENDEKS_FILTRELERI = {"BIST 30": "XU030", "BIST 100": "XU100", "Yıldız Pazar": "XYLDZ"}
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
+def endeks_uyeleri(endeks: str) -> list[str]:
+    from src import evren
+
+    hazir = hazir_kayit(f"ortak_endeks_{endeks}")
+    if hazir is not None and hazir[0]:
+        return list(hazir[0])
+    return sorted(evren.endeks_uyeleri(endeks))
+
+
+def endeks_filtresi(anahtar: str) -> set[str] | None:
+    """Tümü / BIST 30 / BIST 100 / Yıldız Pazar seçimi. Tümü ya da liste alınamazsa None (süzme yok)."""
+    secim = st.segmented_control("Endeks", ["Tümü", *ENDEKS_FILTRELERI], default="Tümü", key=anahtar,
+                                 label_visibility="collapsed") or "Tümü"
+    if secim == "Tümü":
+        return None
+    try:
+        uyeler = set(endeks_uyeleri(ENDEKS_FILTRELERI[secim]))
+    except Exception:
+        uyeler = set()
+    if not uyeler:
+        st.caption(f"{secim} listesi şu an alınamadı; süzme uygulanmadı.")
+        return None
+    return uyeler
+
+
+def endeks_rozetleri(kod: str) -> str:
+    """Hissenin üyesi olduğu endeks/pazar: 'BIST 30 · BIST 100 · Yıldız Pazar'."""
+    adlar = []
+    for ad, endeks in ENDEKS_FILTRELERI.items():
+        try:
+            if kod.upper() in endeks_uyeleri(endeks):
+                adlar.append(ad)
+        except Exception:
+            continue
+    return " · ".join(adlar)
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def ek_endeks_kutulari() -> list[dict]:
+    """BIST 30 ve BIST Yıldız kutuları (piyasa özetinde yoksa)."""
+    from src import veri
+    sonuc = []
+    for ad, kod in (("BIST 30", "XU030"), ("BIST Yıldız", "XYLDZ")):
+        try:
+            k = veri.endeks_gecmisi(kod, "5d")["Close"].dropna()
+        except Exception:
+            continue
+        if len(k):
+            sonuc.append({"ad": ad, "deger": float(k.iloc[-1]),
+                          "degisim_gun": float(k.iloc[-1] / k.iloc[-2] - 1) if len(k) >= 2 else None})
+    return sonuc
+
+
+def piyasa_kutulari() -> None:
+    try:
+        veri = piyasa_ozeti()
+    except Exception as e:
+        st.caption(f"Piyasa verisi alınamadı: {e}")
+        return
+    if veri is None:
+        st.caption("Piyasa kutucukları (BIST 100, dolar, euro, altın, Brent) bir sonraki güncellemeyle gelecek.")
+        return
+    veri = list(veri)
+    try:
+        mevcut = {str(k.get("ad", "")).lower() for k in veri}
+        ekler = [k for k in ek_endeks_kutulari() if k["ad"].lower() not in mevcut]
+        bist100 = next((i for i, k in enumerate(veri) if "100" in str(k.get("ad", ""))), -1)
+        veri[bist100 + 1:bist100 + 1] = ekler
+    except Exception:
+        pass
+    html = "".join(
+        f'<div class="kutu {_yon(k.get("degisim_gun"))}"><div class="ad">{k.get("ad", "")}</div>'
+        f'<div class="deger">{_sayi_tr(k.get("deger"), 4 if "/" in str(k.get("ad", "")) else 2)}</div>'
+        f'<div class="deg">{_degisim(k.get("degisim_gun"))}</div></div>'
+        for k in veri
+    )
+    st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
+    piyasa_grafik_bolumu([str(k.get("ad", "")) for k in veri])
+
+
+# Kutu adı -> (kaynak, kod). "turet": gram altın ve dolardan türetilen ons ($)
+PIYASA_KAYNAK = {
+    "BIST 100": ("endeks", "XU100"), "BIST 30": ("endeks", "XU030"), "BIST Yıldız": ("endeks", "XYLDZ"),
+    "Dolar/TL": ("fx", "USD"), "Euro/TL": ("fx", "EUR"), "Gram altın": ("fx", "gram-altin"),
+    "Ons altın ($)": ("turet", "ons"), "Brent petrol ($)": ("fx", "BRENT"),
+}
+GRAFIK_DONEMLERI = {"1 hafta": 7, "1 ay": 31, "3 ay": 92, "6 ay": 183, "1 yıl": 366}
+
+
+def _piyasa_serisi_al(kaynak: str, kod: str) -> pd.Series:
+    import borsapy as bp
+
+    if kaynak == "turet":
+        from src.piyasa import ONS_GRAM
+
+        g, u = piyasa_gecmisi("Gram altın"), piyasa_gecmisi("Dolar/TL")
+        if g is None or u is None:
+            return pd.Series(dtype=float)
+        return (g / u.reindex(g.index, method="ffill") * ONS_GRAM).dropna()
+    nesne = bp.Index(kod) if kaynak == "endeks" else bp.FX(kod)
+    df = nesne.history(period="1y")
+    df.index = pd.to_datetime(df.index).tz_localize(None)
+    return df["Close"].dropna()
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def piyasa_gecmisi(ad: str) -> pd.Series | None:
+    """Kutudaki kalemin son 1 yıllık kapanışları (alınamazsa None)."""
+    if ad not in PIYASA_KAYNAK:
+        return None
+    try:
+        s = _piyasa_serisi_al(*PIYASA_KAYNAK[ad])
+    except Exception:
+        return None
+    return s if isinstance(s, pd.Series) and not s.empty else None
+
+
+def piyasa_grafigi(seri: pd.Series, basamak: int) -> None:
+    import altair as alt
+
+    df = pd.DataFrame({"tarih": seri.index, "deger": seri.values})
+    alt_s, ust_s = float(df["deger"].min()), float(df["deger"].max())
+    pay = (ust_s - alt_s) * 0.08 or abs(ust_s) * 0.01 or 1
+    renk = "#1f9d55" if seri.iloc[-1] >= seri.iloc[0] else "#d64545"
+    bicim = "%d.%m" if (seri.index[-1] - seri.index[0]).days <= 92 else "%m.%Y"
+    grafik = alt.Chart(df).mark_line(color=renk, strokeWidth=2).encode(
+        x=alt.X("tarih:T", title=None, axis=alt.Axis(format=bicim, labelOverlap=True, tickCount=5)),
+        y=alt.Y("deger:Q", title=None, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False),
+                axis=alt.Axis(format=f",.{basamak}f")),
+        tooltip=[alt.Tooltip("tarih:T", title="Tarih", format="%d.%m.%Y"),
+                 alt.Tooltip("deger:Q", title="Değer", format=f",.{basamak}f")],
+    ).properties(height=240)
+    st.altair_chart(grafik, use_container_width=True)
+
+
+def piyasa_grafik_bolumu(adlar: list[str]) -> None:
+    """Kutulardan birine dokununca (seçince) 1 hafta - 1 yıl grafik açılır."""
+    adlar = [a for a in adlar if a in PIYASA_KAYNAK]
+    if not adlar:
+        return
+    secim = st.pills("📈 Grafiğini görmek için dokunun", adlar, key="piyasa_grafik_secim")
+    if not secim:
+        return
+    donem = st.segmented_control("Dönem", list(GRAFIK_DONEMLERI), default="1 ay", key="piyasa_grafik_donem",
+                                 label_visibility="collapsed") or "1 ay"
+    with st.spinner(f"{secim} geçmişi alınıyor…"):
+        seri = piyasa_gecmisi(secim)
+    if seri is None:
+        st.caption(f"{secim} için geçmiş veri şu an alınamadı.")
+        return
+    seri = seri[seri.index >= seri.index[-1] - pd.Timedelta(days=GRAFIK_DONEMLERI[donem])]
+    if len(seri) < 2:
+        st.caption("Bu dönem için yeterli veri yok.")
+        return
+    basamak = 4 if "/" in secim else 2
+    degisim = seri.iloc[-1] / seri.iloc[0] - 1
+    st.markdown(f"**{secim}** · {donem}: {_degisim(float(degisim))} · "
+                f"en düşük {_sayi_tr(float(seri.min()), basamak)} · en yüksek {_sayi_tr(float(seri.max()), basamak)}")
+    piyasa_grafigi(seri, basamak)
+    st.caption(f"Son veri: {seri.index[-1]:%d.%m.%Y}. Günlük kapanışlar.")
+
+
+def favori_depo():
+    from src import portfoy_kayit as pk
+
+    token, yollar = _sir("GITHUB_TOKEN"), kullanici_yollari()
+    if not token or not yollar:
+        return None
+    repo, dal = pk.kisisel_repo(sr.ayarlari_oku()["github"])
+    return pk.GitHubDeposu(token, repo, dal, yol=yollar[1])
+
+
+def favorileri_yukle() -> list[str]:
+    from src import portfoy_kayit as pk
+
+    if "favoriler" not in st.session_state:
+        depo = favori_depo()
+        try:
+            if depo:
+                metin, sha = depo.ham_oku()
+                st.session_state["favori_sha"] = sha
+                st.session_state["favoriler"] = pk.favori_ayristir(metin)
+            else:
+                st.session_state["favoriler"] = pk.favori_yerel_oku() if sahip_mi() else []
+        except Exception as e:
+            st.warning(f"Favoriler okunamadı: {e}")
+            st.session_state["favoriler"] = []
+    return st.session_state["favoriler"]
+
+
+def favorileri_kaydet(kodlar: list[str], mesaj: str) -> None:
+    from src import portfoy_kayit as pk
+
+    depo = favori_depo()
+    if depo:
+        try:
+            st.session_state["favori_sha"] = depo.ham_yaz(pk.favori_metni(kodlar), st.session_state.get("favori_sha"), mesaj)
+        except RuntimeError:  # başka yerden değişmişse tazele ve tekrar dene
+            _, sha = depo.ham_oku()
+            st.session_state["favori_sha"] = depo.ham_yaz(pk.favori_metni(kodlar), sha, mesaj)
+    st.session_state["favoriler"] = kodlar
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def son_fiyat(kod: str) -> tuple[float | None, float | None]:
+    """(son kapanış, günlük değişim oranı)."""
+    from src import veri
+
+    df = veri.fiyat_gecmisi(kod, "5d", onbellek=False)
+    kapanis = df["Close"].dropna()
+    if kapanis.empty:
+        return None, None
+    son = float(kapanis.iloc[-1])
+    onceki = float(kapanis.iloc[-2]) if len(kapanis) > 1 else None
+    return son, (son / onceki - 1) if onceki else None
+
+
+def _ozetten_ara() -> None:
+    """Özet'teki arama: yalnızca raporu açar (favoriye eklemez)."""
+    secim = st.session_state.get("ozet_ara")
+    st.session_state["ozet_ara"] = None
+    if secim:
+        hisseye_git(_secimden_kod(secim))
+
+
+def favori_ekle(kod: str) -> None:
+    favoriler = list(st.session_state.get("favoriler") or [])
+    if kod in favoriler:
+        return
+    try:
+        favorileri_kaydet(favoriler + [kod], f"Favori: {kod} eklendi")
+    except Exception as e:
+        st.session_state["favori_hata"] = f"Kaydedilemedi: {e}"
+
+
+def favori_cikar(kod: str) -> None:
+    favoriler = list(st.session_state.get("favoriler") or [])
+    if kod not in favoriler:
+        return
+    try:
+        favorileri_kaydet([k for k in favoriler if k != kod], f"Favori: {kod} çıkarıldı")
+    except Exception as e:
+        st.session_state["favori_hata"] = f"Kaydedilemedi: {e}"
+
+
+def favori_satiri(kod: str) -> None:
+    """Tek satır: kod · fiyat · değişim | Aç | ✕"""
+    try:
+        fiyat, deg = son_fiyat(kod)
+    except Exception:
+        fiyat, deg = None, None
+    with st.container(key=f"favsatir_{kod}"):
+        k1, k2, k3 = st.columns([6, 2, 1])
+        k1.markdown(f'<div class="favsatir {_yon(deg)}"><span class="kod">{kod}</span>'
+                    f'<span>{_sayi_tr(fiyat)} <span class="deg">{_degisim(deg)}</span></span></div>',
+                    unsafe_allow_html=True)
+        k2.button("Aç", key=f"fav_ac_{kod}", on_click=hisseye_git, args=(kod,), help=f"{kod} raporunu aç")
+        k3.button("✕", key=f"fav_sil_{kod}", on_click=favori_cikar, args=(kod,), help=f"{kod} favorilerden çıkar")
+
+
+FAVORI_ILK = 5
+
+
+def favori_bolumu() -> None:
+    st.selectbox("Hisse ara", hisse_listesi(), index=None, key="ozet_ara", on_change=_ozetten_ara,
+                 placeholder="🔎 Hisse ara, raporunu aç (ör. bi, turk hava)…", label_visibility="collapsed")
+    st.markdown("**⭐ Favori hisseler**")
+    favorileri_yukle()
+    if st.session_state.get("favori_hata"):
+        st.error(st.session_state.pop("favori_hata"))
+    favoriler = st.session_state["favoriler"]
+    if not favoriler:
+        st.caption("Henüz favori yok. Bir hissenin raporunda ⭐ Favoriye ekle düğmesine basın.")
+        return
+    # Fiyatlar aynı anda istenir (önbellekteyse anında döner)
+    for kod in favoriler:
+        arka_plan(son_fiyat, kod)
+    for kod in favoriler[:FAVORI_ILK]:
+        favori_satiri(kod)
+    if len(favoriler) > FAVORI_ILK:
+        with st.expander(f"Tümünü göster ({len(favoriler)})"):
+            for kod in favoriler[FAVORI_ILK:]:
+                favori_satiri(kod)
+    st.caption("✕ favoriden çıkarır. Eklemek için hisse raporundaki ⭐ düğmesini kullanın.")
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def piyasa_kapisi() -> dict:
+    """Kurallardan: BIST 100'ün 40 haftalık ortalamaya göre konumu (kurallar.yaml → piyasa_rejimi)."""
+    from src import teknik
+
+    return teknik.piyasa_durumu(endeks_1y("XU100"))
+
+
+def kapi_ve_dagilim_kutusu() -> None:
+    """Özet'in en üstü: piyasa kapısı ve birleşik stratejinin güncel dağılımı (kurallardan; tavsiye değildir)."""
+    from src import birlesik_strateji as bs
+
+    satirlar = []
+    try:
+        d = piyasa_kapisi()
+        fark = d.get("fark")
+        if d.get("rejim") == "yukselis":
+            satirlar.append(f"🟢 <b>Piyasa kapısı: AÇIK</b> · BIST 100, 40 haftalık ortalamanın %{fark * 100:.0f} "
+                            "üstünde; kurala göre yeni hisse alımı yapılabilir.")
+        elif d.get("rejim") == "dusus":
+            satirlar.append(f"🔴 <b>Piyasa kapısı: KAPALI</b> · BIST 100, 40 haftalık ortalamanın "
+                            f"%{abs(fark) * 100:.0f} altında; kurala göre yeni hisse alımı ve ekleme yok, "
+                            "mevcutlar tutulur.")
+    except Exception:
+        pass
+    try:
+        h = bs.hedef()
+    except Exception:
+        h = None
+    if h and h.get("dagilim"):
+        g = h["dagilim"]
+        tarih = ".".join(reversed(str(h.get("tarih", "")).split("-")))
+        reel = f", reel faiz %{h['reel_faiz'] * 100:.1f}".replace(".", ",") if h.get("reel_faiz") is not None else ""
+        satirlar.append(f"⚖️ <b>Önerilen dağılım:</b> %{g.get('hisse', 0) * 100:.0f} hisse · "
+                        f"%{g.get('altin', 0) * 100:.0f} gram altın · %{g.get('fon', 0) * 100:.0f} katılım fonu "
+                        f"<span class='kucuk'>(birleşik strateji, {tarih} dengelemesi{reel}; 6 ayda bir dengelenir, "
+                        "arada değişmez)</span>")
+    if not satirlar:
+        return
+    st.markdown("<div class='kart veri_yok' style='padding:8px 12px;margin-bottom:6px'><p style='margin:0'>"
+                + "<br>".join(satirlar) + "<br><span class='kucuk'>Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) "
+           "belirlenir. Ayrıntı: Raporlar › Günlük › Birleşik strateji. Kurallardan çıkar, yatırım tavsiyesi "
+           "değildir.</span></p></div>", unsafe_allow_html=True)
+
+
+def sekme_ozet() -> None:
+    kapi_ve_dagilim_kutusu()
+    piyasa_kutulari()
+    favori_bolumu()
+    with st.expander("ℹ️ Nasıl kullanılır"):
+        sekme_yardim()
+    giris_bolumu("ozet")
+
+
+# ---------------------------------------------------------------- neden düştü / yükseldi
+
+HAREKET_PENCERE = {1: 3, 5: 8, 21: 32, 63: 92, 126: 183, 250: 366}  # işlem günü -> olaylar için takvim günü
+EMSAL_MAX = 6
+EMSAL_MIN_BOYUT = 0.10  # emsalin piyasa değeri en az hissenin bu oranı kadar olmalı
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def endeks_1y(kod: str = "XU100") -> pd.DataFrame | None:
+    from src import veri
+    df = veri.endeks_gecmisi(kod, "1y")
+    return df if isinstance(df, pd.DataFrame) and not df.empty else None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def dis_etken_serileri() -> dict[str, pd.Series]:
+    import borsapy as bp
+    sonuc = {}
+    for ad, kod in (("Brent petrol", "BRENT"), ("Dolar/TL", "USD"), ("Gram altın", "gram-altin")):
+        try:
+            df = bp.FX(kod).history(period="1y")
+            df.index = pd.to_datetime(df.index).tz_localize(None)
+            sonuc[ad] = df["Close"].dropna()
+        except Exception:
+            continue
+    return sonuc
+
+
+def _olay_tarihi(t) -> pd.Timestamp | None:
+    from src.kurum_tahmin import _tarih_coz
+    if t is None:
+        return None
+    if hasattr(t, "tzinfo") and getattr(t, "tzinfo", None) is not None:
+        return pd.Timestamp(t.astimezone(TR_SAAT).replace(tzinfo=None))
+    d = t if hasattr(t, "year") else _tarih_coz(t)
+    return pd.Timestamp(d) if d else None
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def kap_bildirim_listesi(kod: str, limit: int = 100) -> list[dict]:
+    from src import kap_sinyalleri
+
+    return kap_sinyalleri.bildirimler(kod, limit=limit)
+
+
+def hareket_olaylari(kod: str, ad: str | None, takvim_gun: int) -> list[dict]:
+    """Dönemdeki KAP bildirimleri, haber başlıkları ve kurum hedef güncellemeleri."""
+    from src.kurum_tahmin import oneri_grubu
+    sinir = pd.Timestamp(datetime.now()) - pd.Timedelta(days=takvim_gun)
+    olaylar = []
+    try:  # 3 aya kadar son 100, 6 ay–1 yıl için son 300 KAP bildirimi
+        for b in kap_bildirim_listesi(kod, 100 if takvim_gun <= 92 else 300):
+            olaylar.append({"tur": "kap", "tarih": _olay_tarihi(b.get("tarih")), "kaynak": "KAP",
+                            "baslik": f"KAP: {b.get('baslik', '')}", "link": b.get("url")})
+    except Exception:
+        pass
+    try:
+        for h in hisse_haberleri(kod, ad):
+            olaylar.append({**h, "tarih": _olay_tarihi(h.get("tarih"))})
+    except Exception:
+        pass
+    try:
+        k = kurum_raporlari(kod) or {}
+        for r in k.get("raporlar") or []:
+            if isinstance(r.get("hedef"), (int, float)):
+                olaylar.append({"tur": "kurum", "tarih": _olay_tarihi(r.get("tarih")), "kaynak": r.get("kurum") or "Kurum",
+                                "baslik": f"{r.get('kurum') or 'Kurum'}: hedef {_fmt(r['hedef'])} TL"
+                                          + (f", {r['oneri']}" if r.get("oneri") else "")
+                                          + (" (SAT)" if oneri_grubu(r.get("oneri")) == "SAT" else ""),
+                                "link": r.get("link") or k.get("sayfa")})
+    except Exception:
+        pass
+    return [o for o in olaylar if o["tarih"] is not None and o["tarih"] >= sinir]
+
+
+def hareket_emsalleri(kod: str, sektor: str | None, n: int = EMSAL_MAX) -> list[str]:
+    """"Neden düştü" sektör payı için benzerler: önce iş modeline göre alt sektör, sonra BIST sektörü;
+    her grupta piyasa değeri büyükten küçüğe (alfabetik ilk 6 değil)."""
+    from src import adil_aralik as aa
+
+    kod = kod.upper()
+    try:
+        ev = evren()
+        pd_deger = pd.to_numeric(ev["piyasa_degeri_mn_tl"], errors="coerce") if ev is not None else None
+    except Exception:
+        pd_deger = None
+
+    def sirala(liste):
+        if pd_deger is None:
+            return sorted(liste)
+        return sorted(liste, key=lambda k: -(pd_deger.get(k) if pd.notna(pd_deger.get(k)) else -1))
+
+    secilen: list[str] = []
+    try:
+        alt = aa.alt_sektor_haritasi()
+        if kod in alt:
+            secilen = sirala([k for k, g in alt.items() if g == alt[kod] and k != kod])
+    except Exception:
+        pass
+    if sektor and len(secilen) < n:
+        secilen += [k for k in sirala(sektor_uyeleri_listesi(sektor)) if k != kod and k not in secilen]
+    # Çok küçük emsaller sektör payını çarpıtır (ör. MPARK 81 milyar TL, sağlık emsalleri 2-8 milyar TL):
+    # piyasa değeri hissenin %10'undan küçük olanlar alınmaz. Değer bilinmiyorsa süzülmez.
+    kendi = pd_deger.get(kod) if pd_deger is not None else None
+    if kendi is not None and pd.notna(kendi) and kendi > 0:
+        secilen = [k for k in secilen if pd.isna(pd_deger.get(k)) or pd_deger.get(k) >= kendi * EMSAL_MIN_BOYUT]
+    return secilen[:n]
+
+
+def hareket_bolumu(kod: str, ad: str | None) -> None:
+    """'Neden düştü / yükseldi?' kutusu. Bilgi amaçlı; kararı etkilemez."""
+    from src import hareket_analizi as ha
+
+    st.markdown("##### 🔍 Neden düştü / yükseldi?")
+    donem = st.segmented_control("Dönem", list(ha.DONEMLER), default="Günlük", key="hareket_donem",
+                                 label_visibility="collapsed") or "Günlük"
+    gun = ha.DONEMLER[donem]
+    try:
+        hisse = fiyat_gecmisi_1y(kod)
+    except Exception as e:
+        st.caption(f"Fiyat verisi alınamadı: {e}")
+        return
+    if hisse is None:
+        st.caption("Fiyat verisi alınamadı.")
+        return
+    try:
+        endeks = endeks_1y("XU100")
+    except Exception:
+        endeks = None
+    sektor = hisse_sektoru(kod)
+    emsaller = {}
+    if sektor:
+        try:
+            secilen = hareket_emsalleri(kod, sektor)
+            isler = {e: arka_plan(fiyat_gecmisi_1y, e) for e in secilen}
+            for e, is_ in isler.items():
+                try:
+                    df = is_.result(timeout=60)
+                except Exception:
+                    df = None
+                if df is not None:
+                    emsaller[e] = df["Close"]
+        except Exception:
+            pass
+    try:
+        dis = dis_etken_serileri()
+    except Exception:
+        dis = {}
+    enflasyon = None
+    if gun >= 126:
+        try:
+            from src import getiri
+            enflasyon = getiri.son_yillik_tufe()
+        except Exception:
+            enflasyon = None
+    s = ha.analiz(hisse, endeks, emsaller, dis, hareket_olaylari(kod, ad, HAREKET_PENCERE[gun]), gun=gun, sektor=sektor,
+                  enflasyon=enflasyon)
+    toplam = s["toplam"]
+    sinif = "veri_yok" if toplam is None else ("uygun" if toplam > 0 else "uygun_degil")
+    kart(sinif, f"{donem}: {ha._yuzde(toplam)}", s["ozet"])
+    if toplam is None:
+        return
+    satirlar = []
+    for p in s["parcalar"]:
+        renk = "#1f9d55" if p["deger"] > 0 else "#d64545"
+        satirlar.append(f"<div class='madde' style='display:flex;justify-content:space-between'>"
+                        f"<span><b>{p['ad']}</b><br><span class='kucuk'>{p['aciklama']}</span></span>"
+                        f"<b style='color:{renk}'>{ha._yuzde(p['deger'])}</b></div>")
+    if s["dis"]:
+        dis_metin = " · ".join(ha.dis_etken_metni(d)
+                               for d in s["dis"])
+        satirlar.append(f"<div class='madde'><b>Piyasa göstergeleri (hisseye katkı değil)</b><br><span class='kucuk'>{dis_metin}</span></div>")
+    if s["hacim"] is not None:
+        satirlar.append(f"<div class='madde'><b>Hacim</b><br><span class='kucuk'>Dönem ortalaması önceki 50 günün "
+                        f"{_sayi_tr(s['hacim'], 1)} katı</span></div>")
+    st.markdown("".join(satirlar), unsafe_allow_html=True)
+    if s.get("onemli"):
+        st.markdown("**Dönemin önemli olayları**")
+        haber_listesi([{**o, "kaynak": f"{o.get('kaynak') or ''} · {o['etiket']}" if o.get("etiket") else o.get("kaynak")}
+                       for o in s["onemli"]])
+    if s["olaylar"]:
+        with st.expander(f"Dönemdeki tüm olaylar ({len(s['olaylar'])}, önem sırasıyla)"):
+            haber_listesi(s["olaylar"][:20])
+    st.caption("Kurallarla hesaplanır: piyasa payı = beta × BIST 100; sektör payı = benzer hisselerin ortancası − "
+               "BIST 100 (en az 3 emsal; piyasa değeri hissenin %10'undan küçük olanlar alınmaz); kalan şirkete özeldir. "
+               "Kurum hedef güncellemeleri neden sayılmaz, çünkü hedefler çoğu zaman fiyatı izler. Yalnızca bilgi amaçlıdır.")
+
+
+# ---------------------------------------------------------------- teknik ve temel bilgi ekranları
+
+AKSIYON_RENK = {"AL": "#1f9d55", "NÖTR": "#8a8f98", "SAT": "#d64545"}
+GENEL_ETIKETLER = ["Güçlü sat", "Sat", "Nötr", "Al", "Güçlü al"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def teknik_gorunum(kod: str) -> dict | None:
+    from src import teknik_gorunum as tg
+    df = fiyat_gecmisi_1y(kod)
+    return tg.hesapla(df) if df is not None and len(df) >= 30 else None
+
+
+def _gosterge_tablosu(baslik: str, satirlar: list[dict]) -> None:
+    import html as _h
+    st.markdown(f"**{baslik}**")
+    govde = "".join(
+        f"<div class='madde' style='display:flex;justify-content:space-between'>"
+        f"<span>{_h.escape(x['ad'])}</span><span><span class='kucuk'>{_sayi_tr(x['deger'], 2) if x['deger'] is not None else '–'}</span>"
+        f" &nbsp;<b style='color:{AKSIYON_RENK.get(x['aksiyon'], '#8a8f98')}'>{x['aksiyon'] or '–'}</b></span></div>"
+        for x in satirlar)
+    st.markdown(govde, unsafe_allow_html=True)
+
+
+def teknik_gorunum_bolumu(kod: str) -> None:
+    """Bilgi ekranı: osilatörler ve ortalamalar için AL/NÖTR/SAT sayımı. Kararı etkilemez."""
+    try:
+        t = teknik_gorunum(kod)
+    except Exception as e:
+        st.caption(f"Teknik görünüm hesaplanamadı: {e}")
+        return
+    if not t:
+        st.caption("Teknik görünüm için yeterli fiyat geçmişi yok.")
+        return
+    say = t["sayim"]
+    konum = (t["puan"] + 1) / 2 * 100  # -1..1 -> 0..100
+    dilimler = "".join(
+        f"<div style='flex:1;text-align:center;font-size:.75em;padding-top:4px;"
+        f"color:{'inherit' if e == t['genel'] else '#8a8f98'};font-weight:{700 if e == t['genel'] else 400}'>{e}</div>"
+        for e in GENEL_ETIKETLER)
+    st.markdown(
+        f"<div style='margin:6px 0 2px'><b>Genel: {t['genel']}</b></div>"
+        "<div style='position:relative;height:10px;border-radius:6px;"
+        "background:linear-gradient(90deg,#d64545,#f0a35e,#c9c9c9,#8bc34a,#1f9d55)'>"
+        f"<div style='position:absolute;left:calc({konum:.0f}% - 7px);top:-4px;width:14px;height:18px;"
+        "border-radius:4px;background:#222;border:2px solid #fff'></div></div>"
+        f"<div style='display:flex'>{dilimler}</div>"
+        f"<div style='display:flex;gap:18px;margin-top:6px'>"
+        f"<span style='color:{AKSIYON_RENK['AL']}'><b>{say['AL']}</b> al</span>"
+        f"<span style='color:{AKSIYON_RENK['NÖTR']}'><b>{say['NÖTR']}</b> nötr</span>"
+        f"<span style='color:{AKSIYON_RENK['SAT']}'><b>{say['SAT']}</b> sat</span></div>",
+        unsafe_allow_html=True)
+    _gosterge_tablosu("Osilatörler", t["osilatorler"])
+    _gosterge_tablosu("Hareketli ortalamalar (fiyat üstündeyse AL)", t["ortalamalar"])
+    st.caption("Günlük kapanışlarla, yaygın kurallarla hesaplanır (RSI 30/70, CCI ±100, MACD sinyal kesişimi, "
+               "ADX 25 üstünde yön). Yalnızca bilgi amaçlıdır; taramadaki puanı ve kararı etkilemez.")
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def temel_veri(kod: str, banka: bool) -> dict:
+    """Özet bilgiler ve çeyreklik tablolar: depodaki hazır veri tazeyse o, değilse canlı."""
+    hazir = hazir_kayit(f"temel_{kod}")
+    if hazir is not None:
+        return hazir[0]
+    sonuc = sr.temel_tablolar(kod, banka)
+    yerel_kaydet(f"temel_{kod}", sonuc)
+    return sonuc
+
+
+def _buyuk_tl(v: float | None) -> str:
+    if v is None:
+        return "–"
+    a = abs(v)
+    for bolen, ek in ((1e12, " trilyon"), (1e9, " milyar"), (1e6, " milyon")):
+        if a >= bolen:
+            return f"{_sayi_tr(v / bolen, 1)}{ek} TL"
+    return f"{_sayi_tr(v, 0)} TL"
+
+
+GELIR_KALEMLERI = {"Satışlar": "satis", "Brüt kâr": "brut_kar", "Esas faaliyet kârı": "esas_faaliyet",
+                   "FAVÖK": "favok", "Net kâr": "net_kar"}
+
+
+def gelir_kalemleri(gs: pd.DataFrame, finans: bool = False) -> dict[str, str]:
+    """Grafikte yalnızca verisi olan kalemler. Finans şirketinde satış yerine faaliyet gelirleri/primler,
+    brüt kâr ve FAVÖK yok."""
+    kalemler = dict(GELIR_KALEMLERI)
+    if finans:
+        kalemler = {("Faaliyet gelirleri" if a == "Satışlar" else a): c for a, c in kalemler.items()
+                    if c not in ("brut_kar", "favok")}
+    return {a: c for a, c in kalemler.items() if c in gs and gs[c].notna().any()}
+
+
+def gelir_grafigi(gs: pd.DataFrame, finans: bool = False) -> None:
+    import altair as alt
+
+    kalemler = gelir_kalemleri(gs, finans)
+    if not kalemler:
+        st.caption("Gelir tablosunda grafiğe dökülecek kalem bulunamadı.")
+        return
+    ilk = next(iter(kalemler))
+    secim = st.segmented_control("Kalem", list(kalemler), default=ilk, key="gelir_kalem_f" if finans else "gelir_kalem",
+                                 label_visibility="collapsed") or ilk
+    c = kalemler.get(secim, kalemler[ilk])
+    veri = pd.DataFrame({"donem": gs.index, "ceyrek": gs[c] / 1e9, "yillik": gs[f"{c}_yillik"] / 1e9}).dropna(subset=["ceyrek"])
+    if veri.empty:
+        st.caption(f"{secim} için veri yok.")
+        return
+    x = alt.X("donem:N", title=None, sort=None)
+    cubuk = alt.Chart(veri).mark_bar(color="#94a3b8").encode(
+        x=x, y=alt.Y("ceyrek:Q", title="milyar TL"), tooltip=[alt.Tooltip("donem", title="Dönem"),
+                                                            alt.Tooltip("ceyrek:Q", title="Çeyrek", format=",.2f"),
+                                                            alt.Tooltip("yillik:Q", title="Yıllıklandırılmış", format=",.2f")])
+    cizgi = alt.Chart(veri.dropna(subset=["yillik"])).mark_line(color="#f59e0b", point=True).encode(x=x, y="yillik:Q")
+    st.altair_chart((cubuk + cizgi).properties(height=220), use_container_width=True)
+    st.caption("Gri: çeyreklik · Turuncu: yıllıklandırılmış (son 4 çeyrek toplamı), milyar TL")
+
+
+def akis_grafigi(adimlar: list[dict]) -> None:
+    """Hasılattan net kâra şelale grafiği (son 4 çeyrek)."""
+    import altair as alt
+
+    satirlar, seviye = [], 0.0
+    for i, a in enumerate(adimlar):
+        if a["tur"] == "toplam":
+            bas, son, renk = 0.0, a["deger"], "#64748b"
+            seviye = a["deger"]
+        else:
+            bas, son = seviye, seviye + a["deger"]
+            renk = "#d64545" if a["deger"] < 0 else "#1f9d55"
+            seviye = son
+        satirlar.append({"sira": i, "ad": a["ad"], "bas": bas / 1e9, "son": son / 1e9, "ucu": max(bas, son) / 1e9,
+                         "renk": renk,
+                         "etiket": _buyuk_tl(a["deger"])})
+    df = pd.DataFrame(satirlar)
+    y = alt.Y("ad:N", sort=alt.SortField("sira"), title=None)
+    cubuk = alt.Chart(df).mark_bar().encode(y=y, x=alt.X("bas:Q", title="milyar TL"), x2="son:Q",
+                                            color=alt.Color("renk:N", scale=None), tooltip=["ad", "etiket"])
+    yazi = alt.Chart(df).mark_text(align="left", dx=4, fontSize=11).encode(
+        y=y, x="ucu:Q", text="etiket:N")
+    st.altair_chart((cubuk + yazi).properties(height=34 * len(df)), use_container_width=True)
+
+
+def karne_grafigi(maddeler: list[dict]) -> None:
+    import html as _h
+    satirlar = []
+    for m in maddeler:
+        p = m["puan"]
+        renk = "#8a8f98" if p is None else ("#1f9d55" if p >= 4 else "#f59e0b" if p >= 3 else "#d64545")
+        genislik = 0 if p is None else p / 5 * 100
+        satirlar.append(
+            f"<div class='madde'><div style='display:flex;justify-content:space-between'><b>{_h.escape(m['ad'])}</b>"
+            f"<b style='color:{renk}'>{'puan yok' if p is None else _sayi_tr(p, 1) + ' / 5'}</b></div>"
+            f"<div style='height:6px;border-radius:4px;background:rgba(138,143,152,.2);margin:4px 0'>"
+            f"<div style='height:6px;border-radius:4px;width:{genislik:.0f}%;background:{renk}'></div></div>"
+            f"<span class='kucuk'>{_h.escape(m['aciklama'])}</span></div>")
+    st.markdown("".join(satirlar), unsafe_allow_html=True)
+
+
+def temel_bolumu(kod: str, banka: bool) -> None:
+    """Bilgi ekranı: özet kart, gelir tablosu grafikleri, hasılattan kâra akış, şirket karnesi."""
+    from src import temel_ozet as to
+
+    try:
+        with st.spinner("Mali tablolar alınıyor…"):
+            v = temel_veri(kod, banka)
+    except Exception as e:
+        st.caption(f"Temel veriler alınamadı: {e}")
+        return
+    banka = banka or v.get("finans_formati", False) or hisse_sektoru(kod) in sr.FINANS_SEKTORLERI
+    o = to.ozet(v["info"], v["bilanco"], v["gelir"])
+    kutular = [("F/K", _sayi_tr(o["fk"], 2) if o["fk"] else "–"), ("PD/DD", _sayi_tr(o["pddd"], 2) if o["pddd"] else "–"),
+               ("FD/FAVÖK", "Geçerli değil" if banka else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
+               ("Piyasa değeri", _buyuk_tl(o["piyasa_degeri"])),
+               ("Defter değeri", _sayi_tr(o["defter_degeri_hisse"], 2) if o["defter_degeri_hisse"] else "–"),
+               ("Ödenmiş sermaye", _buyuk_tl(o["odenmis_sermaye"])),
+               ("Fiili dolaşım", f"%{_sayi_tr(o['fiili_dolasim'] * 100, 1)}" if o["fiili_dolasim"] is not None else "–"),
+               ("Hisse başı kâr", _sayi_tr(o["hbk"], 2) if o["hbk"] is not None else "–")]
+    st.markdown("**Genel özet**")
+    st.markdown('<div class="kutular">' + "".join(
+        f'<div class="kutu"><div class="ad">{a}</div><div class="deger">{d}</div></div>' for a, d in kutular)
+        + "</div>", unsafe_allow_html=True)
+    st.caption("Defter değeri ve hisse başı kâr pay başınadır (TL); hisse başı kâr son 4 çeyreğin toplamıdır."
+               + (" Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz." if banka else ""))
+
+    gs = to.gelir_serileri(v["gelir"])
+    st.markdown("**Gelir tablosu**")
+    if gs.empty:
+        neden = v.get("hatalar", {}).get("gelir")
+        st.caption("Çeyreklik gelir tablosu alınamadı" + (f" (kaynak yanıtı: {neden})." if neden else
+                   "; bu şirketin tablosunda satış/kâr kalemleri tanınmadı."))
+    else:
+        gelir_grafigi(gs, finans=banka)
+    adimlar = [] if banka else to.akis(v["gelir"])
+    if adimlar:
+        st.markdown("**Hasılattan net kâra (son 4 çeyrek)**")
+        akis_grafigi(adimlar)
+
+    st.markdown("**Şirket karnesi**")
+    maddeler = to.karne(v["bilanco"], v["gelir"], v["nakit"], banka=banka)
+    genel = to.genel_karne_puani(maddeler)
+    if genel is not None:
+        st.markdown(f"Genel: **{_sayi_tr(genel, 1)} / 5**")
+    else:
+        n = to.hesaplanan_baslik(maddeler)
+        st.markdown(f"Genel: **veri yetersiz** · 6 başlığın {n} tanesi hesaplanabildi, genel puan verilmedi."
+                    + (" Banka, sigorta ve finans şirketlerinde başlıkların çoğu uygulanmaz." if banka else ""))
+    karne_grafigi(maddeler)
+    try:
+        sira = to.sektor_sirasi(kod, evren())
+    except Exception:
+        sira = {"olcular": []}
+    if sira.get("olcular"):
+        st.markdown(f"**Sektör içi sıra** · {sira['sektor']}")
+        st.markdown("".join(f"<div class='madde'>{x['ad']}: <b>{x['sira']}.</b> / {x['toplam']}</div>"
+                            for x in sira["olcular"]), unsafe_allow_html=True)
+    st.caption("Puanlar şirketin son mali tablolarından basit eşiklerle hesaplanır (5 en iyi). Yalnızca bilgi "
+               "amaçlıdır; taramadaki puanı ve kararı etkilemez.")
+
+
+# ---------------------------------------------------------------- sektörler
+
+def sektor_gruplari() -> list[str]:
+    from src.evren import SEKTOR_ENDEKSLERI
+    return list(dict.fromkeys(SEKTOR_ENDEKSLERI.values()))
+
+
+def sektor_endeksi(sektor: str) -> str | None:
+    from src.evren import SEKTOR_ENDEKSLERI
+    return next((e for e, a in SEKTOR_ENDEKSLERI.items() if a == sektor), None)
+
+
+@st.cache_data(ttl=24 * 3600, show_spinner=False)
+def sirket_adlari() -> dict[str, str]:
+    try:
+        return dict(sirket_ciftleri())
+    except Exception:
+        return {}
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def sektor_haritasi() -> dict[str, str]:
+    """Sektör endeksleri + endekste olmayanlar için elle/ad eşlemesi (yalnızca bilgi ekranları)."""
+    from src import evren, sektor_eslesme
+
+    hazir = hazir_kayit("ortak_sektor_haritasi")
+    taban = dict(hazir[0]) if hazir is not None and hazir[0] else evren.sektor_haritasi()
+    return sektor_eslesme.tamamla(taban, sirket_adlari())
+
+
+def sektor_uyeleri_listesi(sektor: str) -> list[str]:
+    return sorted(k for k, a in sektor_haritasi().items() if a == sektor)
+
+
+def hisse_sektoru(kod: str) -> str | None:
+    try:
+        return sektor_haritasi().get(kod.upper())
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def sektor_gidisati(sektor: str) -> list[dict]:
+    """Sektör endeksinin BIST 100'e göre gidişatı ve makro duyarlılıkları."""
+    from src import sektor_durumu as sd
+
+    uyarilar: list[dict] = []
+    endeks = sektor_endeksi(sektor)
+    if endeks:
+        try:
+            uyarilar += sd.endeks_uyarilari(sd._haftalik_endeks(endeks), sd._haftalik_endeks("XU100"), sektor)
+        except Exception as e:
+            uyarilar.append({"tur": "bilgi", "metin": f"Endeks verisi alınamadı: {e}"})
+    uyarilar += [{"tur": "bilgi", "metin": d} for d in sd.duyarliliklar(sektor)]
+    return uyarilar
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def sektor_kap(uyeler: tuple[str, ...], gun: int = 7) -> list[dict]:
+    from src import kap_akisi
+    return kap_akisi.son(gun, kodlar=list(uyeler))
+
+
+def not_depo():
+    from src import portfoy_kayit as pk
+
+    token, yollar = _sir("GITHUB_TOKEN"), kullanici_yollari()
+    if not token or not yollar:
+        return None
+    repo, dal = pk.kisisel_repo(sr.ayarlari_oku()["github"])
+    return pk.GitHubDeposu(token, repo, dal, yol=yollar[2])
+
+
+def sektor_notlari_yukle() -> list[dict]:
+    from src import portfoy_kayit as pk
+
+    if "sektor_notlari" not in st.session_state:
+        depo = not_depo()
+        try:
+            if depo:
+                metin, sha = depo.ham_oku()
+                st.session_state["sektor_not_sha"] = sha
+                st.session_state["sektor_notlari"] = pk.sektor_notlari_ayristir(metin)
+            else:
+                st.session_state["sektor_notlari"] = pk.sektor_notlari_yerel_oku() if sahip_mi() else []
+        except Exception as e:
+            st.warning(f"Sektör notları okunamadı: {e}")
+            st.session_state["sektor_notlari"] = []
+    return st.session_state["sektor_notlari"]
+
+
+def sektor_notlari_kaydet(notlar: list[dict], mesaj: str) -> None:
+    from src import portfoy_kayit as pk
+
+    depo = not_depo()
+    if depo:
+        metin = pk.sektor_notlari_metni(notlar)
+        try:
+            st.session_state["sektor_not_sha"] = depo.ham_yaz(metin, st.session_state.get("sektor_not_sha"), mesaj)
+        except RuntimeError:
+            _, sha = depo.ham_oku()
+            st.session_state["sektor_not_sha"] = depo.ham_yaz(metin, sha, mesaj)
+    st.session_state["sektor_notlari"] = sorted(notlar, key=lambda n: n["tarih"], reverse=True)
+
+
+def _not_html(n: dict) -> str:
+    import html as _h
+    metin = _h.escape(n["metin"]).replace("\n", "<br>")
+    bag = n.get("baglanti") or ""
+    link = f" · <a href='{_h.escape(bag)}' target='_blank'>kaynak ↗</a>" if bag.startswith(("http://", "https://")) else ""
+    return f"<span class='kucuk'>{_tarih_tr(n['tarih'])}{link}</span><br>{metin}"
+
+
+def _tarih_tr(iso: str) -> str:
+    try:
+        return datetime.fromisoformat(iso).strftime("%d.%m.%Y")
+    except ValueError:
+        return iso
+
+
+def hisse_sektor_notlari(kod: str) -> None:
+    """Hisse sayfasında: o hissenin sektörüne yazdığınız son notlar (varsa)."""
+    sektor = hisse_sektoru(kod)
+    if not sektor:
+        return
+    notlar = [n for n in sektor_notlari_yukle() if n["sektor"] == sektor]
+    if not notlar:
+        return
+    with st.expander(f"📝 {sektor} sektörü notlarınız ({len(notlar)})", expanded=True):
+        for n in notlar[:3]:
+            st.markdown(f'<div class="madde">{_not_html(n)}</div>', unsafe_allow_html=True)
+        if len(notlar) > 3:
+            st.caption("Tümü Sektör sayfasında.")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def sektor_haberleri(sektor: str) -> list[dict]:
+    from src import sektor_gelismeleri as sg
+    return sg.haberler(sektor, gun=7)
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner=False)
+def sektor_duzenleyici(sektor: str) -> list[dict]:
+    from src import sektor_gelismeleri as sg
+    return sg.duzenleyici(sektor, gun=14)
+
+
+KURUM_TARAMA_MAX = 15
+
+
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
+def sektor_kurum_degisiklikleri(uyeler: tuple[str, ...], gun: int = 30) -> list[dict]:
+    """Sektördeki hisselere son `gun` günde gelen kurum hedef / öneri güncellemeleri."""
+    from src.kurum_tahmin import _tarih_coz, oneri_grubu
+    sinir = datetime.now() - pd.Timedelta(days=gun)
+    sonuc = []
+    for kod in uyeler[:KURUM_TARAMA_MAX]:
+        try:
+            k = kurum_raporlari(kod) or {}
+        except Exception:
+            continue
+        for r in k.get("raporlar") or []:
+            t = _tarih_coz(r.get("tarih"))
+            if not t or t < sinir or not isinstance(r.get("hedef"), (int, float)):
+                continue
+            sonuc.append({"tur": "kurum", "tarih": t, "kod": kod, "link": r.get("link") or k.get("sayfa"),
+                          "kaynak": r.get("kurum") or "–", "grup": oneri_grubu(r.get("oneri")),
+                          "baslik": f"{kod}: hedef {_fmt(r['hedef'])} TL" + (f" · {r['oneri']}" if r.get("oneri") else "")})
+    return sonuc
+
+
+TR_SAAT = ZoneInfo("Europe/Istanbul")
+GELISME_ROZET = {"kap": ("KAP", "#3b82f6"), "haber": ("Haber", "#8a8f98"), "düzenleyici": ("Düzenleyici", "#b7791f"),
+                 "kurum": ("Kurum", "#1f9d55")}
+
+
+def _gelisme_satiri(g: dict) -> str:
+    import html as _h
+    ad, renk = GELISME_ROZET.get(g["tur"], ("•", "#8a8f98"))
+    if g["tur"] == "düzenleyici" and g.get("kurum"):
+        ad = g["kurum"]
+    t = g.get("tarih")
+    zaman = t.astimezone(TR_SAAT).strftime("%d.%m %H:%M") if hasattr(t, "tzinfo") and t.tzinfo else (
+        t.strftime("%d.%m.%Y") if hasattr(t, "strftime") else "")
+    baslik = _h.escape(g.get("baslik") or "")
+    if isinstance(g.get("link"), str) and g["link"].startswith("http"):
+        baslik = f"<a href='{_h.escape(g['link'])}' target='_blank'>{baslik}</a>"
+    return (f"<div class='madde'><span style='color:{renk};font-weight:600;font-size:.8em'>{ad}</span> "
+            f"<span class='kucuk'>{zaman} · {_h.escape(str(g.get('kaynak') or ''))}</span><br>{baslik}</div>")
+
+
+def gelismeler_bolumu(sektor: str, uyeler: list[str]) -> None:
+    """Sektör gelişmeleri: KAP, haber başlıkları, düzenleyici duyuruları ve kurum hedefleri; otomatik."""
+    st.markdown("##### 📰 Gelişmeler")
+    st.caption("Otomatik toplanır: sektördeki şirketlerin KAP bildirimleri, haber başlıkları, düzenleyici "
+               "duyuruları ve kurum hedefleri. Yalnızca başlık ve bağlantı gösterilir.")
+    kayitlar: list[dict] = []
+    hatalar = []
+    if uyeler:
+        try:
+            for b in sektor_kap(tuple(uyeler)):
+                t = _tarih_coz_kap(b)
+                kayitlar.append({"tur": "kap", "tarih": t, "kaynak": b.get("kod", ""), "link": b.get("url"),
+                                 "baslik": f"{b.get('kod', '')}: {b.get('baslik', '')}"})
+        except Exception as e:
+            hatalar.append(f"KAP ({e})")
+    for ad, fn in (("haberler", sektor_haberleri), ("düzenleyici duyuruları", sektor_duzenleyici)):
+        try:
+            kayitlar += fn(sektor)
+        except Exception as e:
+            hatalar.append(f"{ad} ({e})")
+    kurum_anahtar = f"kurum_tara_{sektor}"
+    if st.session_state.get(kurum_anahtar):
+        try:
+            kayitlar += sektor_kurum_degisiklikleri(tuple(uyeler))
+        except Exception as e:
+            hatalar.append(f"kurum hedefleri ({e})")
+
+    sayilar = {t: sum(1 for k in kayitlar if k["tur"] == t) for t in GELISME_ROZET}
+    secenekler = ["Tümü"] + [f"{GELISME_ROZET[t][0]} ({n})" for t, n in sayilar.items() if n]
+    filtre = st.pills("Tür", secenekler, default="Tümü", key=f"gelisme_filtre_{sektor}",
+                      label_visibility="collapsed") or "Tümü"
+    if filtre != "Tümü":
+        tur = next(t for t, (ad, _) in GELISME_ROZET.items() if filtre.startswith(ad))
+        kayitlar = [k for k in kayitlar if k["tur"] == tur]
+
+    def sira(k):
+        t = k.get("tarih")
+        if t is None:
+            return 0.0
+        return (t if t.tzinfo else t.replace(tzinfo=TR_SAAT)).timestamp()
+
+    kayitlar.sort(key=sira, reverse=True)
+    if kayitlar:
+        st.markdown("".join(_gelisme_satiri(k) for k in kayitlar[:30]), unsafe_allow_html=True)
+    else:
+        st.caption("Bu sektör için son günlerde gelişme bulunamadı.")
+    if hatalar:
+        st.caption("Alınamayanlar: " + ", ".join(hatalar))
+    if uyeler and not st.session_state.get(kurum_anahtar):
+        if st.button(f"🏦 Kurum hedef değişikliklerini de getir (ilk {min(len(uyeler), KURUM_TARAMA_MAX)} hisse)",
+                     key=f"kurum_dugme_{sektor}", use_container_width=True):
+            st.session_state[kurum_anahtar] = True
+            st.rerun()
+
+
+def _sektor_hissesine_git() -> None:
+    kod = st.session_state.get("sektor_hisse_secim")
+    st.session_state["sektor_hisse_secim"] = None
+    if kod:
+        hisseye_git(kod)
+
+
+def _tarih_coz_kap(b: dict):
+    try:
+        return datetime.strptime(f"{b.get('tarih', '')} {b.get('saat') or '00:00'}", "%d.%m.%Y %H:%M")
+    except ValueError:
+        return None
+
+
+def sekme_sektorler() -> None:
+    from src import portfoy_kayit as pk
+
+    st.subheader("Sektörler")
+    notlar = sektor_notlari_yukle()
+    sektorler = sektor_gruplari()
+    sektor = st.selectbox("Sektör", sektorler, key="sektor_secim")
+    try:
+        uyeler = sektor_uyeleri_listesi(sektor)
+    except Exception as e:
+        uyeler = []
+        st.caption(f"Sektördeki hisseler alınamadı: {e}")
+
+    # 1) Otomatik gelişmeler
+    gelismeler_bolumu(sektor, uyeler)
+
+    # 2) Sektör gidişatı
+    st.markdown("##### 📈 Sektörün durumu")
+    try:
+        gidisat = sektor_gidisati(sektor)
+    except Exception as e:
+        gidisat = []
+        st.caption(f"Sektör durumu alınamadı: {e}")
+    if gidisat:
+        st.markdown("".join(f'<div class="madde">{UYARI_ISARET.get(u.get("tur"), "•")} {u.get("metin", "")}</div>'
+                            for u in gidisat), unsafe_allow_html=True)
+    else:
+        st.caption("Sektör için özel bir uyarı yok.")
+
+    # 3) Hisseler
+    st.markdown(f"##### 🏢 Sektördeki hisseler ({len(uyeler)})")
+    secili = endeks_filtresi("sektor_endeks") if uyeler else None
+    if secili is not None:
+        uyeler = [k for k in uyeler if k in secili]
+        if not uyeler:
+            st.caption("Bu sektörde seçilen endekste hisse yok.")
+    if uyeler:
+        st.pills("Hisseye git", uyeler, key="sektor_hisse_secim", on_change=_sektor_hissesine_git,
+                 label_visibility="collapsed")
+        if st.button(f"📊 {sektor} hisselerini puanla", use_container_width=True, key="sektor_puanla"):
+            try:
+                st.session_state["sektor_tarama"] = (sektor, tarama_calistir(tuple(uyeler)))
+            except Exception as e:
+                st.error(f"Puanlanamadı: {type(e).__name__}: {e}")
+        sonuc = st.session_state.get("sektor_tarama")
+        if sonuc and sonuc[0] == sektor and isinstance(sonuc[1], pd.DataFrame):
+            tarama_kartlari(sonuc[1])
+    else:
+        st.caption("Sektördeki hisse listesi şu an alınamadı.")
+
+    # 4) İsteğe bağlı kendi notları
+    bu_sektor = [n for n in notlar if n["sektor"] == sektor]
+    with st.expander(f"📝 Kendi notlarım (isteğe bağlı){f' · {len(bu_sektor)}' if bu_sektor else ''}"):
+        if not kullanici_yollari():
+            st.caption("Giriş yapmadınız: notlarınız yalnızca bu tarayıcı oturumunda durur.")
+        with st.form("sektor_notu", clear_on_submit=True):
+            metin = st.text_area("Not", max_chars=pk.NOT_MAX, height=80)
+            baglanti = st.text_input("Kaynak linki (isteğe bağlı)")
+            if st.form_submit_button("Kaydet", use_container_width=True):
+                try:
+                    yeni = pk.sektor_notu_dogrula({"sektor": sektor, "metin": metin, "baglanti": baglanti})
+                    sektor_notlari_kaydet(notlar + [yeni], f"Sektör notu: {sektor}")
+                    st.rerun()
+                except Exception as e:
+                    st.error(str(e))
+        for i, n in enumerate(bu_sektor):
+            k1, k2 = st.columns([6, 1])
+            k1.markdown(f'<div class="madde">{_not_html(n)}</div>', unsafe_allow_html=True)
+            if k2.button("🗑", key=f"not_sil_{i}", help="Notu sil"):
+                kalan = [x for x in notlar if x is not n]
+                try:
+                    sektor_notlari_kaydet(kalan, f"Sektör notu silindi: {sektor}")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Silinemedi: {e}")
+
+
+# ---------------------------------------------------------------- KAP
+
+KAP_KATEGORI_ISARET = {"Yeni iş ilişkisi": "🤝", "Tedbir / VBTS": "⚠️", "Finansal rapor": "📊",
+                       "Temettü / sermaye": "💰", "Pay alım satım": "🔁", "Diğer": "📄"}
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def kap_listesi(gun: int) -> list[dict] | None:
+    try:
+        from src import kap_akisi
+    except ImportError:
+        return None
+    return kap_akisi.son(gun)
+
+
+HABER_TURLERI = ["KAP", "Gündem", "Döviz", "Altın", "Hisse"]
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def kategori_haberleri(ad: str) -> list[dict]:
+    from src import sektor_gelismeleri as sg
+    return sg.kategori(ad)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def hisse_haberleri(kod: str, ad: str | None) -> list[dict]:
+    from src import sektor_gelismeleri as sg
+    return sg.hisse(kod, ad)
+
+
+def haber_listesi(kayitlar: list[dict], bos: str = "Haber bulunamadı.") -> None:
+    if not kayitlar:
+        st.caption(bos)
+        return
+    st.markdown("".join(_gelisme_satiri(k) for k in kayitlar), unsafe_allow_html=True)
+
+
+def hisse_haberleri_bolumu(kod: str, ad: str | None) -> None:
+    st.markdown("**Haber başlıkları (son 14 gün)**")
+    try:
+        haber_listesi(hisse_haberleri(kod, ad), "Son 14 günde bu hisseyle ilgili haber başlığı bulunamadı.")
+    except Exception as e:
+        st.caption(f"Haberler alınamadı: {e}")
+
+
+def sekme_haberler() -> None:
+    tur = st.segmented_control("Tür", HABER_TURLERI, default="KAP", key="haber_turu",
+                               label_visibility="collapsed") or "KAP"
+    if tur == "KAP":
+        sekme_kap()
+        return
+    st.subheader(f"{tur} haberleri")
+    st.caption("Yalnızca başlık ve bağlantı; haberi kaynağında okuyun. Son 2 gün, 15 dakikada bir yenilenir.")
+    try:
+        haber_listesi(kategori_haberleri(tur))
+    except Exception as e:
+        st.caption(f"Haberler alınamadı: {e}")
+
+
+def sekme_kap() -> None:
+    st.subheader("KAP bildirimleri")
+    gun = st.segmented_control("Dönem", [1, 3, 7], default=3, format_func=lambda g: f"Son {g} gün", key="kap_gun") or 3
+    try:
+        with st.spinner("KAP bildirimleri alınıyor (ilk açılış 30–60 sn sürebilir)…"):
+            liste = kap_listesi(gun)
+    except Exception as e:
+        st.error(f"KAP bildirimleri alınamadı: {e}")
+        return
+    if liste is None:
+        st.info("Tüm BIST KAP akışı bir sonraki güncellemeyle gelecek. Tek hissenin bildirimleri şimdiden "
+                "Hisse sayfasındaki 'Sektör & haberler' sekmesinde.")
+        return
+    df = pd.DataFrame(liste)
+    if df.empty:
+        st.caption("Bu dönemde bildirim yok.")
+        return
+    df["kategori"] = df.get("kategori", "Diğer").fillna("Diğer")
+    sayilar = df["kategori"].value_counts()
+    html = "".join(f'<div class="kutu"><div class="ad">{KAP_KATEGORI_ISARET.get(k, "📄")} {k}</div>'
+                   f'<div class="deger">{n}</div></div>' for k, n in sayilar.items())
+    st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
+    kategori = st.pills("Kategori", list(sayilar.index), key="kap_kategori", label_visibility="collapsed")
+    filtre = st.selectbox("Hisseye göre süz", hisse_listesi(), index=None, key="kap_hisse",
+                          placeholder="Hisse ara (isteğe bağlı)…", label_visibility="collapsed")
+    uyeler = endeks_filtresi("kap_endeks")
+    if uyeler is not None:
+        df = df[df["kod"].astype(str).str.upper().isin(uyeler)]
+    if kategori:
+        df = df[df["kategori"] == kategori]
+    if filtre:
+        df = df[df["kod"].astype(str).str.upper() == _secimden_kod(filtre)]
+    st.caption(f"{len(df)} bildirim")
+    for _, b in df.head(60).iterrows():
+        ozet = f"<br><span class='kucuk'>{b['ozet']}</span>" if isinstance(b.get("ozet"), str) and b["ozet"] else ""
+        link = f"<br><a href='{b['url']}' target='_blank'>↗ KAP'ta aç</a>" if isinstance(b.get("url"), str) and b["url"] else ""
+        zaman = " ".join(str(x) for x in (b.get("tarih"), b.get("saat")) if isinstance(x, str) and x)
+        sirket = f" · <span class='kucuk'>{b['sirket']}</span>" if isinstance(b.get("sirket"), str) else ""
+        kart("veri_yok", f"{KAP_KATEGORI_ISARET.get(b['kategori'], '📄')} {b.get('kod', '')} · {zaman}",
+             f"<b>{b.get('baslik', '')}</b>{sirket}{ozet}{link}")
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _kisisel_rapor_metni() -> str | None:
+    """Açık repoda portföy raporu yoktur; ayrı gizli repodaki raporlar/portfoy_son.md indirilir."""
+    from src import portfoy_kayit as pk
+
+    token, ayar = _sir("GITHUB_TOKEN"), sr.ayarlari_oku()["github"]
+    if not token or not ayar.get("kisisel_repo"):
+        return None
+    try:
+        metin, _ = pk.GitHubDeposu(token, *pk.kisisel_repo(ayar), yol="raporlar/portfoy_son.md").ham_oku()
+        return metin
+    except Exception as e:
+        print(f"[uyari] portföy raporu indirilemedi: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def kisisel_portfoy_raporu() -> Path | None:
+    from src import hazir_veri as hv
+
+    metin = _kisisel_rapor_metni()
+    if not metin:
+        return None
+    try:
+        klasor = (hv.yerel_klasor() or Path(tempfile.gettempdir()) / "borsa_takip") / "kisisel"
+        klasor.mkdir(parents=True, exist_ok=True)
+        yol = klasor / "portfoy_son.md"
+        yol.write_text(metin, encoding="utf-8")
+        return yol
+    except Exception:
+        return None
+
+
+def sekme_raporlar() -> None:
+    st.subheader("Kayıtlı raporlar")
+    rapor_yenile_bolumu()
+    alarm = RAPORLAR / "ALARM.md"
+    if alarm.exists():
+        st.error(alarm.read_text(encoding="utf-8"))
+    dosyalar = sorted(RAPORLAR.glob("*.md"), key=lambda p: (p.stem.split("_")[-1], p.stem), reverse=True)
+    dosyalar = [d for d in dosyalar if d.name != "ALARM.md"]
+    uzak = kisisel_portfoy_raporu() if sahip_mi() else None  # ayrı gizli repodaki portföy raporu
+    if not sahip_mi() or uzak:  # kişisel raporlar (portföy) yalnızca sahibe
+        dosyalar = [d for d in dosyalar if "portfoy" not in d.name.lower()]
+    if uzak:
+        dosyalar.append(uzak)
+    if not dosyalar:
+        st.info("Henüz kayıtlı rapor yok.")
+        return
+    rapor_secici(dosyalar)
+
+
+# önek -> (kategori, okunur ad); sıra ekrandaki sırayı belirler
+RAPOR_TURLERI = {
+    "tarama": ("Günlük", "Haftalık tarama"),
+    "makro_son": ("Günlük", "Makro ve risk durumu"),
+    "emtia_son": ("Günlük", "Altın, gümüş ve dolar"),
+    "portfoy_son": ("Günlük", "Portföy durumu"),
+    "birlesik_son": ("Günlük", "Birleşik strateji (dağılım)"),
+    "canli_takip": ("Canlı takip", "Canlı takip"),
+    "geri_test": ("Testler", "Geçmiş veri testi"),
+    "temel_test": ("Testler", "Temel analiz testi"),
+    "kriz_testi": ("Testler", "Kriz testi"),
+    "zaman_yolculugu": ("Testler", "Zaman yolculuğu testi"),
+    "dagilim_testi": ("Testler", "Dağılım ve giriş testi"),
+    "filtre_testi": ("Testler", "Filtre testi"),
+    "sinyal_testi": ("Testler", "Geniş örneklem testi"),
+    "dogrulama": ("Testler", "Veri doğrulama"),
+    "capraz_kontrol": ("Testler", "Çapraz veri kontrolü"),
+}
+RAPOR_KATEGORILERI = ["Günlük", "Testler", "Canlı takip", "Diğer"]
+
+
+def rapor_turu(dosya: Path) -> tuple[str, str, str, str | None]:
+    """(önek, kategori, okunur ad, tarih 'GG.AA.YYYY' ya da None)."""
+    stem = dosya.stem
+    m = re.match(r"^(.*?)_(\d{4})-(\d{2})-(\d{2})$", stem)
+    onek, tarih = (m.group(1), f"{m.group(4)}.{m.group(3)}.{m.group(2)}") if m else (stem, None)
+    kategori, ad = RAPOR_TURLERI.get(onek, ("Diğer", onek.replace("_", " ").capitalize()))
+    return onek, kategori, ad, tarih
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def rapor_saatleri() -> dict[str, float]:
+    """Rapor dosyası adı -> en son yazıldığı an (Unix saniye), git geçmişinden; git yoksa boş.
+
+    Raporlar gizli repodan indiriliyorsa (açık repo) saatler raporlar/_saatler.json dosyasından gelir;
+    o dosyayı iş akışlarının kaydetme adımı (.github/actions/kisisel-kaydet) günceller.
+    """
+    saatler: dict[str, float] = {}
+    try:
+        cikti = subprocess.run(["git", "log", "--format=@@%ct", "--name-only", "--", "raporlar"], cwd=KOK,
+                               capture_output=True, text=True, timeout=15).stdout
+    except Exception:
+        cikti = ""
+    an = None
+    for satir in cikti.splitlines():
+        if satir.startswith("@@"):
+            an = float(satir[2:])
+        elif satir.strip() and an is not None:
+            saatler.setdefault(Path(satir.strip()).name, an)
+    try:
+        kayit = json.loads((RAPORLAR / "_saatler.json").read_text(encoding="utf-8"))
+        for ad, an in kayit.items():
+            if isinstance(an, (int, float)) and an > saatler.get(ad, 0):
+                saatler[ad] = float(an)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return saatler
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _rapor_saati_githubdan(ad: str) -> float | None:
+    token = _sir("GITHUB_TOKEN")
+    if not token:
+        return None
+    try:
+        from src import portfoy_kayit as pk
+
+        repo, _ = pk.kisisel_repo(sr.ayarlari_oku()["github"])  # raporlar gizli repodaysa oradan
+        _, veri = _gh_istek(token, f"repos/{repo}/commits?path=raporlar/{ad}&per_page=1")
+        tarih = veri[0]["commit"]["committer"]["date"]
+        return datetime.fromisoformat(tarih.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
+
+
+def rapor_zamani(dosya: Path, yedek: bool = False) -> str | None:
+    """Raporun çalıştığı an, İstanbul saatiyle 'GG.AA.YYYY SS:DD'."""
+    an = rapor_saatleri().get(dosya.name)
+    if an is None and yedek:
+        an = _rapor_saati_githubdan(dosya.name)
+    if an is None:
+        return None
+    return datetime.fromtimestamp(an, ZoneInfo("Europe/Istanbul")).strftime("%d.%m.%Y %H:%M")
+
+
+def rapor_etiketi(tarih: str | None, zaman: str | None) -> str:
+    """Dosya tarihi ve çalışma saati: aynı günse '08.12.2026 18:45', değilse '08.12.2026 · çalıştı 09.12.2026 00:10'."""
+    if not zaman:
+        return tarih or "tarihsiz"
+    if not tarih or zaman.startswith(tarih):
+        return zaman
+    return f"{tarih} · çalıştı {zaman}"
+
+
+def rapor_secici(dosyalar: list[Path]) -> None:
+    """Telefona uygun seçici: kategori düğmeleri, rapor türü düğmeleri, en son rapor açık; eski tarihler küçük seçimde."""
+    gruplar: dict[str, dict[str, list[tuple[str | None, Path]]]] = {}
+    adlar: dict[str, str] = {}
+    for d in dosyalar:
+        onek, kategori, ad, tarih = rapor_turu(d)
+        gruplar.setdefault(kategori, {}).setdefault(onek, []).append((tarih, d))
+        adlar[onek] = ad
+    kategoriler = [k for k in RAPOR_KATEGORILERI if k in gruplar]
+    kategori = st.segmented_control("Kategori", kategoriler, default=kategoriler[0], key="rapor_kategori",
+                                    label_visibility="collapsed") or kategoriler[0]
+    sira = list(RAPOR_TURLERI)
+    turler = sorted(gruplar[kategori], key=lambda o: sira.index(o) if o in sira else len(sira))
+    anahtar = f"rapor_turu_{kategori}"
+    if st.session_state.get(anahtar) not in turler:
+        st.session_state[anahtar] = turler[0]
+    tur = st.pills("Rapor", turler, format_func=lambda o: adlar[o], key=anahtar,
+                   label_visibility="collapsed") or turler[0]
+
+    def tarih_anahtari(x):
+        t = x[0]
+        return (t[6:] + t[3:5] + t[:2]) if t else ""
+
+    surumler = sorted(gruplar[kategori][tur], key=tarih_anahtari, reverse=True)
+    secili = surumler[0]
+    if len(surumler) > 1:
+        etiketler = [("En son · " if i == 0 else "") + rapor_etiketi(t, rapor_zamani(d))
+                     for i, (t, d) in enumerate(surumler)]
+        i = st.selectbox("Tarih", range(len(surumler)), format_func=lambda i: etiketler[i], key=f"rapor_tarih_{tur}")
+        secili = surumler[i or 0]
+    baslik_zamani = rapor_etiketi(secili[0], rapor_zamani(secili[1], yedek=True))
+    st.markdown(f"#### {adlar[tur]}" + (f" · {baslik_zamani}" if baslik_zamani != "tarihsiz" else ""))
+    st.markdown(secili[1].read_text(encoding="utf-8"))
+
+
+def sekme_yardim() -> None:
+    st.subheader("Nasıl kullanılır")
+    st.markdown(
+        """
+- **Hisse sorgula:** Kodu veya şirket adını yazıp *Ara*'ya basın. Tarama ve portföy kartlarındaki *raporunu aç* düğmesi de buraya getirir. En üstteki renkli kutu kararı verir:
+  ✅ uyuyor (skor 3,5+), 🟡 sınırda (3,0–3,5), ❌ uymuyor, ⛔ ön filtrede elendi, ❔ veri yetersiz.
+- **Sektör kıyası:** F/K, PD/DD ve FD/FAVÖK sektördeki şirketlerin ortancasıyla (medyan) kıyaslanır.
+  Ortalamadan %20 düşükse *ucuz*, %20 yüksekse *pahalı* sayılır.
+- **Bilanço:** Özkaynak, net borç, cari oran ve kâr. 🟢 iyi, 🟡 orta, 🔴 zayıf, ⚪ veri yok.
+- **Tarama:** *Takip listesini tara* listenizi anında puanlar; *Tüm BIST'i tara* bütün likit hisseler içinden en iyileri bulur. Haftalık otomatik tarama ayrıca her Pazartesi çalışır.
+- **Raporlar:** Otomatik çalışan haftalık tarama, geçmiş veri testi ve makro alarm raporları.
+
+Eşikler `config/arayuz.yaml` ve `config/kurallar.yaml` dosyalarındadır.
+Veriler herkese açık sitelerden borsapy ile alınır; gecikmeli veya hatalı olabilir. **Yatırım tavsiyesi değildir.**
+        """
+    )
+
+
+# Telefonun geri tuşu: sayfa ve hisse adres çubuğuna yazılır (?s=hisse&h=THYAO). Streamlit adres değişince
+# tarayıcı geçmişine kayıt ekler; geri tuşu önceki adrese döner ve uygulama o sayfayı yeniden açar.
+SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "portfoy", "tarama", "sektor", "haberler", "raporlar"]))
+ADRES_SAYFA = {v: k for k, v in SAYFA_ADRES.items()}
+
+
+def _adres_durumu() -> dict[str, str]:
+    sayfa = st.session_state.get("sayfa") or SAYFALAR[0]
+    d = {}
+    if sayfa != SAYFALAR[0]:
+        d["s"] = SAYFA_ADRES.get(sayfa, "ozet")
+    kod = st.session_state.get("sorgu_kodu")
+    if sayfa == SAYFALAR[1] and kod:
+        d["h"] = str(kod)
+    return d
+
+
+def adresten_yukle() -> None:
+    """Adres, uygulamanın son yazdığından farklıysa (geri/ileri tuşu, paylaşılan bağlantı) durumu ondan kurar."""
+    adres = {k: str(st.query_params.get(k)) for k in ("s", "h") if st.query_params.get(k)}
+    son = st.session_state.get("_adres_son")
+    if son is None and not adres:
+        st.session_state["_adres_son"] = {}  # adres boş; durum farklıysa adrese_yaz yazar
+        return
+    if adres == son:
+        return
+    st.session_state["sayfa"] = ADRES_SAYFA.get(adres.get("s", "ozet"), SAYFALAR[0])
+    kod = re.sub(r"[^A-Z0-9]", "", adres.get("h", "").upper())[:10]
+    if kod:
+        st.session_state["sorgu_kodu"] = kod
+        st.session_state["hisse_secim"] = None
+    st.session_state["_adres_son"] = adres
+
+
+def adrese_yaz() -> None:
+    d = _adres_durumu()
+    if d != st.session_state.get("_adres_son"):
+        st.session_state["_adres_son"] = d
+        st.query_params.from_dict(d)
+
+
+@st.cache_resource(ttl=1800, show_spinner=False)
+def _kisisel_cikti_indir(zaman_dilimi: int) -> int:
+    from src import kisisel_senkron as ks, portfoy_kayit as pk
+
+    repo, dal = pk.kisisel_repo(sr.ayarlari_oku()["github"])
+    return ks.indir(_sir("GITHUB_TOKEN"), repo, dal)
+
+
+def kisisel_ciktilari_al() -> None:
+    """Açık repoda raporlar ve veri çıktıları yoktur: gizli repodan indirilir (yarım saatte bir tazelenir)."""
+    if not _sir("GITHUB_TOKEN") or not sr.ayarlari_oku()["github"].get("kisisel_repo"):
+        return
+    try:
+        sayi = _kisisel_cikti_indir(int(time.time() // 1800))
+        if sayi:
+            st.session_state["_kisisel_cikti"] = sayi
+    except Exception as e:
+        print(f"[uyari] gizli repodan raporlar indirilemedi: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def main() -> None:
+    canli_yamalari_kur()
+    isiticiyi_baslat()
+    if not giris_kontrolu():
+        return
+    kisisel_ciktilari_al()
+    kimlik_degisti_mi()
+    adresten_yukle()
+    st.markdown("#### 📈 Borsa Takip")
+    st.session_state.setdefault("sayfa", SAYFALAR[0])
+    sayfa = st.segmented_control("Sayfa", SAYFALAR, key="sayfa", label_visibility="collapsed") or SAYFALAR[0]
+    adrese_yaz()
+    {
+        SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_portfoy,
+        SAYFALAR[3]: sekme_tarama, SAYFALAR[4]: sekme_sektorler, SAYFALAR[5]: sekme_haberler,
+        SAYFALAR[6]: sekme_raporlar,
+    }[sayfa]()
+    adrese_yaz()
+
+
+main()

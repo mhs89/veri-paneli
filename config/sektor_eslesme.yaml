@@ -1,0 +1,51 @@
+# Elle tutulan sektör eşlemesi: BIST sektör endekslerinde olmayan hisseler ve endeksi iş modelini
+# yansıtmayanlar (ör. XHOLD'daki işletme şirketleri). Buradaki eşleme endeks eşlemesinden önce gelir.
+# Yalnızca bilgi ekranlarında (sektör kıyası, "Neden düştü", adil değer emsalleri) kullanılır;
+# puan ve kararı etkilemez. Grup adları src/evren.py SEKTOR_ENDEKSLERI ile aynı olmalı
+# (ek grup: "Sağlık"). Listede ve endekste olmayanlar şirket adından tahmin edilir (src/sektor_eslesme.py).
+eslemeler:
+  TAVHL: Ulaştırma               # havalimanı işletmecisi; BIST yalnızca XHOLD'a koyuyor, holding değil
+  SISE: Taş, toprak (çimento)    # cam üreticisi; BIST yalnızca XHOLD'a koyuyor
+  ASELS: Metal eşya, makine      # savunma elektroniği
+  SDTTR: Metal eşya, makine      # savunma
+  ALTNY: Metal eşya, makine      # savunma
+  ONRYT: Bilişim
+  KTLEV: Finansal kiralama/faktoring   # tasarruf finansman
+  QNBTR: Banka
+  ENPRA: Banka
+  KLNMA: Banka
+  QNBFK: Finansal kiralama/faktoring
+  TRALT: Metal ana               # altın madenciliği
+  TRMET: Metal ana
+  CVKMD: Metal ana
+  VSNMD: Metal ana
+  TRENJ: Elektrik                # doğal enerji / petrol-gaz arama
+  MPARK: Sağlık
+  TNZTP: Sağlık
+  EGEPO: Sağlık
+  LKMNH: Sağlık
+  KENT: Gıda, içecek
+  RGYAS: GYO
+  PEKGY: GYO
+  ADESE: GYO
+  CMENT: Taş, toprak (çimento)
+  BASCM: Taş, toprak (çimento)
+  YBTAS: Taş, toprak (çimento)
+  YEOTK: Elektrik
+  EKIM: Turizm
+  LIDER: Ulaştırma
+  ESCAR: Ulaştırma
+  PLTUR: Ulaştırma
+  ISGSY: Yatırım ortaklığı
+  GOZDE: Yatırım ortaklığı
+  GLCVY: Finansal kiralama/faktoring
+  SMRVA: Finansal kiralama/faktoring
+  BRKVY: Finansal kiralama/faktoring
+  ADEL: Kağıt, basım
+  KONTR: Elektrik
+  MACKO: Bilişim
+  BIGTK: Bilişim
+  TRHOL: Holding
+  KERVN: Holding
+  RALYH: Holding
+  ISBIR: Holding

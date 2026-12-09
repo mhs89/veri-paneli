@@ -1,0 +1,37 @@
+# İş modeline göre alt sektörler: adil değer aralığında "benzer şirket" grubu.
+# BIST sektör endeksleri geniştir (ör. Ulaştırma: havayolu, havalimanı, lojistik bir arada). Burada listelenen
+# hisseler kendi alt grubuyla, listede olmayanlar BIST sektörüyle karşılaştırılır.
+# Yalnızca bilgi ekranı (adil değer); puan ve kararı etkilemez.
+gruplar:
+  Havayolu:
+    uyeler: [THYAO, PGSUS]
+  Havalimanı ve yer hizmetleri:
+    uyeler: [TAVHL, CLEBI]
+  Lojistik ve denizcilik:
+    uyeler: [RYSAS, PASEU, GSDDE, TLMAN, HRKET, BEYAZ]
+  Gıda perakendesi:
+    uyeler: [BIMAS, MGROS, SOKM, CRFSA]
+  Otomotiv üreticileri:
+    uyeler: [FROTO, TOASO, OTKAR, KARSN, ASUZU, TTRAK]
+  Otomotiv yan sanayi:
+    uyeler: [EGEEN, BRISA, JANTS, FMIZP, GOODY, TMSN, DITAS]
+  Savunma:
+    uyeler: [ASELS, SDTTR, ALTNY]
+  Beyaz eşya ve elektronik:
+    uyeler: [ARCLK, VESBE, VESTL]
+  Petrokimya ve elyaf:
+    uyeler: [PETKM, SASA, AKSA, KORDS]
+  Gübre:
+    uyeler: [GUBRF, BAGFS, EGGUB]
+  Telekom:
+    uyeler: [TCELL, TTKOM]
+  Demir çelik:
+    uyeler: [EREGL, KRDMD, ISDMR, CEMTS, KCAER, BRSAN]
+  Çimento:
+    uyeler: [AKCNS, CIMSA, OYAKC, NUHCM, BTCIM, AFYON, GOLTS, BSOKE, KONYA, BUCIM]
+  Elektrik üretimi:
+    uyeler: [AKSEN, ZOREN, ODAS, AYDEM, GWIND, NATEN, MAGEN, BIOEN, CANTE, ESEN]
+  İçecek:
+    uyeler: [AEFES, CCOLA]
+  Cam:                      # Şişecam BIST'te Holding endeksinde ama faaliyeti cam üretimi
+    uyeler: [SISE]

@@ -1,0 +1,637 @@
+"""Temel skor ve finansal göstergelerin geçmiş testi (2020-2025 referans, 2026 ayrı kontrol).
+
+Soru: "Bilançosu güçlü, ucuz hisseleri o gün bilinen verilerle seçseydik 6 ve 12 ayda enflasyonu yener miydik?"
+
+Her test tarihinde YALNIZCA o gün bilinenler kullanılır:
+- Evren: o tarihteki 26 haftalık işlem hacmine göre en likit 100 hisse (bugünkü endeks bileşimi kullanılmaz).
+- Bilanço: o tarihte açıklanmış son çeyrek (çeyrek sonu + 75 gün, yıllık + 100 gün). İş Yatırım mali tabloları.
+- Fiyat: o günkü kapanış; alım bir sonraki işlem gününün açılışı.
+
+Ölçülen göstergeler (hepsi raporlanır; sonuca bakıp seçilmez):
+  Değerleme: F/K, PD/DD, FD/FAVÖK, serbest nakit akışı verimi
+  Kârlılık: ROE, ROIC
+  Kâr kalitesi: nakit dönüşümü (faaliyet nakit akışı / net kâr), tahakkuk oranı, esas faaliyet payı
+               (faaliyet kârı / vergi öncesi kâr; finansal ve parasal kazançla şişen kârı ayırır)
+  Bilanço: net borç / FAVÖK, cari oran
+  Eğilim: brüt marj ve FAVÖK marjı değişimi (son 12 ay, bir yıl öncesine göre)
+  Piotroski F-skor (8 kriter; pay ihracı kriteri bedelsizle karıştığı için yok)
+  Fiyat: 6 aylık göreceli güç, oynaklık
+Enflasyon muhasebesi (TMS 29, 2023 yıl sonundan itibaren) etkisi: her gösterge 2024 öncesi ve sonrası ayrı ölçülür.
+
+Bileşik skorlar (önceden tanımlı, ikisi de raporlanır):
+  A. Mevcut skor: canlı skordaki değerleme, kalite, bilanço, trend, risk grupları ve ağırlıkları
+  B. Güçlü finans: değerleme + ROIC + serbest nakit akışı + Piotroski + kâr kalitesi + borç + marj eğilimi
+
+    python -m src.temel_test   -> raporlar/temel_test_<tarih>.md
+"""
+from __future__ import annotations
+
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+KOK = Path(__file__).resolve().parent.parent
+ARSIV = KOK / "data" / "mali_arsiv"
+ARSIV_SURUM = 2      # 2: 4'lü istek; eski (5'li) arşivde "denendi" sayılıp gelmeyen çeyrekler yeniden istenir
+ISTEK_DONEM = 4      # İş Yatırım mali tablo isteği başına en çok 4 dönem
+GECIKME = {1: 75, 2: 75, 3: 75, 4: 100}
+REFERANS = (pd.Timestamp("2020-01-01"), pd.Timestamp("2025-12-31"))
+TMS29_BASLANGIC = (2023, 4)
+
+# Kalem adı (İş Yatırım, sınai şirketler). Eşleşme: baştaki/sondaki boşluk ve büyük/küçük harf yok sayılır.
+KALEMLER = {
+    "satis": ["Satış Gelirleri"],
+    "brut": ["Ticari Faaliyetlerden Brüt Kar (Zarar)", "Brüt Kar (Zarar)", "Brüt Kar"],
+    "faaliyet": ["FAALİYET KARI (ZARARI)", "Net Faaliyet Kar/Zararı"],
+    "amortisman": ["Amortisman Giderleri"],
+    "vergi_oncesi": ["SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI)"],
+    "net": ["Dönem Net Kar/Zararı", "SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI/ZARARI", "Net Dönem Karı/Zararı"],
+    "cfo": ["İşletme Faaliyetlerinden Kaynaklanan Net Nakit"],
+    "capex": ["Sabit Sermaye Yatırımları"],
+    "fcf": ["Serbest Nakit Akım"],
+    "varlik": ["TOPLAM VARLIKLAR"],
+    "donen": ["Dönen Varlıklar"],
+    "kvy": ["Kısa Vadeli Yükümlülükler"],
+    "nakit": ["Nakit ve Nakit Benzerleri"],
+    "fin_borc": ["Finansal Borçlar"],            # kısa + uzun vadeli (aynı ad iki kez geçer, toplanır)
+    "ozkaynak": ["Ana Ortaklığa Ait Özkaynaklar", "Özkaynaklar"],
+}
+AKIS = {"satis", "brut", "faaliyet", "amortisman", "vergi_oncesi", "net", "cfo", "capex", "fcf"}  # yıl başından birikimli
+TOPLANAN = {"fin_borc"}
+
+# Gösterge: (açıklama, yüksek değer iyi mi)
+GOSTERGELER = {
+    "fk": ("F/K (düşük iyi)", False),
+    "pddd": ("PD/DD (düşük iyi)", False),
+    "fd_favok": ("FD/FAVÖK (düşük iyi)", False),
+    "fcf_verimi": ("Serbest nakit akışı verimi", True),
+    "roe": ("ROE", True),
+    "roic": ("ROIC", True),
+    "nakit_donusumu": ("Nakit dönüşümü (FNA / net kâr)", True),
+    "tahakkuk": ("Tahakkuk oranı (düşük iyi)", False),
+    "esas_faaliyet_payi": ("Esas faaliyet payı (faaliyet kârı / vergi öncesi kâr)", True),
+    "net_borc_favok": ("Net borç / FAVÖK (düşük iyi)", False),
+    "cari_oran": ("Cari oran", True),
+    "brut_marj_degisim": ("Brüt marj eğilimi (1 yıllık değişim)", True),
+    "favok_marj_degisim": ("FAVÖK marjı eğilimi (1 yıllık değişim)", True),
+    "piotroski": ("Piotroski F-skor (0-8)", True),
+    "gg26": ("6 aylık göreceli güç (momentum)", True),
+    "oynaklik": ("Oynaklık (düşük iyi)", False),
+}
+
+
+# ----------------------------------------------------------------- yardımcılar
+def _norm(m: str) -> str:
+    return str(m).replace("İ", "i").replace("I", "ı").lower().replace("i̇", "i").strip()
+
+
+def ceyrek_sonu(y: int, c: int) -> date:
+    return {1: date(y, 3, 31), 2: date(y, 6, 30), 3: date(y, 9, 30), 4: date(y, 12, 31)}[c]
+
+
+def aciklanmis_son_ceyrek(t: date) -> tuple[int, int]:
+    y, c = t.year, 4
+    while ceyrek_sonu(y, c) + timedelta(days=GECIKME[c]) > t:
+        c -= 1
+        if c == 0:
+            y, c = y - 1, 4
+    return y, c
+
+
+def onceki(y: int, c: int, n: int = 1) -> tuple[int, int]:
+    for _ in range(n):
+        y, c = (y, c - 1) if c > 1 else (y - 1, 4)
+    return y, c
+
+
+def anahtar(y: int, c: int) -> str:
+    return f"{y}Q{c}"
+
+
+# ----------------------------------------------------------------- mali tablo
+def kalemleri_ayikla(df: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """İş Yatırım tablosundan (satır: kalem adı, sütun: '2024Q3') gereken kalemler."""
+    sonuc: dict[str, dict[str, float]] = {}
+    if df is None or df.empty:
+        return sonuc
+    adlar = [_norm(i) for i in df.index]
+    for ad, adaylar in KALEMLER.items():
+        for aday in adaylar:
+            idx = [i for i, a in enumerate(adlar) if a == _norm(aday)]
+            if not idx:
+                continue
+            satirlar = df.iloc[idx if ad in TOPLANAN else idx[:1]].apply(pd.to_numeric, errors="coerce")
+            deger = satirlar.sum(min_count=1) if ad in TOPLANAN else satirlar.iloc[0]
+            sonuc[ad] = {str(k): float(v) for k, v in deger.dropna().items()}
+            break
+    return sonuc
+
+
+def _birlestir(a: dict, b: dict) -> dict:
+    for k, v in b.items():
+        a.setdefault(k, {}).update(v)
+    return a
+
+
+def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Path = ARSIV) -> dict:
+    """Kalem -> {'2024Q3': değer}. Arşivde olan çeyrekler tekrar çekilmez. İstekler yeniden eskiye 4'lü
+    (İş Yatırım istek başına en çok 4 dönem döndürür)."""
+    yol = arsiv / f"{kod}.json"
+    veri = json.loads(yol.read_text(encoding="utf-8")) if yol.exists() else {}
+    var = set(veri.get("_ceyrekler", []))
+    if veri.get("_surum", 1) < ARSIV_SURUM:
+        # Eski sürüm 5'li istiyordu, kaynak 4 dönem döndürünce 5. çeyrek "denendi" diye işaretleniyordu.
+        # Yalnızca gerçekten verisi olan çeyrekler "var" sayılır; diğerleri yeniden istenir.
+        var = {q for q in var if any(q in v for k, v in veri.items() if not k.startswith("_") and isinstance(v, dict))}
+    eksik = [q for q in ceyrekler if anahtar(*q) not in var]
+    if eksik:
+        if getir is None:
+            from borsapy._providers.isyatirim import get_isyatirim_provider
+            p = get_isyatirim_provider()
+
+            def getir(kod, donemler, grup):
+                return p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
+                                                periods=donemler)
+            gruplar = (p.FINANCIAL_GROUP_INDUSTRIAL, p.FINANCIAL_GROUP_BANK)
+        else:
+            gruplar = ("XI_29", "UFRS")
+        eksik = sorted(eksik, reverse=True)
+        alinan = set()
+        for grup in gruplar:
+            for i in range(0, len(eksik), ISTEK_DONEM):
+                parca = eksik[i:i + ISTEK_DONEM]
+                donemler = [(y, c * 3) for y, c in parca]
+                try:
+                    df = getir(kod, donemler, grup)
+                except Exception as e:
+                    print(f"[uyari] {kod} mali tablo {parca[0]}..: {type(e).__name__}: {e}", file=sys.stderr)
+                    df = None
+                k = kalemleri_ayikla(df) if df is not None else {}
+                if not k and df is not None and len(parca) > 1:
+                    # Toplu istek boş döndüyse dönemleri tek tek dene
+                    for q in parca:
+                        try:
+                            k = _birlestir(k, kalemleri_ayikla(getir(kod, [(q[0], q[1] * 3)], grup)))
+                        except Exception:
+                            pass
+                _birlestir(veri, k)
+                alinan |= {q for q in parca if any(anahtar(*q) in v for v in k.values())}
+            if alinan:
+                veri["_grup"] = grup
+                break
+        # Hiç veri gelmeyen geçmiş çeyrekler de "denendi" sayılır (tekrar tekrar istenmesin), son 2 çeyrek hariç
+        son_iki = set(sorted(ceyrekler)[-2:])
+        veri["_surum"] = ARSIV_SURUM
+        veri["_ceyrekler"] = sorted(var | {anahtar(*q) for q in alinan}
+                                    | {anahtar(*q) for q in eksik if q not in son_iki})
+        arsiv.mkdir(parents=True, exist_ok=True)
+        yol.write_text(json.dumps(veri, ensure_ascii=False), encoding="utf-8")
+    return veri
+
+
+# ----------------------------------------------------------------- göstergeler
+def _deger(v: dict, kalem: str, y: int, c: int):
+    return (v.get(kalem) or {}).get(anahtar(y, c))
+
+
+def ttm(v: dict, kalem: str, y: int, c: int) -> float | None:
+    """Son 12 ay (birikimli veriden): bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem."""
+    k = lambda yy, cc: _deger(v, kalem, yy, cc)
+    if c == 4:
+        return k(y, 4)
+    a, b, d = k(y, c), k(y - 1, 4), k(y - 1, c)
+    return None if None in (a, b, d) else a + b - d
+
+
+def _bol(a, b):
+    return a / b if a is not None and b not in (None, 0) and not pd.isna(a) and not pd.isna(b) else None
+
+
+def gostergeler(v: dict, y: int, c: int, piyasa_degeri: float | None) -> dict:
+    """O çeyreğin (açıklanmış) bilançosu ve o günkü piyasa değeriyle göstergeler. Eksik veri None."""
+    y0, c0 = onceki(y, c, 4)
+    net, net0 = ttm(v, "net", y, c), ttm(v, "net", y0, c0)
+    satis, satis0 = ttm(v, "satis", y, c), ttm(v, "satis", y0, c0)
+    brut, brut0 = ttm(v, "brut", y, c), ttm(v, "brut", y0, c0)
+    faal, faal0 = ttm(v, "faaliyet", y, c), ttm(v, "faaliyet", y0, c0)
+    amort, amort0 = ttm(v, "amortisman", y, c), ttm(v, "amortisman", y0, c0)
+    favok = faal + abs(amort) if faal is not None and amort is not None else None
+    favok0 = faal0 + abs(amort0) if faal0 is not None and amort0 is not None else None
+    vo = ttm(v, "vergi_oncesi", y, c)
+    cfo = ttm(v, "cfo", y, c)
+    fcf = ttm(v, "fcf", y, c)
+    if fcf is None and cfo is not None and ttm(v, "capex", y, c) is not None:
+        fcf = cfo - abs(ttm(v, "capex", y, c))
+    oz, oz0 = _deger(v, "ozkaynak", y, c), _deger(v, "ozkaynak", y0, c0)
+    varlik, varlik0 = _deger(v, "varlik", y, c), _deger(v, "varlik", y0, c0)
+    borc, borc0 = _deger(v, "fin_borc", y, c), _deger(v, "fin_borc", y0, c0)
+    nakit = _deger(v, "nakit", y, c)
+    net_borc = borc - nakit if borc is not None and nakit is not None else None
+    cari, cari0 = (_bol(_deger(v, "donen", y, c), _deger(v, "kvy", y, c)),
+                   _bol(_deger(v, "donen", y0, c0), _deger(v, "kvy", y0, c0)))
+    pdg = piyasa_degeri if piyasa_degeri and piyasa_degeri > 0 else None
+    oz_ort = (oz + oz0) / 2 if oz and oz0 else oz
+    yatirilan = oz + net_borc if oz is not None and net_borc is not None else None
+
+    g = {
+        "fk": _bol(pdg, net) if net and net > 0 else None,
+        "pddd": _bol(pdg, oz) if oz and oz > 0 else None,
+        "fd_favok": _bol(pdg + net_borc, favok) if pdg and net_borc is not None and favok and favok > 0 else None,
+        "fcf_verimi": _bol(fcf, pdg),
+        "roe": _bol(net, oz_ort) if oz_ort and oz_ort > 0 else None,
+        "roic": _bol(faal * 0.75, yatirilan) if faal is not None and yatirilan and yatirilan > 0 else None,
+        "nakit_donusumu": _bol(cfo, net) if net and net > 0 else None,
+        "tahakkuk": _bol(net - cfo, varlik) if net is not None and cfo is not None else None,
+        "esas_faaliyet_payi": (min(max(faal / vo, -2.0), 3.0) if faal is not None and vo and vo > 0 else None),
+        "net_borc_favok": _bol(net_borc, favok) if favok and favok > 0 else None,
+        "cari_oran": cari,
+        "brut_marj_degisim": (_bol(brut, satis) - _bol(brut0, satis0)
+                              if None not in (_bol(brut, satis), _bol(brut0, satis0)) else None),
+        "favok_marj_degisim": (_bol(favok, satis) - _bol(favok0, satis0)
+                               if None not in (_bol(favok, satis), _bol(favok0, satis0)) else None),
+        "net_kar_ttm": net, "zarar": net is not None and net <= 0,
+        "tms29": (y, c) >= TMS29_BASLANGIC,
+    }
+    # Piotroski (8 kriter): kârlılık 4, borç/likidite 2, verimlilik 2
+    roa, roa0 = _bol(net, varlik), _bol(net0, varlik0)
+    kriterler = [
+        None if roa is None else roa > 0,
+        None if cfo is None else cfo > 0,
+        None if None in (roa, roa0) else roa > roa0,
+        None if None in (cfo, net) else cfo > net,
+        None if None in (_bol(borc, varlik), _bol(borc0, varlik0)) else _bol(borc, varlik) < _bol(borc0, varlik0),
+        None if None in (cari, cari0) else cari > cari0,
+        None if g["brut_marj_degisim"] is None else g["brut_marj_degisim"] > 0,
+        None if None in (_bol(satis, varlik), _bol(satis0, varlik0)) else _bol(satis, varlik) > _bol(satis0, varlik0),
+    ]
+    bilinen = [k for k in kriterler if k is not None]
+    g["piotroski"] = float(sum(bilinen)) * 8 / len(bilinen) if len(bilinen) >= 6 else None
+    return g
+
+
+# ----------------------------------------------------------------- fiyat ve evren
+def fiyat_ozeti(g: pd.DataFrame, endeks: pd.Series, t: pd.Timestamp) -> dict | None:
+    g = g[g.index <= t]
+    e = endeks[endeks.index <= t]
+    if len(g) < 200 or len(e) < 130:
+        return None
+    k = g["Close"]
+    return {"kapanis": float(k.iloc[-1]),
+            "tutar26": float((k * g["Volume"]).tail(126).mean()) if "Volume" in g else np.nan,
+            "gg26": float(k.iloc[-1] / k.iloc[-126] - 1) - float(e.iloc[-1] / e.iloc[-126] - 1),
+            "getiri26": float(k.iloc[-1] / k.iloc[-126] - 1),
+            "ort_ustu": bool(k.iloc[-1] > k.tail(200).mean()),
+            "oynaklik": float(k.pct_change().tail(252).std() * np.sqrt(252))}
+
+
+def ileri_getiri(g: pd.DataFrame, t: pd.Timestamp, gun: int) -> float | None:
+    """t'den sonraki ilk açılışta al, `gun` takvim günü sonraki son kapanışta değerle. Veri yetmezse None."""
+    sonra = g[g.index > t]
+    if sonra.empty:
+        return None
+    giris = sonra["Open"].iloc[0] if pd.notna(sonra["Open"].iloc[0]) and sonra["Open"].iloc[0] > 0 else sonra["Close"].iloc[0]
+    bit = t + pd.Timedelta(days=gun)
+    if g.index[-1] < bit - pd.Timedelta(days=5):
+        return None
+    k = g[g.index <= bit]["Close"]
+    return float(k.iloc[-1] / giris - 1) if len(k) else None
+
+
+def seri_getiri(s: pd.Series, t: pd.Timestamp, gun: int) -> float | None:
+    s = s.dropna()
+    bit = t + pd.Timedelta(days=gun)
+    if s.empty or s.index[-1] < bit - pd.Timedelta(days=10):
+        return None
+    a, b = s[s.index > t], s[s.index <= bit]
+    return float(b.iloc[-1] / a.iloc[0] - 1) if len(a) and len(b) else None
+
+
+def kesit(t: pd.Timestamp, gunluk: dict, endeks: pd.Series, pay: dict, mali: dict, n_likit: int = 100) -> pd.DataFrame:
+    """t tarihindeki en likit n hisse için tüm göstergeler."""
+    satirlar = []
+    for kod, g in gunluk.items():
+        f = fiyat_ozeti(g, endeks, t)
+        if f:
+            satirlar.append({"kod": kod, **f})
+    if not satirlar:
+        return pd.DataFrame()
+    df = pd.DataFrame(satirlar).set_index("kod").sort_values("tutar26", ascending=False).head(n_likit)
+    y, c = aciklanmis_son_ceyrek(t.date())
+    rows = []
+    for kod in df.index:
+        pdg = df.at[kod, "kapanis"] * pay.get(kod, np.nan)
+        rows.append({"kod": kod, **gostergeler(mali.get(kod) or {}, y, c, None if pd.isna(pdg) else pdg)})
+    df = df.join(pd.DataFrame(rows).set_index("kod"))
+    df["bilanco"] = anahtar(y, c)
+    return df
+
+
+# ----------------------------------------------------------------- skorlar
+def _sira(s: pd.Series, yuksek_iyi: bool) -> pd.Series:
+    return pd.to_numeric(s, errors="coerce").rank(pct=True, ascending=yuksek_iyi)
+
+
+def _grup(df: pd.DataFrame, olcutler: list[tuple[str, bool]], eksik: float = 0.5) -> pd.Series:
+    parcalar = [_sira(df[k], yi) for k, yi in olcutler if k in df]
+    if not parcalar:
+        return pd.Series(eksik, index=df.index)
+    return pd.concat(parcalar, axis=1).mean(axis=1).fillna(eksik)
+
+
+def skor_mevcut(df: pd.DataFrame, agirlik: dict) -> pd.Series:
+    """Canlı skorun geçmişte hesaplanabilen kısmı (değerleme, kalite, bilanço, trend, risk), 1-5."""
+    fk = df["fk"].where(df["fk"] > 0)
+    deg = _grup(df.assign(fk=fk), [("fk", False), ("pddd", False), ("fd_favok", False)], eksik=0.0)
+    kal = _grup(df, [("roe", True), ("nakit_donusumu", True)])
+    bil = _grup(df, [("net_borc_favok", False), ("cari_oran", True)])
+    trend = (_grup(df, [("gg26", True)]) + df["ort_ustu"].astype(float)) / 2
+    risk = _grup(df, [("oynaklik", False)])
+    w = {"degerleme": agirlik.get("degerleme", .2), "kalite": agirlik.get("kalite", .2), "bilanco": agirlik.get("bilanco", .15),
+         "trend": agirlik.get("trend_goreceli_guc", .15), "risk": agirlik.get("asagi_yon_riski", .1)}
+    p = {"degerleme": deg, "kalite": kal, "bilanco": bil, "trend": trend, "risk": risk}
+    toplam = sum(p[g] * w[g] for g in w) / sum(w.values())
+    skor = 1 + 4 * toplam
+    # Tavan: ana gruplardan biri en alt %10'daysa en fazla 3 (canlı kural)
+    tavan = (deg <= 0.1) | (kal <= 0.1) | (bil <= 0.1)
+    return skor.where(~tavan, skor.clip(upper=3.0))
+
+
+def skor_guclu_finans(df: pd.DataFrame) -> pd.Series:
+    """B: değerleme + nakit üreten, kârlı, borcu makul, marjı iyileşen şirketler. 1-5."""
+    fk = df["fk"].where(df["fk"] > 0)
+    deg = _grup(df.assign(fk=fk), [("fk", False), ("pddd", False), ("fd_favok", False), ("fcf_verimi", True)], eksik=0.0)
+    kal = _grup(df, [("roic", True), ("piotroski", True), ("nakit_donusumu", True), ("esas_faaliyet_payi", True),
+                     ("tahakkuk", False)])
+    bil = _grup(df, [("net_borc_favok", False), ("cari_oran", True)])
+    egilim = _grup(df, [("brut_marj_degisim", True), ("favok_marj_degisim", True)])
+    toplam = 0.35 * deg + 0.35 * kal + 0.15 * bil + 0.15 * egilim
+    skor = 1 + 4 * toplam
+    zayif = (df["zarar"].fillna(False).astype(bool)) | (df["piotroski"].fillna(4) <= 2)
+    return skor.where(~zayif, skor.clip(upper=3.0))
+
+
+def deger_tuzagi(df: pd.DataFrame) -> pd.Series:
+    """Ucuz (değerleme en iyi %40) ama kalite zayıf (ROE veya Piotroski en kötü %30)."""
+    fk = df["fk"].where(df["fk"] > 0)
+    ucuz = _grup(df.assign(fk=fk), [("fk", False), ("pddd", False)], eksik=0.0) >= 0.6
+    kalitesiz = (_sira(df["roe"], True) <= 0.3) | (_sira(df["piotroski"], True) <= 0.3)
+    return ucuz & kalitesiz.fillna(False)
+
+
+def spekulatif(df: pd.DataFrame, skor: pd.Series) -> pd.Series:
+    return (df["gg26"] > 1.0) & (skor < 3)
+
+
+SKORLAR = {"A. Mevcut skor": "skor_a", "B. Güçlü finans": "skor_b"}
+
+
+def skorla(df: pd.DataFrame, agirlik: dict) -> pd.DataFrame:
+    df = df.copy()
+    df["skor_a"] = skor_mevcut(df, agirlik)
+    df["skor_b"] = skor_guclu_finans(df)
+    df["deger_tuzagi"] = deger_tuzagi(df)
+    return df
+
+
+def secilenler(df: pd.DataFrame, sutun: str, n: int = 10) -> list[str]:
+    uygun = df[~spekulatif(df, df[sutun]) & ~df["deger_tuzagi"]]
+    return list(uygun[sutun].sort_values(ascending=False).head(n).index)
+
+
+# ----------------------------------------------------------------- testler
+def test_tarihleri(bas: str, bit: str, aylar: tuple[int, ...] = (4, 6, 9, 12), gun: int = 15) -> list[pd.Timestamp]:
+    """Bilançoların açıklanmış olduğu tarihler (15 Nisan, Haziran, Eylül, Aralık)."""
+    return [pd.Timestamp(y, a, gun) for y in range(pd.Timestamp(bas).year, pd.Timestamp(bit).year + 1)
+            for a in aylar if pd.Timestamp(bas) <= pd.Timestamp(y, a, gun) <= pd.Timestamp(bit)]
+
+
+def gosterge_testi(kesitler: dict[pd.Timestamp, pd.DataFrame], gunluk: dict, enf: pd.Series | None,
+                   gun: int = 365) -> pd.DataFrame:
+    """Her gösterge için: en iyi %20'lik dilim ile en kötü %20'lik dilimin ileri getirisi."""
+    satirlar = []
+    for ad, (aciklama, yuksek_iyi) in GOSTERGELER.items():
+        kayit = []
+        for t, df in kesitler.items():
+            s = pd.to_numeric(df.get(ad), errors="coerce").dropna() if ad in df else pd.Series(dtype=float)
+            if len(s) < 25:
+                continue
+            ileri = {k: ileri_getiri(gunluk[k], t, gun) for k in s.index}
+            ileri = pd.Series({k: v for k, v in ileri.items() if v is not None})
+            s = s.reindex(ileri.index).dropna()
+            if len(s) < 25:
+                continue
+            q = s.rank(pct=True, ascending=yuksek_iyi)
+            ust, alt = ileri[q > 0.8], ileri[q <= 0.2]
+            e = seri_getiri(enf, t, gun) if enf is not None else None
+            kayit.append({"t": t, "ust": ust.mean(), "alt": alt.mean(), "evren": ileri.mean(),
+                          "ust_enf": (ust > e).mean() if e is not None else np.nan,
+                          "evren_enf": (ileri > e).mean() if e is not None else np.nan,
+                          "tms29": bool(df["tms29"].iloc[0]) if "tms29" in df else False})
+        if not kayit:
+            satirlar.append({"Gösterge": aciklama, "Dönem": 0})
+            continue
+        k = pd.DataFrame(kayit)
+        fark = k["ust"] - k["alt"]
+        once, sonra = fark[~k["tms29"]], fark[k["tms29"]]
+        satirlar.append({
+            "Gösterge": aciklama, "Dönem": len(k),
+            "En iyi %20": k["ust"].mean(), "En kötü %20": k["alt"].mean(), "Likit 100 ort.": k["evren"].mean(),
+            "Fark": fark.mean(), "Farkın pozitif olduğu dönem": (fark > 0).mean(),
+            "Enflasyonu yenen (en iyi %20)": k["ust_enf"].mean(), "Enflasyonu yenen (evren)": k["evren_enf"].mean(),
+            "Fark 2024 öncesi": once.mean() if len(once) else np.nan,
+            "Fark TMS 29 sonrası": sonra.mean() if len(sonra) else np.nan,
+        })
+    return pd.DataFrame(satirlar)
+
+
+def donem_tablosu(kesitler: dict[pd.Timestamp, pd.DataFrame], gunluk: dict, kiyas: dict[str, pd.Series],
+                  n: int = 10) -> pd.DataFrame:
+    """Her 6 ayda bir: o gün seçilen 10 hisse (A ve B), 6 ve 12 ay sonra getiri; BIST 100, fon, altın, TÜFE."""
+    satirlar = []
+    for t, df in kesitler.items():
+        r = {"Tarih": t.date(), "Bilanço": df["bilanco"].iloc[0]}
+        for ad, sutun in SKORLAR.items():
+            sec = secilenler(df, sutun, n)
+            r[f"{ad} hisseler"] = ", ".join(sec)
+            for ufuk, gun in (("6 ay", 182), ("12 ay", 365)):
+                g = [ileri_getiri(gunluk[k], t, gun) for k in sec]
+                g = [x for x in g if x is not None]
+                r[f"{ad} {ufuk}"] = float(np.mean(g)) if len(g) >= max(3, n // 2) else None
+        for ufuk, gun in (("6 ay", 182), ("12 ay", 365)):
+            tum = [ileri_getiri(gunluk[k], t, gun) for k in df.index]
+            tum = [x for x in tum if x is not None]
+            r[f"Likit 100 {ufuk}"] = float(np.mean(tum)) if len(tum) > 20 else None
+            for ad, s in kiyas.items():
+                r[f"{ad} {ufuk}"] = seri_getiri(s, t, gun)
+        satirlar.append(r)
+    return pd.DataFrame(satirlar)
+
+
+# ----------------------------------------------------------------- rapor
+def _y(v) -> str:
+    return "–" if v is None or pd.isna(v) else f"%{v*100:+.0f}"
+
+
+def _o(v) -> str:
+    return "–" if v is None or pd.isna(v) else f"%{v*100:.0f}"
+
+
+def donem_md(t: pd.DataFrame, ufuk: str, kiyas: list[str]) -> str:
+    bas = ["Tarih", *SKORLAR, "Likit 100", *kiyas]
+    satirlar = ["| " + " | ".join(bas) + " |", "|" + "---|" * len(bas)]
+    for _, r in t.iterrows():
+        h = [str(r["Tarih"])] + [_y(r.get(f"{a} {ufuk}")) for a in [*SKORLAR, "Likit 100", *kiyas]]
+        satirlar.append("| " + " | ".join(h) + " |")
+    return "\n".join(satirlar)
+
+
+def ozet_satiri(t: pd.DataFrame, ad: str, ufuk: str, tufe: str, bist: str) -> str:
+    k = t[[f"{ad} {ufuk}", f"{tufe} {ufuk}", f"{bist} {ufuk}"]].dropna()
+    if k.empty:
+        return f"- **{ad}, {ufuk}:** sonuçlanmış dönem yok."
+    e = (k[f"{ad} {ufuk}"] > k[f"{tufe} {ufuk}"]).sum()
+    b = (k[f"{ad} {ufuk}"] > k[f"{bist} {ufuk}"]).sum()
+    return (f"- **{ad}, {ufuk}:** {len(k)} dönemin {e}'inde enflasyonu, {b}'inde BIST 100'ü yendi; "
+            f"ortalama {_y(k[f'{ad} {ufuk}'].mean())} (TÜFE ort. {_y(k[f'{tufe} {ufuk}'].mean())}, "
+            f"BIST 100 ort. {_y(k[f'{bist} {ufuk}'].mean())}).")
+
+
+def gosterge_md(g: pd.DataFrame) -> str:
+    t = g.copy()
+    for c in t.columns:
+        if c in ("Gösterge", "Dönem"):
+            continue
+        t[c] = t[c].map(_o if ("yenen" in c or "pozitif" in c) else _y)
+    return t.to_markdown(index=False)
+
+
+def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.DataFrame, oos: pd.DataFrame,
+          kiyas: list[str], kapsama: dict, tufe: str = "TÜFE", bist: str = "BIST 100") -> str:
+    p = [f"# Temel skor ve finansal göstergelerin geçmiş testi ({date.today():%d.%m.%Y})", "",
+         "Her tarihte yalnızca **o gün açıklanmış bilanço** ve o günkü fiyat kullanıldı; evren o tarihteki en likit "
+         "100 hisse. Alım ertesi işlem gününün açılışında. Temettü hariç. Bilgi amaçlıdır, yatırım tavsiyesi değildir.", "",
+         f"Bilanço verisi alınabilen hisse-dönem oranı: **%{kapsama.get('oran', 0)*100:.0f}** "
+         f"({kapsama.get('hisse', 0)} hisse, {kapsama.get('donem', 0)} test tarihi).", "",
+         "## 1. Her 6 ayda bir: o gün sistem ne seçerdi, ne kazandırırdı?", "",
+         "A = mevcut skor (canlıdaki değerleme, kalite, bilanço, trend, risk). B = güçlü finans (değerleme + ROIC, "
+         "serbest nakit akışı, Piotroski, kâr kalitesi, borç, marj eğilimi). İkisi de spekülatif ve değer tuzağı "
+         "elenerek ilk 10 hisse, eşit ağırlık.", "",
+         "### 6 ay sonra", "", donem_md(donem, "6 ay", kiyas), "",
+         "### 12 ay sonra", "", donem_md(donem, "12 ay", kiyas), "",
+         "### Özet (2020-2025)", ""]
+    ref = donem[pd.to_datetime(donem["Tarih"]) <= REFERANS[1]]
+    for ad in SKORLAR:
+        for ufuk in ("6 ay", "12 ay"):
+            p.append(ozet_satiri(ref, ad, ufuk, tufe, bist))
+    p += ["", "### Seçilen hisseler", "", "| Tarih | Bilanço | " + " | ".join(SKORLAR) + " |",
+          "|---|---|" + "---|" * len(SKORLAR)]
+    for _, r in donem.iterrows():
+        p.append(f"| {r['Tarih']} | {r['Bilanço']} | " + " | ".join(r[f"{a} hisseler"] or "–" for a in SKORLAR) + " |")
+    p += ["", "## 2. Hangi finansal gösterge gerçekten işe yaradı? (2020-2025, 12 ay)", "",
+          "Her 3 ayda bir, likit 100 hisse göstergeye göre sıralandı; en iyi %20 ile en kötü %20'nin sonraki "
+          "12 aylık getirisi kıyaslandı. **Fark** pozitif ve dönemlerin çoğunda tutarlıysa gösterge işe yarıyor. "
+          "Son iki sütun enflasyon muhasebesi (TMS 29) öncesi ve sonrası ayrı.", "",
+          gosterge_md(gosterge_ref), "",
+          "### Aynı test, 6 ay", "", gosterge_md(gosterge_6ay), ""]
+    if oos is not None and len(oos):
+        p += ["## 3. 2026 kontrolü (kurallar bu dönemi görmedi)", "", "### 6 ay sonra", "",
+              donem_md(oos, "6 ay", kiyas), ""]
+    p += ["## Sınırlar", "",
+          "- Kurum hedefleri, yabancı akışı ve sektör makro puanı geçmişte bilinmediği için skorda yok.",
+          "- Sıralama tüm likit evren içinde (sektör içi değil); bankalarda FAVÖK, marj ve nakit akışı kalemleri yok.",
+          "- Piyasa değeri = o günkü düzeltilmiş fiyat × bugünkü pay sayısı (bedelli artırımlarda hafif hata).",
+          "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı). 2023 sonrası tablolar enflasyon "
+          "muhasebeli; 2024 öncesiyle karşılaştırma bu yüzden ayrı verildi.",
+          "- Göstergeler ve skorlar test öncesinde tanımlandı; sonuçlara bakıp yeniden seçilmedi. Bir göstergeyi "
+          "canlı skora eklemek ayrı bir karardır ve 2026 kontrolüyle birlikte değerlendirilmelidir."]
+    return "\n".join(p) + "\n"
+
+
+# ----------------------------------------------------------------- ana akış
+def main() -> int:
+    import borsapy as bp
+
+    from src import veri
+    from src.geri_test import veri_hazirla
+    from src.temel_skor import kurallari_oku
+
+    kurallar = kurallari_oku()
+    bugun = pd.Timestamp(date.today())
+    kodlar = [c["symbol"] for c in bp.Index("XUTUM").components]
+    gunluk = {}
+    for kod in kodlar:
+        try:
+            g = veri.fiyat_gecmisi(kod, "10y")
+            if len(g) > 300:
+                gunluk[kod] = g
+        except Exception as e:
+            print(f"[uyari] {kod}: {e}", file=sys.stderr)
+    endeks = veri.endeks_gecmisi("XU100", "10y")["Close"]
+    tarihler = test_tarihleri("2020-04-01", (bugun - pd.Timedelta(days=200)).strftime("%Y-%m-%d"))
+    alti_ay = [t for t in tarihler if t.month in (6, 12)]
+
+    # Temel veri: herhangi bir test tarihinde en likit 110 içinde olabilecek hisseler
+    adaylar: set[str] = set()
+    for t in tarihler:
+        tutar = {}
+        for k, g in gunluk.items():
+            gg = g[g.index <= t].tail(126)
+            if len(gg) > 60:
+                tutar[k] = float((gg["Close"] * gg["Volume"]).mean())
+        adaylar |= set(sorted(tutar, key=lambda k: -np.nan_to_num(tutar[k]))[:110])
+    son = aciklanmis_son_ceyrek(bugun.date())
+    ceyrekler = []
+    y, c = 2018, 1
+    while (y, c) <= son:
+        ceyrekler.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+
+    def pay_sayisi(kod):
+        try:
+            pd_ = bp.Ticker(kod).info.get("marketCap")
+            return kod, (pd_ / float(gunluk[kod]["Close"].iloc[-1])) if pd_ else np.nan
+        except Exception:
+            return kod, np.nan
+
+    with ThreadPoolExecutor(max_workers=6) as h:
+        mali = dict(zip(adaylar, h.map(lambda k: mali_veri(k, ceyrekler), adaylar)))
+        pay = dict(h.map(pay_sayisi, adaylar))
+
+    _, _, karsilastirma, _, enflasyon = veri_hazirla({**kurallar["geri_test"], "evren_endeks": "XU030"})
+    kiyas = {"BIST 100": endeks}
+    for ad, s in karsilastirma.items():
+        if ad.startswith("Katılım fonu") or ad == "Gram altın":
+            kiyas[ad] = s
+    kiyas["TÜFE"] = enflasyon if enflasyon is not None else pd.Series(dtype=float)
+
+    kesitler = {}
+    for t in tarihler:
+        df = kesit(t, gunluk, endeks, pay, mali)
+        if len(df):
+            kesitler[t] = skorla(df, kurallar["agirliklar"])
+    dolu = [df["fk"].notna().mean() for df in kesitler.values()] if kesitler else [0]
+    kapsama = {"oran": float(np.mean(dolu)), "hisse": len(adaylar), "donem": len(kesitler)}
+    for t, df in kesitler.items():
+        print(f"[bilgi] {t.date()} bilanço {df['bilanco'].iloc[0]}: F/K dolu %{df['fk'].notna().mean()*100:.0f}, "
+              f"Piotroski dolu %{df['piotroski'].notna().mean()*100:.0f}", file=sys.stderr)
+
+    ref = {t: df for t, df in kesitler.items() if REFERANS[0] <= t <= REFERANS[1]}
+    g12 = gosterge_testi(ref, gunluk, kiyas["TÜFE"], 365)
+    g6 = gosterge_testi(ref, gunluk, kiyas["TÜFE"], 182)
+    donem = donem_tablosu({t: kesitler[t] for t in alti_ay if t in kesitler}, gunluk, kiyas)
+    oos_t = [t for t in kesitler if t > REFERANS[1]]
+    oos = donem_tablosu({t: kesitler[t] for t in oos_t}, gunluk, kiyas) if oos_t else None
+    metin = rapor(g12, g6, donem, oos, [k for k in kiyas], kapsama)
+    yol = KOK / "raporlar" / f"temel_test_{date.today().isoformat()}.md"
+    yol.write_text(metin, encoding="utf-8")
+    print(metin)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

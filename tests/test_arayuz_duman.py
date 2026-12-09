@@ -1,0 +1,1151 @@
+"""Arayüz duman testi: her sayfa ağ olmadan, hata vermeden açılıyor mu?
+
+Veri çeken tüm fonksiyonlar sahte verilerle değiştirilir. Amaç tanımsız ad (NameError),
+yanlış anahtar gibi hataların yayına çıkmadan yakalanması.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+KOK = Path(__file__).resolve().parent.parent
+pytest.importorskip("streamlit")
+
+
+def test_pyflakes_tanimsiz_ad_yok():
+    pyflakes_api = pytest.importorskip("pyflakes.api")
+    from pyflakes.reporter import Reporter
+    import io
+
+    cikti = io.StringIO()
+    sayi = 0
+    for dosya in ["streamlit_app.py", "src/sirket_raporu.py", "src/portfoy_kayit.py"]:
+        sayi += pyflakes_api.checkPath(str(KOK / dosya), Reporter(cikti, cikti))
+    assert sayi == 0, cikti.getvalue()
+
+
+@pytest.fixture
+def sahte_veri(monkeypatch):
+    from src import bilanco, metrikler, sirket_raporu as sr, veri
+
+    sys.path.insert(0, str(KOK / "tests"))
+    from test_sirket_raporu import BILANCO, GELIR_CEYREK, GELIR_YIL
+
+    semboller = ["THYAO", "PGSUS", "CLEBI"]
+    oranlar = pd.DataFrame({"fk": [3.1, 9.5, 12], "pddd": [0.7, 1.8, 4], "fd_favok": [4.2, 6, 9], "roe": [24, 18, 35],
+                            "piyasa_degeri": [430000, 73000, 40000], "temettu": [2, 0, 5]}, index=semboller)
+    monkeypatch.setattr(sr, "piyasa_oranlari", lambda: oranlar)
+    monkeypatch.setattr(sr, "sektorler", lambda: [{"id": "02", "name": "Ulaştırma"}])
+    monkeypatch.setattr(sr, "sektor_uyeleri", lambda sid: pd.DataFrame({"symbol": semboller, "name": semboller}))
+    monkeypatch.setattr(sr, "mali_tablolar", lambda kod, banka: (BILANCO * 1e8, GELIR_YIL * 1e8, GELIR_CEYREK.abs() * 1e8))
+    # Hisse sayfasının temel sekmesi uzun çeyrek geçmişini doğrudan çeker: testte ağa çıkmasın
+    monkeypatch.setattr(sr, "uzun_ceyrekler", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("çevrimdışı test")))
+    monkeypatch.setattr(metrikler, "topla", lambda kod, endeks=None: {
+        "fk": 3.1, "pddd": 0.7, "fd_favok": 4.2, "sektor": "Ulaştırma", "kapanis": 310.5, "ortalama_hacim_tl": 2e9,
+        "goreceli_guc_26h": 0.05, "ema40h_ustunde": True, "yillik_oynaklik": 0.35, "hedef_ort": 400.0,
+        "hedef_potansiyel": 0.29, "kurum_al": 10, "kurum_tut": 1, "kurum_sat": 0})
+    monkeypatch.setattr(veri, "endeks_gecmisi", lambda *a, **k: None)
+    monkeypatch.setattr(veri, "fiyat_gecmisi", lambda kod, periyot="5y", onbellek=True: pd.DataFrame(
+        {"Open": [300.0, 310.0], "High": [312.0, 315.0], "Low": [298.0, 305.0], "Close": [305.0, 310.5],
+         "Volume": [1e6, 1e6]}, index=pd.to_datetime(["2026-12-04", "2026-12-07"])))
+    monkeypatch.setattr(bilanco, "topla", lambda kod, tanilama=False, finansal=None: {"kirmizi_bayraklar": []})
+
+    def cevrimdisi(*a, **k):
+        raise RuntimeError("çevrimdışı test")
+
+    from src import evren
+    monkeypatch.setattr(evren, "evren_verisi", cevrimdisi)
+    import borsapy as bp
+
+    class CevrimdisiTicker:
+        """Testte gerçek ağa çıkılmasın: her veri isteği hemen hata verir."""
+        def __init__(self, kod):
+            self._symbol = kod
+
+        def __getattr__(self, ad):
+            raise RuntimeError("çevrimdışı test")
+
+    monkeypatch.setattr(bp, "Ticker", CevrimdisiTicker)
+    monkeypatch.setattr(bp, "Index", CevrimdisiTicker)
+    monkeypatch.setattr(bp, "FX", CevrimdisiTicker)
+    # TEFAS (katılım fonu getirisi) ve TÜFE de ağa çıkmasın: GitHub'da TEFAS yavaşken hisse sayfası testleri
+    # 60 sn zaman aşımına düşüyordu (09.12.2026)
+    monkeypatch.setattr(bp, "Fund", CevrimdisiTicker)
+    monkeypatch.setattr(bp, "Inflation", lambda *a, **k: CevrimdisiTicker("TUFE"))
+    monkeypatch.setattr(bp, "companies", lambda: pd.DataFrame({"ticker": ["THYAO", "BIMAS"],
+                                                               "name": ["TÜRK HAVA YOLLARI A.O.", "BİM BİRLEŞİK MAĞAZALAR A.Ş."]}))
+    monkeypatch.setattr(bp, "search_companies", lambda q: pd.DataFrame(columns=["ticker", "name"]))
+    for modul, ad, deger in [
+        ("src.seviyeler", "analiz", lambda kod: {"fiyat": 310.5, "destekler": [{"seviye": 298.0, "test": 3, "uzaklik": -0.04}],
+                                               "direncler": [], "asagi_hedef": 298.0, "asagi_risk": -0.04,
+                                               "yukari_hedef": None, "bolge": "Kararsız", "yorum": "test",
+                                               "ort50g": 294.07, "ort200g": 304.13, "ema40h": 301.88,
+                                               "rsi_haftalik": 48.0}),
+        ("src.sektor_durumu", "ozet", lambda kod, kap=True: {"sektor": "Ulaştırma", "endeks": "XULAS",
+                                                           "uyarilar": [{"tur": "bilgi", "metin": "test"}],
+                                                           "kap": [{"tarih": "07.12.2026", "baslik": "x", "url": "", "etiket": ""}]}),
+        ("src.kap_sinyalleri", "bildirimler", lambda kod, limit=100: [
+            {"tarih": __import__("datetime").datetime.now() - __import__("datetime").timedelta(hours=2),
+             "baslik": "Pay Bazında Devre Kesici Bildirimi", "url": "https://example.com/k1"},
+            {"tarih": __import__("datetime").datetime.now() - __import__("datetime").timedelta(days=3),
+             "baslik": "Özel Durum Açıklaması (Genel)", "url": "https://example.com/k2"},
+            {"tarih": __import__("datetime").datetime.now() - __import__("datetime").timedelta(days=6),
+             "baslik": "Pay Geri Alım Programı Kapsamında Gerçekleştirilen İşlemler", "url": "https://example.com/k3"}]),
+        ("src.kap_sinyalleri", "hisse", lambda kod: {"kod": kod, "kap_alindi": True, "geri_alim_90g": 2,
+                                                    "geri_alim_180g": 3, "geri_alim_son": None, "geri_alim_program": True,
+                                                    "tedbir": True, "tedbir_tarih": None, "tedbir_baslik": "test"}),
+        ("src.kurum_raporlari", "liste", lambda kod: {"sayfa": "https://example.com", "raporlar": [
+            {"kurum": "X", "tarih": (__import__("datetime").datetime.now() - __import__("datetime").timedelta(days=5)).strftime("%d.%m.%Y"), "oneri": "AL", "hedef": 400.0, "link": "https://example.com/r.pdf"}]}),
+        ("src.evren", "sektor_haritasi", lambda: {"THYAO": "Ulaştırma", "PGSUS": "Ulaştırma", "BIMAS": "Ticaret"}),
+        ("src.sektor_durumu", "_haftalik_endeks", lambda kod: pd.Series([1.0, 1.1, 1.2],
+                                                                         index=pd.date_range("2026-11-01", periods=3, freq="W"))),
+        ("src.sektor_gelismeleri", "_getir", lambda sorgu, gun: [
+            {"baslik": ("BDDK yeni düzenleme duyurdu" if "BDDK" in sorgu or "Merkez" in sorgu else "Havalimanı yolcu rekoru"),
+             "link": "https://example.com/h", "kaynak": "Örnek Haber",
+             "tarih": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)}]),
+        ("src.piyasa", "ozet", lambda: [{"ad": "BIST 100", "deger": 10000.0, "degisim_gun": -0.01}]),
+        ("src.kap_akisi", "son", lambda gun=3, kodlar=None: [{"kod": "THYAO", "sirket": "THY", "tarih": "07.12.2026",
+                                                              "saat": "10:00", "baslik": "x", "ozet": "", "url": "",
+                                                              "kategori": "Diğer"}]),
+    ]:
+        try:
+            m = __import__(modul, fromlist=[ad])
+            monkeypatch.setattr(m, ad, deger)
+        except ImportError:
+            pass
+
+
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💼 Portföy", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+
+
+@pytest.mark.parametrize("sayfa", SAYFALAR)
+def test_sayfa_hatasiz_acilir(sahte_veri, sayfa):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = sayfa
+    if sayfa == "🔎 Hisse":
+        at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
+
+
+def test_tarama_ve_portfoy_dugmeleri(sahte_veri):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
+    at.session_state["sayfa"] = "📋 Tarama"
+    at.run()
+    next(b for b in at.button if "Takip listesini tara" in b.label).click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    df, _ = at.session_state["tarama_sonucu"]
+    assert "etiket" in df and "etiket_aciklama" in df  # bilgi etiketleri (skora girmez)
+    at.session_state["sayfa"] = "💼 Portföy"
+    at.session_state["portfoy"] = [{"kod": "THYAO", "adet": 10, "maliyet": 340.0, "tarih": "2026-12-07", "not": ""}]
+    at.run()
+    next(b for b in at.button if "Portföyü değerlendir" in b.label).click().run()
+    assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
+
+
+def test_hisse_sayfasi_teknik_durumu_hemen_gosterir(sahte_veri):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "Alım bölgesinde miyiz" in metin
+    assert "Net değil" in metin
+    assert "Destekler: 298.00" in metin
+    # Kurallı giriş zamanı kartı: endeks verisi yokken piyasa yönü bilinmiyor, hisse 40h ortalamanın üstünde
+    assert "Giriş koşulları sağlanıyor" in metin and "Giriş bölgesi 298.00" in metin
+    assert "osilatör sayımı" in metin
+    assert "50 gün 294.07" in metin
+    assert "Ortalama hedef: 400" in metin and "Aracı kurum analizleri" in metin
+
+def _sayfa_metni(at) -> str:
+    return "\n".join([m.value for m in at.markdown] + [str(c.value) for c in at.caption]
+                     + [str(h.value) for h in at.subheader])
+
+
+class _SahteDepo:
+    """Bellekte GitHub: yol -> pozisyon listesi. Her kullanıcının dosyası ayrı mı, onu sınar."""
+    dosyalar: dict = {}
+
+    def __init__(self, token, repo, dal="main", yol="portfoy/pozisyonlar.yaml"):
+        self.yol = yol
+
+    def oku(self):
+        return list(self.dosyalar.get(self.yol, [])), "sha"
+
+    def yaz(self, pozisyonlar, sha, mesaj):
+        self.dosyalar[self.yol] = list(pozisyonlar)
+        return "sha"
+
+    def ham_oku(self):
+        v = self.dosyalar.get(self.yol)
+        if isinstance(v, list):  # favoriler listesi
+            return "favoriler: [" + ", ".join(v) + "]", "sha"
+        return v, "sha"
+
+    def ham_yaz(self, metin, sha, mesaj):
+        self.dosyalar[self.yol] = metin
+        return "sha"
+
+
+def _poz(kod):
+    return [{"kod": kod, "adet": 7, "maliyet": 12.5, "tarih": "2026-12-01", "not": ""}]
+
+
+def _giris(monkeypatch, eposta):
+    import streamlit as st
+    monkeypatch.setattr(st, "user", {"is_logged_in": bool(eposta), "email": eposta})
+
+
+GOOGLE_AUTH = {"redirect_uri": "https://x/oauth2callback", "cookie_secret": "a", "client_id": "b",
+               "client_secret": "c", "server_metadata_url": "https://accounts.google.com/.well-known/openid-configuration"}
+
+
+def _uygulama(sayfa, sahip="sahip@example.com", token=True, google=True):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    if google:
+        at.secrets["auth"] = GOOGLE_AUTH
+    at.secrets["SAHIP_EPOSTA"] = sahip
+    if token:
+        at.secrets["GITHUB_TOKEN"] = "sahte"
+    at.session_state["sayfa"] = sayfa
+    return at
+
+
+@pytest.fixture
+def depo(monkeypatch):
+    from src import portfoy_kayit as pk
+    _SahteDepo.dosyalar = {pk.YOL: _poz("ZZZZ"), pk.FAVORI_YOL: ["YYYY"]}
+    monkeypatch.setattr(pk, "GitHubDeposu", _SahteDepo)
+    monkeypatch.setattr(pk, "yerel_oku", lambda: _poz("ZZZZ"))
+    monkeypatch.setattr(pk, "favori_yerel_oku", lambda: ["YYYY"])
+    return _SahteDepo.dosyalar
+
+
+def test_giris_yapmayan_sahibin_verisini_gormez(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, None)
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert not at.exception
+    assert "ZZZZ" not in _sayfa_metni(at)
+    at.session_state["sayfa"] = "🏠 Özet"
+    at.run()
+    assert "YYYY" not in _sayfa_metni(at) and not any("YYYY" in b.label for b in at.button)
+    at.session_state["sayfa"] = "📄 Raporlar"
+    at.run()
+    assert not at.exception
+    secenekler = [o for p in at.pills for o in p.options]
+    assert secenekler and not any("Portföy" in str(o) for o in secenekler)
+
+
+def test_sahip_google_girisiyle_kendi_portfoyunu_gorur(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, "Sahip@Example.com")  # büyük/küçük harf fark etmez
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert not at.exception and "ZZZZ" in _sayfa_metni(at)
+
+
+def test_her_kullanicinin_portfoyu_ayri(sahte_veri, depo, monkeypatch):
+    # A kendi portföyünü kaydeder
+    _giris(monkeypatch, "a@example.com")
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert not at.exception and "ZZZZ" not in _sayfa_metni(at)
+    at.text_input[0].input("AAAA")
+    at.number_input[0].set_value(7)
+    at.number_input[1].set_value(12.5)
+    next(b for b in at.button if b.label == "Kaydet").click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    from src import portfoy_kayit as pk
+    a_yolu = next(y for y in depo if "kullanicilar" in y and y.endswith("pozisyonlar.yaml"))
+    assert [p["kod"] for p in depo[a_yolu]] == ["AAAA"]
+    assert "a@example.com" not in a_yolu and a_yolu != pk.YOL
+    assert depo[pk.YOL] == _poz("ZZZZ")  # sahibin dosyasına dokunulmadı
+
+    # A yeniden açınca kendi verisini görür
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert "AAAA" in _sayfa_metni(at) and "ZZZZ" not in _sayfa_metni(at)
+
+    # B ne A'yı ne sahibi görür
+    _giris(monkeypatch, "b@example.com")
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert not at.exception
+    assert "AAAA" not in _sayfa_metni(at) and "ZZZZ" not in _sayfa_metni(at)
+
+    # Sahip A'nın verisini görmez
+    _giris(monkeypatch, "sahip@example.com")
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert "ZZZZ" in _sayfa_metni(at) and "AAAA" not in _sayfa_metni(at)
+
+
+def test_kisisel_repo_ayarliysa_portfoy_ve_rapor_gizli_repodan(sahte_veri, depo, monkeypatch):
+    """Açık repoda kişisel dosyalar ayrı gizli repoda durur: uygulama oraya yazar, raporu oradan okur."""
+    from src import portfoy_kayit as pk, sirket_raporu as sr
+
+    asil = sr.ayarlari_oku()
+    ayar = {**asil, "github": {**asil["github"], "kisisel_repo": "ornek/kisisel", "kisisel_dal": "ana"}}
+    monkeypatch.setattr(sr, "ayarlari_oku", lambda *a, **k: ayar)
+    repolar = []
+
+    class _Kayitci(_SahteDepo):
+        def __init__(self, token, repo, dal="main", yol=pk.YOL):
+            super().__init__(token, repo, dal, yol)
+            repolar.append((repo, dal, yol))
+
+    monkeypatch.setattr(pk, "GitHubDeposu", _Kayitci)
+    depo["raporlar/portfoy_son.md"] = "# Portföy durumu\n\nGIZLIRAPOR\n"
+    _giris(monkeypatch, "sahip@example.com")
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert not at.exception and "ZZZZ" in _sayfa_metni(at)
+    assert repolar and all(r[:2] == ("ornek/kisisel", "ana") for r in repolar)
+    at.session_state["sayfa"] = "📄 Raporlar"
+    at.run()
+    assert not at.exception
+    assert any("Portföy" in str(o) for p in at.pills for o in p.options)
+
+    # misafir gizli repodaki raporu görmez
+    _giris(monkeypatch, "b@example.com")
+    at = _uygulama("📄 Raporlar")
+    at.run()
+    assert not at.exception
+    assert not any("Portföy" in str(o) for p in at.pills for o in p.options)
+    import streamlit as st
+    st.cache_data.clear()  # önbelleğe giren sahte sonuçlar sonraki testlere taşınmasın
+
+
+def test_sahip_epostasi_tanimsizsa_kimse_sahip_degil(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, "sahip@example.com")
+    at = _uygulama("💼 Portföy", sahip="")
+    at.run()
+    assert not at.exception and "ZZZZ" not in _sayfa_metni(at)
+
+
+def test_ayni_tarayicida_kullanici_degisince_eski_veri_kalmaz(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, "sahip@example.com")
+    at = _uygulama("💼 Portföy")
+    at.run()
+    assert "ZZZZ" in _sayfa_metni(at)
+    _giris(monkeypatch, "b@example.com")
+    at.run()
+    assert "ZZZZ" not in _sayfa_metni(at)
+
+
+
+
+def test_portfoy_piyasa_bandi_ve_skor_ortalamasi(sahte_veri, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from src import portfoy
+
+    def sahte(poz, evren_df=None):
+        df = pd.DataFrame([{"kod": "THYAO", "oneri": "TUT", "ort_maliyet": 340.0, "kapanis": 310.5, "adet": 10,
+                            "kar_zarar": -0.087, "reel_kar_zarar": -0.09, "tutma_gun": 30, "skor": 3.4,
+                            "skor_ort": 3.6, "piyasa_rejimi": "dusus", "piyasa_metni": "Piyasa düşüşte (test).",
+                            "gerekce": "test", "uyarilar": [],
+                            "bedelsiz": ["%100 bedelsiz (10.03.2026): adet 5 → 10, alış 680.00 → 340.00 TL"]}])
+        df.attrs["piyasa"] = {"rejim": "dusus", "metin": "Piyasa düşüşte (test)."}
+        return df
+
+    monkeypatch.setattr(portfoy, "degerlendir", sahte)
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "💼 Portföy"
+    at.session_state["portfoy"] = [{"kod": "THYAO", "adet": 10, "maliyet": 340.0, "tarih": "2026-12-07", "not": ""}]
+    at.run()
+    next(b for b in at.button if "Portföyü değerlendir" in b.label).click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("Piyasa düşüşte" in w.value for w in at.warning)
+    assert "son 4 tarama ortalaması 3.6" in _sayfa_metni(at)
+    assert "%100 bedelsiz (10.03.2026)" in _sayfa_metni(at)
+
+
+def test_sektor_notu_eklenir_hisse_sayfasinda_gorunur_ve_kisiye_ozel(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, "a@example.com")
+    at = _uygulama("🏭 Sektör")
+    at.run()
+    assert not at.exception, [e.message + "\n".join(e.stack_trace) for e in at.exception]
+    at.selectbox(key="sektor_secim").set_value("Ulaştırma").run()
+    at.text_area[0].input("Yolcu sayısı rekor kırdı")
+    next(b for b in at.button if b.label == "Kaydet").click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert not at.error, [e.value for e in at.error]
+    assert "Yolcu sayısı rekor kırdı" in _sayfa_metni(at)
+    yol = next(y for y in depo if y.endswith("sektor_notlari.yaml"))
+    assert "kullanicilar" in yol
+
+    # Aynı kişi hisse sayfasında THYAO'nun sektör notunu görür
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception
+    assert "Yolcu sayısı rekor kırdı" in _sayfa_metni(at)
+
+    # Başka kullanıcı ve sahip görmez
+    for eposta in ("b@example.com", "sahip@example.com"):
+        _giris(monkeypatch, eposta)
+        at = _uygulama("🏭 Sektör")
+        at.run()
+        at.selectbox(key="sektor_secim").set_value("Ulaştırma").run()
+        assert not at.exception and "Yolcu sayısı rekor kırdı" not in _sayfa_metni(at)
+
+
+def test_sektor_notu_silinir(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, "a@example.com")
+    at = _uygulama("🏭 Sektör")
+    at.run()
+    at.selectbox(key="sektor_secim").set_value("Banka").run()
+    at.text_area[0].input("Faiz indirimi")
+    next(b for b in at.button if b.label == "Kaydet").click().run()
+    assert "Faiz indirimi" in _sayfa_metni(at)
+    at.button(key="not_sil_0").click().run()
+    assert not at.exception and "Faiz indirimi" not in _sayfa_metni(at)
+
+
+def test_rapor_yenile_dugmeleri_yalnizca_sahipte_ve_calisirken_kapali(sahte_veri, depo, monkeypatch):
+    import urllib.request, json, io
+
+    cagrilar = []
+
+    class Yanit(io.BytesIO):
+        def __init__(self, durum, veri):
+            super().__init__(json.dumps(veri).encode() if veri is not None else b"")
+            self.status = durum
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def sahte_urlopen(istek, timeout=20):
+        cagrilar.append((istek.get_method(), istek.full_url))
+        if istek.get_method() == "POST":
+            return Yanit(204, None)
+        durum = "in_progress" if "haftalik.yml" in istek.full_url else "completed"
+        return Yanit(200, {"workflow_runs": [{"status": durum, "conclusion": "success" if durum == "completed" else None,
+                                               "created_at": "2026-12-08T07:00:00Z", "html_url": "https://x"}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", sahte_urlopen)
+
+    _giris(monkeypatch, "b@example.com")  # sahip değil
+    at = _uygulama("📄 Raporlar")
+    at.run()
+    assert not at.exception and not any(b.label == "Şimdi yenile" for b in at.button)
+
+    _giris(monkeypatch, "sahip@example.com")
+    at = _uygulama("📄 Raporlar")
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert at.button(key="yenile_haftalik.yml").disabled  # tarama çalışıyor: üst üste basılmaz
+    assert not at.button(key="yenile_makro.yml").disabled
+    at.button(key="yenile_makro.yml").click().run()
+    assert ("POST", "https://api.github.com/repos/mhs89/veri-paneli/actions/workflows/makro.yml/dispatches") in cagrilar
+    assert any("başlatıldı" in s.value for s in at.success)
+
+
+def test_google_girisi_kurulmadan_tek_kisilik_mod_portfoy_gorunur(sahte_veri, depo, monkeypatch):
+    """[auth] yokken uygulama eskisi gibi: sahibin portföyü, favorileri ve kişisel raporları görünür."""
+    _giris(monkeypatch, None)
+    at = _uygulama("💼 Portföy", google=False)
+    at.run()
+    assert not at.exception and "ZZZZ" in _sayfa_metni(at)
+    assert not any("Google ile giriş" in b.label for b in at.button)
+    at.session_state["sayfa"] = "🏠 Özet"
+    at.run()
+    assert any("YYYY" in b.label for b in at.button) or "YYYY" in _sayfa_metni(at)
+
+
+def test_sektor_gelismeleri_otomatik_gelir(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, None)
+    at = _uygulama("🏭 Sektör", google=False)
+    at.run()
+    at.selectbox(key="sektor_secim").set_value("Ulaştırma").run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "Gelişmeler" in metin and "Havalimanı yolcu rekoru" in metin  # haber
+    assert "BDDK yeni düzenleme duyurdu" in metin  # düzenleyici (TCMB araması)
+    assert "THYAO: x" in metin  # KAP
+    next(b for b in at.button if "Kurum hedef" in b.label).click().run()
+    assert not at.exception and "hedef 400" in _sayfa_metni(at)
+
+
+def test_sektor_hisse_secimi_hisse_sayfasini_acar(sahte_veri, depo, monkeypatch):
+    _giris(monkeypatch, None)
+    at = _uygulama("🏭 Sektör", google=False)
+    at.run()
+    at.selectbox(key="sektor_secim").set_value("Ulaştırma").run()
+    at.session_state["sektor_hisse_secim"] = None
+    at.pills(key="sektor_hisse_secim").set_value("THYAO").run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert at.session_state["sayfa"] == "🔎 Hisse" and at.session_state["sorgu_kodu"] == "THYAO"
+
+
+@pytest.fixture
+def temel_sahte(monkeypatch):
+    import borsapy as bp
+    from tests.test_temel_ozet import _bilanco, _gelir
+
+    class Bilgi(dict):
+        pass
+
+    class SahteTicker:
+        def __init__(self, kod):
+            self.info = Bilgi(trailingPE=6.9, priceToBook=1.15, enterpriseToEbitda=10.07, marketCap=224.4e9,
+                              floatShares=17.47)
+
+        def get_balance_sheet(self, quarterly=True, financial_group=None):
+            return _bilanco()
+
+        def get_income_stmt(self, quarterly=True, financial_group=None):
+            return _gelir()
+
+        def get_cashflow(self, quarterly=True, financial_group=None):
+            raise RuntimeError("yok")
+
+    monkeypatch.setattr(bp, "Ticker", SahteTicker)
+    import numpy as np
+    from src import veri
+    gunler = pd.bdate_range(end="2026-12-07", periods=250)
+    kapanis = pd.Series(np.linspace(250, 310, 250) + np.sin(np.arange(250)) * 3, index=gunler)
+    monkeypatch.setattr(veri, "fiyat_gecmisi", lambda kod, periyot="5y", onbellek=True: pd.DataFrame(
+        {"Open": kapanis, "High": kapanis * 1.01, "Low": kapanis * 0.99, "Close": kapanis, "Volume": 1e6}))
+    import streamlit as st
+    st.cache_data.clear()
+    from src import evren
+    monkeypatch.setattr(evren, "endeks_uyeleri", lambda endeks="XU100": {"XU030": {"THYAO"}, "XU100": {"THYAO", "BIMAS"},
+                                                                         "XYLDZ": {"THYAO", "BIMAS", "PGSUS"}}.get(endeks, set()))
+
+
+def test_hisse_sayfasi_teknik_temel_ve_endeks_rozeti(sahte_veri, temel_sahte):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message + "\n".join(e.stack_trace) for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "BIST 30 · BIST 100 · Yıldız Pazar" in metin
+    assert "Osilatörler" in metin and "RSI (14)" in metin and "Genel:" in metin
+    assert "F/K" in metin and "6,90" in metin and "Ödenmiş sermaye" in metin
+    assert "Şirket karnesi" in metin and "Kârlılık" in metin and "Hasılattan net kâra" in metin
+    assert "Neden düştü / yükseldi?" in metin and "Şirkete özel" in metin
+    at.segmented_control(key="hareket_donem").set_value("Aylık").run()
+    assert not at.exception and "Aylık:" in _sayfa_metni(at)
+    for donem in ("6 Aylık", "1 Yıllık"):
+        assert donem in at.segmented_control(key="hareket_donem").options
+        at.segmented_control(key="hareket_donem").set_value(donem).run()
+        assert not at.exception and f"{donem}:" in _sayfa_metni(at)
+
+
+def test_haberler_sayfasi_kategoriler(sahte_veri):
+    at = _uygulama("📰 Haberler", google=False)
+    at.run()
+    assert not at.exception and "KAP bildirimleri" in _sayfa_metni(at)
+    for tur in ("Gündem", "Döviz", "Altın", "Hisse"):
+        at.segmented_control(key="haber_turu").set_value(tur).run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert f"{tur} haberleri" in _sayfa_metni(at) and "example.com/h" in _sayfa_metni(at)
+
+
+def test_endeks_filtresi_tarama_ve_kap(sahte_veri, temel_sahte):
+    at = _uygulama("📰 Haberler", google=False)
+    at.run()
+    at.segmented_control(key="kap_endeks").set_value("BIST 30").run()
+    assert not at.exception and "THYAO" in _sayfa_metni(at)
+    at.session_state["sayfa"] = "📋 Tarama"
+    at.session_state["tarama_sonucu"] = (pd.DataFrame(), "x")
+    at.run()
+    assert not at.exception
+
+
+def test_rapor_secici_kategoriler_ve_okunur_adlar(sahte_veri):
+    at = _uygulama("📄 Raporlar", google=False)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "Günlük" in at.segmented_control(key="rapor_kategori").options
+    gunluk = at.pills(key="rapor_turu_Günlük").options
+    assert "Altın, gümüş ve dolar" in gunluk and "Haftalık tarama" in gunluk
+    assert "Haftalık tarama" in _sayfa_metni(at)  # ilk tür otomatik açık
+    at.pills(key="rapor_turu_Günlük").set_value("Altın, gümüş ve dolar").run()
+    assert not at.exception and "#### Altın, gümüş ve dolar" in _sayfa_metni(at)
+    at.segmented_control(key="rapor_kategori").set_value("Testler").run()
+    assert not at.exception and at.pills(key="rapor_turu_Testler").options
+
+
+def test_rapor_basliginda_ve_tarih_seciminde_calisma_saati(sahte_veri):
+    import re as _re
+    at = _uygulama("📄 Raporlar", google=False)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    saat = r"\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}"
+    assert _re.search(r"#### Haftalık tarama · [^\n]*" + saat, _sayfa_metni(at)), "başlıkta saat yok"
+    secim = [s for s in at.selectbox if s.key == "rapor_tarih_tarama"]
+    if secim:
+        assert all(_re.search(saat, s) for s in secim[0].options)
+
+
+def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri):
+    """Hata: kutuda yeni hisse seçili, 'Ara'ya basınca önceki hissenin raporu geliyordu."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.run()
+    kod = lambda: at.session_state["sorgu_kodu"] if "sorgu_kodu" in at.session_state else None  # noqa: E731
+    secenek = {o.split(" · ")[0]: o for o in at.selectbox(key="hisse_secim").options}
+    takip = at.pills(key="hizli_secim").options
+    ara = lambda: next(b for b in at.button if "Ara" in b.label).click().run()  # noqa: E731
+
+    at.selectbox(key="hisse_secim").set_value(secenek["THYAO"]).run()
+    assert kod() == "THYAO"
+    at.pills(key="hizli_secim").set_value(takip[0]).run()
+    assert kod() == takip[0]
+    assert at.selectbox(key="hisse_secim").value is None  # kutuda eski ad kalmaz
+    # Takipten aynı hisse yeniden seçilebilir
+    at.selectbox(key="hisse_secim").set_value(secenek["BIMAS"]).run()
+    assert kod() == "BIMAS"
+    at.pills(key="hizli_secim").set_value(takip[0]).run()
+    assert kod() == takip[0]
+    # Daha önce seçilmiş hisse kutudan tekrar seçilince de yüklenir
+    at.selectbox(key="hisse_secim").set_value(secenek["THYAO"]).run()
+    assert kod() == "THYAO"
+    # Başka sayfadan bir hisseye gidilip dönülünce kutudan seçim ve 'Ara' çalışır
+    at.session_state["sayfa"] = "🏠 Özet"
+    at.run()
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "BIMAS"
+    at.run()
+    at.selectbox(key="hisse_secim").set_value(secenek["THYAO"]).run()
+    assert kod() == "THYAO"
+    at.session_state["sorgu_kodu"] = "BIMAS"
+    ara()
+    assert kod() == "THYAO"
+    assert not at.exception, [e.message for e in at.exception]
+    assert "#### THYAO" in "\n".join(m.value for m in at.markdown)
+
+
+def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
+    """Takip listesi: son tüm BIST taramasında skoru eşiği geçen hisseler + isteğe bağlı eski liste."""
+    from src import canli_takip
+    from streamlit.testing.v1 import AppTest
+
+    (tmp_path / "liste_2026-12-01.csv").write_text("kod,bolum,skor,kapanis\nAAA,BIST 100,4.0,1\n", encoding="utf-8")
+    (tmp_path / "liste_2026-12-08.csv").write_text(
+        "kod,bolum,skor,kapanis\nCCOLA,BIST 100,4.21,80\nTHYAO,BIST 100,3.88,309\nAKBNK,BIST 100,3.15,55\n",
+        encoding="utf-8")
+    monkeypatch.setattr(canli_takip, "KLASOR", tmp_path)
+    monkeypatch.setattr(canli_takip, "listeler", lambda klasor=tmp_path: {
+        __import__("datetime").date.fromisoformat(y.stem[6:]): pd.read_csv(y) for y in sorted(tmp_path.glob("liste_*.csv"))})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "📋 Tarama"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "08.12.2026" in metin and "2 hisse" in metin
+    dugme = next(b for b in at.button if "Takip listesini tara" in b.label)
+    assert "(2 hisse)" in dugme.label  # AKBNK 3,15 eşiğin altında, eski haftanın AAA'sı yok
+    at.toggle(key="eski_liste_ekle").set_value(True).run()
+    assert "(2 hisse)" not in next(b for b in at.button if "Takip listesini tara" in b.label).label
+
+
+def test_kurum_hedefi_yoksa_rapor_linkleri(sahte_veri, monkeypatch):
+    from src import kurum_raporlari
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(kurum_raporlari, "liste", lambda kod: {"sayfa": "https://example.com", "raporlar": [
+        {"kurum": "Örnek Yatırım", "tarih": "01.12.2026", "oneri": "AL", "hedef": None,
+         "link": "https://example.com/r.pdf"}]})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "hedef fiyatı bulunamadı" not in metin or "Kurum raporları" in metin
+    assert "Örnek Yatırım" in metin and "r.pdf" in metin
+
+
+def test_adil_deger_sekmesi(sahte_veri, monkeypatch):
+    from src import adil_deger
+    from streamlit.testing.v1 import AppTest
+
+    sahte = {"kod": "THYAO", "potansiyel": 0.25, "adil_fiyat": 125.0, "model_sayisi": 2, "belirsizlik": 0.3,
+             "not": "Bilgi amaçlıdır, puanı ve kararı etkilemez.",
+             "modeller": [{"model": "Sektör F/K'sı", "potansiyel": 0.4, "hedef_carpan": 8.0, "emsal": "Ulaştırma, 6 hisse", "kullanildi": True},
+                          {"model": "Sektör PD/DD'si", "potansiyel": 0.1, "hedef_carpan": 1.2, "emsal": "", "kullanildi": True},
+                          {"model": "Kendi F/K ortalaması", "potansiyel": 1.8, "hedef_carpan": 20.0, "emsal": "kendi geçmişi", "kullanildi": False}]}
+    monkeypatch.setattr(adil_deger, "canli_adil_deger", lambda *a, **k: sahte)
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any(t.label == "Adil değer" for t in at.tabs)
+    assert any("puanı ve kararı etkilemez" in i.value for i in at.info)
+    assert any(m.value == "+25%" for m in at.metric)
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "Sektör F/K'sı" in metin and "kullanılmadı" in metin and "opacity:.45" in metin
+
+
+def test_tum_bist_asama_ilerlemesi_ve_onbellek(sahte_veri, monkeypatch):
+    """1. aşamada her oran sorgusu bildirilir; uygulamada hazır evren verisi varsa yeniden çekilmez."""
+    from src import evren, tarama
+    from streamlit.testing.v1 import AppTest
+
+    hazir = pd.DataFrame({"fk": [5.0]}, index=pd.Index(["THYAO"], name="kod"))
+    monkeypatch.setattr(evren, "evren_verisi", lambda *a, **k: hazir)
+    monkeypatch.setattr(evren, "_ekran", lambda olcut=None: pd.DataFrame())
+    gorulen = {}
+
+    def sahte_evren_taramasi(*a, **k):
+        for o in list(evren.OLCUTLER)[:3]:
+            evren._ekran(o)
+        gorulen["evren"] = evren.evren_verisi()
+        df = asil_puanla(["THYAO"])
+        df["bolum"] = "BIST 100"
+        return df, gorulen["evren"]
+
+    asil_puanla = tarama.puanla
+    monkeypatch.setattr(tarama, "evren_taramasi", sahte_evren_taramasi)
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "📋 Tarama"
+    at.run()
+    next(b for b in at.button if "Tüm BIST" in b.label).click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert gorulen["evren"] is not None and list(gorulen["evren"].index) == ["THYAO"]
+    assert getattr(evren._ekran, "_izleniyor", False)
+
+
+def test_ozet_kutusuna_dokununca_grafik(sahte_veri, monkeypatch):
+    import borsapy as bp
+    from streamlit.testing.v1 import AppTest
+
+    gun = pd.bdate_range(end="2026-12-08", periods=260)
+
+    class SahteSeri:
+        def __init__(self, kod):
+            self.kod = kod
+
+        def history(self, period="1y"):
+            assert period == "1y"
+            taban = {"XU100": 10000.0, "USD": 40.0}.get(self.kod, 100.0)
+            return pd.DataFrame({"Close": [taban * (1 + i / 1000) for i in range(len(gun))]}, index=gun)
+
+    monkeypatch.setattr(bp, "Index", SahteSeri)
+    monkeypatch.setattr(bp, "FX", SahteSeri)
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    secici = at.pills(key="piyasa_grafik_secim")
+    assert "BIST 100" in secici.options
+    secici.set_value("BIST 100").run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "**BIST 100** · 1 ay" in metin
+    assert at.get("arrow_vega_lite_chart") or at.get("vega_lite_chart")
+    for donem in ("1 hafta", "3 ay", "6 ay", "1 yıl"):
+        at.segmented_control(key="piyasa_grafik_donem").set_value(donem).run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert f"**BIST 100** · {donem}" in "\n".join(m.value for m in at.markdown)
+    # 1 yılda yaklaşık %29 artış (260 iş günü, günde binde 1)
+    assert "+2" in "\n".join(m.value for m in at.markdown)
+
+
+@pytest.mark.parametrize("rsi, beklenen", [(74.0, "🔴 Aşırı ısınmış"), (28.0, "🟢 Aşırı satım bölgesinde"),
+                                           (33.0, "🟡 Aşırı satıma yakın"), (50.0, "⚪ Nötr")])
+def test_rsi_etiketi_alim_bolgesi_altinda(sahte_veri, monkeypatch, rsi, beklenen):
+    from src import seviyeler
+    from streamlit.testing.v1 import AppTest
+
+    asil = seviyeler.analiz
+    monkeypatch.setattr(seviyeler, "analiz", lambda kod: {**asil(kod), "rsi_haftalik": rsi})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert beklenen in metin and "puanı etkilemez" in metin
+    assert metin.index("Alım bölgesinde miyiz?") < metin.index(beklenen)
+
+
+def test_hazir_veri_varsa_rapor_hemen_acilir_ve_tarihi_gorunur(sahte_veri, monkeypatch, tmp_path):
+    """Hazır paketteki rapor canlı hesap yapılmadan gösterilir; 'Canlı güncelle' baştan hesaplar."""
+    from datetime import datetime
+    from src import hazir_veri as hv, sirket_raporu as sr
+    from streamlit.testing.v1 import AppTest
+
+    r = sr.olustur("THYAO", oranlar=pd.DataFrame(), sektor_listesi=[], skor_hesapla=False)
+    r.ad = "HAZIR PAKETTEN"
+    zaman = datetime.now(hv.TR)
+    yol = tmp_path / "hazir.pkl.gz"
+    yol.write_bytes(hv.paket_yaz({"rapor_THYAO": (r, zaman)}))
+    monkeypatch.setattr(hv, "yerel_yol", lambda: yol)
+    asil_olustur, cagri = sr.olustur, []
+    monkeypatch.setattr(sr, "olustur", lambda *a, **k: (cagri.append(a), asil_olustur(*a, **k))[1])
+    import streamlit as st
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "HAZIR PAKETTEN" in "\n".join(m.value for m in at.markdown)
+    assert any(f"Hazır veri · {zaman:%d.%m.%Y}" in c.value for c in at.caption)
+    assert not cagri  # canlı hesap yapılmadı
+    next(b for b in at.button if "Canlı güncelle" in b.label).click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert cagri and "HAZIR PAKETTEN" not in "\n".join(m.value for m in at.markdown)
+    st.cache_resource.clear()
+
+
+def test_hazir_paket_tazelik_ve_bozuk_paket():
+    from datetime import datetime, timedelta
+    from src import hazir_veri as hv
+
+    sali = datetime(2026, 12, 8, 12, 0, tzinfo=hv.TR)
+    assert hv.taze_mi(sali - timedelta(hours=5), sali)
+    assert not hv.taze_mi(sali - timedelta(hours=40), sali)
+    pazartesi_sabah = datetime(2026, 12, 7, 8, 0, tzinfo=hv.TR)
+    assert hv.taze_mi(datetime(2026, 12, 4, 18, 45, tzinfo=hv.TR), pazartesi_sabah)  # cuma akşamı
+    assert hv.paket_oku(b"bozuk") == {} and hv.paket_oku(None) == {}
+    ham = hv.paket_yaz({"x": (1, sali)})
+    assert hv.kayit_al(hv.paket_oku(ham), "x", sali + timedelta(hours=1)) == (1, sali)
+
+
+def test_ozet_aramasi_yalnizca_raporu_acar_favoriye_eklemez(sahte_veri):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    once = list(at.session_state["favoriler"])
+    kutu = at.selectbox(key="ozet_ara")
+    secenek = next(o for o in kutu.options if o.startswith("BIMAS"))
+    kutu.set_value(secenek).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert list(at.session_state["favoriler"]) == once
+    assert at.session_state["sorgu_kodu"] == "BIMAS" and at.session_state["sayfa"] == "🔎 Hisse"
+    assert "#### BIMAS" in "\n".join(m.value for m in at.markdown)
+
+
+def test_favori_rapordan_eklenir_listeden_x_ile_cikar(sahte_veri):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["favoriler"] = ["THYAO", "AAAA1", "AAAA2", "AAAA3", "AAAA4", "AAAA5"]
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("Tümünü göster (6)" in e.label for e in at.expander)
+    at.button(key="fav_sil_AAAA2").click().run()
+    assert "AAAA2" not in at.session_state["favoriler"] and len(at.session_state["favoriler"]) == 5
+    at.button(key="fav_ac_THYAO").click().run()
+    assert at.session_state["sorgu_kodu"] == "THYAO"
+    at.session_state["sorgu_kodu"] = "BIMAS"
+    at.run()
+    at.button(key="fav_rapor_BIMAS").click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "BIMAS" in at.session_state["favoriler"]
+    assert "Favorilerden çıkar" in at.button(key="fav_rapor_BIMAS").label
+
+def test_neden_dustu_olaylar_onem_sirasinda_devre_kesici_neden_sayilmaz(sahte_veri, monkeypatch):
+    from src import veri
+    from streamlit.testing.v1 import AppTest
+
+    gun = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=260)
+    kapanis = [100.0] * 239 + [100.0 * 1.02 ** i for i in range(1, 22)]
+    monkeypatch.setattr(veri, "fiyat_gecmisi", lambda kod, periyot="1y": pd.DataFrame(
+        {"Open": kapanis, "High": kapanis, "Low": kapanis, "Close": kapanis, "Volume": 1e6}, index=gun))
+    monkeypatch.setattr(veri, "endeks_gecmisi", lambda kod="XU100", periyot="1y": pd.DataFrame(
+        {"Close": [100.0] * 260, "Volume": 1e6}, index=gun))
+    import streamlit as st
+    st.cache_data.clear()
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    at.segmented_control(key="hareket_donem").set_value("Aylık").run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "Dönemin önemli olayları" in metin
+    onemli = metin[metin.index("Dönemin önemli olayları"):]
+    assert onemli.index("Pay Geri Alım") < onemli.index("Özel Durum")
+    assert "KAP · Pay geri alımı" in onemli
+
+
+def test_adil_deger_cikmazsa_neden_sade_dille(sahte_veri, monkeypatch):
+    from src import adil_deger
+    from streamlit.testing.v1 import AppTest
+
+    sahte = {"kod": "THYAO", "potansiyel": None, "adil_fiyat": None, "model_sayisi": 0, "belirsizlik": None,
+             "not": "Bilgi amaçlıdır, puanı ve kararı etkilemez.", "neden": "En az 2 model sonucu gerekli; yeterli veri yok.",
+             "modeller": [{"model": "Sektör F/K'sı", "potansiyel": 2.43, "hedef_carpan": 10.1, "emsal": "", "kullanildi": False},
+                          {"model": "Sektör PD/DD'si", "potansiyel": -0.68, "hedef_carpan": 0.8, "emsal": "", "kullanildi": False}]}
+    monkeypatch.setattr(adil_deger, "canli_adil_deger", lambda *a, **k: sahte)
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "2 modelden 2 tanesi aşırı uçta kaldı" in metin and "çok sert" in metin and "biri ucuz biri pahalı" in metin
+
+
+def test_adil_deger_uygun_emsal_yoksa_model_dusulur_fark_buyukse_belirsiz(sahte_veri, monkeypatch):
+    from src import adil_deger
+    from streamlit.testing.v1 import AppTest
+
+    sahte = {"kod": "THYAO", "potansiyel": -0.35, "adil_fiyat": 65.0, "model_sayisi": 3, "belirsizlik": 0.69,
+             "not": "Bilgi amaçlıdır, puanı ve kararı etkilemez.",
+             "modeller": [{"model": "Sektör F/K'sı", "potansiyel": -0.35, "hedef_carpan": 7.4, "emsal": "tüm likit hisseler, 160 hisse", "kullanildi": True},
+                          {"model": "Sektör PD/DD'si", "potansiyel": -0.6, "hedef_carpan": 0.4, "emsal": "Ulaştırma, 6 hisse", "kullanildi": True},
+                          {"model": "Kendi F/K ortalaması", "potansiyel": 0.09, "hedef_carpan": 12.3, "emsal": "kendi geçmişi", "kullanildi": True}]}
+    monkeypatch.setattr(adil_deger, "canli_adil_deger", lambda *a, **k: sahte)
+    from src import adil_aralik
+    sys.path.insert(0, str(KOK / "tests"))
+    from test_adil_aralik import ALT, _evren
+    aralik = adil_aralik.hesapla("TAVHL", _evren(), 285.0, net_borc_tl=20e9, alt=ALT)
+    monkeypatch.setattr(adil_aralik, "hesapla", lambda *a, **k: aralik)
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert any(m.label == "Adil aralık" and " – " in m.value for m in at.metric)
+    assert any(m.label == "Belirsizlik" and m.value == "Yüksek" for m in at.metric)
+    assert "yıllardır ortalama 12,3 F/K" in metin
+    assert any("Simply Wall St" in c.value for c in at.caption)
+    assert "uygun benzer şirket yok, kullanılmadı" in metin
+    assert "**Belirsiz.**" in metin and "Sektöre göre adil aralık" in metin
+    assert not any(m.value == "-35%" for m in at.metric)
+
+
+def test_geri_tusu_icin_sayfa_ve_hisse_adrese_yazilir(sahte_veri):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert not dict(at.query_params)  # ana sayfada adres boş: geri tuşu uygulamadan çıkar
+    at.segmented_control(key="sayfa").set_value("📄 Raporlar").run()
+    assert at.query_params["s"] == ["raporlar"] or at.query_params["s"] == "raporlar"
+    # Geri tuşu: tarayıcı önceki adrese (boş) döner, uygulama yeniden çalışır
+    at.query_params.clear()
+    at.run()
+    assert not at.exception and at.session_state["sayfa"] == "🏠 Özet"
+
+
+def test_adresteki_hisse_raporu_acilir(sahte_veri):
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.query_params["s"] = "hisse"
+    at.query_params["h"] = "thyao"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert at.session_state["sayfa"] == "🔎 Hisse" and at.session_state["sorgu_kodu"] == "THYAO"
+    assert "THYAO" in _sayfa_metni(at)
+
+
+def test_hisse_raporunda_bilgi_etiketleri(sahte_veri, monkeypatch):
+    from src import etiketler
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(etiketler, "hisse_etiketleri", lambda kod, sira, **k: [
+        {"etiket": "Dinlenmiş büyük", "aciklama": "4-2 yıl önce endekse göre %+120, son 2 yılda %-10.",
+         "ne_demek": etiketler.ETIKETLER["Dinlenmiş büyük"]}])
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "😴 Dinlenmiş büyük" in metin and "son 2 yılda %-10" in metin and "skoru ve kararı etkilemez" in metin
+
+
+def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
+    from src import birlesik_strateji, teknik
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(teknik, "piyasa_durumu", lambda *a, **k: {"rejim": "dusus", "fark": -0.19, "metin": ""})
+    monkeypatch.setattr(birlesik_strateji, "hedef", lambda *a, **k: {
+        "tarih": "2026-12-08", "reel_faiz": 0.059, "dagilim": {"hisse": 0.4, "altin": 0.2, "fon": 0.4}})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "Piyasa kapısı: KAPALI" in metin and "%19 altında" in metin
+    assert "%40 hisse · %20 gram altın · %40 katılım fonu" in metin and "08.12.2026" in metin
+    assert "yatırım tavsiyesi" in metin
+
+
+def test_ortak_ticker_ayni_nesneyi_suresince_dondurur():
+    import streamlit_app as app
+
+    olusan = []
+
+    class Sahte:
+        def __init__(self, s):
+            olusan.append(s)
+
+    saat = [0.0]
+    T = app._ortak_ticker_fabrikasi(Sahte, omur=300, azami=2, saat=lambda: saat[0])
+    a = T("KTLEV")
+    assert T("ktlev") is a and len(olusan) == 1
+    saat[0] = 301
+    assert T("KTLEV") is not a  # süre dolunca yenisi
+    T("THYAO"); T("ASELS")  # azami 2: en eskisi düşer
+    assert len(olusan) == 4
+    T("KTLEV")
+    assert len(olusan) == 5
+
+
+def test_fiyat_onbellegi_seansta_bayatlar():
+    from datetime import datetime
+
+    import streamlit_app as app
+
+    sabah = datetime(2026, 12, 9, 8, 0)
+    assert not app.fiyat_onbellegi_bayat_mi(sabah, datetime(2026, 12, 9, 9, 30))   # seans öncesi
+    assert app.fiyat_onbellegi_bayat_mi(sabah, datetime(2026, 12, 9, 14, 43))      # gün içinde eski fiyat
+    assert not app.fiyat_onbellegi_bayat_mi(datetime(2026, 12, 9, 14, 40), datetime(2026, 12, 9, 14, 43))
+    assert not app.fiyat_onbellegi_bayat_mi(datetime(2026, 12, 9, 18, 30), datetime(2026, 12, 9, 22, 0))  # kapanıştan sonra
+    assert app.fiyat_onbellegi_bayat_mi(datetime(2026, 12, 9, 17, 0), datetime(2026, 12, 9, 22, 0))
+    assert not app.fiyat_onbellegi_bayat_mi(sabah, datetime(2026, 12, 12, 14, 0))  # cumartesi
+
+
+def test_taze_fiyat_sarmalayicisi_bayat_dosyayi_siler(tmp_path, monkeypatch):
+    import os
+
+    import streamlit_app as app
+
+    dosya = tmp_path / "X.parquet"
+    dosya.write_text("eski")
+    os.utime(dosya, (0, 0))
+    cagri = []
+    monkeypatch.setattr(app, "fiyat_onbellegi_bayat_mi", lambda y, s: True)
+    f = app._taze_fiyat_sarmalayicisi(lambda k, p, o: cagri.append((k, p, o, dosya.exists())), lambda k, p: dosya)
+    f("KTLEV", "2y")
+    assert cagri == [("KTLEV", "2y", True, False)]
+
+
+def test_tek_ucus_eszamanli_cagrilar_tek_istek_paylasir():
+    import threading
+    import time
+
+    import pandas as pd
+
+    import streamlit_app as app
+
+    sayac = []
+
+    def yavas(kod, donemler):
+        sayac.append(kod)
+        time.sleep(0.3)
+        return pd.DataFrame({"a": [1]})
+
+    f = app._tek_ucus(yavas, omur=60)
+    sonuclar = []
+    isler = [threading.Thread(target=lambda: sonuclar.append(f("KTLEV", [2026, 2025]))) for _ in range(4)]
+    for t in isler:
+        t.start()
+    for t in isler:
+        t.join()
+    assert sayac == ["KTLEV"] and len(sonuclar) == 4
+    sonuclar[0].loc[0, "a"] = 99  # kopya döner: biri değiştirince ötekiler etkilenmez
+    assert f("KTLEV", [2026, 2025]).loc[0, "a"] == 1 and sayac == ["KTLEV"]
+    f("THYAO", [2026])
+    assert sayac == ["KTLEV", "THYAO"]
+
+
+def test_tek_ucus_hatayi_saklamaz():
+    import streamlit_app as app
+
+    deneme = []
+
+    def bozuk():
+        deneme.append(1)
+        if len(deneme) == 1:
+            raise RuntimeError("geçici")
+        return 5
+
+    f = app._tek_ucus(bozuk)
+    try:
+        f()
+    except RuntimeError:
+        pass
+    assert f() == 5 and len(deneme) == 2
+
+
+def test_tek_ucus_sure_dolunca_yeniden_alir():
+    import streamlit_app as app
+
+    saat = [0.0]
+    say = []
+    f = app._tek_ucus(lambda: say.append(1) or len(say), omur=10, saat=lambda: saat[0])
+    assert f() == 1 and f() == 1
+    saat[0] = 11
+    assert f() == 2
+
+def test_capraz_kontrol_rozeti_hisse_sayfasinda(sahte_veri, monkeypatch, tmp_path):
+    """Paketteki çapraz kontrol 'eski' derse hisse sayfasında uyarı çıkar; ekranda ağ çağrısı yok."""
+    from datetime import date, datetime
+    from src import capraz_kontrol as ck, hazir_veri as hv, sirket_raporu as sr
+    from streamlit.testing.v1 import AppTest
+
+    r = sr.olustur("THYAO", oranlar=pd.DataFrame(), sektor_listesi=[], skor_hesapla=False)
+    kayit = ck.degerlendir({"kod": "THYAO", "fiyat_uyg": 300.0, "tarih_uyg": date(2026, 12, 8),
+                            "fiyat_tv": 310.5, "tarih_tv": date(2026, 12, 9),
+                            "fiyat_yahoo": 310.5, "tarih_yahoo": date(2026, 12, 9)}, date(2026, 12, 9))
+    zaman = datetime.now(hv.TR)
+    yol = tmp_path / "hazir.pkl.gz"
+    yol.write_bytes(hv.paket_yaz({"rapor_THYAO": (r, zaman), "dogrulama": ({"THYAO": kayit}, zaman)}))
+    monkeypatch.setattr(hv, "yerel_yol", lambda: yol)
+    monkeypatch.setattr(ck, "uret", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ekranda ağ çağrısı")))
+    import streamlit as st
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    uyarilar = "\n".join(w.value for w in at.warning)
+    assert "Fiyat eski olabilir" in uyarilar and "08.12.2026" in uyarilar
+    st.cache_resource.clear()

@@ -1,0 +1,21 @@
+# Altın, gümüş ve dolar raporu ayarları (src/emtia.py)
+varliklar:
+  # Sıra önemli: ons altın, gram altın ve dolardan türetilir (kaynağın ons serisi tutarsız çıktı).
+  - {kod: gram-altin, ad: "Gram altın (TL)"}
+  - {kod: USD, ad: "Dolar/TL", sinyal: {rsi_yuksek: 101, asiri_uzaklik: 9}}  # kur sürekli yavaş yükseldiği için RSI anlamsız; değerleme reel kurdan
+  - {kod: ons-altin, ad: "Ons altın ($)", turet: true}
+  - {kod: gram-gumus, ad: "Gram gümüş (TL)"}
+
+sinyal:
+  duzeltme_esigi: 0.10     # 52 haftalık zirveden en az bu kadar düşmüşse "düzeltme"
+  rsi_dusuk: 35            # haftalık RSI bunun altındaysa aşırı satım
+  rsi_yuksek: 75           # haftalık RSI bunun üstündeyse aşırı alım
+  asiri_uzaklik: 0.20      # fiyat 40 haftalık ortalamanın bu kadar üstündeyse pahalı
+  destek_yakinlik: 0.03    # yükselen trendde 40 haftalık ortalamaya bu kadar yakınsa destek
+
+makro_notlar:
+  - "Fed faiz indirimi ve zayıf ABD verisi altını destekler; faiz artışı ve güçlü dolar baskılar."
+  - "Jeopolitik risk (savaş) altına kısa vadeli talep getirir; risk azalınca geri verebilir."
+  - "Merkez bankası altın alımları uzun vadeli desteği oluşturur."
+  - "Dolar/TL: TCMB faiz politikası, rezervler, cari açık ve enflasyon farkı belirleyicidir. TL reel değer kazanıyorsa dolar görece ucuzdur."
+  - "Gram altın = ons altın × dolar/TL; TL bazında altın hem onsa hem kura bağlıdır."

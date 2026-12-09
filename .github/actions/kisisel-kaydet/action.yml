@@ -1,0 +1,48 @@
+name: Çıktıları gizli repoya kaydet
+description: Verilen yolları (glob) _kisisel/ içine aynı yerlerine kopyalar, commit edip gizli repoya iter. Önce kisisel-al çalışmış olmalı.
+inputs:
+  yollar:
+    description: Boşlukla ayrılmış yollar / glob'lar (ör. "raporlar/ data/")
+    required: true
+  mesaj:
+    description: Commit mesajı (sonuna tarih eklenir)
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        YOLLAR: ${{ inputs.yollar }}
+        MESAJ: ${{ inputs.mesaj }}
+      run: |
+        shopt -s nullglob
+        for y in $YOLLAR; do
+          if [ -e "$y" ]; then cp -r --parents "${y%/}" _kisisel/; fi
+        done
+        cd _kisisel
+        git add -A
+        # Uygulama rapor saatlerini git geçmişinden okuyamaz (raporlar açık repoda yok): raporlar/_saatler.json
+        python3 - <<'PY'
+        import json, subprocess, time
+        from pathlib import Path
+        yol = Path("raporlar/_saatler.json")
+        adlar = subprocess.run(["git", "diff", "--cached", "--name-only", "--", "raporlar"],
+                               capture_output=True, text=True).stdout.split()
+        adlar = [Path(a).name for a in adlar if a.endswith(".md")]
+        if adlar:
+            try:
+                kayit = json.loads(yol.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                kayit = {}
+            kayit.update({a: int(time.time()) for a in adlar})
+            yol.parent.mkdir(parents=True, exist_ok=True)
+            yol.write_text(json.dumps(kayit, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
+        PY
+        git add -A
+        git diff --cached --quiet && { echo "değişiklik yok"; exit 0; }
+        git commit -q -m "$MESAJ $(date +%F)"
+        for i in 1 2 3 4 5; do
+          git pull -q --rebase -X theirs && git push -q && exit 0
+          echo "push reddedildi, $i. tekrar"; sleep $((i * 10))
+        done
+        echo "::error::gizli repoya kaydedilemedi"; exit 1

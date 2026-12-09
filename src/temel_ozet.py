@@ -1,0 +1,281 @@
+"""Temel bilgi ekranları (yalnızca bilgi; tarama skorunu veya kararı ETKİLEMEZ).
+
+- ozet(info, bilanco_q, gelir_q): F/K, PD/DD, FD/FAVÖK, piyasa değeri, defter değeri, ödenmiş sermaye,
+  fiili dolaşım oranı, hisse başı kâr.
+- gelir_serileri(gelir_q): çeyreklik satış, brüt kâr, esas faaliyet kârı, FAVÖK, net kâr + yıllıklandırılmış
+  (son 4 çeyrek toplamı).
+- akis(gelir_q): son 4 çeyrekte hasılattan net kâra adımlar (şelale grafiği için).
+- karne(bilanco_q, gelir_q, nakit_q): kârlılık, büyüme, nakit akışı, borçluluk/likidite, verimlilik,
+  varlık kalitesi için 1–5 puan ve açıklama.
+- sektor_sirasi(kod, evren_df): ROE, F/K, PD/DD, net marj için sektör içi sıra.
+
+Mali tablolar borsapy / İş Yatırım biçimindedir: satırlar kalem adı, sütunlar dönem (en yeni ilk sütunda).
+Çeyreklik gelir ve nakit akışı kalemleri kaynakta yıl başından birikimlidir (Q3 = 9 aylık); burada
+`ceyreklestir` ile her çeyreğin kendi tutarına çevrilir. Bilanço kalemleri o tarihteki bakiyedir.
+"""
+from __future__ import annotations
+
+import pandas as pd
+
+from src.sirket_raporu import _bol, _sayi, ceyreklestir, kalem
+
+# Sonrakiler: banka, finans şirketi (katılım/tasarruf finansman, leasing, faktoring), sigorta
+SATIS = ("Satış Gelirleri", "Hasılat", "FAALİYET GELİRLERİ/GİDERLERİ TOPLAMI", "ESAS FAALİYET GELİRLERİ",
+         "Kazanılmış Primler")
+SATIS_MALIYETI = ("Satışların Maliyeti (-)", "Satışların Maliyeti")
+BRUT = ("Ticari Faaliyetlerden Brüt Kar (Zarar)", "Brüt Kar (Zarar)", "BRÜT KAR (ZARAR)", "Brüt Kar")
+ESAS_FAALIYET = ("FAALİYET KARI (ZARARI)", "Esas Faaliyet Karı (Zararı)", "Esas Faaliyet Karı",
+                 "NET FAALİYET KARI/ZARARI", "NET FAALİYET K/Z", "Genel Teknik Bölüm Dengesi")
+NET_FAALIYET = ("Net Faaliyet Kar/Zararı",)
+AMORTISMAN = ("Amortisman Giderleri",)
+NET_KAR = ("Ana Ortaklık Payları", "DÖNEM KARI (ZARARI)", "Net Dönem Karı",
+           "SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI/ZARARI", "Grubun Karı/Zararı", "Dönem Net Kar")
+OZKAYNAK = ("Özkaynaklar", "Özsermaye Toplamı")
+FAALIYET_GIDERLERI = ("Pazarlama, Satış ve Dağıtım Giderleri (-)", "Genel Yönetim Giderleri (-)",
+                      "Araştırma ve Geliştirme Giderleri (-)")
+ISLETME_NAKIT = ("İşletme Faaliyetlerinden Kaynaklanan Net Nakit", "İşletme Faaliyetlerinden Nakit Akışları",
+                 "İşletme Faaliyetlerinden", "Esas Faaliyetlerden Kaynaklanan Net Nakit")
+
+
+def _seri(df: pd.DataFrame | None, adaylar: tuple[str, ...], akim: bool = True) -> list[float | None]:
+    """Kalemin dönem dönem değerleri (en yeni ilk). akim=True: gelir/nakit kalemi, çeyreğe çevrilir."""
+    if df is None or df.empty:
+        return []
+    ham = [kalem(df, *adaylar, sutun=i) for i in range(len(df.columns))]
+    return ceyreklestir(ham, df.columns) if akim else ham
+
+
+def _ttm(degerler: list[float | None], bas: int = 0) -> float | None:
+    parca = degerler[bas:bas + 4]
+    if len(parca) < 4 or any(v is None for v in parca):
+        return None
+    return float(sum(parca))
+
+
+# ---------------------------------------------------------------- gelir tablosu
+
+def gelir_serileri(gelir_q: pd.DataFrame | None) -> pd.DataFrame:
+    """Satır: dönem (eskiden yeniye). Sütunlar: satis, brut_kar, esas_faaliyet, favok, net_kar ve *_yillik."""
+    if gelir_q is None or gelir_q.empty:
+        return pd.DataFrame()
+    satis = _seri(gelir_q, SATIS)
+    brut = _seri(gelir_q, BRUT)
+    esas = _seri(gelir_q, ESAS_FAALIYET)
+    net_f = _seri(gelir_q, NET_FAALIYET)
+    amort = _seri(gelir_q, AMORTISMAN)
+    net = _seri(gelir_q, NET_KAR)
+    favok = []
+    for i in range(len(gelir_q.columns)):
+        taban = net_f[i] if net_f and net_f[i] is not None else (esas[i] if esas else None)
+        a = amort[i] if amort else None
+        favok.append(None if taban is None else taban + abs(a or 0.0))
+    df = pd.DataFrame({"satis": satis, "brut_kar": brut, "esas_faaliyet": esas, "favok": favok, "net_kar": net},
+                      index=[str(c) for c in gelir_q.columns]).iloc[::-1]
+    for c in list(df.columns):
+        df[f"{c}_yillik"] = df[c].rolling(4, min_periods=4).sum()
+    return df.dropna(how="all", subset=["satis", "net_kar"])
+
+
+def akis(gelir_q: pd.DataFrame | None) -> list[dict]:
+    """Son 4 çeyrek toplamı: hasılat → brüt kâr → faaliyet kârı → net kâr adımları.
+
+    Her adım: {ad, deger, tur: "toplam" | "artis" | "azalis"}. Hesaplanamazsa boş liste.
+    """
+    hasilat = _ttm(_seri(gelir_q, SATIS))
+    brut = _ttm(_seri(gelir_q, BRUT))
+    net = _ttm(_seri(gelir_q, NET_KAR))
+    if hasilat is None or brut is None or net is None:
+        return []
+    faaliyet = _ttm(_seri(gelir_q, NET_FAALIYET)) or _ttm(_seri(gelir_q, ESAS_FAALIYET))
+    adimlar = [{"ad": "Hasılat", "deger": hasilat, "tur": "toplam"},
+               {"ad": "Satış maliyeti", "deger": brut - hasilat, "tur": "azalis" if brut <= hasilat else "artis"},
+               {"ad": "Brüt kâr", "deger": brut, "tur": "toplam"}]
+    if faaliyet is not None:
+        adimlar += [{"ad": "Faaliyet giderleri", "deger": faaliyet - brut,
+                     "tur": "azalis" if faaliyet <= brut else "artis"},
+                    {"ad": "Faaliyet kârı", "deger": faaliyet, "tur": "toplam"}]
+    onceki = faaliyet if faaliyet is not None else brut
+    adimlar += [{"ad": "Diğer + vergi", "deger": net - onceki, "tur": "azalis" if net <= onceki else "artis"},
+                {"ad": "Net kâr", "deger": net, "tur": "toplam"}]
+    return adimlar
+
+
+# ---------------------------------------------------------------- özet kart
+
+def ozet(info: dict | None, bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFrame | None) -> dict:
+    info = dict(info or {})
+    sermaye = kalem(bilanco_q, "Ödenmiş Sermaye")
+    ana_ozkaynak = kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
+    net_ttm = _ttm(_seri(gelir_q, NET_KAR))
+    dolasim = _sayi(info.get("floatShares"))
+    if dolasim is not None and dolasim > 1:  # yüzde olarak gelmiş
+        dolasim /= 100
+    return {
+        "fk": _sayi(info.get("trailingPE")),
+        "pddd": _sayi(info.get("priceToBook")),
+        "fd_favok": _sayi(info.get("enterpriseToEbitda")),
+        "piyasa_degeri": _sayi(info.get("marketCap")),
+        "odenmis_sermaye": sermaye,
+        # BIST'te pay başı nominal 1 TL: pay sayısı ≈ ödenmiş sermaye
+        "defter_degeri_hisse": _bol(ana_ozkaynak, sermaye),
+        "fiili_dolasim": dolasim,
+        "hbk": _bol(net_ttm, sermaye),
+        "net_borc": _sayi(info.get("netDebt")),
+        "yabanci_payi": _sayi(info.get("foreignRatio")),
+        "yil_yuksek": _sayi(info.get("fiftyTwoWeekHigh")),
+        "yil_dusuk": _sayi(info.get("fiftyTwoWeekLow")),
+    }
+
+
+# ---------------------------------------------------------------- karne
+
+def _kademe(v: float | None, esikler: tuple[float, float, float, float], ters: bool = False) -> int | None:
+    """esikler artan sırada; v büyüdükçe puan artar (ters=True ise azalır). 1..5."""
+    if v is None:
+        return None
+    if ters:
+        return 5 - sum(v > e for e in esikler)
+    return 1 + sum(v >= e for e in esikler)
+
+
+def _ort(*puanlar: int | None) -> float | None:
+    p = [x for x in puanlar if x is not None]
+    return round(sum(p) / len(p), 1) if p else None
+
+
+def _yuzde(v: float | None) -> str:
+    return "–" if v is None else f"%{v * 100:.0f}".replace("%-", "-%")
+
+
+def _kat(v: float | None) -> str:
+    return "–" if v is None else f"{v:.2f}".replace(".", ",")
+
+
+UYGULANMAZ = "Banka ve finans şirketlerinde bu ölçü uygulanmaz."
+
+
+def karne(bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFrame | None, nakit_q: pd.DataFrame | None = None,
+          banka: bool = False) -> list[dict]:
+    """Altı başlıkta 1–5 puan (5 en iyi). Hesaplanamayan başlığın puanı None."""
+    satis = _seri(gelir_q, SATIS)
+    net = _seri(gelir_q, NET_KAR)
+    satis_ttm, satis_ttm_once = _ttm(satis), _ttm(satis, 4)
+    net_ttm = _ttm(net)
+    ozk = kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
+    ozk_once = (kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar", sutun=4)
+                or kalem(bilanco_q, *OZKAYNAK, sutun=4))
+    varlik = kalem(bilanco_q, "TOPLAM VARLIKLAR", "Toplam Aktifler", "AKTİF TOPLAMI")
+
+    sonuc = []
+
+    # 1) Kârlılık
+    marj = _bol(net_ttm, satis_ttm)
+    ort_ozk = (ozk + ozk_once) / 2 if ozk and ozk_once else ozk
+    roe = _bol(net_ttm, ort_ozk)
+    sonuc.append({"ad": "Kârlılık", "puan": _ort(_kademe(marj, (0, 0.05, 0.10, 0.15)) if not banka else None,
+                                                _kademe(roe, (0.05, 0.15, 0.25, 0.40))),
+                  "aciklama": (f"Özkaynak kârlılığı {_yuzde(roe)} (son 4 çeyrek)" if banka else
+                                f"Net marj {_yuzde(marj)}, özkaynak kârlılığı {_yuzde(roe)} (son 4 çeyrek)")})
+
+    # 2) Büyüme (yıllık; Türkiye'de enflasyon yüksek olduğu için eşikler yüksek)
+    buyume = _bol(satis_ttm, satis_ttm_once)
+    buyume = buyume - 1 if buyume is not None else None
+    if buyume is None and len(satis) >= 5 and satis[0] is not None and satis[4]:
+        buyume = satis[0] / satis[4] - 1  # son çeyrek, geçen yılın aynı çeyreğine göre
+    ozk_buyume = _bol(ozk, ozk_once)
+    ozk_buyume = ozk_buyume - 1 if ozk_buyume is not None else None
+    sonuc.append({"ad": "Büyüme", "puan": _ort(_kademe(buyume, (0.10, 0.25, 0.40, 0.60)),
+                                              _kademe(ozk_buyume, (0.10, 0.25, 0.40, 0.60))),
+                  "aciklama": f"{'Gelir' if banka else 'Satış'} büyümesi {_yuzde(buyume)}, özkaynak büyümesi {_yuzde(ozk_buyume)} (yıllık, nominal)"})
+
+    # 3) Nakit akışı
+    isletme = _ttm(_seri(nakit_q, ISLETME_NAKIT))
+    if isletme is None and nakit_q is not None and not nakit_q.empty:
+        isletme = kalem(nakit_q, *ISLETME_NAKIT)
+    donusum = _bol(isletme, net_ttm) if net_ttm and net_ttm > 0 else None
+    if banka or isletme is None:
+        nakit_puan = None
+    elif donusum is not None:
+        nakit_puan = _kademe(donusum, (0.3, 0.7, 1.0, 1.2))
+    else:
+        nakit_puan = 3 if isletme > 0 else 1
+    sonuc.append({"ad": "Nakit akışı", "puan": nakit_puan,
+                  "aciklama": ("İşletme nakit akışı / net kâr " + _kat(donusum)) if donusum is not None else
+                  ("İşletme nakit akışı " + ("pozitif" if isletme and isletme > 0 else "negatif" if isletme else "–"))})
+
+    # 4) Borçluluk / likidite
+    if banka:
+        sonuc.append({"ad": "Borçluluk / likidite", "puan": None, "aciklama": UYGULANMAZ})
+    else:
+        borc = kalem(bilanco_q, "Finansal Borçlar", topla=True)
+        nakit = kalem(bilanco_q, "Nakit ve Nakit Benzerleri")
+        fy = kalem(bilanco_q, "Finansal Yatırımlar") or 0.0
+        net_borc = borc - (nakit or 0) - fy if borc is not None else None
+        favok_ttm = None
+        gs = gelir_serileri(gelir_q)
+        if not gs.empty and gs["favok_yillik"].notna().any():
+            favok_ttm = float(gs["favok_yillik"].dropna().iloc[-1])
+        nb_favok = _bol(net_borc, favok_ttm) if favok_ttm and favok_ttm > 0 else None
+        cari = _bol(kalem(bilanco_q, "Dönen Varlıklar"), kalem(bilanco_q, "Kısa Vadeli Yükümlülükler"))
+        if net_borc is not None and net_borc <= 0:
+            borc_puan = 5
+        else:
+            borc_puan = _kademe(nb_favok, (1.0, 2.0, 3.5, 5.0), ters=True)
+        sonuc.append({"ad": "Borçluluk / likidite", "puan": _ort(borc_puan, _kademe(cari, (1.0, 1.2, 1.5, 2.0))),
+                      "aciklama": ("Net nakit" if net_borc is not None and net_borc <= 0 else f"Net borç/FAVÖK {_kat(nb_favok)}")
+                      + f", cari oran {_kat(cari)}"})
+
+    # 5) Verimlilik
+    devir = _bol(satis_ttm, varlik)
+    sonuc.append({"ad": "Verimlilik", "puan": None if banka else _kademe(devir, (0.3, 0.6, 1.0, 1.5)),
+                  "aciklama": UYGULANMAZ if banka else f"Aktif devir hızı {_kat(devir)} (yıllık satış / toplam varlık)"})
+
+    # 6) Varlık kalitesi
+    soyut = sum(v for v in (kalem(bilanco_q, "Şerefiye"), kalem(bilanco_q, "Maddi Olmayan Duran Varlıklar")) if v)
+    soyut_pay = _bol(soyut, varlik) if varlik else None
+    sonuc.append({"ad": "Varlık kalitesi", "puan": None if banka else _kademe(soyut_pay, (0.05, 0.10, 0.20, 0.35), ters=True),
+                  "aciklama": UYGULANMAZ if banka else f"Şerefiye + maddi olmayan varlıklar toplam varlığın {_yuzde(soyut_pay)}'i"})
+    return sonuc
+
+
+KARNE_EN_AZ = 3  # genel puan için en az bu kadar başlık hesaplanmış olmalı
+
+
+def hesaplanan_baslik(maddeler: list[dict]) -> int:
+    return sum(1 for m in maddeler if m["puan"] is not None)
+
+
+def genel_karne_puani(maddeler: list[dict]) -> float | None:
+    """Başlıkların ortalaması. Eksik veriyle yanıltıcı (ör. 2 başlıktan 5/5) olmasın diye
+    KARNE_EN_AZ başlıktan azı hesaplanabildiyse None."""
+    if hesaplanan_baslik(maddeler) < KARNE_EN_AZ:
+        return None
+    return _ort(*[m["puan"] for m in maddeler])
+
+
+# ---------------------------------------------------------------- sektör içi sıra
+
+SIRA_OLCULERI = [("roe", "Özkaynak kârlılığı", False), ("net_marj", "Net marj", False),
+                 ("fk", "F/K (düşük iyi)", True), ("pddd", "PD/DD (düşük iyi)", True)]
+
+
+def sektor_sirasi(kod: str, evren_df: pd.DataFrame | None) -> dict:
+    """Evren verisinden sektör içi sıra: {"sektor": ad, "olcular": [{ad, sira, toplam, deger}]}."""
+    if evren_df is None or evren_df.empty or kod not in evren_df.index or "sektor_grubu" not in evren_df:
+        return {"sektor": None, "olcular": []}
+    sektor = evren_df.at[kod, "sektor_grubu"]
+    if not isinstance(sektor, str):
+        return {"sektor": None, "olcular": []}
+    grup = evren_df[evren_df["sektor_grubu"] == sektor]
+    olcular = []
+    for sutun, ad, dusuk_iyi in SIRA_OLCULERI:
+        if sutun not in grup:
+            continue
+        s = pd.to_numeric(grup[sutun], errors="coerce").dropna()
+        if dusuk_iyi:
+            s = s[s > 0]
+        if kod not in s.index or len(s) < 3:
+            continue
+        sira = int(s.rank(ascending=dusuk_iyi, method="min")[kod])
+        olcular.append({"ad": ad, "sira": sira, "toplam": int(len(s)), "deger": float(s[kod])})
+    return {"sektor": sektor, "olcular": olcular}

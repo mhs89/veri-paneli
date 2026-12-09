@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.cache/
+.pytest_cache/
+.env
+hazir_cikti/
+_kisisel/
+portfoy/
+raporlar/
+data/
+hazir.pkl.gz

@@ -1,0 +1,142 @@
+import numpy as np
+import pandas as pd
+
+from src import temel_test as tt
+
+
+def _tablo(donemler, satirlar):
+    return pd.DataFrame({d: v for d, v in zip(donemler, zip(*satirlar.values()))}, index=list(satirlar)).astype(float)
+
+
+def test_kalem_ayikla_finansal_borc_toplanir():
+    df = _tablo(["2025Q4", "2026Q1"], {
+        "Dönen Varlıklar": [100, 110], "Kısa Vadeli Yükümlülükler": [50, 55], "  Finansal Borçlar": [20, 25],
+        "Uzun Vadeli Yükümlülükler": [80, 80], "Finansal Borçlar ": [30, 30], "Finansal Borçlardaki Değişim": [1, 2],
+        "Satış Gelirleri": [400, 100], "Dönem Net Kar/Zararı": [40, 12]})
+    k = tt.kalemleri_ayikla(df)
+    assert k["fin_borc"] == {"2025Q4": 50.0, "2026Q1": 55.0}
+    assert k["satis"]["2026Q1"] == 100 and k["net"]["2025Q4"] == 40 and k["donen"]["2026Q1"] == 110
+
+
+def test_aciklanmis_ceyrek_ve_ttm():
+    from datetime import date
+    assert tt.aciklanmis_son_ceyrek(date(2025, 12, 15)) == (2025, 3)
+    assert tt.aciklanmis_son_ceyrek(date(2025, 4, 15)) == (2024, 4)
+    v = {"net": {"2025Q3": 90.0, "2024Q4": 100.0, "2024Q3": 70.0}}
+    assert tt.ttm(v, "net", 2025, 3) == 120.0 and tt.ttm(v, "net", 2025, 2) is None
+
+
+def _sirket(carpan=1.0):
+    q = ["2024Q3", "2024Q4", "2025Q3", "2025Q4"]
+    birikimli = lambda a, b, c, d: dict(zip(q, [a * carpan, b * carpan, c * carpan, d * carpan]))
+    nokta = lambda a, b, c, d: dict(zip(q, [a, b, c, d]))
+    return {"satis": birikimli(750, 1000, 900, 1200), "brut": birikimli(225, 300, 300, 400),
+            "faaliyet": birikimli(100, 140, 150, 200), "amortisman": birikimli(-20, -30, -25, -35),
+            "vergi_oncesi": birikimli(110, 150, 160, 210), "net": birikimli(80, 110, 120, 160),
+            "cfo": birikimli(90, 130, 150, 200), "fcf": birikimli(40, 60, 70, 100),
+            "varlik": nokta(1500, 1600, 1700, 1800), "donen": nokta(600, 650, 700, 760),
+            "kvy": nokta(400, 420, 400, 400), "nakit": nokta(100, 120, 150, 200),
+            "fin_borc": nokta(300, 300, 250, 220), "ozkaynak": nokta(800, 850, 950, 1000)}
+
+
+def test_gostergeler_ve_piotroski():
+    g = tt.gostergeler(_sirket(), 2025, 4, piyasa_degeri=1600.0)
+    assert abs(g["fk"] - 10.0) < 1e-9 and abs(g["pddd"] - 1.6) < 1e-9
+    assert abs(g["fd_favok"] - (1600 + 20) / 235) < 1e-9
+    assert abs(g["nakit_donusumu"] - 1.25) < 1e-9 and g["net_borc_favok"] < 0.1
+    assert g["brut_marj_degisim"] > 0 and g["piotroski"] == 8.0 and g["tms29"]
+    zarar = tt.gostergeler({**_sirket(), "net": {"2025Q4": -10.0, "2024Q4": 50.0}}, 2025, 4, 1600.0)
+    assert zarar["fk"] is None and zarar["zarar"]
+
+
+def test_mali_veri_arsiv_ve_tekli_deneme(tmp_path):
+    cagri = []
+
+    def getir(kod, donemler, grup):
+        cagri.append((grup, tuple(donemler)))
+        if grup != "XI_29":
+            return pd.DataFrame()
+        if len(donemler) > 1:
+            return pd.DataFrame()  # toplu istek boş: tek tek denenmeli
+        y, a = donemler[0]
+        return _tablo([f"{y}Q{a // 3}"], {"Satış Gelirleri": [100.0], "Dönem Net Kar/Zararı": [10.0]})
+    q = [(2025, 1), (2025, 2), (2025, 3)]
+    v = tt.mali_veri("X", q, getir=getir, arsiv=tmp_path)
+    assert set(v["satis"]) == {"2025Q1", "2025Q2", "2025Q3"}
+    n = len(cagri)
+    tt.mali_veri("X", q, getir=getir, arsiv=tmp_path)   # arşivden: yeni istek yok
+    assert len(cagri) == n
+
+
+def _dort_donem_getir(cagri):
+    """Kaynak gibi: istek başına en çok 4 dönem döndürür (fazlası sessizce düşer)."""
+    def getir(kod, donemler, grup):
+        cagri.append(tuple(donemler))
+        if grup != "XI_29":
+            return pd.DataFrame()
+        sec = list(donemler)[:4]
+        return _tablo([f"{y}Q{a // 3}" for y, a in sec],
+                      {"Satış Gelirleri": [100.0] * len(sec), "Dönem Net Kar/Zararı": [10.0] * len(sec)})
+    return getir
+
+
+def test_mali_veri_dort_donem_sinirinda_ceyrek_kacirmaz(tmp_path):
+    q = [(y, c) for y in (2023, 2024, 2025) for c in (1, 2, 3, 4)]
+    cagri = []
+    v = tt.mali_veri("X", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
+    assert set(v["satis"]) == {tt.anahtar(*x) for x in q}
+    assert all(len(c) <= tt.ISTEK_DONEM for c in cagri)
+
+
+def test_mali_veri_eski_arsivdeki_bosluklari_yeniden_ister(tmp_path):
+    import json
+    q = [(2025, 1), (2025, 2), (2025, 3), (2025, 4)]
+    # Eski sürüm: 2025Q2 "denendi" diye işaretlenmiş ama verisi yok
+    (tmp_path / "X.json").write_text(json.dumps({
+        "satis": {"2025Q1": 1.0, "2025Q3": 1.0, "2025Q4": 1.0},
+        "_ceyrekler": ["2025Q1", "2025Q2", "2025Q3", "2025Q4"]}), encoding="utf-8")
+    cagri = []
+    v = tt.mali_veri("X", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
+    assert "2025Q2" in v["satis"] and cagri and all((2025, 6) in c for c in cagri)
+    assert v["_surum"] == tt.ARSIV_SURUM
+    n = len(cagri)
+    tt.mali_veri("X", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
+    assert len(cagri) == n
+
+
+def _evren(n=40, seed=1):
+    rng = np.random.default_rng(seed)
+    idx = pd.bdate_range("2019-01-01", "2026-12-01")
+    gunluk, mali = {}, {}
+    for i in range(n):
+        c = pd.Series(10 * np.exp(np.cumsum(rng.normal(0.0008 + 0.00005 * i, 0.02, len(idx)))), idx)
+        gunluk[f"H{i}"] = pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 1e6 * (i + 1)})
+        mali[f"H{i}"] = {k: {f"{y}Q{q}": v * (1 + 0.02 * i) * (q / 4 if k in tt.AKIS else 1)
+                             for y in range(2018, 2027) for q in (1, 2, 3, 4)}
+                         for k, v in {"satis": 1000, "brut": 300, "faaliyet": 150, "amortisman": -30,
+                                      "vergi_oncesi": 160, "net": 100 + 5 * i, "cfo": 120, "fcf": 60,
+                                      "varlik": 2000, "donen": 800, "kvy": 500, "nakit": 100, "fin_borc": 300,
+                                      "ozkaynak": 1000}.items()}
+    endeks = pd.Series(np.linspace(100, 300, len(idx)), idx)
+    return gunluk, mali, endeks
+
+
+def test_uctan_uca_kesit_skor_ve_rapor():
+    gunluk, mali, endeks = _evren()
+    pay = {k: 100.0 for k in gunluk}
+    tarihler = tt.test_tarihleri("2020-04-01", "2026-06-30")
+    kes = {t: tt.skorla(tt.kesit(t, gunluk, endeks, pay, mali), {}) for t in tarihler}
+    t0 = tarihler[0]
+    assert kes[t0]["fk"].notna().all() and kes[t0]["skor_a"].between(1, 5).all()
+    assert len(tt.secilenler(kes[t0], "skor_b")) == 10
+    enf = pd.Series(np.linspace(1, 3, len(endeks)), endeks.index)
+    ref = {t: d for t, d in kes.items() if t <= tt.REFERANS[1]}
+    g = tt.gosterge_testi(ref, gunluk, enf, 365)
+    assert len(g) == len(tt.GOSTERGELER) and g["Dönem"].max() > 10
+    alti = {t: d for t, d in kes.items() if t.month in (6, 12)}
+    kiyas = {"BIST 100": endeks, "TÜFE": enf}
+    d = tt.donem_tablosu(alti, gunluk, kiyas)
+    assert d["A. Mevcut skor 12 ay"].notna().sum() >= 10
+    m = tt.rapor(g, g, d[pd.to_datetime(d["Tarih"]) <= tt.REFERANS[1]],
+                 d[pd.to_datetime(d["Tarih"]) > tt.REFERANS[1]], list(kiyas), {"oran": 1.0, "hisse": 40, "donem": 20})
+    assert "Her 6 ayda bir" in m and "Piotroski" in m and "2026 kontrolü" in m and "dönemin" in m
