@@ -15,8 +15,9 @@ runs:
         KR=$(sed -n 's/^  kisisel_repo: *//p' config/arayuz.yaml | tr -d "\"' ")
         if [ -z "$KR" ]; then exit 0; fi
         if [ -z "$KISISEL_TOKEN" ]; then
-          echo "::warning::kisisel_repo ayarlı ama KISISEL_TOKEN secret'ı yok; gizli dosyalar alınamadı"
-          exit 0
+          # Durdur: devam edilirse raporlar gizli repo yerine bu (açık) repoya yazılırdı
+          echo "::error::kisisel_repo ayarlı ama KISISEL_TOKEN secret'ı yok; iş durduruldu"
+          exit 1
         fi
         git clone -q "https://x-access-token:${KISISEL_TOKEN}@github.com/${KR}.git" _kisisel
         git -C _kisisel config user.name "github-actions[bot]"
