@@ -342,6 +342,7 @@ def rapor(kod: str, _ilerleme=None) -> sr.Rapor:
     liste = sonuc("liste")
     _ILERLEME.adim = bildir  # puan kartının iç adımları (fiyat, kurum, bilanço) aynı çubuğa yazılır
     _canli_veriyi_on_yukle(kod)
+    tms29_hazirla()
     try:
         return sr.olustur(kod, oranlar=oranlar, sektor_listesi=liste, evren_df=evren_df, ilerleme=bildir)
     finally:
@@ -449,6 +450,19 @@ def canli_yamalari_kur() -> bool:
         pass
     _sureli_mali_tablolar()
     return True
+
+
+@st.cache_resource(ttl=12 * 3600, show_spinner=False)
+def tms29_hazirla() -> bool:
+    """TMS 29 tek çeyrek / son 12 ay düzeltmesi için aylık TÜFE (12 saatte bir). Alınamazsa düzeltmesiz."""
+    if "pytest" in sys.modules:
+        return False
+    try:
+        from src import tms29
+
+        return tms29.yuklu_mu() or tms29.yukle()
+    except Exception:
+        return False
 
 
 @st.cache_resource(show_spinner=False)
@@ -1694,6 +1708,16 @@ def hisse_etiketleri(kod: str, deger_tuzagi: bool | None) -> list[dict]:
     return sonuc
 
 
+def veri_notlari(skor) -> list[str]:
+    """Skor kartının veri güvenilirliği notları (src/veri_guvenilirligi): '; ' ile ayrılmış metin -> liste."""
+    if not isinstance(skor, dict):
+        return []
+    metin = skor.get("veri_notlari")
+    if not isinstance(metin, str):
+        return []
+    return [n.strip() for n in metin.split(";") if n.strip()]
+
+
 def etiket_bolumu(kod: str, r) -> None:
     try:
         liste = hisse_etiketleri(kod, (r.skor or {}).get("deger_tuzagi") if isinstance(r.skor, dict) else None)
@@ -1764,6 +1788,8 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
         kart(r.karar[0], sr.KARAR_BASLIK[r.karar[0]], r.karar[1])
         for u in sr.skor_uyarilari(r.skor):
             st.warning(u, icon="⚠️")
+        for n in veri_notlari(r.skor):
+            st.info(f"Veri notu: {n}", icon="🔍")
     etiket_bolumu(kod, r)
     st.write(sr.ozet_cumle(r))
     teknik_ozet_bolumu(kod)
@@ -1933,6 +1959,8 @@ def tarama_kartlari(df: pd.DataFrame) -> None:
                             else "Fiyat eski olabilir")
         if isinstance(s.get("geri_alim"), str) and s["geri_alim"]:
             yorum += f"<br>🔁 {s['geri_alim']}"
+        for n in veri_notlari(s.to_dict()):
+            yorum += f"<br>🔍 {n}"
         if uyarilar:
             yorum += "<br>⚠️ " + "<br>⚠️ ".join(uyarilar)
         if isinstance(s.get("etiket"), str) and s["etiket"]:
@@ -3674,7 +3702,14 @@ def _kisisel_cikti_indir(zaman_dilimi: int) -> int:
 
 
 def kisisel_ciktilari_al() -> None:
-    """Açık repoda raporlar ve veri çıktıları yoktur: gizli repodan indirilir (yarım saatte bir tazelenir)."""
+    """Açık repoda raporlar ve veri çıktıları yoktur: gizli repodan indirilir (yarım saatte bir tazelenir).
+
+    Testlerde indirilmez: ortamda GITHUB_TOKEN varsa testler gizli repodaki takip listesini ve raporları
+    çalışma klasörüne yazıyordu. Takip listesi değiştiği için ikinci çalıştırmada test_tarama_ve_portfoy_dugmeleri
+    düşüyordu. Ayrıca kişisel dosya açık repoya yanlışlıkla eklenebilirdi.
+    """
+    if "pytest" in sys.modules:
+        return
     if not _sir("GITHUB_TOKEN") or not sr.ayarlari_oku()["github"].get("kisisel_repo"):
         return
     try:
@@ -3687,6 +3722,10 @@ def kisisel_ciktilari_al() -> None:
 
 def main() -> None:
     canli_yamalari_kur()
+    try:
+        arka_plan(tms29_hazirla)  # şirket bilgileri sekmesindeki çeyrek rakamları gösterilmeden önce hazır olsun
+    except Exception:
+        pass
     isiticiyi_baslat()
     if not giris_kontrolu():
         return
