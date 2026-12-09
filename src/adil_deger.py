@@ -448,7 +448,7 @@ def basari(o: dict | None) -> tuple[bool, list[str]]:
 
 
 def rapor(sonuc: dict) -> str:
-    from src import tms29
+    from src import evren_gecmisi, tms29
 
     satir = [f"# Adil değer, sağlık puanı ve ipuçları testi ({date.today().strftime('%d.%m.%Y')})", "",
              "Her tarihte yalnızca o gün açıklanmış bilanço ve o günkü fiyat kullanıldı; evren o tarihteki en likit "
@@ -493,7 +493,9 @@ def rapor(sonuc: dict) -> str:
     satir += ["## Sınırlar", "",
               "- Sektör bilgisi bugünkü sektör endeksi üyeliğinden (sektör değiştiren şirket azdır).",
               "- Piyasa değeri = o günkü düzeltilmiş fiyat × bugünkü pay sayısı (bedelli artırımlarda hafif hata).",
-              "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı).",
+              (f"- Borsadan çıkan {sonuc['cikan']} pay bülten arşivinden eklendi (ayrılış getirisi "
+               f"%{evren_gecmisi.AYRILIS_GETIRISI*100:.0f}); mali tablosu bulunamayanlar adil değer hesabına giremez."
+               if sonuc.get("cikan") else "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı)."),
               f"- {tms29.durum_notu() or 'TMS 29 dönemi hesaplanmadı.'}",
               "- 2024 öncesi tablolar tarihi maliyetli, sonrası enflasyon muhasebeli: 'kendi geçmişi' modelleri bu "
               "geçişte çarpanları karşılaştırılamaz hale getirir; bu yüzden modeller ayrı ayrı da raporlandı.",
@@ -523,6 +525,10 @@ def main() -> int:
         except Exception as e:
             print(f"[uyari] {kod}: {e}", file=sys.stderr)
     endeks = veri.endeks_gecmisi("XU100", "10y")["Close"]
+    from src import evren_gecmisi as eg
+
+    cikan = eg.gunluge_ekle(gunluk, eg.arsiv_oku())   # borsadan çıkanlar (bülten arşivi varsa)
+    print(f"[bilgi] borsadan çıkan {len(cikan)} pay evrene eklendi", file=sys.stderr)
     tarihler = tt.test_tarihleri("2020-04-01", bugun.strftime("%Y-%m-%d"))
 
     adaylar: set[str] = set()
@@ -582,7 +588,7 @@ def main() -> int:
 
     ref = {t: df for t, df in kesitler.items() if tt.REFERANS[0] <= t <= tt.REFERANS[1]}
     ileri = {(t, gun): _ileri(df.index, gunluk, t, gun) for t, df in ref.items() for gun in (182, 365)}
-    sonuc: dict = {"kapsama": float(np.mean([df["potansiyel"].notna().mean() for df in ref.values()]))}
+    sonuc: dict = {"kapsama": float(np.mean([df["potansiyel"].notna().mean() for df in ref.values()])), "cikan": len(cikan)}
     for ufuk, gun in (("12 ay", 365), ("6 ay", 182)):
         satirlar = []
         for ad, sutun, iyi in (("Adil değer potansiyeli", "potansiyel", True), ("Sağlık puanı", "saglik", True),

@@ -5,6 +5,13 @@ import pytest
 from src import sirket_raporu as sr, temel_ozet, tms29
 
 
+@pytest.fixture(autouse=True)
+def kendi_birimi(monkeypatch):
+    # Bu testler "her rakam kendi dönem sonu TL'sinde" varsayımıyla yazıldı (kayıt birimi modeli
+    # tests/test_tms29.py içinde ayrıca test edilir).
+    monkeypatch.setattr(tms29, "BIRIM_MODELI", "kendi")
+
+
 @pytest.fixture
 def endeks():
     # Her çeyrek %10 enflasyon: 2025Q1 = 1.0 ... (çeyrek sonu endeksi)
