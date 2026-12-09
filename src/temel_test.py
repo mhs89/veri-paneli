@@ -180,7 +180,10 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
                         except Exception:
                             pass
                 _birlestir(veri, k)
-                alinan |= {q for q in parca if any(anahtar(*q) in v for v in k.values())}
+                yeni = {q for q in parca if any(anahtar(*q) in v for v in k.values())}
+                # Kaynak eski dönemleri sonradan yeniden yazar: rakamın birimi çekim gününe bağlı (src/tms29.py)
+                veri.setdefault("_cekim", {}).update({anahtar(*q): date.today().isoformat() for q in yeni})
+                alinan |= yeni
             if alinan:
                 veri["_grup"] = grup
                 break
@@ -195,16 +198,29 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
 
 
 # ----------------------------------------------------------------- göstergeler
+ESKI_ARSIV_CEKIM = date(2026, 12, 9)   # "_cekim" kaydı olmayan (eski) arşiv rakamlarının alındığı gün
+
+
+def _seri(v: dict, kalem: str) -> dict:
+    """Kalemin dönem değerleri + hangi gün çekildikleri (kayıt birimi için, src/tms29.py)."""
+    return {**(v.get(kalem) or {}), "_cekim": v.get("_cekim") or {}}
+
+
 def _deger(v: dict, kalem: str, y: int, c: int):
-    return (v.get(kalem) or {}).get(anahtar(y, c))
+    """Bilanço kalemi, o gün bilindiği haliyle (kendi dönem sonu TL'si; kaynak sonradan yeniden yazdıysa geri çevrilir)."""
+    from src import tms29
+
+    if (v.get(kalem) or {}).get(anahtar(y, c)) is None:
+        return None
+    return tms29.kendi_biriminde(_seri(v, kalem), y, c, cekim=ESKI_ARSIV_CEKIM)
 
 
 def ttm(v: dict, kalem: str, y: int, c: int) -> float | None:
     """Son 12 ay (birikimli veriden): bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem.
-    TMS 29 döneminde bileşenler (y, c) sonu TL'sine çevrilir (src/tms29.py)."""
+    Her bileşen kayıt biriminden (y, c) sonu TL'sine çevrilir (src/tms29.py)."""
     from src import tms29
 
-    return tms29.ttm(v.get(kalem) or {}, y, c)
+    return tms29.ttm(_seri(v, kalem), y, c, cekim=ESKI_ARSIV_CEKIM)
 
 
 def _bol(a, b):
@@ -296,6 +312,10 @@ def ileri_getiri(g: pd.DataFrame, t: pd.Timestamp, gun: int) -> float | None:
     giris = sonra["Open"].iloc[0] if pd.notna(sonra["Open"].iloc[0]) and sonra["Open"].iloc[0] > 0 else sonra["Close"].iloc[0]
     bit = t + pd.Timedelta(days=gun)
     if g.index[-1] < bit - pd.Timedelta(days=5):
+        if g.attrs.get("borsadan_cikti"):
+            # Elde tutulurken borsadan çıktı: son fiyattan ayrılış getirisi (src/evren_gecmisi.py)
+            from src import evren_gecmisi as eg
+            return float(g["Close"].iloc[-1] / giris * (1 + eg.AYRILIS_GETIRISI) - 1)
         return None
     k = g[g.index <= bit]["Close"]
     return float(k.iloc[-1] / giris - 1) if len(k) else None
@@ -533,7 +553,7 @@ def gosterge_md(g: pd.DataFrame) -> str:
 def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.DataFrame, oos: pd.DataFrame,
           kiyas: list[str], kapsama: dict, tufe: str = "TÜFE", bist: str = "BIST 100",
           durustluk_md: str = "", kilit_md: str = "") -> str:
-    from src import tms29
+    from src import evren_gecmisi, tms29
 
     p = [f"# Temel skor ve finansal göstergelerin geçmiş testi ({date.today():%d.%m.%Y})", "",
          "Her tarihte yalnızca **o gün açıklanmış bilanço** ve o günkü fiyat kullanıldı; evren o tarihteki en likit "
@@ -572,8 +592,12 @@ def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.Data
           "- Kurum hedefleri, yabancı akışı ve sektör makro puanı geçmişte bilinmediği için skorda yok.",
           "- Sıralama tüm likit evren içinde (sektör içi değil); bankalarda FAVÖK, marj ve nakit akışı kalemleri yok.",
           "- Piyasa değeri = o günkü düzeltilmiş fiyat × bugünkü pay sayısı (bedelli artırımlarda hafif hata).",
-          "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı). 2023 sonrası tablolar enflasyon "
-          "muhasebeli; 2024 öncesiyle karşılaştırma bu yüzden ayrı verildi.",
+          (f"- Borsadan çıkan {kapsama['cikan']} pay Borsa İstanbul bülten arşivinden evrene eklendi; elde tutulurken "
+           f"çıkan pay için son fiyattan %{evren_gecmisi.AYRILIS_GETIRISI*100:.0f} ayrılış getirisi varsayıldı. "
+           "Bülten fiyatları bedelsiz/bölünme için yaklaşık düzeltildi."
+           if kapsama.get("cikan") else
+           "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı; bülten arşivi henüz indirilmedi)."),
+          "- 2023 sonrası tablolar enflasyon muhasebeli; 2024 öncesiyle karşılaştırma bu yüzden ayrı verildi.",
           f"- {tms29.durum_notu() or 'TMS 29 dönemi hesaplanmadı.'}",
           "- Göstergeler ve skorlar test öncesinde tanımlandı; sonuçlara bakıp yeniden seçilmedi. Bir göstergeyi "
           "canlı skora eklemek ayrı bir karardır ve 2026 kontrolüyle birlikte değerlendirilmelidir."]
@@ -603,6 +627,10 @@ def main() -> int:
         except Exception as e:
             print(f"[uyari] {kod}: {e}", file=sys.stderr)
     endeks = veri.endeks_gecmisi("XU100", "10y")["Close"]
+    from src import evren_gecmisi as eg
+
+    cikan = eg.gunluge_ekle(gunluk, eg.arsiv_oku())   # borsadan çıkanlar (bülten arşivi varsa)
+    print(f"[bilgi] borsadan çıkan {len(cikan)} pay evrene eklendi", file=sys.stderr)
     tarihler = test_tarihleri("2020-04-01", (bugun - pd.Timedelta(days=200)).strftime("%Y-%m-%d"))
     alti_ay = [t for t in tarihler if t.month in (6, 12)]
 
@@ -646,7 +674,7 @@ def main() -> int:
         if len(df):
             kesitler[t] = skorla(df, kurallar["agirliklar"])
     dolu = [df["fk"].notna().mean() for df in kesitler.values()] if kesitler else [0]
-    kapsama = {"oran": float(np.mean(dolu)), "hisse": len(adaylar), "donem": len(kesitler)}
+    kapsama = {"oran": float(np.mean(dolu)), "hisse": len(adaylar), "donem": len(kesitler), "cikan": len(cikan)}
     for t, df in kesitler.items():
         print(f"[bilgi] {t.date()} bilanço {df['bilanco'].iloc[0]}: F/K dolu %{df['fk'].notna().mean()*100:.0f}, "
               f"Piotroski dolu %{df['piotroski'].notna().mean()*100:.0f}", file=sys.stderr)

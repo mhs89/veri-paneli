@@ -43,9 +43,10 @@ ETIKETLER = {
 
 def _tek_ceyrek(v: dict, y: int, c: int) -> float | None:
     """Yıl başından birikimli net kârdan tek çeyrek net kâr (TMS 29 döneminde aynı TL birimine çevrilerek)."""
+    from src import temel_test as tt
     from src import tms29
 
-    return tms29.tek_ceyrek(v.get("net") or {}, y, c)
+    return tms29.tek_ceyrek(tt._seri(v, "net"), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
 
 
 def bilanco_surprizi(v: dict, y: int, c: int) -> tuple[bool | None, str]:

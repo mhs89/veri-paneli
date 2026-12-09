@@ -13,8 +13,8 @@ V3. Negatif FAVÖK (FD/FAVÖK ≤ 0): FD/FAVÖK ve net borç/FAVÖK puanlanmaz; 
     Not: sektör içi sıralamada negatif PD/DD ve FD/FAVÖK eskiden "en ucuz" sayılıp 5 puan alabiliyordu.
 Finans şirketlerinde (banka, sigorta, holding vb.) V1 uygulanmaz: kârın faaliyet dışı kısmı işin kendisidir.
 
-V1 kapsamı geniş (09.12.2026 arşivinde 288 şirketin 55'i: perakendeciler BIMAS, MGROS, SOKM parasal kazanç;
-GYO'lar değer artışı). Geri testle ölçülmeden skoru değiştirmesin diye config/kurallar.yaml
+V1 kapsamı geniş (negatif işletme sermayeli perakendecilerde parasal kazanç, GYO'larda değer artışı).
+Geri testle ölçülmeden skoru değiştirmesin diye config/kurallar.yaml
 `veri_guvenilirligi.esas_faaliyet_v1`: "uyari" (yalnızca not, varsayılan) veya "uygula" (F/K, ROE puanlanmaz).
 V2 ve V3 her zaman uygulanır (negatif değerin "en ucuz" sayılması hata düzeltmesidir).
 """
