@@ -648,6 +648,9 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
         "kod,bolum,skor,kapanis\nCCOLA,BIST 100,4.21,80\nTHYAO,BIST 100,3.88,309\nAKBNK,BIST 100,3.15,55\n",
         encoding="utf-8")
     monkeypatch.setattr(canli_takip, "KLASOR", tmp_path)
+    from src import tarama
+    # Açık repodaki sabit liste boştur (asıl liste gizli depoda); eski listeyi ekleme düğmesi için sabit bir liste
+    monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["ASELS", "CCOLA"])
     monkeypatch.setattr(canli_takip, "listeler", lambda klasor=tmp_path: {
         __import__("datetime").date.fromisoformat(y.stem[6:]): pd.read_csv(y) for y in sorted(tmp_path.glob("liste_*.csv"))})
     import streamlit as st
@@ -1149,3 +1152,13 @@ def test_capraz_kontrol_rozeti_hisse_sayfasinda(sahte_veri, monkeypatch, tmp_pat
     uyarilar = "\n".join(w.value for w in at.warning)
     assert "Fiyat eski olabilir" in uyarilar and "08.12.2026" in uyarilar
     st.cache_resource.clear()
+
+
+def test_testlerde_gizli_repo_indirilmez(monkeypatch):
+    import streamlit_app as app
+
+    cagri = []
+    monkeypatch.setattr(app, "_sir", lambda ad: "sahte-anahtar")
+    monkeypatch.setattr(app, "_kisisel_cikti_indir", lambda *a: cagri.append(a) or 1)
+    app.kisisel_ciktilari_al()
+    assert cagri == []

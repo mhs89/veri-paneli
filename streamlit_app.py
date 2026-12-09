@@ -3674,7 +3674,14 @@ def _kisisel_cikti_indir(zaman_dilimi: int) -> int:
 
 
 def kisisel_ciktilari_al() -> None:
-    """Açık repoda raporlar ve veri çıktıları yoktur: gizli repodan indirilir (yarım saatte bir tazelenir)."""
+    """Açık repoda raporlar ve veri çıktıları yoktur: gizli repodan indirilir (yarım saatte bir tazelenir).
+
+    Testlerde indirilmez: ortamda GITHUB_TOKEN varsa testler gizli repodaki takip listesini ve raporları
+    çalışma klasörüne yazıyordu. Takip listesi değiştiği için ikinci çalıştırmada test_tarama_ve_portfoy_dugmeleri
+    düşüyordu. Ayrıca kişisel dosya açık repoya yanlışlıkla eklenebilirdi.
+    """
+    if "pytest" in sys.modules:
+        return
     if not _sir("GITHUB_TOKEN") or not sr.ayarlari_oku()["github"].get("kisisel_repo"):
         return
     try:
