@@ -6,9 +6,7 @@ name: Hazir veri paketi (uygulama icin)
 # Ana dal değişmez (uygulama yeniden başlamaz), dal her seferinde üzerine yazılır (geçmiş büyümez).
 on:
   schedule:
-    # Sabah 06:30 çalışması 1 Ocak 2027'ye kadar kapalı (Aralık Actions kotası doldu). Sabah paketi bir önceki
-    # akşamın kapanış fiyatlarını taşıdığı için akşam paketi yeterli; Ocak'ta geri açılacak:
-    # - cron: "30 3 * * 1-5"    # hafta içi 06:30 (İstanbul)
+    - cron: "30 3 * * 1-5"    # hafta içi 06:30 (İstanbul)
     - cron: "45 15 * * 1-5"   # hafta içi 18:45 (İstanbul), kapanıştan sonra
   workflow_dispatch: {}
 
