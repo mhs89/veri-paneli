@@ -9,6 +9,16 @@ geçen yıl aynı dönem" üç farklı birimde rakam toplar.
 
 Bu tespit serhanyokus/kapsam (MIT) projesinden alındı; kod buradan bağımsız yazıldı.
 
+Kayıt birimi (09.12.2026 bulgusu): İş Yatırım bir dönemi, sonradan o dönemi karşılaştırmalı olarak
+yeniden sunan rapordaki rakamla günceller. Arşiv verisinde yıllık büyümeler ancak şu model ile tutarlı çıktı
+(diğer modellerde 2023 ve 2026'da reel büyüme sıçrıyor):
+  P döneminin rakamı, çekildiği gün P+4 (gelecek yılın aynı çeyreği, TMS 29 dönemi) açıklanmışsa P+4 sonu
+  TL'sindedir; açıklanmamış ama P'den sonraki yılın bir raporu açıklanmışsa o son raporun TL'sindedir;
+  yoksa kendi dönem sonu TL'sindedir. P+4 2023Q4'ten önceyse (nominal dönem) rakam kendi dönemindedir.
+Bu yüzden her rakam önce bu "kayıt biriminden" hedef birime çevrilir. Model config'te değil, BIRIM_MODELI
+ile seçilir ("son_rapor" veya eski varsayım "kendi"); src/birim_kesfi.py modelleri gerçek TÜFE ile kıyaslar.
+Çekim tarihi bilinmiyorsa bugün varsayılır (canlı veri); arşivde "_cekim" alanı kullanılır.
+
 Kural:
 - Hedef çeyrek TMS 29 dönemindeyse (2023Q4 ve sonrası) her bileşen hedef çeyreğin sonundaki TL'ye
   çevrilir: değer × TÜFE(hedef çeyrek sonu) / TÜFE(bileşenin çeyrek sonu).
@@ -21,6 +31,7 @@ Kural:
 from __future__ import annotations
 
 import sys
+from datetime import date, timedelta
 
 import pandas as pd
 
@@ -130,18 +141,66 @@ def durum_notu() -> str:
     return ""
 
 
+# ----------------------------------------------------------------- kayıt birimi
+BIRIM_MODELI = "son_rapor"
+ACIKLAMA_GUNU = 70          # çeyrek sonundan bu kadar gün sonra rapor açıklanmış sayılır (konsolide SPK süresi)
+
+
+def _ceyrek_sonu(y: int, c: int) -> date:
+    return (date(y, 12, 31) if c == 4 else date(y, c * 3 + 1, 1) - timedelta(days=1))
+
+
+def son_rapor(tarih: date) -> tuple[int, int]:
+    """tarih itibarıyla açıklanmış (sayılan) en son çeyrek."""
+    y, c = tarih.year, 4
+    while _ceyrek_sonu(y, c) + timedelta(days=ACIKLAMA_GUNU) > tarih:
+        y, c = onceki(y, c)
+    return y, c
+
+
+def kayit_birimi(y: int, c: int, cekim: date | None = None, model: str | None = None) -> tuple[int, int]:
+    """(y, c) rakamının, `cekim` gününde kaynaktan alındığında hangi çeyrek sonunun TL'sinde olduğu."""
+    model = model or BIRIM_MODELI
+    if model == "kendi":
+        return y, c
+    s = son_rapor(cekim or date.today())
+    sonraki = (y + 1, c)
+    if sonraki < TMS29_BASLANGIC:
+        return y, c
+    if sonraki <= s:
+        return sonraki
+    if y < s[0] and tms29_mu(*s):
+        return s
+    return y, c
+
+
+def _cekim(seri: dict, y: int, c: int, varsayilan: date | None) -> date | None:
+    """Seride '_cekim' ({'2024Q3': '2026-12-09'}) veya tek tarih varsa onu; yoksa varsayılan."""
+    k = seri.get("_cekim") if isinstance(seri, dict) else None
+    if isinstance(k, dict):
+        k = k.get(anahtar(y, c))
+    if k:
+        return date.fromisoformat(str(k)[:10])
+    return varsayilan
+
+
+# ----------------------------------------------------------------- hesaplar
 # ----------------------------------------------------------------- hesaplar
 def _al(seri: dict, y: int, c: int):
     v = seri.get(anahtar(y, c)) if seri else None
     return None if v is None or pd.isna(v) else float(v)
 
 
-def _cevir(deger: float, hedef: tuple[int, int], kaynak: tuple[int, int], endeks) -> float | None:
-    """TMS 29 hedefinde bileşeni hedef birimine taşır; endeks yoksa değeri aynen döndürür (sayaçla)."""
+def _cevir(deger: float, hedef: tuple[int, int], kaynak: tuple[int, int], endeks,
+           birim: tuple[int, int] | None = None) -> float | None:
+    """Bileşeni kayıt biriminden hedef birime taşır. Hedef TMS 29 dönemindeyse hedef çeyrek sonu TL'si;
+    değilse (nominal hesap) bileşenin kendi dönemi. Endeks yoksa değeri aynen döndürür (sayaçla)."""
     global duzeltilmeyen
-    if hedef == kaynak or not tms29_mu(*hedef):
+    birim = birim or kaynak
+    hedef_birim = hedef if tms29_mu(*hedef) else kaynak
+    if hedef_birim == birim:
         return deger
-    k = carpan(hedef, kaynak, endeks)
+    k = carpan(hedef_birim, birim, endeks)
     if k is None:
         if not (endeks if endeks is not None else _ENDEKS):
             duzeltilmeyen += 1
@@ -150,24 +209,38 @@ def _cevir(deger: float, hedef: tuple[int, int], kaynak: tuple[int, int], endeks
     return deger * k
 
 
-def tek_ceyrek(seri: dict, y: int, c: int, endeks: dict[str, float] | None = None) -> float | None:
-    """Birikimli seriden ({'2024Q3': değer}) tek çeyrek değeri, (y, c) sonu TL'siyle."""
+def kendi_biriminde(seri: dict, y: int, c: int, endeks: dict[str, float] | None = None,
+                    cekim: date | None = None) -> float | None:
+    """(y, c) rakamı, o gün bilindiği haliyle: kendi dönem sonu TL'sinde (bilanço kalemleri için)."""
     a = _al(seri, y, c)
+    if a is None:
+        return None
+    return _cevir(a, (y, c), (y, c), endeks, kayit_birimi(y, c, _cekim(seri, y, c, cekim)))
+
+
+def _bilesen(seri, hedef, kaynak, endeks, cekim):
+    v = _al(seri, *kaynak)
+    if v is None:
+        return None
+    return _cevir(v, hedef, kaynak, endeks, kayit_birimi(*kaynak, _cekim(seri, *kaynak, cekim)))
+
+
+def tek_ceyrek(seri: dict, y: int, c: int, endeks: dict[str, float] | None = None,
+               cekim: date | None = None) -> float | None:
+    """Birikimli seriden ({'2024Q3': değer}) tek çeyrek değeri, (y, c) sonu TL'siyle.
+    cekim: verinin kaynaktan alındığı gün (yoksa seri['_cekim'] ya da bugün)."""
+    a = _bilesen(seri, (y, c), (y, c), endeks, cekim)
     if a is None or c == 1:
         return a
-    b = _al(seri, y, c - 1)
-    if b is None:
-        return None
-    b = _cevir(b, (y, c), (y, c - 1), endeks)
+    b = _bilesen(seri, (y, c), (y, c - 1), endeks, cekim)
     return None if b is None else a - b
 
 
-def ttm(seri: dict, y: int, c: int, endeks: dict[str, float] | None = None) -> float | None:
+def ttm(seri: dict, y: int, c: int, endeks: dict[str, float] | None = None,
+        cekim: date | None = None) -> float | None:
     """Son 12 ay: bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem, hepsi (y, c) sonu TL'siyle."""
+    h = (y, c)
     if c == 4:
-        return _al(seri, y, 4)
-    a, b, d = _al(seri, y, c), _al(seri, y - 1, 4), _al(seri, y - 1, c)
-    if None in (a, b, d):
-        return None
-    b, d = _cevir(b, (y, c), (y - 1, 4), endeks), _cevir(d, (y, c), (y - 1, c), endeks)
-    return None if None in (b, d) else a + b - d
+        return _bilesen(seri, h, h, endeks, cekim)
+    p = [_bilesen(seri, h, q, endeks, cekim) for q in ((y, c), (y - 1, 4), (y - 1, c))]
+    return None if None in p else p[0] + p[1] - p[2]
