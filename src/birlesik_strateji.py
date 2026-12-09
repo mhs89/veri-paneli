@@ -193,8 +193,7 @@ Vergi: katılım fonu kazancından %17,5 stopaj; BIST hisse alım-satım kazanc�
 
 **Çıkış kuralı:** Temmuz dengelemesinde strateji basit %60/%20/%20'nin gerisindeyse basit dağılıma dönülür.
 
-Kurallar 2020-2025 verisiyle test edildi (`raporlar/birlesik_test_*.md`): yıllık %71 (basit dağılım %48, BIST 100 %47),
-en büyük düşüş %-21. 6 aylık dönemlerde enflasyonu açık farkla yenme ölçütünü az farkla kaçırdı (%55, hedef %60).
+Kurallar 2020-2025 verisiyle test edildi; sonuçlar `raporlar/birlesik_test_*.md` raporunda.
 Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 """
 
