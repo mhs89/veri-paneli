@@ -102,16 +102,22 @@ def bulten_cozumle(metin: str, tarih: date | None = None) -> pd.DataFrame:
     return sonuc.dropna(subset=["kapanis"]).query("kapanis > 0").reset_index(drop=True)
 
 
+def _varsayilan_getir(zaman_asimi: float = 15.0):
+    import requests
+
+    oturum = requests.Session()
+    oturum.headers["User-Agent"] = "Mozilla/5.0"
+
+    def getir(u):
+        r = oturum.get(u, timeout=zaman_asimi)
+        return r.content if r.status_code == 200 and r.content[:2] == b"PK" else None
+    return getir
+
+
 def bulten_indir(t: date, getir=None) -> pd.DataFrame | None:
     """O günün bülteni; tatil/yok ise None. getir(url) -> bytes | None (testte sahte)."""
     url = BULTEN_URL.format(y=t.year, m=t.month, d=t.day)
-    if getir is None:
-        import requests
-
-        def getir(u):
-            r = requests.get(u, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
-            return r.content if r.status_code == 200 and r.content[:2] == b"PK" else None
-    veri = getir(url)
+    veri = (getir or _varsayilan_getir())(url)
     if not veri:
         return None
     with zipfile.ZipFile(io.BytesIO(veri)) as z:
@@ -127,49 +133,90 @@ def bulten_indir(t: date, getir=None) -> pd.DataFrame | None:
     return None
 
 
+def yokla(gunler: list[date] | None = None, zaman_asimi: float = 15.0) -> list[dict]:
+    """Kaynağa erişimi birkaç günle dener; her biri için HTTP durumu, içerik türü, ilk baytlar."""
+    import requests
+
+    gunler = gunler or [date(2016, 1, 4), date(2020, 1, 2), date(2024, 1, 2)] + \
+        [d for d in (date.today() - timedelta(days=i) for i in range(1, 8)) if d.weekday() < 5][:3]
+    sonuc = []
+    for g in gunler:
+        url = BULTEN_URL.format(y=g.year, m=g.month, d=g.day)
+        try:
+            r = requests.get(url, timeout=zaman_asimi, headers={"User-Agent": "Mozilla/5.0"}, allow_redirects=True)
+            sonuc.append({"gun": g.isoformat(), "durum": r.status_code, "tur": r.headers.get("content-type", ""),
+                          "boyut": len(r.content), "zip": r.content[:2] == b"PK", "son_adres": r.url[:120]})
+        except Exception as e:
+            sonuc.append({"gun": g.isoformat(), "durum": type(e).__name__, "tur": "", "boyut": 0, "zip": False,
+                          "son_adres": str(e)[:120]})
+    return sonuc
+
+
 def _ay_dosyasi(klasor: Path, y: int, m: int) -> Path:
     return klasor / f"{y}-{m:02d}.csv.gz"
 
 
+def _ay_yaz(klasor: Path, y: int, m: int, parcalar: list[pd.DataFrame]) -> None:
+    yol = _ay_dosyasi(klasor, y, m)
+    eski = pd.read_csv(yol, parse_dates=["tarih"]) if yol.exists() else None
+    yeni = pd.concat(([eski] if eski is not None else []) + parcalar, ignore_index=True)
+    yeni = yeni.drop_duplicates(["tarih", "kod"], keep="last").sort_values(["tarih", "kod"])
+    with gzip.open(yol, "wt", encoding="utf-8") as f:
+        yeni.to_csv(f, index=False)
+
+
 def arsiv_guncelle(bas: date = BASLANGIC, bit: date | None = None, klasor: Path = KLASOR, getir=None,
-                   bekle: float = 0.2) -> dict:
-    """Eksik günleri indirir. Bir gün denendi ve yoksa (tatil) tekrar denenmez; son 7 gün hariç."""
+                   isci: int = 4, sure_dk: float = 100, ardisik_hata_siniri: int = 40) -> dict:
+    """Eksik günleri ay ay indirir ve her ayı hemen kaydeder (iş yarıda kesilse de ilerleme kalır).
+    Bir gün denendi ve yoksa (tatil) tekrar denenmez; son 7 gün hariç. Süre bütçesi dolunca veya üst üste
+    çok hata olunca durur; sonraki çalıştırma kaldığı yerden devam eder."""
     import time
+    from concurrent.futures import ThreadPoolExecutor
 
     bit = bit or date.today()
+    getir = getir or _varsayilan_getir()
     klasor.mkdir(parents=True, exist_ok=True)
     kayit_yol = klasor / "_denenen.json"
     denenen = set(json.loads(kayit_yol.read_text())) if kayit_yol.exists() else set()
-    sayac = {"indirilen": 0, "yok": 0, "hata": 0}
-    gun = bas
-    aylik: dict[tuple[int, int], list[pd.DataFrame]] = {}
-    while gun <= bit:
-        if gun.weekday() < 5 and gun.isoformat() not in denenen:
+    sayac = {"indirilen": 0, "yok": 0, "hata": 0, "durdu": ""}
+    basla, ardisik = time.monotonic(), 0
+    ay = date(bas.year, bas.month, 1)
+    while ay <= bit:
+        sonraki = date(ay.year + (ay.month == 12), ay.month % 12 + 1, 1)
+        gunler = [ay + timedelta(days=i) for i in range((sonraki - ay).days)]
+        gunler = [g for g in gunler if bas <= g <= bit and g.weekday() < 5 and g.isoformat() not in denenen]
+
+        def bir_gun(g):
             try:
-                df = bulten_indir(gun, getir)
+                return g, bulten_indir(g, getir), None
             except Exception as e:
-                print(f"[uyari] bülten {gun}: {type(e).__name__}: {e}", file=sys.stderr)
-                sayac["hata"] += 1
-                df = None
-            else:
+                return g, None, e
+        parcalar = []
+        with ThreadPoolExecutor(max_workers=max(1, isci)) as h:
+            for g, df, hata in h.map(bir_gun, gunler):
+                if hata is not None:
+                    sayac["hata"] += 1
+                    ardisik += 1
+                    print(f"[uyari] bülten {g}: {type(hata).__name__}: {hata}", file=sys.stderr)
+                    continue
+                ardisik = 0
                 if df is None:
                     sayac["yok"] += 1
                 else:
                     sayac["indirilen"] += 1
-                    aylik.setdefault((gun.year, gun.month), []).append(df)
-                if gun < bit - timedelta(days=7):
-                    denenen.add(gun.isoformat())
-            if getir is None and bekle:
-                time.sleep(bekle)
-        gun += timedelta(days=1)
-    for (y, m), parcalar in aylik.items():
-        yol = _ay_dosyasi(klasor, y, m)
-        eski = pd.read_csv(yol, parse_dates=["tarih"]) if yol.exists() else None
-        yeni = pd.concat(([eski] if eski is not None else []) + parcalar, ignore_index=True)
-        yeni = yeni.drop_duplicates(["tarih", "kod"], keep="last").sort_values(["tarih", "kod"])
-        with gzip.open(yol, "wt", encoding="utf-8") as f:
-            yeni.to_csv(f, index=False)
-    kayit_yol.write_text(json.dumps(sorted(denenen)))
+                    parcalar.append(df)
+                if g < bit - timedelta(days=7):
+                    denenen.add(g.isoformat())
+        if parcalar:
+            _ay_yaz(klasor, ay.year, ay.month, parcalar)
+        kayit_yol.write_text(json.dumps(sorted(denenen)))
+        if ardisik >= ardisik_hata_siniri:
+            sayac["durdu"] = f"üst üste {ardisik} hata ({ay:%Y-%m})"
+            break
+        if time.monotonic() - basla > sure_dk * 60:
+            sayac["durdu"] = f"süre bütçesi doldu ({ay:%Y-%m}); sonraki çalıştırma devam eder"
+            break
+        ay = sonraki
     return sayac
 
 
@@ -283,15 +330,16 @@ def endeks_uyeleri(t, endeks: str = "XU100", klasor: Path = UYELIK, en_eski_gun:
 
 
 # ----------------------------------------------------------------- rapor
-def rapor(arsiv: pd.DataFrame, sayac: dict, ornek_sutunlar: str = "") -> str:
+def rapor(arsiv: pd.DataFrame, sayac: dict, ornek_sutunlar: str = "", yoklama: list[dict] | None = None) -> str:
     c = cikanlar(arsiv)
     yillik = arsiv.groupby(arsiv["tarih"].dt.year)["kod"].nunique() if len(arsiv) else pd.Series(dtype=int)
     cik_yil = c.groupby(c["son_islem"].dt.year)["kod"].count() if len(c) else pd.Series(dtype=int)
     t = pd.DataFrame({"İşlem gören pay": yillik, "O yıl son işlemi olan (çıkan)": cik_yil}).fillna(0).astype(int)
     p = [f"# Geçmiş evren arşivi ({date.today():%d.%m.%Y})", "",
-         f"Bülten günü: {arsiv['tarih'].nunique() if len(arsiv) else 0}, "
-         f"{arsiv['tarih'].min():%d.%m.%Y} – {arsiv['tarih'].max():%d.%m.%Y}." if len(arsiv) else "Arşiv boş.", "",
-         f"Bu çalıştırma: {sayac}", ""]
+         (f"Bülten günü: {arsiv['tarih'].nunique()}, {arsiv['tarih'].min():%d.%m.%Y} – {arsiv['tarih'].max():%d.%m.%Y}."
+          if len(arsiv) else "Arşiv boş."), "", f"Bu çalıştırma: {sayac}", ""]
+    if yoklama:
+        p += ["## Kaynağa erişim denemesi", "", pd.DataFrame(yoklama).to_markdown(index=False), ""]
     if ornek_sutunlar:
         p += [f"Bülten sütunları (biçim kontrolü): {ornek_sutunlar}", ""]
     p += ["## Yıllara göre", "", t.to_markdown() if len(t) else "–", "",
@@ -306,24 +354,29 @@ def rapor(arsiv: pd.DataFrame, sayac: dict, ornek_sutunlar: str = "") -> str:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     bas = date.fromisoformat(argv[argv.index("--bas") + 1]) if "--bas" in argv else BASLANGIC
-    sayac = arsiv_guncelle(bas)
+    sure = float(argv[argv.index("--sure") + 1]) if "--sure" in argv else 100
+    yoklama = yokla()
+    erisim = any(y["zip"] for y in yoklama)
+    if erisim:
+        sayac = arsiv_guncelle(bas, sure_dk=sure)
+    else:
+        sayac = {"durdu": "kaynağa erişilemedi (aşağıdaki deneme tablosu); indirme denenmedi"}
     try:
         endeks_anlik_kaydet()
     except Exception as e:
         print(f"[uyari] endeks üyeliği: {type(e).__name__}: {e}", file=sys.stderr)
     ornek = ""
-    try:
-        son = next(d for d in (date.today() - timedelta(days=i) for i in range(1, 10)) if d.weekday() < 5)
-        import requests
-        r = requests.get(BULTEN_URL.format(y=son.year, m=son.month, d=son.day), timeout=30,
-                         headers={"User-Agent": "Mozilla/5.0"})
-        if r.status_code == 200 and r.content[:2] == b"PK":
+    if erisim:
+        try:
+            g = next(date.fromisoformat(y["gun"]) for y in yoklama if y["zip"])
+            import requests
+            r = requests.get(BULTEN_URL.format(y=g.year, m=g.month, d=g.day), timeout=15,
+                             headers={"User-Agent": "Mozilla/5.0"})
             with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-                ham = z.read(z.namelist()[0]).decode("utf-8-sig", errors="replace")
-            ornek = ham.splitlines()[0][:400]
-    except Exception:
-        pass
-    metin = rapor(arsiv_oku(), sayac, ornek)
+                ornek = z.read(z.namelist()[0]).decode("utf-8-sig", errors="replace").splitlines()[0][:400]
+        except Exception:
+            pass
+    metin = rapor(arsiv_oku(), sayac, ornek, yoklama)
     yol = KOK / "raporlar" / f"evren_gecmisi_{date.today().isoformat()}.md"
     yol.parent.mkdir(parents=True, exist_ok=True)
     yol.write_text(metin, encoding="utf-8")
