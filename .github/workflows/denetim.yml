@@ -1,0 +1,76 @@
+name: Akil sagligi denetimi
+
+# Raporlardaki mantık hatalarını (sektör uyumsuzluğu, finansal şirkette uygunsuz ölçüt, imkânsız değer,
+# birim hatası, emsal büyüklüğü, veri yok yüzünden nötr puan, modeller arası ayrışma) kullanıcıdan önce
+# yakalar ve raporlar/denetim_YYYY-MM-DD.md olarak kaydeder. Puan ve kararı değiştirmez.
+on:
+  schedule:
+    - cron: "15 4 * * 1-5"   # hafta içi 07:15 (İstanbul), sabahki hazır veri paketinden (06:30) sonra; birkaç dakika
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  denetim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Hazır veri paketini al (varsa)
+        env:
+          KISISEL_TOKEN: ${{ secrets.KISISEL_TOKEN }}
+        run: |
+          KR=$(python -c "import yaml; print(yaml.safe_load(open('config/arayuz.yaml'))['github'].get('kisisel_repo') or '')")
+          KAYNAK=origin
+          if [ -n "$KR" ] && [ -n "$KISISEL_TOKEN" ]; then KAYNAK="https://x-access-token:${KISISEL_TOKEN}@github.com/${KR}.git"; fi
+          git fetch -q --depth 1 "$KAYNAK" hazir-veri && git show FETCH_HEAD:hazir.pkl.gz > /tmp/hazir.pkl.gz \
+            || echo "hazır veri paketi yok; her şey canlı hesaplanacak"
+      # Dakika tasarrufu (09.12.2026, Actions kotası): şirket raporları canlı üretilmez, sabahki hazır veri
+      # paketindekiler (izlenenler) denetlenir; BIST 100'ün tamamı tarama verisiyle denetlenir. Birkaç dakika sürer.
+      # Tüm BIST 100'ün raporlarıyla tam denetim için elle: "Run workflow" + python -m src.akil_sagligi --canli (~1 saat).
+      - name: Denetim (BIST 100 + izlenenler)
+        run: python -m src.akil_sagligi --paket /tmp/hazir.pkl.gz
+        timeout-minutes: 20
+      - uses: actions/upload-artifact@v4
+        if: env.KISISEL_REPO == ''
+        with:
+          name: denetim-raporu
+          path: raporlar/denetim_*.md
+      - name: Raporu kaydet (yalnızca rapor)
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/denetim_*.md
+          git diff --cached --quiet || git commit -m "Akıl sağlığı denetimi $(date +%F)"
+          git checkout -- data/ 2>/dev/null; git clean -fdq data/
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs && git push && break
+            echo "push reddedildi, $i. tekrar"; sleep $((i * 10))
+          done
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/denetim_*.md"
+          mesaj: "Akıl sağlığı denetimi"
