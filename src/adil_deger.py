@@ -448,6 +448,8 @@ def basari(o: dict | None) -> tuple[bool, list[str]]:
 
 
 def rapor(sonuc: dict) -> str:
+    from src import tms29
+
     satir = [f"# Adil değer, sağlık puanı ve ipuçları testi ({date.today().strftime('%d.%m.%Y')})", "",
              "Her tarihte yalnızca o gün açıklanmış bilanço ve o günkü fiyat kullanıldı; evren o tarihteki en likit "
              "100 hisse (finans şirketleri mali tablo arşivinde olmadığı için çoğunlukla dışarıda). Alım ertesi işlem "
@@ -483,6 +485,8 @@ def rapor(sonuc: dict) -> str:
             satir += [f"### {ufuk} sonra", "", d.to_markdown(index=False), ""]
         satir += ["### Seçilen hisseler", "", p[["Tarih", "Adil değer hisseler", "Sağlık puanı hisseler"]]
                   .to_markdown(index=False), ""]
+    if sonuc.get("durustluk"):
+        satir += [sonuc["durustluk"], ""]
     if sonuc.get("bugun") is not None and len(sonuc["bugun"]):
         satir += ["## 5. Bugün (son bilanço ve fiyatla) adil değere göre en ucuz 15 likit hisse", "",
                   "Bilgi amaçlıdır; test sonucu yukarıdadır.", "", sonuc["bugun"].to_markdown(index=False), ""]
@@ -490,6 +494,7 @@ def rapor(sonuc: dict) -> str:
               "- Sektör bilgisi bugünkü sektör endeksi üyeliğinden (sektör değiştiren şirket azdır).",
               "- Piyasa değeri = o günkü düzeltilmiş fiyat × bugünkü pay sayısı (bedelli artırımlarda hafif hata).",
               "- Borsadan çıkan şirketler veride yok (hayatta kalma yanılgısı).",
+              f"- {tms29.durum_notu() or 'TMS 29 dönemi hesaplanmadı.'}",
               "- 2024 öncesi tablolar tarihi maliyetli, sonrası enflasyon muhasebeli: 'kendi geçmişi' modelleri bu "
               "geçişte çarpanları karşılaştırılamaz hale getirir; bu yüzden modeller ayrı ayrı da raporlandı.",
               "- DCF ve kurum hedef fiyatları geçmiş tarihli olarak bulunamadığı için test edilemedi.", ""]
@@ -497,6 +502,9 @@ def rapor(sonuc: dict) -> str:
 
 
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     import borsapy as bp
 
     from src import evren, veri
@@ -591,6 +599,11 @@ def main() -> int:
     sonuc["ipucu_12"] = ipucu_testi(ref, gunluk, kiyas["TÜFE"], 365, ileri)
     sonuc["ipucu_6"] = ipucu_testi(ref, gunluk, kiyas["TÜFE"], 182, ileri)
     sonuc["portfoy"] = portfoy_tablosu(ref, gunluk, kiyas, ileri)
+    from src import dogruluk as dg
+
+    sonuc["durustluk"] = dg.durustluk_bolumu(
+        "adil_deger", sonuc["portfoy"], ["Adil değer", "Sağlık puanı"],
+        {(t, u): ileri[(t, g)] for (t, g) in ileri for u, gg in (("6 ay", 182), ("12 ay", 365)) if g == gg})
 
     son_t = max(kesitler) if kesitler else None
     if son_t is not None:

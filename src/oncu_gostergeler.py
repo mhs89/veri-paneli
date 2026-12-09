@@ -75,15 +75,11 @@ def mali_oku(kod: str, arsiv: Path = ARSIV) -> dict:
 
 
 def tek_ceyrek(v: dict, kalem: str, y: int, c: int) -> float | None:
-    """Birikimli veriden tek çeyrek değeri (Q1 = birikimli; Qn = birikimli(n) - birikimli(n-1))."""
-    s = v.get(kalem) or {}
-    a = s.get(ceyrek_adi(y, c))
-    if a is None:
-        return None
-    if c == 1:
-        return float(a)
-    b = s.get(ceyrek_adi(y, c - 1))
-    return None if b is None else float(a) - float(b)
+    """Birikimli veriden tek çeyrek değeri (Q1 = birikimli; Qn = birikimli(n) - birikimli(n-1));
+    TMS 29 döneminde birikimli(n-1) önce n. çeyrek sonu TL'sine çevrilir (src/tms29.py)."""
+    from src import tms29
+
+    return tms29.tek_ceyrek(v.get(kalem) or {}, y, c)
 
 
 # ----------------------------------------------------------------- hesaplar

@@ -329,6 +329,9 @@ def calistir(arsiv: Path = og.ARSIV, cikti: Path | None = None) -> tuple[str, pd
 
 
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     arsiv = Path(sys.argv[1]) if len(sys.argv) > 1 else og.ARSIV
     cikti = KOK / "raporlar" / f"oncu_test_{date.today():%Y-%m-%d}.md"
     metin, _, _ = calistir(arsiv, cikti)

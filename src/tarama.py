@@ -82,6 +82,7 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
             b = metrikler._guvenli(lambda k=k, i=i: bilanco.topla(k, tanilama=(i == 0), finansal=bilanco.finansal_mi(m)), {}, etiket=f"{k} bilanço") or {}
             m["kirmizi_bayraklar"] = b.get("kirmizi_bayraklar", [])
             m.setdefault("nakit_donusumu", b.get("nakit_donusumu"))
+            m.setdefault("esas_faaliyet_payi", b.get("esas_faaliyet_payi"))
             if m.get("roe") is None:
                 m["roe"] = b.get("roe_bilanco")
         tum[k] = m
@@ -327,6 +328,9 @@ def kap_ekle(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main(argv: list[str]) -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     kodlar = [k.upper() for k in argv[1:]]
     evren_df = None
     if kodlar:

@@ -45,13 +45,14 @@ def aciklanmis_son_ceyrek(tarih: date) -> tuple[int, int]:
 
 
 def ttm(birikimli: dict[str, float], y: int, c: int) -> float | None:
-    """Son 12 ay = bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem birikimli."""
+    """Son 12 ay = bu yıl birikimli + geçen yıl yıllık − geçen yıl aynı dönem birikimli
+    (TMS 29 döneminde aynı TL birimine çevrilerek, src/tms29.py)."""
+    from src import tms29
+
     k = lambda yy, cc: birikimli.get(f"{yy}Q{cc}")
-    if c == 4:
-        return k(y, 4)
-    if None in (k(y, c), k(y - 1, 4), k(y - 1, c)):
+    if c != 4 and None in (k(y, c), k(y - 1, 4), k(y - 1, c)):
         return k(y, c) * 4 / c if k(y, c) is not None else None  # yedek: yıllıklaştır
-    return k(y, c) + k(y - 1, 4) - k(y - 1, c)
+    return tms29.ttm(birikimli, y, c)
 
 
 def temel_veri(kod: str, ceyrekler: list[tuple[int, int]]) -> dict[str, dict[str, float]]:
@@ -203,6 +204,9 @@ def rapor(bolumler) -> str:
 
 
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     import borsapy as bp
 
     from src import veri

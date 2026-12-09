@@ -669,6 +669,9 @@ Hangi sektörün öne çıkacağı önceden bilinmez; tablo yalnızca bağlam i�
 
 # ----------------------------------------------------------------- ana akış
 def main() -> int:
+    from src import tms29
+
+    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
     import borsapy as bp
 
     from src import evren, veri
