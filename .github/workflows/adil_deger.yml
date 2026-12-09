@@ -1,0 +1,53 @@
+name: Adil değer testi
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  adil-deger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Adil değer, sağlık puanı ve ipuçları geçmiş testi
+        run: python -m src.adil_deger
+      - uses: actions/upload-artifact@v4
+        if: env.KISISEL_REPO == ''
+        with:
+          name: adil-deger-raporu
+          path: raporlar/adil_deger_testi_*.md
+      - name: Raporu bu dala kaydet (yalnızca rapor; ortak veri arşivine dokunmaz)
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/adil_deger_testi_*.md
+          git diff --cached --quiet || git commit -m "Adil değer testi raporu $(date +%F)"
+          git checkout -- data/ 2>/dev/null; git clean -fdq data/
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep $((i * 10)); done
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/adil_deger_testi_*.md"
+          mesaj: "Adil değer testi raporu"

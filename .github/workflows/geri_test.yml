@@ -1,0 +1,58 @@
+name: Gecmis veri testi
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["src/geri_test.py", "src/filtre_testi.py", "src/teknik_filtreler.py", "src/katilim_fonu.py", "config/kurallar.yaml", ".github/workflows/geri_test.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  geri-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Geçmiş veri testi
+        run: python -m src.geri_test
+      - name: Teknik filtrelerin testi
+        run: python -m src.filtre_testi
+        continue-on-error: true
+      - name: Raporu kaydet
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/
+          git diff --cached --quiet || git commit -m "Geçmiş veri testi raporu $(date +%F)"
+          # Başka bir iş aynı anda push ettiyse yeniden çek ve dene (en fazla 5 kez)
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs && git push && break
+            echo "push reddedildi, $i. tekrar"; sleep $((i * 10))
+          done
+          git fetch -q origin main && git diff --quiet origin/main HEAD || { echo "rapor kaydedilemedi"; exit 1; }
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "Geçmiş veri testi raporu"
