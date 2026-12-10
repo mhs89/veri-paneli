@@ -2,8 +2,7 @@ name: Fikir testi
 
 on:
   workflow_dispatch: {}
-  schedule:
-    - cron: "0 5 2 * *"   # her ayın 2si 08:00 (İstanbul)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   push:
     branches: [main]
     paths: ["src/fikir_testi.py", "src/birlesik_test.py", ".github/workflows/fikir.yml"]

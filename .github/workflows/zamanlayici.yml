@@ -1,0 +1,62 @@
+name: Zamanlayici
+
+# Bütün zamanlanmış işlerin saatleri burada. Her saatte ilgili iş akışları workflow_dispatch ile başlatılır.
+# Neden: GitHub bu repoda iş akışı dosyalarındaki zamanlamaları hiç kaydetmedi (10.12.2026'ya kadar tek bir
+# schedule çalışması yok; elle başlatma çalışıyor). Tek dosya yeniden kaydı kolaylaştırır ve saatleri tek yerde tutar.
+# Saatler UTC; açıklamalar İstanbul saati. Elle denemek için "saat" alanına aşağıdaki cron ifadelerinden birini yazın.
+on:
+  schedule:
+    - cron: "0 3 * * 1-5"    # hafta içi 06:00: oranlar (hazır veri paketinden önce)
+    - cron: "30 3 * * 1-5"   # hafta içi 06:30: hazır veri paketi
+    - cron: "15 4 * * 1-5"   # hafta içi 07:15: denetim (sabahki paketten sonra)
+    - cron: "30 15 * * 1-5"  # hafta içi 18:30: makro kontrol
+    - cron: "45 15 * * 1-5"  # hafta içi 18:45: hazır veri paketi (kapanıştan sonra)
+    - cron: "30 5 * * 1"     # pazartesi 08:30: haftalık tarama
+    - cron: "0 4 * * 6"      # cumartesi 07:00: dağılım testi, geçmiş evren arşivi
+    - cron: "30 4 * * 6"     # cumartesi 07:30: sektör ileri testi
+    - cron: "0 3 1 * *"      # her ayın 1'i 06:00: temel skor testi
+    - cron: "0 5 2 * *"      # her ayın 2'si 08:00: fikir testi
+    - cron: "0 6 3 * *"      # her ayın 3'ü 09:00: sektör testi
+  workflow_dispatch:
+    inputs:
+      saat:
+        description: "Denemek için yukarıdaki cron ifadelerinden biri (ör. 30 3 * * 1-5)"
+        required: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  baslat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: İlgili iş akışlarını başlat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SAAT: ${{ github.event.schedule || inputs.saat }}
+        run: |
+          case "$SAAT" in
+            "0 3 * * 1-5")   isler="oranlar.yml" ;;
+            "30 3 * * 1-5")  isler="hazir_veri.yml" ;;
+            "15 4 * * 1-5")  isler="denetim.yml" ;;
+            "30 15 * * 1-5") isler="makro.yml" ;;
+            "45 15 * * 1-5") isler="hazir_veri.yml" ;;
+            "30 5 * * 1")    isler="haftalik.yml" ;;
+            "0 4 * * 6")     isler="dagilim.yml evren_gecmisi.yml" ;;
+            "30 4 * * 6")    isler="sektor_takip.yml" ;;
+            "0 3 1 * *")     isler="temel_test.yml" ;;
+            "0 5 2 * *")     isler="fikir.yml" ;;
+            "0 6 3 * *")     isler="sektor.yml" ;;
+            *) echo "Bilinmeyen saat: '$SAAT'"; exit 1 ;;
+          esac
+          hata=0
+          for is in $isler; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$is/dispatches" -f ref=main; then
+              echo "başlatıldı: $is"
+            else
+              echo "::error::başlatılamadı: $is"; hata=1
+            fi
+          done
+          exit $hata

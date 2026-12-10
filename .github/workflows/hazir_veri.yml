@@ -5,9 +5,7 @@ name: Hazir veri paketi (uygulama icin)
 # (config/arayuz.yaml > kisisel_repo ayarlıysa o gizli reponun hazir-veri dalına).
 # Ana dal değişmez (uygulama yeniden başlamaz), dal her seferinde üzerine yazılır (geçmiş büyümez).
 on:
-  schedule:
-    - cron: "30 3 * * 1-5"    # hafta içi 06:30 (İstanbul)
-    - cron: "45 15 * * 1-5"   # hafta içi 18:45 (İstanbul), kapanıştan sonra
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   workflow_dispatch: {}
 
 permissions:

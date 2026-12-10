@@ -1,8 +1,7 @@
 name: Gunluk makro kontrol
 
 on:
-  schedule:
-    - cron: "30 15 * * 1-5"   # hafta içi 18:30 (İstanbul)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   workflow_dispatch: {}
 
 permissions:

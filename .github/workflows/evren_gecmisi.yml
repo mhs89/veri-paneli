@@ -2,8 +2,7 @@ name: Geçmiş evren arşivi ve TMS 29 birim keşfi
 
 on:
   workflow_dispatch: {}
-  schedule:
-    - cron: "0 4 * * 6"   # her cumartesi 07:00 (İstanbul)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   push:
     branches: [main]
     paths: ["src/evren_gecmisi.py", "src/birim_kesfi.py", "src/tms29.py", ".github/workflows/evren_gecmisi.yml"]

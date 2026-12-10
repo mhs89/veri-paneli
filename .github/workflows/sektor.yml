@@ -2,8 +2,7 @@ name: Sektor testi
 
 on:
   workflow_dispatch: {}
-  schedule:
-    - cron: "0 6 3 * *"   # her ayın 3ü 09:00 (İstanbul)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   push:
     branches: [main]
     paths: ["src/sektor_testi.py", ".github/workflows/sektor.yml"]
