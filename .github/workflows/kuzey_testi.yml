@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ["src/kuzey_testi.py", ".github/workflows/kuzey_testi.yml"]
+    paths: ["src/kuzey_testi.py", "tests/test_kuzey_testi.py", ".github/workflows/kuzey_testi.yml"]
 
 permissions:
   contents: write
