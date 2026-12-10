@@ -1,10 +1,10 @@
 # Kuzey Borsa'nın bilinen alım/satımları (src/kuzey_alimlari.py). Betimleyici inceleme: o gün göstergeler ne diyordu?
 # tarih kesin biliniyorsa "tarih", bilinmiyorsa "pencere" + "fiyat": pencerede kapanışı fiyata en yakın gün seçilir.
-# kaynak: nereden bilindiği. Tahmini olanlar "tahmin: true" ile işaretli; kullanıcı düzeltince güncellenir.
+# Fiyat seviyeleri kullanıcıdan (10.12.2026) ve videolardan; pencereler fiyat geçmişine bakılarak seçildi.
 olaylar:
-  - {kod: TUPRS, tur: al, pencere: ["2026-05-15", "2026-07-15"], fiyat: 200, tahmin: true,
-     kaynak: "Video ATuXjjSZ1Nk (Ağustos 2026 sonu): 'yaklaşık 200'lü fiyatlardan portföye girdi', '2 ay içinde %80'"}
-  - {kod: ASTOR, tur: sat, pencere: ["2026-04-15", "2026-07-15"], fiyat: null, tahmin: true,
-     kaynak: "Video Tdnf0cIKBoA başlığı: ASTOR -> TÜPRAŞ rotasyonu; TUPRS alımı öncesi satış varsayıldı"}
-  - {kod: ASTOR, tur: al, pencere: ["2025-09-15", "2026-01-15"], fiyat: null, tahmin: true,
-     kaynak: "Proje belleği: ~6-8 ay tutup adil değerin ~%100 üstünde sattı"}
+  - {kod: ASTOR, tur: al, pencere: ["2025-09-15", "2025-12-15"], fiyat: 100, tahmin: true,
+     kaynak: "Kullanıcı: '100'lerden, dipten almıştır'. ASTOR Eki-Kas 2025'te 88-100 bandında dipte."}
+  - {kod: ASTOR, tur: sat, pencere: ["2026-06-01", "2026-07-15"], fiyat: 250, tahmin: true,
+     kaynak: "Kullanıcı: '~250'den satmıştır'. Video başlığı ASTOR -> TÜPRAŞ rotasyonu: satış TUPRS alımıyla aynı dönem varsayıldı (Haziran 2026 dibi ~262). Nisan 2026'da da 250 geçildi."}
+  - {kod: TUPRS, tur: al, pencere: ["2026-06-01", "2026-07-15"], fiyat: 225, tahmin: true,
+     kaynak: "Video ATuXjjSZ1Nk (Ağustos 2026 sonu): '200'lü fiyatlardan girdi, şimdi 406, 2 ayda %80' -> ~225 TL, Haziran sonu/Temmuz başı 2026."}
