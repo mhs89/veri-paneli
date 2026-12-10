@@ -27,9 +27,37 @@ def test_pyflakes_tanimsiz_ad_yok():
     assert sayi == 0, cikti.getvalue()
 
 
+# Açık repoda raporlar/ yok (gizli depodan iner): testler bu sahte raporlarla çalışır
+SAHTE_RAPORLAR = {
+    "tarama_2026-12-01.md": "# Haftalık tarama\n\nTHYAO 3,9\n",
+    "tarama_2026-12-08.md": "# Haftalık tarama\n\nTHYAO 4,1\n",
+    "makro_son.md": "# Makro ve risk durumu\n\nRisk sakin.\n",
+    "emtia_son.md": "# Altın, gümüş ve dolar\n\nAltın yatay.\n",
+    "portfoy_son.md": "# Portföy durumu\n\nYEREL\n",
+    "geri_test_2026-12-08.md": "# Geçmiş veri testi\n\nÖrnek.\n",
+}
+
+
 @pytest.fixture
-def sahte_veri(monkeypatch):
-    from src import bilanco, metrikler, sirket_raporu as sr, veri
+def sahte_raporlar(tmp_path, monkeypatch):
+    import json
+    klasor = tmp_path / "raporlar"
+    klasor.mkdir()
+    for ad, metin in SAHTE_RAPORLAR.items():
+        (klasor / ad).write_text(metin, encoding="utf-8")
+    # 08.12.2026 18:45 / 01.12.2026 18:40 İstanbul (UTC+3)
+    (klasor / "_saatler.json").write_text(json.dumps({"tarama_2026-12-08.md": 1796744700,
+                                                      "tarama_2026-12-01.md": 1796139600}), encoding="utf-8")
+    monkeypatch.setenv("RAPOR_KLASORU", str(klasor))
+    return klasor
+
+
+@pytest.fixture
+def sahte_veri(monkeypatch, sahte_raporlar):
+    from src import bilanco, metrikler, sirket_raporu as sr, tarama, veri
+
+    # Açık repodaki sabit takip listesi boş (asıl liste gizli depoda)
+    monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["THYAO", "PGSUS"])
 
     sys.path.insert(0, str(KOK / "tests"))
     from test_sirket_raporu import BILANCO, GELIR_CEYREK, GELIR_YIL
