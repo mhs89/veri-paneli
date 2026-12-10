@@ -63,3 +63,8 @@ kayitlar:
     hipotez: "Momentum kuralının haftalık seçtiği ilk 5 hisse 6-12 ayda aynı haftanın en likit 100 hissesini ve TÜFE'yi yener. Benzer projelerden alınan adaylar da aynı ölçütle sınanır: düşük oynaklık (52h oynaklığı en düşük 5), 52 hafta zirvesine yakınlık (kapanış / 52h en yüksek, en büyük 5), Abdi-Ranaldo alış-satış farkıyla gerçekçi maliyet, şok kapısı (dolar/TL 4 haftada +%10 veya BIST 100 13h oynaklığı geçmişin %80 yüzdeliği üstü -> alım yok)."
     kural: "src/sinyal_testi.py 09.12.2026 sürümü; parametreler sonuçlara bakılmadan sabitlendi, değiştirilmeden."
     olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + kilitli 2026'da seçilen − evren > 0. Geçmeyen aday kurallara eklenmez."
+  - tarih: 2026-12-10
+    test: kuzey_testi
+    hipotez: "Değer + tutma + kâr alma yöntemi (Kuzey Borsa yöntemi, kullanıcının anlattığı haliyle): adil değerin altındaki kârlı, büyüyen, borcu makul hisseyi al; bilanço bozulunca ya da fiyat adil değerin 2 katına çıkıp trend bozulunca sat. 6-12 ayda TÜFE'yi açık farkla ve BIST 100/50/30'u yener, aynı işlem takvimindeki rastgele hisse seçimini (R1) ve aynı sektörden rastgele seçimi (R2) geçer."
+    kural: "src/kuzey_testi.py 10.12.2026 sürümü; K1 ana kural, K2 (pahalıysa hemen sat) ve K3 (12 ay tut) kıyas; aylık kontrol, en çok 10 hisse, boş yer katılım fonunda; 2019-04-15 - 2025-12-31; sabitler sonuçlara bakılmadan yazıldı, değiştirilmeden."
+    olcut: "K1 için: R1 rastgele portföylerin %90'ı + Deflated Sharpe %95 + 12 ayda TÜFE'yi açık farkla yenme oranı BIST 100'ünkinden yüksek. Sektör katkısı R2-R1, hisse katkısı strateji-R2 olarak raporlanır. Geçmeyen kural karar kuralına girmez."
