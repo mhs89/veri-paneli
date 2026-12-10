@@ -620,6 +620,29 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
     return "\n".join(satirlar) + "\n"
 
 
+def tam_seri(getir, baslangic: str, ad: str, deneme: int = 3, tolerans_gun: int = 400):
+    """Kaynak bazen kısa geçmiş döndürüyor (bir çalıştırmada TÜFE/endeks 2012'den başladı ve tüm sonuçlar
+    kaydı). Başlangıçtan `tolerans_gun`den geç başlayan seri yeniden istenir; en uzunu kullanılır ve uyarı yazılır."""
+    import time
+
+    en_iyi = None
+    for i in range(deneme):
+        try:
+            s = getir()
+        except Exception as e:
+            print(f"[uyari] {ad} alınamadı ({i + 1}. deneme): {type(e).__name__}", file=sys.stderr)
+            s = None
+        if s is not None and len(s) and (en_iyi is None or s.index.min() < en_iyi.index.min()):
+            en_iyi = s
+        if en_iyi is not None and (en_iyi.index.min() - pd.Timestamp(baslangic)).days <= tolerans_gun:
+            return en_iyi
+        time.sleep(5 * (i + 1))
+    if en_iyi is None:
+        raise ValueError(f"{ad} alınamadı")
+    print(f"[uyari] {ad} geçmişi {en_iyi.index.min():%m.%Y}'den başlıyor (istenen {baslangic})", file=sys.stderr)
+    return en_iyi
+
+
 CIKISLAR: dict[str, pd.Timestamp] = {}   # uzun_veri doldurur: borsadan çıkan pay -> son işlem günü
 
 
@@ -699,9 +722,14 @@ def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         fiyatlar = {k: v for k, v in h.map(bir, evren) if v is not None}
     fiyatlar_ekle_cikanlar(fiyatlar)
-    endeks = geri_test._haftalik(veri._standartlastir(uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"]
-    tufe = bp.Inflation().tufe(start=baslangic)
-    tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
+    endeks = tam_seri(lambda: geri_test._haftalik(veri._standartlastir(
+        uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"], baslangic, "XU100")
+
+    def _tufe():
+        t = bp.Inflation().tufe(start=baslangic)
+        t.index = pd.to_datetime(t.index).tz_localize(None)
+        return t
+    tufe = tam_seri(_tufe, baslangic, "TÜFE")
     enflasyon = (1 + tufe["MonthlyInflation"].sort_index() / 100).cumprod().resample("W-FRI").last().ffill()
     return fiyatlar, endeks, enflasyon
 
