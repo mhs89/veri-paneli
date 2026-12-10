@@ -70,9 +70,17 @@ def goreceli_guc(hisse: pd.Series, endeks: pd.Series, hafta: int = 26) -> pd.Ser
     return h.pct_change(hafta) - e.pct_change(hafta)
 
 
+def ortalama_40h(haftalik_kapanis: pd.Series, hafta: int = 40) -> pd.Series:
+    """40 haftalık BASİT ortalama (Cuma kapanışlı haftalık mumlar; içinde bulunulan hafta son günlük kapanışla).
+
+    Kuralların (piyasa kapısı, giriş teyidi, geri testler) kullandığı tek 40 haftalık ortalama budur.
+    Ekranda gösterilen her "40 haftalık ortalama" buradan gelmeli (EMA ile karıştırılmasın)."""
+    return haftalik_kapanis.rolling(hafta).mean()
+
+
 def piyasa_rejimi(endeks_haftalik_kapanis: pd.Series, hafta: int = 40) -> str:
     """'yukselis' (endeks 40 haftalık ortalamanın üstünde) veya 'dusus'."""
-    ort = endeks_haftalik_kapanis.rolling(hafta).mean()
+    ort = ortalama_40h(endeks_haftalik_kapanis, hafta)
     if pd.isna(ort.iloc[-1]):
         return "bilinmiyor"
     return "yukselis" if endeks_haftalik_kapanis.iloc[-1] > ort.iloc[-1] else "dusus"
@@ -85,7 +93,7 @@ def piyasa_durumu(endeks_gunluk: pd.DataFrame | None, hafta: int = 40) -> dict:
         return {"rejim": "bilinmiyor", "fark": None, "degisim_3ay": None,
                 "metin": "Piyasa yönü: endeks verisi alınamadı."}
     k = haftaliga_cevir(endeks_gunluk)["Close"]
-    ort = k.rolling(hafta).mean().iloc[-1]
+    ort = ortalama_40h(k, hafta).iloc[-1]
     rejim = piyasa_rejimi(k, hafta)
     fark = float(k.iloc[-1] / ort - 1) if pd.notna(ort) else None
     d3 = float(k.iloc[-1] / k.iloc[-14] - 1) if len(k) > 14 else None
@@ -97,7 +105,9 @@ def piyasa_durumu(endeks_gunluk: pd.DataFrame | None, hafta: int = 40) -> dict:
         metin = f"Piyasa yönü: yükseliş (BIST 100, 40 haftalık ortalamanın %{fark*100:.0f} üstünde{ek})."
     else:
         metin = "Piyasa yönü: bilinmiyor (yeterli endeks verisi yok)."
-    return {"rejim": rejim, "fark": fark, "degisim_3ay": d3, "metin": metin}
+    return {"rejim": rejim, "fark": fark, "degisim_3ay": d3, "metin": metin,
+            "endeks": float(k.iloc[-1]), "ort40h": float(ort) if pd.notna(ort) else None,
+            "veri_tarihi": pd.Timestamp(endeks_gunluk.index[-1]).to_pydatetime()}
 
 
 def teknik_sinyaller(kapanis: pd.Series, hafta: int = 8) -> dict:

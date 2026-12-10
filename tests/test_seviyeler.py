@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 import pandas as pd
 
@@ -55,7 +56,7 @@ def test_duyarlilik_yaml():
 
 
 def _s(fiyat, ort40h, destek=None):
-    return {"fiyat": fiyat, "ort40h": ort40h, "ema40h": ort40h,
+    return {"fiyat": fiyat, "ort40h": ort40h,
             "destekler": [{"seviye": destek, "test": 2, "uzaklik": destek / fiyat - 1}] if destek else []}
 
 
@@ -64,6 +65,9 @@ def test_giris_zamani_piyasa_kapisi_kapali():
     assert g["durum"] == "bekle" and "piyasa kapısı" in g["baslik"]
     assert g["giris_alt"] == 409 and g["giris_ust"] == round(409 * 1.04, 2)
     assert "409.00" in g["aciklama"]
+    # Kapı kapalıyken seviye "giriş bölgesi" diye değil, koşullu seviye diye yazılır
+    assert g["kosullu"] and "Kapı açılırsa izlenecek koşullu seviye" in g["aciklama"]
+    assert "Giriş bölgesi" not in g["aciklama"]
 
 
 def test_giris_zamani_teknik_toparlanma_bekleniyor():
@@ -89,3 +93,16 @@ def test_seviye_analizi_ort40h_doner():
     t = np.arange(520)
     s = seviyeler.seviye_analizi(_gunluk(100 + t * 0.2))
     assert s["ort40h"] is not None and s["ort40h"] < s["fiyat"]
+
+
+def test_tek_40h_ortalama_kapi_ile_ayni():
+    """Hisse sayfasındaki 40h ortalama ile kapının 40h ortalaması aynı fonksiyondan (basit ortalama) gelir."""
+    from src import teknik
+    t = np.arange(520)
+    g = _gunluk(100 + t * 0.2 + 5 * np.sin(t / 9))
+    s = seviyeler.seviye_analizi(g)
+    beklenen = float(teknik.ortalama_40h(teknik.haftaliga_cevir(g)["Close"]).iloc[-1])
+    assert s["ort40h"] == pytest.approx(beklenen)
+    assert teknik.piyasa_durumu(g)["ort40h"] == pytest.approx(beklenen)
+    assert "ema40h" not in s and s["veri_tarihi"] is not None
+    assert f"{beklenen:.2f}" in seviyeler.metin(s)

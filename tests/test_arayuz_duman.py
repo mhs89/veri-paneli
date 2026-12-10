@@ -110,7 +110,7 @@ def sahte_veri(monkeypatch, sahte_raporlar):
         ("src.seviyeler", "analiz", lambda kod: {"fiyat": 310.5, "destekler": [{"seviye": 298.0, "test": 3, "uzaklik": -0.04}],
                                                "direncler": [], "asagi_hedef": 298.0, "asagi_risk": -0.04,
                                                "yukari_hedef": None, "bolge": "Kararsız", "yorum": "test",
-                                               "ort50g": 294.07, "ort200g": 304.13, "ema40h": 301.88,
+                                               "ort50g": 294.07, "ort200g": 304.13, "ort40h": 301.88,
                                                "rsi_haftalik": 48.0}),
         ("src.sektor_durumu", "ozet", lambda kod, kap=True: {"sektor": "Ulaştırma", "endeks": "XULAS",
                                                            "uyarilar": [{"tur": "bilgi", "metin": "test"}],
@@ -1129,6 +1129,49 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     assert all(x in metin for x in ("<b>%40</b> hisse", "<b>%20</b> gram altın", "<b>%40</b> katılım fonu"))
     assert "08.12.2026" in metin
     assert "yatırım tavsiyesi" in metin
+    # Kapı kapalı ve dağılım kapıdan bağımsız: ekran iki kuralın ilişkisini açıkça söyler
+    assert "kapıdan bağımsız" in metin
+
+
+def test_ozette_kapi_dagilima_bagliysa_hisse_yuzde_sifir(sahte_veri, monkeypatch):
+    from src import birlesik_strateji, teknik
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(teknik, "piyasa_durumu", lambda *a, **k: {"rejim": "dusus", "fark": -0.19, "metin": ""})
+    monkeypatch.setattr(birlesik_strateji, "kapi_dagilima_bagli", lambda: True)
+    monkeypatch.setattr(birlesik_strateji, "hedef", lambda *a, **k: {
+        "tarih": "2026-12-08", "reel_faiz": 0.059, "dagilim": {"hisse": 0.4, "altin": 0.2, "fon": 0.4}})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert all(x in metin for x in ("<b>%0</b> hisse", "<b>%20</b> gram altın", "<b>%80</b> katılım fonu"))
+
+
+def test_hisse_sayfasi_kapi_kapaliyken_kosullu_seviye_tek_kart(sahte_veri, monkeypatch):
+    from src import seviyeler, teknik
+    from streamlit.testing.v1 import AppTest
+
+    asil = seviyeler.analiz
+    monkeypatch.setattr(seviyeler, "analiz", lambda kod: {**asil(kod), "bolge": "Alım bölgesi"})
+    monkeypatch.setattr(teknik, "piyasa_durumu", lambda *a, **k: {"rejim": "dusus", "fark": -0.19, "metin": ""})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "Yeni alım yok: piyasa kapısı kapalı" in metin
+    assert "Kapı açılırsa izlenecek koşullu seviye" in metin
+    # "✅ Evet" kartı kapı kapalıyken gösterilmez; giriş kartı sayfada bir kez
+    assert "✅ Evet" not in metin.split("kapıdan bağımsız, alım sinyali değildir")[0]
+    assert metin.count("Yeni alım yok: piyasa kapısı kapalı") == 1
+    # Tek 40 haftalık ortalama: sayfada 301.88 (hazır değer) dışında başka 40h değeri yok
+    assert "40 haftalık ort. 301,88" in metin and "40 hafta 301.88" in metin
 
 
 def test_ortak_ticker_ayni_nesneyi_suresince_dondurur():
