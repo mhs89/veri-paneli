@@ -185,7 +185,9 @@ def uret(kodlar: list[str] | None = None, es_zamanli: int = 4) -> dict[str, tupl
              ("ortak_sektorler", sr.sektorler),
              # Sayfaların ilk açılışını bekleten, gün içinde değişmeyen listeler
              ("ortak_sektor_haritasi", evren.sektor_haritasi),
-             ("ortak_sirketler", sirketler)]
+             ("ortak_sirketler", sirketler),
+             # Özet'teki küresel piyasa kartı (yalnız bilgi): canlı veri alınamazsa bu kayıt gösterilir
+             ("ortak_kuresel", lambda: __import__("src.kuresel", fromlist=["topla"]).topla())]
     ortak += [(f"ortak_endeks_{e}", lambda e=e: sorted(evren.endeks_uyeleri(e))) for e in ENDEKSLER]
     with ThreadPoolExecutor(max_workers=4) as h:
         list(h.map(lambda x: koy(*x), ortak))
