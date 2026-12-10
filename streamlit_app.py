@@ -114,18 +114,21 @@ st.markdown(
     .kart h3 {padding: 0 !important; line-height: 1.35;}
     .kart p:empty {display: none;}
     /* Hisse üst kartı: kod, ad, büyük fiyat */
-    .hisse-baslik {border-radius: 18px; padding: 14px 16px; margin: 4px 0 10px 0; border: 1px solid rgba(128,128,128,.25);
-        background: rgba(128,128,128,.07);}
-    .hisse-baslik .ust {display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;}
-    .hisse-baslik .kod {font-size: 1.6rem; font-weight: 800; letter-spacing: .02em; line-height: 1.15;}
-    .hisse-baslik .ad {font-size: .85rem; opacity: .75; margin-top: 2px;}
+    /* Yapışkanlık kabın dış sarmalayıcısına verilir (yoksa yalnız kendi kutusu içinde kalır) */
+    div:has(> .st-key-hisse_serit) {position: sticky; top: 3.75rem; z-index: 99;}
+    .st-key-hisse_serit {padding: 4px 0 6px 0;}
+    .hisse-baslik {border-radius: 16px; padding: 10px 14px; border: 1px solid rgba(128,128,128,.28);
+        background: rgba(128,128,128,.09);}
+    .hisse-baslik .ust {display: flex; justify-content: space-between; align-items: center; gap: 10px;}
+    .hisse-baslik .sol {min-width: 0;}
+    .hisse-baslik .kod {font-size: 1.45rem; font-weight: 800; letter-spacing: .02em; line-height: 1.15;}
+    .hisse-baslik .alt {font-size: .78rem; opacity: .75; margin-top: 2px; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis;}
     .hisse-baslik .sag {text-align: right; white-space: nowrap;}
-    .hisse-baslik .fiyat {font-size: 1.5rem; font-weight: 700; line-height: 1.15;}
-    .hisse-baslik .birim {font-size: .8rem; font-weight: 500; opacity: .7;}
-    .hisse-baslik .deg {font-size: .9rem; font-weight: 600; margin-top: 2px;}
+    .hisse-baslik .fiyat {font-size: 1.4rem; font-weight: 700; line-height: 1.15;}
+    .hisse-baslik .birim {font-size: .78rem; font-weight: 500; opacity: .7;}
+    .hisse-baslik .deg {font-size: .88rem; font-weight: 600; margin-top: 1px;}
     .hisse-baslik.yukari .deg {color: #16a34a;} .hisse-baslik.asagi .deg {color: #dc2626;}
-    .hisse-baslik .alt {font-size: .82rem; opacity: .75; margin-top: 8px; padding-top: 8px;
-        border-top: 1px solid rgba(128,128,128,.2);}
     @media (max-width: 640px) {
         .block-container {padding-top: 2.2rem; padding-left: .8rem; padding-right: .8rem;}
         h3 {font-size: 1.3rem !important;}
@@ -1017,11 +1020,21 @@ def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, 
         "asagi" if isinstance(degisim, (int, float)) and degisim < 0 else "")
     fiyat_html = (f'<div class="fiyat">{_sayi_tr(fiyat, 2)} <span class="birim">TL</span></div>'
                   f'<div class="deg">{_degisim(degisim) if degisim is not None else ""}</div>') if fiyat else ""
-    alt = " · ".join(x for x in [sektor or "Sektör bulunamadı", rozet] if x)
-    adi = f'<div class="ad">{ad}</div>' if ad and ad.strip().upper() != kod.upper() else ""
-    st.markdown(f'<div class="hisse-baslik {yon}"><div class="ust"><div><div class="kod">{kod}</div>{adi}</div>'
-                f'<div class="sag">{fiyat_html}</div></div><div class="alt">{alt}</div></div>',
-                unsafe_allow_html=True)
+    alt = " · ".join(x for x in [ad if ad and ad.strip().upper() != kod.upper() else "",
+                                  sektor or "Sektör bulunamadı", rozet] if x)
+    # Aşağı kaydırınca da üstte kalır (yapışkan şerit): kod, fiyat ve günlük değişim hep görünür
+    try:
+        tema = st.context.theme.type  # ilk çalıştırmada bilinmeyebilir: o zaman cihaz ayarına göre
+    except Exception:
+        tema = None
+    koyu = ".st-key-hisse_serit {background: rgb(23,22,20);} .hisse-baslik {background: rgb(36,35,33);}"
+    acik = ".st-key-hisse_serit {background: #fff;} .hisse-baslik {background: rgb(244,244,245);}"
+    zemin = {"dark": koyu, "light": acik}.get(tema, f"{koyu} @media (prefers-color-scheme: light) {{{acik}}}")
+    with st.container(key="hisse_serit"):
+        st.markdown(f'<style>{zemin}</style>'
+                    f'<div class="hisse-baslik {yon}"><div class="ust"><div class="sol"><div class="kod">{kod}</div>'
+                    f'<div class="alt">{alt}</div></div><div class="sag">{fiyat_html}</div></div></div>',
+                    unsafe_allow_html=True)
 
 
 def maddeler(liste: list[sr.Madde]) -> None:
@@ -1878,7 +1891,11 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
                    "Fiyat ve teknik bölümler canlıdır.")
     teknik_ozet_bolumu(kod)
     with st.expander("📊 Fiyat neden düştü / yükseldi?"):
-        hareket_bolumu(kod, r.ad)
+        try:
+            hareket_bolumu(kod, r.ad)
+        except Exception as e:  # bu bölümdeki bir hata hisse sayfasının geri kalanını düşürmesin
+            print(f"[uyari] hareket_bolumu {kod}: {type(e).__name__}: {e}", file=sys.stderr)
+            st.caption("Bu bölüm şu an hesaplanamadı; sayfanın geri kalanı etkilenmez.")
     st.markdown("##### 📑 Ayrıntılar")
 
     t1, t5, t8, t7, t9, t10, t2, t6, t3, t4 = st.tabs(["Kriterler", "Al/sat seviyeleri", "Teknik", "Kurum tahminleri", "Temel",
