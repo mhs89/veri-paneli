@@ -9,7 +9,7 @@ olaylar:
   - {kod: TUPRS, tur: al, pencere: ["2026-02-01", "2026-02-27"], fiyat: 215, tahmin: true,
      kaynak: "Kullanıcı: 'savaştan önce, Şubat civarı almıştır' (Mart 2026 savaşı); Şubat 2026 bandı 212-240. Video: '200'lü fiyatlardan', eğitim grubu maliyeti 165-200."}
   - {kod: TUPRS, tur: sat, pencere: ["2026-08-15", "2026-10-15"], fiyat: 410, tahmin: true,
-     kaynak: "Kullanıcı: 'değerlenince satmıştır'. Ağustos sonu videosunda hâlâ eldeydi (406 TL, hedefe %15); zirve Eylül 2026 ~424."}
+     kaynak: "SATIŞ TARİHİ BİLİNMİYOR (kullanıcı: 'iyi kârda satıyor, millete geç söylüyor'); bu yalnızca Eylül zirvesi bölgesine bakıştır. Kullanıcı: 'değerlenince satmıştır'. Ağustos sonu videosunda hâlâ eldeydi (406 TL, hedefe %15); zirve Eylül 2026 ~424."}
   - {kod: ARDYZ, tur: al, pencere: ["2024-06-01", "2025-02-28"], fiyat: 35, tahmin: true,
      kaynak: "Kuzey Borsa paylaşımı 02.06.2026: '35 TL'de alırken hedefim 65 TL idi... biraz beklettin'. 35 TL 2024 ortası-2025 başı ve Ara 2025-Oca 2026'da görüldü; 'beklettin' (arada 24 TL'ye düşüş) nedeniyle ilk dönem seçildi, belirsiz."}
   - {kod: ARDYZ, tur: sat, tarih: "2026-06-02", tahmin: false,

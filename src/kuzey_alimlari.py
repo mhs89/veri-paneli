@@ -200,6 +200,8 @@ def rapor(sonuclar: list[dict]) -> str:
           "- Olay tarihleri videolardan tahmin edildi; kesin tarih/fiyat gelince config/kuzey_alimlari.yaml güncellenir.",
           "- 2026 olayları kilitli dönemdedir: bu inceleme kural sınaması olmadığı için kilit açılmadı, ama buradan "
           "çıkan bir kural 2026'da ileri testte 'görülmüş' sayılır.",
+          "- Paylaşılan alım/satım tarihleri gerçek işlem tarihleri olmayabilir (kullanıcı gözlemi: iyi kârda satıyor, "
+          "takipçilere geç söylüyor). TUPRS satış tarihi bilinmiyor.",
           "- Kuzey Borsa'nın açıklamadığı (başarısız) alımlar bilinmiyor: yalnız kazananlara bakmak hayatta kalan yanlılığıdır."]
     return "\n".join(r)
 
