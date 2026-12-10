@@ -648,7 +648,7 @@ def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri, kriter_listesi_
     ara()
     assert kod() == "THYAO"
     assert not at.exception, [e.message for e in at.exception]
-    assert "#### THYAO" in "\n".join(m.value for m in at.markdown)
+    assert 'class="kod">THYAO<' in "\n".join(m.value for m in at.markdown)  # hisse üst kartı
 
 
 def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
@@ -886,7 +886,7 @@ def test_ozet_aramasi_yalnizca_raporu_acar_favoriye_eklemez(sahte_veri):
     assert not at.exception, [e.message for e in at.exception]
     assert list(at.session_state["favoriler"]) == once
     assert at.session_state["sorgu_kodu"] == "BIMAS" and at.session_state["sayfa"] == "🔎 Hisse"
-    assert "#### BIMAS" in "\n".join(m.value for m in at.markdown)
+    assert 'class="kod">BIMAS<' in "\n".join(m.value for m in at.markdown)  # hisse üst kartı
 
 
 def test_favori_rapordan_eklenir_listeden_x_ile_cikar(sahte_veri):
@@ -906,7 +906,7 @@ def test_favori_rapordan_eklenir_listeden_x_ile_cikar(sahte_veri):
     at.button(key="fav_rapor_BIMAS").click().run()
     assert not at.exception, [e.message for e in at.exception]
     assert "BIMAS" in at.session_state["favoriler"]
-    assert "Favorilerden çıkar" in at.button(key="fav_rapor_BIMAS").label
+    assert "Favoriden çıkar" in at.button(key="fav_rapor_BIMAS").label
 
 def test_neden_dustu_olaylar_onem_sirasinda_devre_kesici_neden_sayilmaz(sahte_veri, monkeypatch):
     from src import veri
@@ -1045,7 +1045,8 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
     assert "Piyasa kapısı: KAPALI" in metin and "%19 altında" in metin
-    assert "%40 hisse · %20 gram altın · %40 katılım fonu" in metin and "08.12.2026" in metin
+    assert all(x in metin for x in ("<b>%40</b> hisse", "<b>%20</b> gram altın", "<b>%40</b> katılım fonu"))
+    assert "08.12.2026" in metin
     assert "yatırım tavsiyesi" in metin
 
 
@@ -1193,3 +1194,55 @@ def test_testlerde_gizli_repo_indirilmez(monkeypatch):
     monkeypatch.setattr(app, "_kisisel_cikti_indir", lambda *a: cagri.append(a) or 1)
     app.kisisel_ciktilari_al()
     assert cagri == []
+
+
+_SENARYO_ESKI = {
+    "tarih": "2026-12-11",
+    "guclu_sektorler": [{"sektor": "Banka", "guc_26h": -0.257}, {"sektor": "Ulaştırma", "guc_26h": -0.313},
+                        {"sektor": "Spor", "guc_26h": -0.327}],
+    "acik_senaryolar": [{"senaryo": "faiz_indirimi", "aciklama": "TCMB politika faizi 13 hafta öncesinden düşük",
+                         "olumlu": ["Banka", "GYO"], "olumsuz": [],
+                         "gecmiste": {"olumlu 13 hafta": {"olay": 10, "fazla": -0.019, "hukum": "tutmadı"}}}],
+}
+_SENARYO_YENI = {
+    **_SENARYO_ESKI, "olcut": "13 haftalık getiri", "guncellendi": "2026-12-12T07:30",
+    "guclu_sektorler": [{"sektor": "Metal ana", "guc_13h": 0.08, "guc_26h": -0.1},
+                        {"sektor": "Tekstil", "guc_13h": 0.05, "guc_26h": -0.2}],
+    "tum_sektorler": [{"sektor": "Metal ana", "guc_13h": 0.08}, {"sektor": "Tekstil", "guc_13h": 0.05},
+                      {"sektor": "Banka", "guc_13h": -0.12}],
+    "senaryo_gecmisi": {"faiz_indirimi": {}},
+    "ileri_test": {"baslangic": "2026-12-12", "hafta": 0,
+                   "13 hafta": {"tum": {"gozlem": 0, "ort_fazla": None, "onde": None, "ort_yuzdelik": None}}},
+}
+
+
+@pytest.mark.parametrize("veri, beklenen", [(_SENARYO_ESKI, ["Son 26 haftada", "Banka", "%-25,7"]),
+                                            (_SENARYO_YENI, ["Son 13 haftada", "Metal ana", "%+8,0", "İleri test"])])
+def test_sektor_senaryo_bolumu_eski_ve_yeni_bicim(sahte_veri, tmp_path, monkeypatch, veri, beklenen):
+    """Sektör sayfasının üstünde 'hangi sektörler öne çıkabilir': en güçlü sektörler, açık senaryo, geçmiş, uyarı."""
+    import json as _json
+    from streamlit.testing.v1 import AppTest
+
+    dosya = tmp_path / "sektor_senaryo.json"
+    dosya.write_text(_json.dumps(veri, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("SEKTOR_SENARYO_DOSYASI", str(dosya))
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🏭 Sektör"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    assert "hangi sektörler öne çıkabilir" in metin and "Açık senaryo" in metin and "tutmadı" in metin
+    assert "şanstan tam ayırt edilemiyor" in metin and "yatırım tavsiyesi değildir" in metin
+    for b in beklenen:
+        assert b in metin, b
+
+
+def test_sektor_senaryo_dosyasi_yoksa_bolum_gizli(sahte_veri, tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setenv("SEKTOR_SENARYO_DOSYASI", str(tmp_path / "yok.json"))
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🏭 Sektör"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "hangi sektörler öne çıkabilir" not in "\n".join(m.value for m in at.markdown)
