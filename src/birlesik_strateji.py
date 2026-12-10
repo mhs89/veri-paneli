@@ -93,6 +93,33 @@ def mod_sec(bugun: date, onceki: list[dict], deger: dict[str, float]) -> tuple[s
     return "birlesik", ""
 
 
+# ----------------------------------------------------------------- kapı ile bağ
+def kapi_dagilima_bagli() -> bool:
+    """config/kurallar.yaml → piyasa_rejimi.dagilima_uygula (tek kural kaynağı)."""
+    try:
+        from src.temel_skor import kurallari_oku
+        return bool((kurallari_oku().get("piyasa_rejimi") or {}).get("dagilima_uygula", False))
+    except Exception:
+        return False
+
+
+def kapiya_gore_dagilim(dagilim: dict, rejim_kapi: str | None, bagli: bool | None = None) -> tuple[dict, str]:
+    """Piyasa kapısı ile dağılımı tek kuralda birleştirir. Döndürür: (geçerli dağılım, açıklama).
+
+    bagli=False (varsayılan kural): dağılım aynen kalır; açıklama kapı kapalıysa iki kuralın kapsamını söyler.
+    bagli=True: kapı kapalıyken hisse payı katılım fonuna eklenir (yeni hisse alımı yok)."""
+    bagli = kapi_dagilima_bagli() if bagli is None else bagli
+    d = {k: float(dagilim.get(k, 0.0)) for k in ("hisse", "altin", "fon")}
+    if rejim_kapi != "dusus" or d["hisse"] <= 0:
+        return d, ""
+    if bagli:
+        return ({"hisse": 0.0, "altin": d["altin"], "fon": d["fon"] + d["hisse"]},
+                f"Kapı kapalı: dağılımın %{d['hisse']*100:.0f} hisse payı kapı açılana kadar katılım fonunda bekler.")
+    return d, (f"Kapı kapalı, ama bu dağılım kapıdan bağımsız bir kuralla belirlendi (2020-2025 testi kapısız). "
+               f"%{d['hisse']*100:.0f} hisse payı yalnız dengeleme günü (sonraki: Ocak/Temmuz) uygulanır; "
+               "arada kapı kapalıyken yeni hisse alımı ve ekleme yapılmaz.")
+
+
 # ----------------------------------------------------------------- canlı veri
 def _reel_faiz() -> float | None:
     import borsapy as bp
@@ -107,6 +134,22 @@ def _reel_faiz() -> float | None:
     except Exception as e:
         print(f"[uyari] reel faiz: {e}", file=sys.stderr)
         return None
+
+
+def fon_kodu_ayikla(fon_ad: str | None) -> str | None:
+    """'Katılım fonu (PPK)' -> 'PPK'."""
+    if not fon_ad or "(" not in fon_ad:
+        return None
+    return fon_ad.split("(", 1)[1].split(")", 1)[0].strip().upper() or None
+
+
+def kayitli_fon_fiyati(fon_ad: str, baslangic: str) -> float | None:
+    from src import katilim_fonu
+    kod = fon_kodu_ayikla(fon_ad)
+    if not kod:
+        return None
+    _, s = katilim_fonu.seri(kod, baslangic)
+    return float(s.dropna().iloc[-1]) if s is not None and len(s.dropna()) else None
 
 
 def veri_topla():
@@ -212,6 +255,15 @@ def main() -> int:
         fiyat["altin"] = float(altin.dropna().iloc[-1])
     if fon is not None and len(fon.dropna()):
         fiyat["fon"] = float(fon.dropna().iloc[-1])
+    # Dengelemede kaydedilen fon ile bugünkü fon aynı olmalı: ayar sonradan değişirse (ör. otomatik->PPK, sonra KTV)
+    # farklı fonların fiyatları oranlanır ve getiri uydurma çıkar (10.12.2026: 2 günde +%80 görünüyordu).
+    if son is not None and son.get("fon_kodu") and son.get("fon_kodu") != fon_ad:
+        fiyat_kayitli = kayitli_fon_fiyati(son["fon_kodu"], son["tarih"])
+        if fiyat_kayitli is not None:
+            fiyat["fon"] = fiyat_kayitli
+        else:
+            fiyat.pop("fon", None)   # bulunamazsa 0 getiri sayılır; yanlış fonla oranlanmaz
+            print(f"[uyari] kayıtlı fon ({son['fon_kodu']}) fiyatı alınamadı; fon getirisi 0 sayıldı", file=sys.stderr)
     deger = toplam_deger(onceki, fiyat) if onceki else {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0}
     not_ = ""
     if dengeleme_gerekli(bugun, son):
@@ -223,6 +275,11 @@ def main() -> int:
         secim, puan, dag = hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun)
         if mod == "sabit":
             dag, secim = dict(SABIT), []
+        else:
+            from src import teknik
+            dag, kapi_notu = kapiya_gore_dagilim(dag, teknik.piyasa_rejimi(endeks.dropna()))
+            if kapi_notu and kapi_dagilima_bagli():
+                not_ = (not_ + " " + kapi_notu).strip()
         yeni = {"tarih": bugun.isoformat(), "mod": mod, "reel_faiz": reel, "rejim": rejim(reel), "dagilim": dag,
                 "hisseler": [{"kod": k, "fiyat": fiyat.get(k), "puan": round(float(puan.get(k, np.nan)), 3),
                               "bist30": k in bist30} for k in secim],

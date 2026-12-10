@@ -72,6 +72,10 @@ teknik:
 piyasa_rejimi:
   endeks: XU100
   kural: "Endeks 40 haftalık ortalamanın altındaysa yeni alımları azalt"
+  # Kapı birleşik stratejinin dağılımına da uygulansın mı? false: dağılım kapıdan bağımsız (2020-2025 testi böyle
+  # yapıldı), kapı yalnız tekil yeni hisse alımları içindir. true: kapı kapalıyken dağılımın hisse payı katılım
+  # fonunda bekler (ekranda %0 hisse). Tek kaynak: birlesik_strateji.kapiya_gore_dagilim().
+  dagilima_uygula: false
 
 portfoy:
   hisse_basina_max: 0.15

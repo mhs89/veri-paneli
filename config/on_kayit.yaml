@@ -88,3 +88,8 @@ kayitlar:
     hipotez: "İleri test (geri testten bağımsız): her hafta 13 haftalık getiriye göre en güçlü 3 sektör (bugünkü sektör endeksi üyelerinin eşit ağırlıklı sepetleri) dondurulur; 13 ve 26 hafta sonra tüm sektörlerin eşit ağırlığını ve rastgele 3 sektörü yener. Kural src/sektor_senaryo.py zamanlama testinden seçildi."
     kural: "src/sektor_takip.py 10.12.2026 sürümü, değiştirilmeden; üyeler ve kapanışlar dondurma günü saklanır; sonradan fiyatı olmayan hisse dışarıda kalır."
     olcut: "Örtüşmeyen 26 haftalık gözlemlerin ortalamasında eşit ağırlık üstü ve ortalama yüzdelik %50'nin üstünde; yargı en az 4 örtüşmeyen gözlemden sonra."
+  - tarih: 2026-12-10
+    test: birlesik_test
+    hipotez: "Piyasa kapısını (BIST 100 40 haftalık basit ortalama) birleşik stratejinin dağılımına bağlamak sonucu kötüleştirmez: dengeleme günü kapı kapalıysa hisse payı katılım fonunda bekler, kapının açıldığı ilk hafta hedef kurulur, kapı sonradan kapanırsa hisse satılmaz."
+    kural: "src/birlesik_test.kapili_hedefler 10.12.2026 sürümü; hisse seçimi ve dağılım değiştirilmeden; 2020-2025."
+    olcut: "kapi_karari: yıllık getiri, 6 ayda %5+ ve 12 ayda %10+ enflasyon yenme oranlarının hiçbirinde kapısızdan düşük değilse config/kurallar.yaml piyasa_rejimi.dagilima_uygula true yapılır; değilse false kalır. Kullanıcı kararı (Mustafa, 10.12.2026): önce test, geçerse bağla."

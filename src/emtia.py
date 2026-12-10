@@ -2,8 +2,8 @@
 
 Sinyaller (haftalık grafik, kurallar config/emtia.yaml):
 - "Alım bölgesi": düzeltme (52 haftalık zirveden en az %10 aşağıda) + haftalık RSI düşük + dönüş işareti
-  (son haftalık kapanış 10 haftalık ortalamanın üstüne çıktı) VEYA yükselen trendde 40 haftalık ortalamaya yakın.
-- "Pahalı / bekle": haftalık RSI çok yüksek veya fiyat 40 haftalık ortalamanın çok üstünde.
+  (son haftalık kapanış 10 haftalık ortalamanın üstüne çıktı) VEYA yükselen trendde 40 haftalık üssel ortalamaya yakın.
+- "Pahalı / bekle": haftalık RSI çok yüksek veya fiyat 40 haftalık üssel ortalamanın çok üstünde.
 - "Trend yukarı" / "Trend aşağı" / "Nötr": diğer durumlar.
 Dolar/TL için ayrıca reel kur: son 12 ayda dolar enflasyondan ne kadar az/çok arttı.
 Bilgi amaçlıdır, yatırım tavsiyesi değildir.
@@ -71,7 +71,7 @@ def analiz_et(ad: str, haftalik: pd.Series, kural: dict) -> Analiz:
     if r >= kural["rsi_yuksek"] or ema40_uz >= kural["asiri_uzaklik"]:
         sinyal = "Pahalı / bekle"
         gerekce = (f"Haftalık RSI {r:.0f}" if r >= kural["rsi_yuksek"] else "") + \
-                  (f"{'; ' if r >= kural['rsi_yuksek'] else ''}fiyat 40 haftalık ortalamanın %{ema40_uz*100:.0f} üstünde"
+                  (f"{'; ' if r >= kural['rsi_yuksek'] else ''}fiyat 40 haftalık üssel ortalamanın %{ema40_uz*100:.0f} üstünde"
                    if ema40_uz >= kural["asiri_uzaklik"] else "") + ". Yükseliş hızlı; geri çekilme beklemek daha iyi olabilir."
     elif dip_donus:
         sinyal = "Alım bölgesi (dipten dönüş)"
@@ -82,13 +82,13 @@ def analiz_et(ad: str, haftalik: pd.Series, kural: dict) -> Analiz:
         gerekce = f"Zirveden %{-zirveden*100:.0f} düşmüş, haftalık RSI {r:.0f} (aşırı satım). Dönüş işareti için 10 haftalık ortalamanın üstüne çıkmasını bekleyin."
     elif destek:
         sinyal = "Alım bölgesi (trend desteği)"
-        gerekce = f"Yükselen trendde, fiyat 40 haftalık ortalamaya %{ema40_uz*100:.0f} uzaklıkta (destek)."
+        gerekce = f"Yükselen trendde, fiyat 40 haftalık üssel ortalamaya %{ema40_uz*100:.0f} uzaklıkta (destek)."
     elif egim > 0 and ema40_uz > 0:
         sinyal = "Trend yukarı"
-        gerekce = f"40 haftalık ortalama yükseliyor, fiyat ortalamanın %{ema40_uz*100:.0f} üstünde."
+        gerekce = f"40 haftalık üssel ortalama yükseliyor, fiyat ortalamanın %{ema40_uz*100:.0f} üstünde."
     elif egim < 0 and ema40_uz < 0:
         sinyal = "Trend aşağı"
-        gerekce = f"40 haftalık ortalama düşüyor, fiyat ortalamanın %{-ema40_uz*100:.0f} altında."
+        gerekce = f"40 haftalık üssel ortalama düşüyor, fiyat ortalamanın %{-ema40_uz*100:.0f} altında."
     # 1 yıl: makro raporuyla aynı tanım (takvim günüyle 365 gün önceki son kapanış)
     once = k[k.index <= k.index[-1] - pd.Timedelta(days=365)] if isinstance(k.index, pd.DatetimeIndex) else k.iloc[:0]
     d1y = son / float(once.iloc[-1]) - 1 if len(once) else d(52)
@@ -125,9 +125,9 @@ def _haftalik_seri(kod: str) -> pd.Series:
 ONS_GRAM = 31.1035
 
 
-def ons_turet(seriler: dict) -> pd.Series:
-    """Ons altın ($) = gram altın (TL) / dolar (TL) × 31,1035."""
-    g, u = seriler["gram-altin"], seriler["USD"]
+def ons_turet(seriler: dict, gram: str = "gram-altin") -> pd.Series:
+    """Ons ($) = gram fiyatı (TL) / dolar (TL) × 31,1035. Altın (gram-altin) ve gümüş (gram-gumus, XAG/USD)."""
+    g, u = seriler[gram], seriler["USD"]
     return (g / u * ONS_GRAM).dropna()
 
 
@@ -175,9 +175,9 @@ Bilgi amaçlıdır, yatırım tavsiyesi değildir. Sinyaller haftalık grafiğe 
 
 - **Alım bölgesi (dipten dönüş):** Belirgin düşüşten sonra fiyat 10 haftalık ortalamanın üstüne döndü. Kademeli alım için uygun.
 - **Dip arıyor:** Düşüş derin ve aşırı satım var ama dönüş işareti henüz yok. Acele etmeyin.
-- **Alım bölgesi (trend desteği):** Yükselen trendde fiyat 40 haftalık ortalamaya yaklaştı.
+- **Alım bölgesi (trend desteği):** Yükselen trendde fiyat 40 haftalık üssel ortalamaya yaklaştı.
 - **Pahalı / bekle:** Yükseliş çok hızlı (RSI {ayar['sinyal']['rsi_yuksek']}+ veya ortalamadan %{ayar['sinyal']['asiri_uzaklik']*100:.0f}+ uzak).
-- **Trend yukarı / aşağı:** 40 haftalık ortalamanın yönü ve fiyatın ona göre konumu.
+- **Trend yukarı / aşağı:** 40 haftalık üssel ortalamanın yönü ve fiyatın ona göre konumu.
 """
 
 
@@ -209,7 +209,9 @@ def main() -> int:
     analizler, seriler = [], {}
     for v in ayar["varliklar"]:
         try:
-            seriler[v["kod"]] = ons_turet(seriler) if v.get("turet") else _haftalik_seri(v["kod"])
+            turet = v.get("turet")
+            seriler[v["kod"]] = (ons_turet(seriler, turet if isinstance(turet, str) else "gram-altin") if turet
+                                 else _haftalik_seri(v["kod"]))
             analizler.append(analiz_et(v["ad"], seriler[v["kod"]], {**ayar["sinyal"], **(v.get("sinyal") or {})}))
         except Exception as e:
             print(f"[uyari] {v['ad']}: {type(e).__name__}: {e}", file=sys.stderr)
@@ -223,7 +225,7 @@ def main() -> int:
             ekler.append(f"Altın/gümüş oranı {oran.iloc[-1]:.0f} (5 yıllık ortalama {ort:.0f}). "
                          + ("Gümüş altına göre ucuz." if oran.iloc[-1] > ort * 1.1 else
                             "Gümüş altına göre pahalı." if oran.iloc[-1] < ort * 0.9 else "Oran ortalamaya yakın."))
-    sira = {"Ons altın ($)": 0, "Gram altın (TL)": 1, "Gram gümüş (TL)": 2, "Dolar/TL": 3}
+    sira = {"Ons altın ($)": 0, "Gram altın (TL)": 1, "Ons gümüş ($)": 2, "Gram gümüş (TL)": 3, "Dolar/TL": 4}
     analizler.sort(key=lambda a: sira.get(a.ad, 9))
     metin = rapor(analizler, ekler, ayar) + neden_bolumu()
     d = KOK / "raporlar"

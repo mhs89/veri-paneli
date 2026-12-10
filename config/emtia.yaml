@@ -1,10 +1,12 @@
-# Altın, gümüş ve dolar raporu ayarları (src/emtia.py)
+# Altın, gümüş ve dolar raporu ayarları (src/emtia.py).
+# Döviz ve kıymetli madenlerin kural bloğu budur: hisse temel/kâr kalitesi puanı (kurallar.yaml) bunlara uygulanmaz.
 varliklar:
   # Sıra önemli: ons altın, gram altın ve dolardan türetilir (kaynağın ons serisi tutarsız çıktı).
   - {kod: gram-altin, ad: "Gram altın (TL)"}
   - {kod: USD, ad: "Dolar/TL", sinyal: {rsi_yuksek: 101, asiri_uzaklik: 9}}  # kur sürekli yavaş yükseldiği için RSI anlamsız; değerleme reel kurdan
-  - {kod: ons-altin, ad: "Ons altın ($)", turet: true}
+  - {kod: ons-altin, ad: "Ons altın ($)", turet: gram-altin}
   - {kod: gram-gumus, ad: "Gram gümüş (TL)"}
+  - {kod: ons-gumus, ad: "Ons gümüş ($)", turet: gram-gumus}   # XAG/USD, gram gümüş ve dolardan türetilir
 
 sinyal:
   duzeltme_esigi: 0.10     # 52 haftalık zirveden en az bu kadar düşmüşse "düzeltme"
