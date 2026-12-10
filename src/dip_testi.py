@@ -199,6 +199,11 @@ def main() -> int:
     from src import dogruluk as dg
 
     bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = kz.veri_yukle(TEST_ADI)
+    bos = [a for a, v in kiyas.items() if v is None or not len(v)]
+    if bos:
+        print(f"[uyari] kıyas verisi alınamadı: {', '.join(bos)}", file=sys.stderr)
+    if "TÜFE" in bos:
+        raise SystemExit("TÜFE verisi alınamadı: enflasyon ölçütü hesaplanamaz, test durduruldu (yeniden çalıştırın).")
     s = calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis)
     s.update(kilit=dg.kilit_md(TEST_ADI, acik))
     metin = rapor(s)

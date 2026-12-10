@@ -386,6 +386,8 @@ def kayan_getiriler(deger: pd.Series, ay: int) -> pd.Series:
 def seri_kayan(seri: pd.Series, tarihler, ay: int) -> pd.Series:
     s = pd.to_numeric(seri, errors="coerce").dropna()
     out = {}
+    if s.empty or not isinstance(s.index, pd.DatetimeIndex):   # kıyas verisi alınamadıysa (boş seri) atla
+        return pd.Series(out, dtype=float)
     for t in tarihler:
         a, b = s[s.index <= t], s[s.index <= t + pd.DateOffset(months=ay)]
         if len(a) and len(b) and s.index[-1] >= t + pd.DateOffset(months=ay) - pd.Timedelta(days=10):

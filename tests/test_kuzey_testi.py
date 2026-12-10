@@ -189,3 +189,8 @@ def test_uctan_uca_sentetik_veriyle_rapor():
     s.update(cikan=0, kilit="")
     metin = kz.rapor(s)
     assert "Sonuç tablosu" in metin and "R2" in metin
+
+
+def test_seri_kayan_bos_kiyas_hata_vermez():
+    t = pd.DatetimeIndex([pd.Timestamp("2020-01-15")])
+    assert kz.seri_kayan(pd.Series(dtype=float), t, 6).empty
