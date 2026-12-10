@@ -74,6 +74,11 @@ kayitlar:
     kural: "Hepsi spekülatifler hariç, kapısız, 10 hisse (geniş yayılım 30), likit-100 evren, 2005'ten; parametreler sonuçtan önce sabit."
     olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + alt dönemlerin çoğunda %90 civarı + kilitli 2026."
   - tarih: 2026-12-10
+    test: sinyal_testi
+    hipotez: "Önerilen puan: momentum + temettü verimi + sektör gücü (sektörün 26h göreceli gücü) sıralarının ortalaması, esas faaliyet payı çıkarıldı; spekülatifler hariç, 10 hisse (6 en likit 30'dan, 4 diğerlerinden), kapısız. 10.12.2026 raporundaki bileşen ayrıştırmasından türetildi (esas tek başına rastgelenin gerisinde, sektör gücü en tutarlı); bu yüzden geliştirme dönemi sonucu iyimserdir, asıl kanıt kilitli 2026'dır."
+    kural: "src/sinyal_testi.py 10.12.2026 sürümü, değiştirilmeden."
+    olcut: "Kilitli 2026'da (kilit bir kez açılır) 6 ayda seçilen − evren > 0 ve rastgele portföylerin %90'ı; ayrıca En güçlü 3 sektörde uygulama puanı ve Sektör dönüşü aynı ölçütle."
+  - tarih: 2026-12-10
     test: altin_dip_testi
     hipotez: "Gram altında 'dip mi, alım bölgesi mi?' sorusu kurala dökülebilir: aşağıdaki dört kuralın sinyal verdiği haftalarda alınan gram altın 6 ve 12 ayda rastgele haftalarda alınandan daha iyi getirir."
     kural: "src/altin_dip_testi.py 10.12.2026 sürümü, parametreler sonuçlara bakılmadan sabitlendi. Haftalık (cuma) kapanış; aynı kural 13 hafta içinde ikinci sinyal vermez. K1 derin düşüş: gram 52h zirvesinden en az %15 aşağı. K2 düşüş + dönüş: son 13 haftada K1 koşulu oluşmuş ve gram 10 haftalık ortalamanın üstüne çıkmış. K3 40h kapı: gram 40 haftalık ortalamanın altından üstüne geçmiş. K4 ons kapısı: ons (gram / dolarTL x 31,1035) 40 haftalık ortalamasının altından üstüne geçmiş. Sinyal haftasının kapanışından alınır, 26 ve 52 hafta tutulur; stop yok. Yalnız çıkışı 2025 sonuna kadar biten girişler ölçülür (2026 kilitli, yalnız bugünkü durum gösterilir). Ons/kur ayrıştırması yalnız açıklayıcıdır."
