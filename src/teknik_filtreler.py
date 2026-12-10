@@ -9,11 +9,10 @@ from __future__ import annotations
 import pandas as pd
 
 
-def _rsi(k: pd.DataFrame, n: int = 14) -> pd.DataFrame:
-    fark = k.diff()
-    art = fark.clip(lower=0).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
-    azl = (-fark.clip(upper=0)).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
-    return 100 - 100 / (1 + art / azl)
+def _rsi(k: pd.DataFrame, n: int = 14, olcek: str | None = None) -> pd.DataFrame:
+    """Haftalık RSI, tüm hisseler (teknik.rsi ile aynı tanım ve ölçek)."""
+    from src.teknik import rsi
+    return rsi(k, n, olcek)
 
 
 def minervini(k: pd.DataFrame, endeks: pd.Series) -> pd.DataFrame:

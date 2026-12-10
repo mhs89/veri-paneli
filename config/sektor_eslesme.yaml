@@ -1,7 +1,8 @@
 # Elle tutulan sektör eşlemesi: BIST sektör endekslerinde olmayan hisseler ve endeksi iş modelini
 # yansıtmayanlar (ör. XHOLD'daki işletme şirketleri). Buradaki eşleme endeks eşlemesinden önce gelir.
-# Yalnızca bilgi ekranlarında (sektör kıyası, "Neden düştü", adil değer emsalleri) kullanılır;
-# puan ve kararı etkilemez. Grup adları src/evren.py SEKTOR_ENDEKSLERI ile aynı olmalı
+# 10.12.2026'dan beri skor da bu eşlemeyi kullanır (evren.sektor_haritasi): sektör içi sıralama ve finans
+# şirketi ölçütleri. İş modeline göre daha dar emsal grubu (adil aralık) config/alt_sektor.yaml'dadır.
+# Grup adları src/evren.py SEKTOR_ENDEKSLERI ile aynı olmalı
 # (ek grup: "Sağlık"). Listede ve endekste olmayanlar şirket adından tahmin edilir (src/sektor_eslesme.py).
 eslemeler:
   TAVHL: Ulaştırma               # havalimanı işletmecisi; BIST yalnızca XHOLD'a koyuyor, holding değil
@@ -49,3 +50,16 @@ eslemeler:
   KERVN: Holding
   RALYH: Holding
   ISBIR: Holding
+  # 10.12.2026 taraması: sektör endeksinde olmayan likit hisseler ve endeksi iş modelini yansıtmayanlar
+  BORLS: Ulaştırma               # otomotiv kiralama (filo)
+  BULGS: Yatırım ortaklığı       # girişim sermayesi
+  HDFGS: Yatırım ortaklığı
+  ICUGS: Yatırım ortaklığı
+  GUNDG: Gıda, içecek            # süt ürünleri
+  PRZMA: Kağıt, basım            # matbaa
+  TUCLK: Metal ana               # alüminyum
+  ORZAX: Sağlık                  # ilaç ve gıda takviyesi; BIST kimyada
+  ONCSM: Sağlık                  # onkoloji ürünleri
+  RTALB: Sağlık                  # laboratuvar / tanı
+  GENIL: Sağlık                  # ilaç; BIST ticarette
+  SELEC: Sağlık                  # ecza deposu (ilaç dağıtımı); BIST ticarette

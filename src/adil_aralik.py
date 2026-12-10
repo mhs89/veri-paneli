@@ -20,8 +20,12 @@ Yöntem:
   3b. PD/DD–ROE modeli (bankalar ve holdingler için özellikle): özkaynak kârlılığı yüksek şirket daha yüksek
      PD/DD hak eder. Grubun bugünkü "PD/DD ÷ ROE" oranlarının %25–%75 aralığı × şirketin ROE'si = hedef PD/DD.
   4. Fiyat: F/K modelinde fiyat × hedef F/K / F/K; FD/FAVÖK modelinde (hedef × FAVÖK − net borç) / pay.
-  5. Sonuç aralık olarak; modeller birbirinden %50'den fazla ayrışırsa ya da tek model / kendi geçmişi
+  5. Sonuç aralık olarak (modellerin alt / orta / üst fiyatlarının ortancası); tek model ya da kendi geçmişi
      kullanıldıysa belirsizlik "yüksek" yazılır.
+  6. Kullanılamaz aralık verilmez (10.12.2026, ASTOR 77,57–246,94 TL): modellerin orta fiyatları birbirinden
+     fiyatın %50'sinden fazla uzaksa ya da aralık fiyatın %60'ından genişse "belirsiz" denir, aralık gösterilmez;
+     modeller ayrı ayrı ve ayrışmanın nedeniyle listelenir. Eskiden bu durumda en uçtaki iki model birleştirilip
+     fiyatın yarısından iki katına uzanan aralık gösteriliyordu.
 """
 from __future__ import annotations
 
@@ -45,6 +49,8 @@ MODELLER = [("F/K", "fk", "fk_tarihsel_ort", 40.0), ("FD/FAVÖK", "fd_favok", "f
 # yalnızca PD/DD kullanılır.
 FAVOKSUZ = ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring", "Holding", "Yatırım ortaklığı")
 YALNIZ_PDDD = ("GYO",)
+AYRISMA_MAX = 0.5            # modellerin orta fiyatları arası fark / fiyat; üstünde aralık verilmez
+GENISLIK_MAX = 0.6           # (üst − alt) / fiyat; üstünde aralık verilmez
 UC_UST, UC_ALT = 1.0, -0.6   # InvestingPro gibi: fiyata göre +%100 üstü / −%60 altı sonuç güvenilmez sayılır
 ROE_MIN = 0.03
 BENZER_YONTEM = ("Yöntem Simply Wall St'in \"adil F/K\" yaklaşımına (şirketin marjı ve gidişatına göre "
@@ -153,7 +159,13 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
         simdi = _sayi(r, sutun)
         if not simdi or simdi <= 0 or simdi > ust_sinir * 3:
             continue
-        if ad == "FD/FAVÖK" and (net_borc_tl is None or not pdg):
+        # FD/FAVÖK: oranı hesapladığımız tanımla (src/oranlar.py: FD = PD + net borç + azınlık, FAVÖK son 12 ay)
+        favok_h, nb_h, az_h = _sayi(r, "favok_soy"), _sayi(r, "net_borc"), _sayi(r, "azinlik") or 0.0
+        if ad == "FD/FAVÖK" and favok_h is not None and nb_h is not None:
+            nb_model, az_model = nb_h, az_h
+        else:
+            nb_model, az_model, favok_h = net_borc_tl, 0.0, None
+        if ad == "FD/FAVÖK" and (nb_model is None or not pdg):
             continue
         degerler = [_sayi(evren.loc[u], tarihsel) for u in likit]
         degerler = [v for v in degerler if v and 0 < v <= ust_sinir]
@@ -172,8 +184,10 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
         if ad == "F/K":
             fiyatlar = [fiyat * h / simdi for h in hedefler]
         else:
-            favok = (pdg + net_borc_tl) / simdi
-            fiyatlar = [fiyat * (h * favok - net_borc_tl) / pdg for h in hedefler]
+            favok = favok_h if favok_h is not None else (pdg + nb_model + az_model) / simdi
+            if favok <= 0:
+                continue
+            fiyatlar = [fiyat * (h * favok - nb_model - az_model) / pdg for h in hedefler]
         if fiyatlar[1] <= 0:
             continue
         sonuc["modeller"].append({"model": ad, "simdi": simdi, "bant": (alt_c, orta_c, ust_c), "hedef": hedefler[1],
@@ -229,13 +243,38 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
     ortalar = [x["fiyatlar"][1] for x in m]
     ayrisma = (max(ortalar) - min(ortalar)) / fiyat
     sonuc["ayrisma"] = ayrisma
-    if len(m) == 1 or kendi_kullanildi or ayrisma > 0.5:
+    sonuc["genislik"] = (sonuc["ust"] - sonuc["alt"]) / fiyat
+    if ayrisma > AYRISMA_MAX or sonuc["genislik"] > GENISLIK_MAX:
+        sonuc["belirsizlik"] = "çok yüksek"
+        sonuc["neden"] = ayrisma_nedeni(m, fiyat, r)
+        sonuc["alt"] = sonuc["orta"] = sonuc["ust"] = None
+    elif len(m) == 1 or kendi_kullanildi:
         sonuc["belirsizlik"] = "yüksek"
-        sonuc["alt"] = min(sonuc["alt"], min(x["fiyatlar"][0] for x in m))
-        sonuc["ust"] = max(sonuc["ust"], max(x["fiyatlar"][2] for x in m))
     else:
         sonuc["belirsizlik"] = "orta" if ayrisma > 0.25 else "düşük"
     return sonuc
+
+
+def ayrisma_nedeni(modeller: list[dict], fiyat: float, r) -> str:
+    """Modeller neden birbirinden uzak: sade Türkçe açıklama (aralık verilmediğinde gösterilir)."""
+    sirali = sorted(modeller, key=lambda x: x["fiyatlar"][1])
+    dusuk, yuksek = sirali[0], sirali[-1]
+    metin = ("Yöntemler birbirinden çok uzak, tek bir aralık yanıltıcı olur: "
+             + ", ".join(f"{x['model']}'a göre {_sayi_tr(x['fiyatlar'][1], 2)} TL" for x in sirali)
+             + f" (fiyat {_sayi_tr(fiyat, 2)} TL).")
+    adlar = {dusuk["model"], yuksek["model"]}
+    if "F/K" in adlar and "FD/FAVÖK" in adlar:
+        nm, fm = _sayi(r, "net_marj"), _sayi(r, "favok_marji")
+        ek = f" (FAVÖK marjı {_yuzde(fm)}, net marj {_yuzde(nm)})" if nm is not None and fm is not None else ""
+        if yuksek["model"] == "FD/FAVÖK":
+            metin += (" Şirket FAVÖK'üne göre ucuz, net kârına göre pahalı görünüyor: FAVÖK'ün net kâra dönüşümü "
+                      f"benzerlerinden zayıf{ek}; finansman gideri, kur ya da parasal kayıp kârı eritiyor olabilir.")
+        else:
+            metin += (" Şirket net kârına göre ucuz, FAVÖK'üne göre pahalı görünüyor: net kâr esas faaliyet dışı "
+                      f"gelirlerle şişmiş olabilir{ek}; düzeltilmiş F/K'ya bakın.")
+    elif "PD/DD–ROE" in adlar or "PD/DD" in adlar:
+        metin += " Özkaynağa göre değer ile kâra göre değer ayrışıyor; özkaynak kârlılığı geçici olarak yüksek ya da düşük olabilir."
+    return metin
 
 
 def _sektor_simdi(evren, uyeler, sutun, kod, ust_sinir) -> float | None:

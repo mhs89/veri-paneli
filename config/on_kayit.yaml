@@ -94,6 +94,11 @@ kayitlar:
     kural: "src/birlesik_test.kapili_hedefler 10.12.2026 sürümü; hisse seçimi ve dağılım değiştirilmeden; 2020-2025."
     olcut: "kapi_karari: yıllık getiri, 6 ayda %5+ ve 12 ayda %10+ enflasyon yenme oranlarının hiçbirinde kapısızdan düşük değilse config/kurallar.yaml piyasa_rejimi.dagilima_uygula true yapılır; değilse false kalır. Kullanıcı kararı (Mustafa, 10.12.2026): önce test, geçerse bağla."
   - tarih: 2026-12-10
+    test: rsi_testi
+    hipotez: "Yüzde (logaritmik fiyat farkı) RSI, klasik (TL farkı) RSI'nın sert çöküşlerde aşırı satımı göstermeme hatasını giderir ve RSI kullanan kuralları kötüleştirmez (KTLEV: %95 düşüşte klasik RSI dipte 31, yüzde RSI 19,5)."
+    kural: "src/rsi_testi.py 10.12.2026 sürümü; 2020-2025, en likit 100; RSI<30, RSI>70, destek kalkanı, hacimli dip, tepe ölçütleri her iki ölçekte; gram altın zirveden %10+ düşüş ve RSI<=35."
+    olcut: "Yüzdeye geçilir ancak (1) 52h zirvesinin %40'ı altındaki hisse-haftalarında RSI<30 payı yüzde ölçeğinde daha yüksekse ve (2) RSI'lı her kuralın 6 aylık ort. BIST 100 farkı ve enflasyonu yenen oranı 2 puandan fazla kötüleşmiyorsa. Aksi halde klasik kalır."
+  - tarih: 2026-12-10
     test: kuzey_testi
     hipotez: "Değer + tutma + kâr alma yöntemi (Kuzey Borsa yöntemi, kullanıcının anlattığı haliyle): adil değerin altındaki kârlı, büyüyen, borcu makul hisseyi al; bilanço bozulunca ya da fiyat adil değerin 2 katına çıkıp trend bozulunca sat. 6-12 ayda TÜFE'yi açık farkla ve BIST 100/50/30'u yener, aynı işlem takvimindeki rastgele hisse seçimini (R1) ve aynı sektörden rastgele seçimi (R2) geçer."
     kural: "src/kuzey_testi.py 10.12.2026 sürümü; K1 ana kural, K2 (pahalıysa hemen sat) ve K3 (12 ay tut) kıyas; aylık kontrol, en çok 10 hisse, boş yer katılım fonunda; 2019-04-15 - 2025-12-31; sabitler sonuçlara bakılmadan yazıldı, değiştirilmeden."

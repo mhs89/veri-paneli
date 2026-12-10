@@ -4,6 +4,9 @@ Girdi: günlük OHLCV DataFrame (Open, High, Low, Close, Volume), tarih indeksli
 """
 from __future__ import annotations
 
+import os
+
+import numpy as np
 import pandas as pd
 
 
@@ -18,14 +21,28 @@ def ema(seri: pd.Series, periyot: int) -> pd.Series:
     return seri.ewm(span=periyot, adjust=False, min_periods=periyot).mean()
 
 
-def rsi(seri: pd.Series, periyot: int = 14) -> pd.Series:
-    """Wilder RSI."""
+# RSI ölçeği (10.12.2026, KTLEV): klasik RSI fiyat farkını TL olarak ölçer. Hisse %95 çökünce dipteki günlerin
+# TL kayıpları küçük kaldığından RSI 31'in altına inmedi, "aşırı satım" hiç görünmedi. "yuzde" ölçeği farkı
+# logaritmik fiyatla (yüzde değişim) alır. Hangisinin kullanılacağı src/rsi_testi.py sonucuyla seçilir;
+# RSI_OLCEK ortam değişkeni testte iki ölçeği karşılaştırmak içindir.
+RSI_OLCEKLERI = ("fark", "yuzde")
+RSI_OLCEK = os.environ.get("RSI_OLCEK", "fark")
+
+
+def rsi(seri, periyot: int = 14, olcek: str | None = None):
+    """Wilder RSI. Seri ya da tablo (sütun başına) alır. olcek: "fark" (klasik, TL farkı) ya da "yuzde"."""
+    olcek = olcek or RSI_OLCEK
+    if olcek not in RSI_OLCEKLERI:
+        raise ValueError(f"bilinmeyen RSI ölçeği: {olcek}")
+    if olcek == "yuzde":
+        seri = np.log(seri.where(seri > 0))
     degisim = seri.diff()
     kazanc = degisim.clip(lower=0).ewm(alpha=1 / periyot, adjust=False, min_periods=periyot).mean()
     kayip = (-degisim.clip(upper=0)).ewm(alpha=1 / periyot, adjust=False, min_periods=periyot).mean()
     rs = kazanc / kayip
     sonuc = 100 - 100 / (1 + rs)
-    return sonuc.where(kayip != 0, 100.0).where(kazanc.notna())
+    # hiç kayıp yoksa 100; hiç hareket yoksa (işlem görmeyen hisse) tanımsız
+    return sonuc.where(kayip != 0, 100.0).where(kazanc.notna()).where((kazanc != 0) | (kayip != 0))
 
 
 def atr(df: pd.DataFrame, periyot: int = 14) -> pd.Series:
