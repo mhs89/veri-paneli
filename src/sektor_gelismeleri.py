@@ -1,6 +1,7 @@
 """Sektör gelişmeleri akışı (kurallarla, yapay zekâ yok): haber başlıkları ve düzenleyici duyuruları.
 
-Kaynak: Google Haberler RSS araması (Türkçe). Yalnızca başlık, kaynak, tarih ve bağlantı alınır;
+Kaynak: Google Haberler RSS araması (Türkçe; Bloomberg HT, AA, Dünya, Reuters Türkçe gibi birçok yayını tarar) ve
+doğrudan RSS akışları (AA Ekonomi, Bloomberg HT). Yalnızca başlık, kaynak, tarih ve bağlantı alınır;
 haber metni kopyalanmaz. Her sektör için anahtar kelimeli bir arama, ayrıca sektörü ilgilendiren
 düzenleyiciler (TCMB, BDDK, SPK, EPDK, BTK, SEDDK…) için ayrı arama yapılır.
 
@@ -64,7 +65,11 @@ VARSAYILAN_DUZENLEYICI = ["TCMB"]
 
 
 def _url(sorgu: str, gun: int) -> str:
-    return RSS.format(q=urllib.parse.quote(f"{sorgu} when:{gun}d"))
+    # 'when:' kısa dönemler içindir; uzun dönemde (6 ay, 1 yıl) tarih sınırı 'after:' ile verilir
+    if gun <= 30:
+        return RSS.format(q=urllib.parse.quote(f"{sorgu} when:{gun}d"))
+    bas = (datetime.now(timezone.utc) - timedelta(days=gun)).date().isoformat()
+    return RSS.format(q=urllib.parse.quote(f"{sorgu} after:{bas}"))
 
 
 def rss_ayristir(xml_metni: str | bytes) -> list[dict]:
@@ -91,14 +96,18 @@ def rss_ayristir(xml_metni: str | bytes) -> list[dict]:
     return sonuc
 
 
-def _getir(sorgu: str, gun: int) -> list[dict]:
-    istek = urllib.request.Request(_url(sorgu, gun), headers={"User-Agent": "Mozilla/5.0 (borsa-takip)"})
+def _oku(url: str) -> list[dict]:
+    istek = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (borsa-takip)"})
     try:
         with urllib.request.urlopen(istek, timeout=12) as yanit:
             return rss_ayristir(yanit.read())
     except Exception as e:
         print(f"[uyari] haber akışı: {e}", file=sys.stderr)
         return []
+
+
+def _getir(sorgu: str, gun: int) -> list[dict]:
+    return _oku(_url(sorgu, gun))
 
 
 def _suz(kayitlar: list[dict], gun: int, en_fazla: int) -> list[dict]:
@@ -131,9 +140,28 @@ def duzenleyici(sektor: str, gun: int = 14, en_fazla: int = 10) -> list[dict]:
 
 KATEGORI_ARAMA = {
     "Gündem": '"Borsa İstanbul" OR "piyasalarda" OR "ekonomi gündemi" OR enflasyon OR "Merkez Bankası"',
-    "Döviz": '"dolar/TL" OR "dolar kuru" OR "euro/TL" OR "döviz kurları"',
-    "Altın": '"gram altın" OR "ons altın" OR "altın fiyatları"',
+    "Döviz": '"dolar/TL" OR "dolar kuru" OR "euro/TL" OR "döviz kurları" OR "dolar endeksi"',
+    "Altın": '"gram altın" OR "ons altın" OR "altın fiyatları" OR "gümüş fiyatları"',
+    "Emtia": ('"Brent petrol" OR "petrol fiyatları" OR "doğalgaz fiyatları" OR "rafineri marjı" OR "motorin" '
+              'OR "emtia fiyatları" OR OPEC'),
+    "Dünya": ('Fed faiz OR "ABD enflasyon" OR "ABD istihdam" OR "Avrupa Merkez Bankası" OR "küresel piyasalar" '
+              'OR "ABD tahvil faizi"'),
     "Hisse": '"BIST 100" OR "Borsa İstanbul" hisse OR "halka arz" OR "bedelsiz"',
+}
+
+# Doğrudan RSS akışları (Google aramasından bağımsız ikinci kaynak). Kategoriye, başlıktaki kelimelerle süzülür.
+DOGRUDAN_RSS = {
+    "AA Ekonomi": "https://www.aa.com.tr/tr/rss/default?cat=ekonomi",
+    "Bloomberg HT": "https://www.bloomberght.com/rss",
+}
+KATEGORI_KELIMELER = {
+    "Gündem": None,  # ekonomi akışının tamamı
+    "Döviz": ("dolar", "euro", "kur", "döviz", "rezerv"),
+    "Altın": ("altın", "gümüş", "ons"),
+    "Emtia": ("petrol", "brent", "doğalgaz", "doğal gaz", "motorin", "benzin", "akaryakıt", "rafineri", "opec",
+              "emtia", "bakır", "buğday", "lng"),
+    "Dünya": ("fed", "abd", "avrupa merkez", "ecb", "powell", "warsh", "tahvil", "küresel", "çin", "japonya"),
+    "Hisse": ("borsa", "bist", "hisse", "halka arz", "temettü", "bedelsiz"),
 }
 
 
@@ -141,9 +169,56 @@ def ara(sorgu: str, gun: int = 3, en_fazla: int = 30, tur: str = "haber") -> lis
     return [{**k, "tur": tur} for k in _suz(_getir(sorgu, gun), gun, en_fazla)]
 
 
+def _kucuk(metin: str) -> str:
+    return str(metin or "").replace("İ", "i").replace("I", "ı").lower()
+
+
+def dogrudan(kelimeler: tuple[str, ...] | None = None, gun: int = 2, okuyucu=None) -> list[dict]:
+    """Doğrudan RSS akışlarından (AA, Bloomberg HT) başlıkta kelimelerden biri geçen haberler."""
+    okuyucu = okuyucu or _oku
+    sonuc = []
+    for ad, url in DOGRUDAN_RSS.items():
+        for k in okuyucu(url):
+            if kelimeler and not any(w in _kucuk(k["baslik"]) for w in kelimeler):
+                continue
+            sonuc.append({**k, "kaynak": k["kaynak"] if k["kaynak"] != "–" else ad, "tur": "haber"})
+    return _suz(sonuc, gun, 100)
+
+
 def kategori(ad: str, gun: int = 2, en_fazla: int = 30) -> list[dict]:
+    """Google Haberler araması + doğrudan RSS akışları, aynı başlık bir kez."""
     sorgu = KATEGORI_ARAMA.get(ad)
-    return ara(sorgu, gun, en_fazla) if sorgu else []
+    if not sorgu:
+        return []
+    kayitlar = ara(sorgu, gun, en_fazla)
+    if ad in KATEGORI_KELIMELER:
+        kayitlar += dogrudan(KATEGORI_KELIMELER[ad], gun)
+    return [{**k, "tur": "haber"} for k in _suz(kayitlar, gun, en_fazla)]
+
+
+# Emtia/makro faktörü -> bağlam haberleri araması ("Neden düştü / yükseldi?" kutusunda; neden sayılmaz)
+FAKTOR_ARAMA = {
+    "brent": '"Brent petrol" OR "petrol fiyatları" OR OPEC',
+    "dizel_marji": '"rafineri marjı" OR "motorin fiyatı" OR "dizel marjı" OR "Tüpraş marj"',
+    "dogalgaz": '"doğalgaz fiyatları" OR "TTF doğalgaz" OR "BOTAŞ zam" OR "LNG fiyatları"',
+    "ons_altin": '"ons altın" OR "altın fiyatları"',
+    "ons_gumus": '"gümüş fiyatları" OR "ons gümüş"',
+    "usdtry": '"dolar/TL" OR "kur politikası" OR "TCMB rezerv"',
+    "dolar_endeksi": '"dolar endeksi" OR DXY',
+    "abd_reel_faiz": '"ABD tahvil faizi" OR "reel faiz" Fed',
+    "abd_2y": 'Fed faiz kararı OR "Fed beklentisi"',
+    "vix": '"küresel piyasalar" risk iştahı OR VIX',
+}
+
+
+def faktor_haberleri(anahtarlar: list[str], gun: int = 30, en_fazla: int = 20) -> list[dict]:
+    sorgular = [FAKTOR_ARAMA[a] for a in anahtarlar if a in FAKTOR_ARAMA]
+    if not sorgular:
+        return []
+    kayitlar = []
+    for q in sorgular:
+        kayitlar += _getir(q, gun)
+    return [{**k, "tur": "baglam"} for k in _suz(kayitlar, gun, en_fazla)]
 
 
 def _sade(metin: str) -> str:
