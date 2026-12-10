@@ -803,6 +803,8 @@ def senaryolar_(n: int, uygulama: bool = False) -> dict[str, dict]:
                                               "filtreler": {"ust_sektor": 3}},
         "Reel büyümesi en yüksek 3 sektörde uygulama puanı": {**p, "bilesenler": ["momentum", "temettu", "esas"],
                                                              "filtreler": {"ust_sektor": 3, "sektor_olcut": "reel_buyume"}},
+        "Önerilen puan: momentum + temettü + sektör (esassız)": {**p, "bilesenler": ["momentum", "temettu", "sektor"],
+                                                                "bolum": (6, 4)},
         "Uygulama puanı + sektör dönüşü": {**p, "bilesenler": ["momentum", "temettu", "esas", "sektor"],
                                           "bolum": (6, 4)},
         "Reel büyüme (satış ve faaliyet kârı TÜFE üstü)": {**p, "bilesenler": ["reel_buyume"],
@@ -905,13 +907,19 @@ def main() -> int:
 
     kilit_md = [dg.kilit_md("sinyal_testi", acik)]
     if acik:
-        ac = calistir(fiyatlar, endeks, enflasyon, kural, senaryolar)
+        ac_obs = {}
+        ac = calistir(fiyatlar, endeks, enflasyon, kural, senaryolar, gozlem_sakla=ac_obs)
         for sen in senaryolar:
             for ufuk in UFUKLAR:
                 o = ac.get((sen, f"{kilit_t.year} ve sonrası (örneklem dışı)", ufuk)) or {}
                 if o.get("Seçim gözlemi"):
+                    g = ac_obs[sen]
+                    g = g[(g["ufuk"] == ufuk) & (g["secim_n"] > 0) & (g["tarih"] >= kilit_t)]
+                    r = dg.rastgele_kiyas(dict(zip(g["tarih"], g["secim"])), dict(zip(g["tarih"], g["evren_getiriler"])),
+                                          n=min(senaryolar[sen].get("pozisyon_sayisi", n), 10))
+                    ry = f", rastgele portföylerin %{r['yuzdelik']*100:.0f}'inden iyi" if r else ""
                     kilit_md.append(f"- {sen}, {ufuk}: seçilen − evren {_yuzde(o['Seçilen - evren (ort.)'])}, "
-                                    f"seçilenler reel {_yuzde(o['Seçilenler reel (ort.)'])} ({o['Hafta']} hafta).")
+                                    f"seçilenler reel {_yuzde(o['Seçilenler reel (ort.)'])}{ry} ({o['Hafta']} hafta).")
     elif gecen:
         kilit_md.append(f"- İlk iki kapıdan geçenler: {', '.join(gecen)}. Kilit bir kez açılarak doğrulanmalı.")
 
