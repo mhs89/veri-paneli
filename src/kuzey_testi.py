@@ -289,7 +289,7 @@ def havuzlar(kesitler: dict[pd.Timestamp, pd.DataFrame]) -> dict[pd.Timestamp, l
 
 def rastgele_yol(islemler: list[Islem], kesit_tarihleri: list[pd.Timestamp], havuz: dict, gunluk: dict,
                  bitis: pd.Timestamp, rng: np.random.Generator, nakit: pd.Series | None = None,
-                 sektor: pd.Series | None = None, f: Fiyat | None = None) -> pd.Series:
+                 sektor: pd.Series | None = None, f: Fiyat | None = None, yer_sayisi: int = MAKS_POZISYON) -> pd.Series:
     """Stratejinin her işlemi aynı giriş/çıkış günlerinde rastgele bir hisseyle değiştirilir; portföy değeri döner.
     sektor verilirse rastgele hisse, stratejinin aldığı hissenin sektöründen seçilir (yeterli aday yoksa tüm havuz)."""
     from src import evren_gecmisi as eg
@@ -299,11 +299,11 @@ def rastgele_yol(islemler: list[Islem], kesit_tarihleri: list[pd.Timestamp], hav
     girisler: dict[pd.Timestamp, list[Islem]] = {}
     for isl in islemler:
         girisler.setdefault(isl.giris, []).append(isl)
-    yer = [1.0] * MAKS_POZISYON
-    elde: list[dict | None] = [None] * MAKS_POZISYON
+    yer = [1.0] * yer_sayisi
+    elde: list[dict | None] = [None] * yer_sayisi
     degerler, onceki_t = {}, None
     for t in tarihler:
-        for i in range(MAKS_POZISYON):
+        for i in range(yer_sayisi):
             p = elde[i]
             if p is None:
                 if onceki_t is not None:
@@ -321,7 +321,7 @@ def rastgele_yol(islemler: list[Islem], kesit_tarihleri: list[pd.Timestamp], hav
                     yer[i] = p["deger0"] * a / p["giris_fiyat"]
                     elde[i] = None
         for isl in girisler.get(t, []):
-            bos = [i for i in range(MAKS_POZISYON) if elde[i] is None]
+            bos = [i for i in range(yer_sayisi) if elde[i] is None]
             if not bos:
                 break
             eldekiler = {p["kod"] for p in elde if p}
@@ -542,7 +542,8 @@ def kesit_isaretli(t, gunluk, endeks, pay, mali, sektor) -> pd.DataFrame:
     df = tt.kesit(t, gunluk, endeks, pay, mali, n_likit=IZLEME_LIKIT)
     if df.empty:
         return df
-    df["likit"] = np.arange(len(df)) < ALIM_LIKIT   # kesit işlem tutarına göre sıralı
+    df["likit_sira"] = np.arange(len(df))           # kesit işlem tutarına göre sıralı (0 = en likit)
+    df["likit"] = df["likit_sira"] < ALIM_LIKIT
     yy, cc = tt.aciklanmis_son_ceyrek(t.date())
     ek = []
     for kod in df.index:
@@ -557,6 +558,22 @@ def kesit_isaretli(t, gunluk, endeks, pay, mali, sektor) -> pd.DataFrame:
 
 
 def main() -> int:
+    from src import dogruluk as dg
+
+    bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = veri_yukle(TEST_ADI)
+    s = calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis)
+    s.update(cikan=len(cikan), kilit=dg.kilit_md(TEST_ADI, acik))
+    metin = rapor(s)
+    yol = KOK / "raporlar" / f"kuzey_testi_{date.today().isoformat()}.md"
+    yol.parent.mkdir(exist_ok=True)
+    yol.write_text(metin, encoding="utf-8")
+    print(metin)
+    return 0
+
+
+def veri_yukle(test_adi: str = TEST_ADI):
+    """Fiyat, mali arşiv, pay sayısı, sektör ve kıyas serilerini yükler (alfa_testi de kullanır).
+    Dönüş: bitis, kilit_acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan."""
     from concurrent.futures import ThreadPoolExecutor
 
     import borsapy as bp
@@ -570,9 +587,9 @@ def main() -> int:
     tms29.yukle()
     kurallar = kurallari_oku()
     bugun = pd.Timestamp(date.today())
-    acik = dg.kilit_acik_mi(TEST_ADI)
+    acik = dg.kilit_acik_mi(test_adi)
     if acik:
-        dg.kilit_acilisi_kaydet(TEST_ADI)
+        dg.kilit_acilisi_kaydet(test_adi)
     bitis = bugun if acik else min(GELISTIRME_BITIS, dg.kilit_tarihi() - pd.Timedelta(days=1))
 
     kodlar = [c["symbol"] for c in bp.Index("XUTUM").components]
@@ -633,14 +650,7 @@ def main() -> int:
         kiyas["Katılım fonu"] = nakit
     kiyas = {k: (v[v.index <= bitis] if len(v) else v) for k, v in kiyas.items()}
 
-    s = calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis)
-    s.update(cikan=len(cikan), kilit=dg.kilit_md(TEST_ADI, acik))
-    metin = rapor(s)
-    yol = KOK / "raporlar" / f"kuzey_testi_{date.today().isoformat()}.md"
-    yol.parent.mkdir(exist_ok=True)
-    yol.write_text(metin, encoding="utf-8")
-    print(metin)
-    return 0
+    return bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan
 
 
 def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, adet: int = RASTGELE_ADET,
