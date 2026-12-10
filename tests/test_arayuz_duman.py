@@ -155,7 +155,7 @@ def sahte_veri(monkeypatch, sahte_raporlar):
             pass
 
 
-SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💼 Portföy", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
 
 
 @pytest.mark.parametrize("sayfa", SAYFALAR)
@@ -183,7 +183,7 @@ def kriter_listesi_sahte(monkeypatch):
     st.cache_data.clear()
 
 
-def test_tarama_ve_portfoy_dugmeleri(sahte_veri, kriter_listesi_sahte):
+def test_tarama_dugmesi(sahte_veri, kriter_listesi_sahte):
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
@@ -193,11 +193,6 @@ def test_tarama_ve_portfoy_dugmeleri(sahte_veri, kriter_listesi_sahte):
     assert not at.exception, [e.message for e in at.exception]
     df, _ = at.session_state["tarama_sonucu"]
     assert "etiket" in df and "etiket_aciklama" in df  # bilgi etiketleri (skora girmez)
-    at.session_state["sayfa"] = "💼 Portföy"
-    at.session_state["portfoy"] = [{"kod": "THYAO", "adet": 10, "maliyet": 340.0, "tarih": "2026-12-07", "not": ""}]
-    at.run()
-    next(b for b in at.button if "Portföyü değerlendir" in b.label).click().run()
-    assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
 
 
 def test_hisse_sayfasi_teknik_durumu_hemen_gosterir(sahte_veri):
@@ -285,12 +280,9 @@ def depo(monkeypatch):
 
 def test_giris_yapmayan_sahibin_verisini_gormez(sahte_veri, depo, monkeypatch):
     _giris(monkeypatch, None)
-    at = _uygulama("💼 Portföy")
+    at = _uygulama("🏠 Özet")
     at.run()
     assert not at.exception
-    assert "ZZZZ" not in _sayfa_metni(at)
-    at.session_state["sayfa"] = "🏠 Özet"
-    at.run()
     assert "YYYY" not in _sayfa_metni(at) and not any("YYYY" in b.label for b in at.button)
     at.session_state["sayfa"] = "📄 Raporlar"
     at.run()
@@ -299,50 +291,16 @@ def test_giris_yapmayan_sahibin_verisini_gormez(sahte_veri, depo, monkeypatch):
     assert secenekler and not any("Portföy" in str(o) for o in secenekler)
 
 
-def test_sahip_google_girisiyle_kendi_portfoyunu_gorur(sahte_veri, depo, monkeypatch):
+def test_sahip_google_girisiyle_kendi_favorilerini_gorur(sahte_veri, depo, monkeypatch):
     _giris(monkeypatch, "Sahip@Example.com")  # büyük/küçük harf fark etmez
-    at = _uygulama("💼 Portföy")
+    at = _uygulama("🏠 Özet")
     at.run()
-    assert not at.exception and "ZZZZ" in _sayfa_metni(at)
+    assert not at.exception and "YYYY" in _sayfa_metni(at)
 
 
-def test_her_kullanicinin_portfoyu_ayri(sahte_veri, depo, monkeypatch):
-    # A kendi portföyünü kaydeder
-    _giris(monkeypatch, "a@example.com")
-    at = _uygulama("💼 Portföy")
-    at.run()
-    assert not at.exception and "ZZZZ" not in _sayfa_metni(at)
-    at.text_input[0].input("AAAA")
-    at.number_input[0].set_value(7)
-    at.number_input[1].set_value(12.5)
-    next(b for b in at.button if b.label == "Kaydet").click().run()
-    assert not at.exception, [e.message for e in at.exception]
-    from src import portfoy_kayit as pk
-    a_yolu = next(y for y in depo if "kullanicilar" in y and y.endswith("pozisyonlar.yaml"))
-    assert [p["kod"] for p in depo[a_yolu]] == ["AAAA"]
-    assert "a@example.com" not in a_yolu and a_yolu != pk.YOL
-    assert depo[pk.YOL] == _poz("ZZZZ")  # sahibin dosyasına dokunulmadı
-
-    # A yeniden açınca kendi verisini görür
-    at = _uygulama("💼 Portföy")
-    at.run()
-    assert "AAAA" in _sayfa_metni(at) and "ZZZZ" not in _sayfa_metni(at)
-
-    # B ne A'yı ne sahibi görür
-    _giris(monkeypatch, "b@example.com")
-    at = _uygulama("💼 Portföy")
-    at.run()
-    assert not at.exception
-    assert "AAAA" not in _sayfa_metni(at) and "ZZZZ" not in _sayfa_metni(at)
-
-    # Sahip A'nın verisini görmez
-    _giris(monkeypatch, "sahip@example.com")
-    at = _uygulama("💼 Portföy")
-    at.run()
-    assert "ZZZZ" in _sayfa_metni(at) and "AAAA" not in _sayfa_metni(at)
 
 
-def test_kisisel_repo_ayarliysa_portfoy_ve_rapor_gizli_repodan(sahte_veri, depo, monkeypatch):
+def test_kisisel_repo_ayarliysa_favoriler_gizli_repodan(sahte_veri, depo, monkeypatch):
     """Açık repoda kişisel dosyalar ayrı gizli repoda durur: uygulama oraya yazar, raporu oradan okur."""
     from src import portfoy_kayit as pk, sirket_raporu as sr
 
@@ -359,14 +317,15 @@ def test_kisisel_repo_ayarliysa_portfoy_ve_rapor_gizli_repodan(sahte_veri, depo,
     monkeypatch.setattr(pk, "GitHubDeposu", _Kayitci)
     depo["raporlar/portfoy_son.md"] = "# Portföy durumu\n\nGIZLIRAPOR\n"
     _giris(monkeypatch, "sahip@example.com")
-    at = _uygulama("💼 Portföy")
+    at = _uygulama("🏠 Özet")
     at.run()
-    assert not at.exception and "ZZZZ" in _sayfa_metni(at)
+    assert not at.exception and "YYYY" in _sayfa_metni(at)
     assert repolar and all(r[:2] == ("ornek/kisisel", "ana") for r in repolar)
     at.session_state["sayfa"] = "📄 Raporlar"
     at.run()
     assert not at.exception
-    assert any("Portföy" in str(o) for p in at.pills for o in p.options)
+    # Portföy uygulamadan kaldırıldı: sahip de portföy raporunu görmez
+    assert not any("Portföy" in str(o) for p in at.pills for o in p.options) and "GIZLIRAPOR" not in _sayfa_metni(at)
 
     # misafir gizli repodaki raporu görmez
     _giris(monkeypatch, "b@example.com")
@@ -380,46 +339,23 @@ def test_kisisel_repo_ayarliysa_portfoy_ve_rapor_gizli_repodan(sahte_veri, depo,
 
 def test_sahip_epostasi_tanimsizsa_kimse_sahip_degil(sahte_veri, depo, monkeypatch):
     _giris(monkeypatch, "sahip@example.com")
-    at = _uygulama("💼 Portföy", sahip="")
+    at = _uygulama("🏠 Özet", sahip="")
     at.run()
-    assert not at.exception and "ZZZZ" not in _sayfa_metni(at)
+    assert not at.exception and "YYYY" not in _sayfa_metni(at)
 
 
 def test_ayni_tarayicida_kullanici_degisince_eski_veri_kalmaz(sahte_veri, depo, monkeypatch):
     _giris(monkeypatch, "sahip@example.com")
-    at = _uygulama("💼 Portföy")
+    at = _uygulama("🏠 Özet")
     at.run()
-    assert "ZZZZ" in _sayfa_metni(at)
+    assert "YYYY" in _sayfa_metni(at)
     _giris(monkeypatch, "b@example.com")
     at.run()
-    assert "ZZZZ" not in _sayfa_metni(at)
+    assert "YYYY" not in _sayfa_metni(at)
 
 
 
 
-def test_portfoy_piyasa_bandi_ve_skor_ortalamasi(sahte_veri, monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    from src import portfoy
-
-    def sahte(poz, evren_df=None):
-        df = pd.DataFrame([{"kod": "THYAO", "oneri": "TUT", "ort_maliyet": 340.0, "kapanis": 310.5, "adet": 10,
-                            "kar_zarar": -0.087, "reel_kar_zarar": -0.09, "tutma_gun": 30, "skor": 3.4,
-                            "skor_ort": 3.6, "piyasa_rejimi": "dusus", "piyasa_metni": "Piyasa düşüşte (test).",
-                            "gerekce": "test", "uyarilar": [],
-                            "bedelsiz": ["%100 bedelsiz (10.03.2026): adet 5 → 10, alış 680.00 → 340.00 TL"]}])
-        df.attrs["piyasa"] = {"rejim": "dusus", "metin": "Piyasa düşüşte (test)."}
-        return df
-
-    monkeypatch.setattr(portfoy, "degerlendir", sahte)
-    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
-    at.session_state["sayfa"] = "💼 Portföy"
-    at.session_state["portfoy"] = [{"kod": "THYAO", "adet": 10, "maliyet": 340.0, "tarih": "2026-12-07", "not": ""}]
-    at.run()
-    next(b for b in at.button if "Portföyü değerlendir" in b.label).click().run()
-    assert not at.exception, [e.message for e in at.exception]
-    assert any("Piyasa düşüşte" in w.value for w in at.warning)
-    assert "son 4 tarama ortalaması 3.6" in _sayfa_metni(at)
-    assert "%100 bedelsiz (10.03.2026)" in _sayfa_metni(at)
 
 
 def test_sektor_notu_eklenir_hisse_sayfasinda_gorunur_ve_kisiye_ozel(sahte_veri, depo, monkeypatch):
@@ -506,15 +442,13 @@ def test_rapor_yenile_dugmeleri_yalnizca_sahipte_ve_calisirken_kapali(sahte_veri
     assert any("başlatıldı" in s.value for s in at.success)
 
 
-def test_google_girisi_kurulmadan_tek_kisilik_mod_portfoy_gorunur(sahte_veri, depo, monkeypatch):
-    """[auth] yokken uygulama eskisi gibi: sahibin portföyü, favorileri ve kişisel raporları görünür."""
+def test_google_girisi_kurulmadan_tek_kisilik_mod_favoriler_gorunur(sahte_veri, depo, monkeypatch):
+    """[auth] yokken uygulama tek kişilik: sahibin favorileri görünür, giriş düğmesi yok."""
     _giris(monkeypatch, None)
-    at = _uygulama("💼 Portföy", google=False)
+    at = _uygulama("🏠 Özet", google=False)
     at.run()
-    assert not at.exception and "ZZZZ" in _sayfa_metni(at)
+    assert not at.exception
     assert not any("Google ile giriş" in b.label for b in at.button)
-    at.session_state["sayfa"] = "🏠 Özet"
-    at.run()
     assert any("YYYY" in b.label for b in at.button) or "YYYY" in _sayfa_metni(at)
 
 
@@ -1353,3 +1287,23 @@ def test_ayni_hissenin_canli_raporu_tek_kez_hesaplanir(monkeypatch):
     is3.result(timeout=5)
     assert is3 is not is1
     app._UCUSTAKI.clear()
+
+
+@pytest.mark.parametrize("google", [True, False])
+def test_portfoy_uygulamadan_kaldirildi(sahte_veri, depo, monkeypatch, google):
+    """Uygulama tanıdıklara açılabilsin diye portföy yok: menüde yok, eski ?s=portfoy adresi Özet'i açar,
+    portföy raporu Raporlar'da görünmez (sahip için de)."""
+    from streamlit.testing.v1 import AppTest
+
+    _giris(monkeypatch, "sahip@example.com" if google else None)
+    at = _uygulama("🏠 Özet", google=google)
+    at.query_params["s"] = "portfoy"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert at.session_state["sayfa"] == "🏠 Özet"
+    assert not any("Portföy" in o for o in at.button_group(key="sayfa").options)
+    assert "Portföyüm" not in _sayfa_metni(at) and "ZZZZ" not in _sayfa_metni(at)
+    at.session_state["sayfa"] = "📄 Raporlar"
+    at.run()
+    assert not at.exception
+    assert not any("Portföy" in str(o) for p in at.pills for o in p.options)
