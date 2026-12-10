@@ -1,0 +1,62 @@
+name: Oranlar (mali tablodan hesap ve kaynak kontrolu)
+
+# F/K, PD/DD, FD/FAVÖK, net borç/FAVÖK, ROE, marjlar, büyüme ve düzeltilmiş F/K tüm BIST için İş Yatırım mali
+# tablolarından hesaplanır (src/oranlar.py); İş Yatırım'ın hazır oranları ve Yahoo ile karşılaştırılır.
+# Çıktı: data/oranlar.csv (skor ve ekranlar bunu kullanır, hazır veri paketi 06:30'da okur) ve
+# raporlar/oran_farklari_YYYY-MM-DD.md (kaynaklar arası fark tablosu). Gizli repo ayarlıysa oraya yazılır.
+on:
+  schedule:
+    - cron: "0 3 * * 1-5"   # hafta içi 06:00 (İstanbul), hazır veri paketinden (06:30) önce
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  oranlar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Oranları hesapla ve kaynaklarla karşılaştır
+        run: python -m src.oranlar
+        timeout-minutes: 30
+      - uses: actions/upload-artifact@v4
+        if: env.KISISEL_REPO == ''
+        with:
+          name: oran-farklari
+          path: raporlar/oran_farklari_*.md
+      - name: Kaydet (açık repo modu)
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/oranlar.csv raporlar/oran_farklari_*.md
+          git diff --cached --quiet || git commit -m "Oranlar $(date +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs && git push && break
+            echo "push reddedildi, $i. tekrar"; sleep $((i * 10))
+          done
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "data/oranlar.csv raporlar/oran_farklari_*.md"
+          mesaj: "Oranlar"

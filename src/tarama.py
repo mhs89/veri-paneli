@@ -33,16 +33,25 @@ def sektor_medyanlarini_doldur(tum: dict[str, dict]) -> None:
 
 
 EVREN_ALANLARI = ["roe", "favok_marji", "net_marj", "sektor", "sektor_grubu", "yabanci_payi",
-                  "fk", "pddd", "fd_favok", "temettu_verimi"]
+                  "fk", "pddd", "fd_favok", "temettu_verimi", "net_borc_favok", "nakit_donusumu", "cari_oran",
+                  "duz_fk"]
+HESAP_ALANLARI = ("fk", "pddd", "fd_favok", "roe", "favok_marji", "net_marj", "net_borc_favok", "nakit_donusumu",
+                  "cari_oran", "duz_fk")
 
 
 def _evrenle_birlestir(m: dict, satir: pd.Series | None) -> dict:
     """İş Yatırım tarama ekranındaki değerlerle eksik alanları doldurur."""
     if satir is None:
         return m
+    hesap = satir.get("oran_kaynak") == "hesap"
     for alan in EVREN_ALANLARI:
         deger = satir.get(alan)
-        if m.get(alan) is None and deger is not None and not (isinstance(deger, float) and pd.isna(deger)):
+        bos = deger is None or (isinstance(deger, float) and pd.isna(deger))
+        if hesap and alan in HESAP_ALANLARI:
+            # Mali tablolardan bizim hesapladığımız oran (src/oranlar.py) kaynağın hazır oranının yerine geçer;
+            # finans şirketinde tanımsız oran (FD/FAVÖK, net borç/FAVÖK...) boş kalır, kaynaktan doldurulmaz.
+            m[alan] = None if bos else deger
+        elif m.get(alan) is None and not bos:
             m[alan] = deger
     degisim = yabanci_degisim_puan(satir.get("yabanci_payi"), satir.get("yabanci_degisim_1a_puan"))
     if degisim is not None:
