@@ -72,6 +72,26 @@ def haftalik_secimler(fiyatlar: dict[str, pd.DataFrame], endeks: pd.Series, kura
     else:
         skor = gg
     kapi = kapi_serisi(endeks, endeks_ort, kural.get("sok_kapisi"), kural.get("_kur"))
+    if kural.get("kapi_yok"):
+        kapi = pd.Series(True, index=tarihler)
+    uyg = kural.get("_uygulama") or {}
+    tem_verim = esas = None
+    oz = {}
+    if secim_turu in ("uygulama", "puan"):
+        tem_verim = temettu_verimi(uyg.get("temettu") or {}, kapanis)
+        esas = (uyg.get("esas") if uyg.get("esas") is not None else pd.DataFrame(index=tarihler)).reindex(
+            index=tarihler, columns=kapanis.columns)
+        oz = {"momentum": gg, "temettu": tem_verim, "esas": esas,
+              "zirve": kapanis / kapanis.rolling(52, min_periods=40).max(),
+              "surekli": temettu_surekliligi(uyg.get("temettu") or {}, kapanis),
+              "sektor": sektor_momentumu(gg, uyg.get("sektor") or {}),
+              "_harita": uyg.get("sektor") or {}}
+        for ad in ("reel_buyume", "karli", "net_borc_favok"):
+            d = uyg.get(ad)
+            oz[ad] = (d if d is not None else pd.DataFrame(index=tarihler)).reindex(index=tarihler, columns=kapanis.columns)
+    dusus = None
+    if kural.get("dusus_esigi"):
+        dusus = endeks <= endeks.rolling(52, min_periods=26).max() * (1 - kural["dusus_esigi"])
 
     satirlar, evren = [], {}
     for t in tarihler:
@@ -92,9 +112,151 @@ def haftalik_secimler(fiyatlar: dict[str, pd.DataFrame], endeks: pd.Series, kura
             uygun &= kapanis.loc[t] > ort.loc[t]
         if spek is not None:
             uygun &= ~spek.loc[t].fillna(False).astype(bool)
-        adaylar = skor.loc[t][uygun].dropna().sort_values(ascending=False).index[:n]
+        if dusus is not None and not bool(dusus.at[t]):
+            continue  # yalnız BIST 100 zirvesinden yeterince düşmüşken alım
+        if secim_turu == "puan":
+            adaylar = puan_secimi(oz, t, uygun, hacim_ort.loc[t] if hacim_ort is not None else None, kural)
+        elif secim_turu == "uygulama":
+            adaylar = uygulama_secimi(gg.loc[t], tem_verim.loc[t], esas.loc[t], uygun, hacim_ort.loc[t] if hacim_ort is not None else None,
+                                      kural.get("uygulama_bolum", (6, 4)))
+        else:
+            adaylar = skor.loc[t][uygun].dropna().sort_values(ascending=False).index[:n]
         satirlar += [{"tarih": t, "kod": k, "sira": i + 1} for i, k in enumerate(adaylar)]
     return pd.DataFrame(satirlar, columns=["tarih", "kod", "sira"]), evren
+
+
+def sektor_momentumu(gg: pd.DataFrame, harita: dict[str, str], en_az: int = 3) -> pd.DataFrame:
+    """Her hisseye kendi sektörünün (en az `en_az` hisseli) 26 haftalık göreceli gücünün ortalaması:
+    sektör dönüşü bileşeni. Sektörü bilinmeyen hisse boş (orta sıra)."""
+    if not harita:
+        return pd.DataFrame(index=gg.index, columns=gg.columns, dtype=float)
+    sek = pd.Series({k: harita.get(k) for k in gg.columns}).dropna()
+    sonuc = pd.DataFrame(index=gg.index, columns=gg.columns, dtype=float)
+    for ad, uyeler in sek.groupby(sek).groups.items():
+        uyeler = list(uyeler)
+        if len(uyeler) < en_az:
+            continue
+        ort = gg[uyeler].mean(axis=1)
+        for k in uyeler:
+            sonuc[k] = ort
+    return sonuc
+
+
+def ust_sektorler(oz: dict, t: pd.Timestamp, adaylar, k: int, olcut: str = "sektor", en_az: int = 3) -> list[str]:
+    """Adaylar içinde en az `en_az` hissesi olan sektörleri ölçüte göre sıralar (sektor: 26h göreceli güç;
+    reel_buyume: sektördeki hisselerin reel büyüme ortancası); en iyi k sektörün hisselerini döndürür."""
+    harita = oz["_harita"]
+    sek = pd.Series({a: harita.get(a) for a in adaylar}).dropna()
+    if sek.empty:
+        return []
+    deger = oz[olcut].loc[t].reindex(sek.index)
+    tablo = pd.DataFrame({"s": sek, "d": deger}).groupby("s")["d"].agg(["median", "count"])
+    tablo = tablo[(tablo["count"] >= en_az) & tablo["median"].notna()]
+    secilen = set(tablo["median"].nlargest(k).index)
+    return [a for a, x in sek.items() if x in secilen]
+
+
+def rejim_tablosu(gozlem: dict[str, pd.DataFrame], senaryolar: dict, rejimler: dict[str, pd.Series]) -> str:
+    """Her senaryonun rastgele portföylere göre yüzdeliği, makro rejimlere göre ayrı (6 ay). rejimler:
+    ad -> o hafta rejim geçerli mi (bool). Hangi koşulda hangi bileşenin işe yaradığını gösterir."""
+    from src import dogruluk as dg
+
+    adlar = [a for a, r in rejimler.items() if r is not None]
+    sat = ["| Senaryo | " + " | ".join(f"{a}: evet | {a}: hayır" for a in adlar) + " |",
+           "|" + "---|" * (1 + 2 * len(adlar))]
+    for sen, obs in gozlem.items():
+        n = min(senaryolar.get(sen, {}).get("pozisyon_sayisi", 5), 10)
+        g = obs[(obs["ufuk"] == "6 ay") & (obs["secim_n"] > 0)]
+        hucre = []
+        for a in adlar:
+            r = rejimler[a].reindex(g["tarih"]).fillna(False).astype(bool).to_numpy()
+            for maske in (r, ~r):
+                gg_ = g[maske]
+                k = dg.rastgele_kiyas(dict(zip(gg_["tarih"], gg_["secim"])),
+                                      dict(zip(gg_["tarih"], gg_["evren_getiriler"])), n=n)
+                hucre.append("–" if not k or k["donem"] < 26 else f"%{k['yuzdelik']*100:.0f} ({k['donem']}h)")
+        sat.append(f"| {sen} | " + " | ".join(hucre) + " |")
+    return "\n".join(sat)
+
+
+def temettu_surekliligi(temettu: dict[str, pd.Series], kapanis: pd.DataFrame, yil: int = 5,
+                        en_az: int = 4) -> pd.DataFrame:
+    """Son `yil` tamamlanmış takvim yılının en az `en_az`ünde temettü ödemiş mi (o gün bilinen)."""
+    sut = {}
+    for k in kapanis.columns:
+        d = temettu.get(k)
+        if d is None or not len(d):
+            sut[k] = pd.Series(False, index=kapanis.index)
+            continue
+        yillar = set(pd.DatetimeIndex(d.index).year)
+        sut[k] = pd.Series([sum((t.year - i) in yillar for i in range(1, yil + 1)) >= en_az for t in kapanis.index],
+                           index=kapanis.index)
+    return pd.DataFrame(sut, index=kapanis.index).reindex(columns=kapanis.columns)
+
+
+def puan_secimi(oz: dict[str, pd.DataFrame], t: pd.Timestamp, uygun: pd.Series, hacim: pd.Series | None,
+                kural: dict) -> list[str]:
+    """Genel puanlı seçim (bileşen ayrıştırma ve yeni adaylar için). kural:
+      bilesenler: sıraları ortalanacak göstergeler (momentum, temettu, esas, zirve, reel_buyume); eksik = orta sıra
+      filtreler: reel_buyume_pozitif, temettu_surekli, temettu_tavan (verim üst sınırı), kalite (kârlı ve
+                 net borç/FAVÖK < 2 ve son 12 ayda temettü), likit_sira (puan yerine likiditeye göre)
+      pozisyon_sayisi (varsayılan 10), bolum (6, 4): en likit 30'dan / diğerlerinden."""
+    from src.birlesik_test import hisse_sec
+
+    f = kural.get("filtreler") or {}
+    u = uygun.copy()
+    if f.get("reel_buyume_pozitif"):
+        u &= oz["reel_buyume"].loc[t].reindex(u.index) > 0
+    if f.get("temettu_surekli"):
+        u &= oz["surekli"].loc[t].reindex(u.index).fillna(False).astype(bool)
+    if f.get("temettu_tavan") is not None:
+        u &= ~(oz["temettu"].loc[t].reindex(u.index) > f["temettu_tavan"])
+    if f.get("kalite"):
+        u &= (oz["karli"].loc[t].reindex(u.index) > 0) & (oz["net_borc_favok"].loc[t].reindex(u.index) < 2) \
+            & (oz["temettu"].loc[t].reindex(u.index) > 0)
+    if f.get("ust_sektor") and oz.get("_harita"):
+        u &= pd.Series(u.index.isin(ust_sektorler(oz, t, u[u.fillna(False).astype(bool)].index,
+                                                   f["ust_sektor"], f.get("sektor_olcut", "sektor"))), index=u.index)
+    adaylar = list(u[u.fillna(False).astype(bool)].index)
+    if not adaylar:
+        return []
+    n = kural.get("pozisyon_sayisi", 10)
+    if f.get("likit_sira"):
+        puan = hacim.reindex(adaylar).fillna(0) if hacim is not None else pd.Series(1.0, index=adaylar)
+    else:
+        bil = kural.get("bilesenler") or ["momentum"]
+        puan = pd.DataFrame({b: oz[b].loc[t].reindex(adaylar) for b in bil}).rank(pct=True).fillna(0.5).mean(axis=1)
+    if kural.get("bolum"):
+        otuz = set(hacim.reindex(adaylar).dropna().nlargest(30).index) if hacim is not None else set(adaylar[:30])
+        return hisse_sec(puan, otuz, *kural["bolum"])
+    return list(puan.sort_values(ascending=False).index[:n])
+
+
+def temettu_verimi(temettu: dict[str, pd.Series], kapanis: pd.DataFrame) -> pd.DataFrame:
+    """Son 52 haftada dağıtılan temettü / o haftanın kapanışı (o gün bilinen)."""
+    sut = {}
+    for k in kapanis.columns:
+        d = temettu.get(k)
+        if d is None or not len(d):
+            continue
+        h = d.resample("W-FRI").sum().reindex(kapanis.index, fill_value=0.0)
+        sut[k] = h.rolling(52, min_periods=1).sum() / kapanis[k]
+    return pd.DataFrame(sut, index=kapanis.index).reindex(columns=kapanis.columns)
+
+
+def uygulama_secimi(momentum: pd.Series, temettu: pd.Series, esas: pd.Series, uygun: pd.Series,
+                    hacim: pd.Series | None, bolum=(6, 4)) -> list[str]:
+    """Uygulamanın birleşik stratejisindeki hisse seçimi (src/birlesik_test.puanla + hisse_sec): momentum,
+    temettü verimi ve esas faaliyet kârı payı sıralarının ortalaması, eksik veri orta sıra; 6 hisse en likit
+    30'dan (BIST 30 vekili), 4 hisse diğerlerinden."""
+    from src.birlesik_test import hisse_sec, puanla
+
+    adaylar = list(uygun[uygun].index)
+    if not adaylar:
+        return []
+    puan = puanla(adaylar, momentum, temettu, esas)
+    otuz = set(hacim.reindex(adaylar).dropna().nlargest(30).index) if hacim is not None else set(adaylar[:30])
+    return hisse_sec(puan, otuz, *bolum)
 
 
 def kapi_serisi(endeks: pd.Series, endeks_ort: pd.Series, sok: dict | None = None,
@@ -406,7 +568,8 @@ def sok_analizi(obs: pd.DataFrame, kapi_ma: pd.Series, kapi_sok: pd.Series) -> l
 
 def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp, n: int,
           eski_alim: int | None = None, durustluk: list[str] | None = None, kilit: list[str] | None = None,
-          sok: list[str] | None = None, cikan_sayisi: int = 0) -> str:
+          sok: list[str] | None = None, cikan_sayisi: int = 0, alt_donem: str = "",
+          rejim: str = "") -> str:
     satirlar = [
         f"# Sinyal düzeyinde geniş örneklem testi – {date.today():%d.%m.%Y}", "",
         f"Veri: {bas:%m.%Y} – {bit:%m.%Y}, {evren_sayisi} hisse ("
@@ -429,6 +592,14 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
            "Bir kural ancak (1) aynı haftalarda aynı likit evrenden rastgele seçilen portföylerin en az %90'ından "
            "iyiyse, (2) denenen tüm kurallar hesaba katıldığında Deflated Sharpe en az %95 ise ve (3) kilitli 2026 "
            "döneminde de evreni geçiyorsa kurallara eklenir.", "", *durustluk, ""] if durustluk else []),
+        *(["## Alt dönemlerde rastgele portföylere göre yüzdelik", "",
+           "Her hücre: kuralın, aynı haftalarda aynı evrenden rastgele seçilen 500 portföyün yüzde kaçından iyi "
+           "olduğu. %90 ve üstü ✅. Bir kural ancak dönemlerin çoğunda yüksek kalıyorsa tesadüf değildir.", "",
+           alt_donem, ""] if alt_donem else []),
+        *(["## Makro koşullara göre (6 ay, rastgele portföylere göre yüzdelik)", "",
+           "Aynı kural farklı koşullarda: borsa trendde mi, kur hızlı yükseliyor mu, reel faiz eksi mi, faiz düşüyor "
+           "mu? Parantez içi hafta sayısı. 26 haftadan az gözlemli hücre boş. Yabancı akışı ücretsiz geçmiş verisi "
+           "olmadığı için ölçülemedi.", "", rejim, ""] if rejim else []),
         *(["## Kilitli dönem (2026)", "", *kilit, ""] if kilit else []),
         *(["## Şok kapısı (kur ve oynaklık sıçraması) işe yarıyor mu?", "", *sok, ""] if sok else []),
         "## Sınırlar", "",
@@ -440,9 +611,36 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
         "- Temel skor (F/K, kalite, bilanço) bu teste girmez; onun geniş testi temel_test raporundadır.",
         "- Gerçekçi maliyet senaryosu alış-satış farkını günlük yüksek/düşük/kapanıştan tahmin eder (Abdi-Ranaldo); "
         "diğer senaryolarda sabit kayma ve komisyon kullanılır.",
+        "- \"Uygulamanın hisse seçimi\" birleşik stratejinin hisse tarafıdır (momentum + temettü verimi + esas faaliyet "
+        "payı, spekülatifler hariç, 10 hisse: 6'sı en likit 30'dan). BIST 100/30 üyeliği yerine o haftanın en likit "
+        "100/30 hissesi kullanılır; esas faaliyet payı 2018'den önce yoktur (orta sıra). Piyasa kapısı uygulanmaz; "
+        "altın/fon dağılımı bu teste girmez (yalnız hisse seçimi rastgele seçimle kıyaslanır).",
         "- Piyasa kapısı kapalı haftalarda (BIST 100 40 haftalık ortalamasının altında) seçim yapılmaz.",
     ]
     return "\n".join(satirlar) + "\n"
+
+
+def tam_seri(getir, baslangic: str, ad: str, deneme: int = 3, tolerans_gun: int = 400):
+    """Kaynak bazen kısa geçmiş döndürüyor (bir çalıştırmada TÜFE/endeks 2012'den başladı ve tüm sonuçlar
+    kaydı). Başlangıçtan `tolerans_gun`den geç başlayan seri yeniden istenir; en uzunu kullanılır ve uyarı yazılır."""
+    import time
+
+    en_iyi = None
+    for i in range(deneme):
+        try:
+            s = getir()
+        except Exception as e:
+            print(f"[uyari] {ad} alınamadı ({i + 1}. deneme): {type(e).__name__}", file=sys.stderr)
+            s = None
+        if s is not None and len(s) and (en_iyi is None or s.index.min() < en_iyi.index.min()):
+            en_iyi = s
+        if en_iyi is not None and (en_iyi.index.min() - pd.Timestamp(baslangic)).days <= tolerans_gun:
+            return en_iyi
+        time.sleep(5 * (i + 1))
+    if en_iyi is None:
+        raise ValueError(f"{ad} alınamadı")
+    print(f"[uyari] {ad} geçmişi {en_iyi.index.min():%m.%Y}'den başlıyor (istenen {baslangic})", file=sys.stderr)
+    return en_iyi
 
 
 CIKISLAR: dict[str, pd.Timestamp] = {}   # uzun_veri doldurur: borsadan çıkan pay -> son işlem günü
@@ -524,19 +722,84 @@ def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         fiyatlar = {k: v for k, v in h.map(bir, evren) if v is not None}
     fiyatlar_ekle_cikanlar(fiyatlar)
-    endeks = geri_test._haftalik(veri._standartlastir(uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"]
-    tufe = bp.Inflation().tufe(start=baslangic)
-    tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
+    endeks = tam_seri(lambda: geri_test._haftalik(veri._standartlastir(
+        uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"], baslangic, "XU100")
+
+    def _tufe():
+        t = bp.Inflation().tufe(start=baslangic)
+        t.index = pd.to_datetime(t.index).tz_localize(None)
+        return t
+    tufe = tam_seri(_tufe, baslangic, "TÜFE")
     enflasyon = (1 + tufe["MonthlyInflation"].sort_index() / 100).cumprod().resample("W-FRI").last().ffill()
     return fiyatlar, endeks, enflasyon
+
+
+def uygulama_verisi(fiyatlar: dict, tarihler: pd.DatetimeIndex, likidite_ilk: int = 100,
+                    esas_bas: tuple[int, int] = (2018, 1), enflasyon: pd.Series | None = None) -> dict:
+    """Puanlı seçimler için temettü (tüm hisseler) ve bilanço göstergeleri (2018'den beri en az bir hafta
+    likit ilk 100'e girmiş hisseler; İş Yatırım bilançosu 2018 öncesi yok -> o yıllarda orta sıra / filtre dışı).
+    Bilanço göstergeleri haftaya o gün açıklanmış son çeyrekle eşlenir:
+      esas (esas faaliyet kârı payı), reel_buyume (son 12 ay satış ve faaliyet kârı yıllık büyümesinin TÜFE
+      üstü kısmı, ikisinin küçüğü), karli (son 12 ay net kâr), net_borc_favok."""
+    from datetime import date as _d
+
+    from src import temel_test as tt
+    from src import tms29
+    from src.fikir_testi import _temettuler
+
+    try:
+        tms29.yukle()
+    except Exception as e:
+        print(f"[uyari] TMS 29 TÜFE yüklenemedi: {type(e).__name__}", file=sys.stderr)
+    temettu = _temettuler(sorted(fiyatlar))
+    hacim = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in fiyatlar.items() if "Volume" in v}).reindex(tarihler)
+    h = hacim.rolling(26, min_periods=13).mean()
+    h = h[h.index >= pd.Timestamp(esas_bas[0], 1, 1)]
+    kodlar = sorted({k for _, r in h.iterrows() for k in r.dropna().nlargest(likidite_ilk).index})
+    son = tt.aciklanmis_son_ceyrek(_d.today())
+    ceyrekler, (y, c) = [], esas_bas
+    while (y, c) <= son:
+        ceyrekler.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+    hafta_ceyrek = pd.Series({t: tt.aciklanmis_son_ceyrek(t.date()) for t in tarihler if t.year >= esas_bas[0]},
+                             dtype=object)
+    tufe_y = None
+    if enflasyon is not None:
+        e = enflasyon.reindex(tarihler).ffill()
+        tufe_y = e / e.shift(52) - 1
+    alanlar = {"esas": {}, "reel_buyume": {}, "karli": {}, "net_borc_favok": {}}
+    for k in kodlar:
+        try:
+            v = tt.mali_veri(k, ceyrekler)
+        except Exception as e:
+            print(f"[uyari] {k} bilanço: {type(e).__name__}", file=sys.stderr)
+            continue
+        q = {}
+        for yc in set(hafta_ceyrek):
+            g = tt.gostergeler(v, *yc, None)
+            y0, c0 = tt.onceki(*yc, 4)
+            byme = []
+            for kalem in ("satis", "faaliyet"):
+                a, b = tt.ttm(v, kalem, *yc), tt.ttm(v, kalem, y0, c0)
+                byme.append(a / b if a is not None and b and b > 0 and a > 0 else (0.0 if a is not None and b and b > 0 else None))
+            q[yc] = {"esas": g.get("esas_faaliyet_payi"), "karli": g.get("net_kar_ttm"),
+                     "net_borc_favok": g.get("net_borc_favok"),
+                     "oran": min(byme) if None not in byme else None}
+        haftalik = pd.DataFrame([q[x] for x in hafta_ceyrek], index=hafta_ceyrek.index).apply(pd.to_numeric, errors="coerce")
+        for ad in ("esas", "karli", "net_borc_favok"):
+            alanlar[ad][k] = haftalik[ad]
+        oran = haftalik["oran"]
+        alanlar["reel_buyume"][k] = (oran / (1 + tufe_y.reindex(oran.index)) - 1) if tufe_y is not None else oran - 1
+    sonuc = {ad: pd.DataFrame(d).reindex(tarihler) for ad, d in alanlar.items()}
+    return {"temettu": temettu, **sonuc, "esas_hisse": len(alanlar["esas"])}
 
 
 SOK_KAPISI = {"kur_hafta": 4, "kur_esik": 0.10, "oynaklik_yuzdelik": 0.80}   # ön kayıt: config/on_kayit.yaml
 
 
-def senaryolar_(n: int) -> dict[str, dict]:
+def senaryolar_(n: int, uygulama: bool = False) -> dict[str, dict]:
     spek = {"max_getiri_26h": 1.0, "max_oynaklik": 0.70}
-    return {
+    temel = {
         "Sizin kurallar": {"pozisyon_sayisi": n},
         "Spekülatifler hariç": {"pozisyon_sayisi": n, "spek_filtre": spek},
         "Sizin kurallar, gerçekçi maliyet": {"pozisyon_sayisi": n, "maliyet": "abdi_ranaldo"},
@@ -544,6 +807,67 @@ def senaryolar_(n: int) -> dict[str, dict]:
         "52 hafta zirvesine yakınlık": {"pozisyon_sayisi": n, "secim": "zirveye_yakinlik"},
         "Sizin kurallar + şok kapısı": {"pozisyon_sayisi": n, "sok_kapisi": SOK_KAPISI},
     }
+    if not uygulama:
+        return temel
+    # Uygulamanın hisse seçimi, bileşen ayrıştırması ve yeni adaylar (ön kayıt: config/on_kayit.yaml, 09.12.2026).
+    # Hepsi: spekülatifler hariç, piyasa kapısı yok, 10 hisse.
+    o = {"spek_filtre": spek, "kapi_yok": True, "pozisyon_sayisi": 10}
+    p = {**o, "secim": "puan"}
+    return {
+        "Uygulamanın hisse seçimi (birleşik strateji puanı)": {**o, "secim": "uygulama"},
+        "Ayrıştırma: yalnız momentum": {**p, "bilesenler": ["momentum"], "bolum": (6, 4)},
+        "Ayrıştırma: yalnız temettü verimi": {**p, "bilesenler": ["temettu"], "bolum": (6, 4)},
+        "Ayrıştırma: yalnız esas faaliyet payı": {**p, "bilesenler": ["esas"], "bolum": (6, 4)},
+        "Ayrıştırma: momentum + temettü": {**p, "bilesenler": ["momentum", "temettu"], "bolum": (6, 4)},
+        "Ayrıştırma: momentum + esas": {**p, "bilesenler": ["momentum", "esas"], "bolum": (6, 4)},
+        "Ayrıştırma: temettü + esas": {**p, "bilesenler": ["temettu", "esas"], "bolum": (6, 4)},
+        "Ayrıştırma: 6/4 bölmesiz uygulama puanı": {**p, "bilesenler": ["momentum", "temettu", "esas"]},
+        "Geniş yayılım: spekülatifler hariç, puansız (en likit 30)": {**p, "pozisyon_sayisi": 30,
+                                                                       "filtreler": {"likit_sira": True}},
+        "Spekülatifler hariç + 52h zirvesi (10 hisse)": {**p, "bilesenler": ["zirve"]},
+        "Sektör dönüşü: en güçlü sektörlerin hisseleri": {**p, "bilesenler": ["sektor"], "bolum": (6, 4)},
+        "Sektör seçimi: en güçlü 3 sektörün en likit hisseleri": {**p, "filtreler": {"ust_sektor": 3, "likit_sira": True}},
+        "En güçlü 3 sektörde uygulama puanı": {**p, "bilesenler": ["momentum", "temettu", "esas"],
+                                              "filtreler": {"ust_sektor": 3}},
+        "Reel büyümesi en yüksek 3 sektörde uygulama puanı": {**p, "bilesenler": ["momentum", "temettu", "esas"],
+                                                             "filtreler": {"ust_sektor": 3, "sektor_olcut": "reel_buyume"}},
+        "Önerilen puan: momentum + temettü + sektör (esassız)": {**p, "bilesenler": ["momentum", "temettu", "sektor"],
+                                                                "bolum": (6, 4)},
+        "Uygulama puanı + sektör dönüşü": {**p, "bilesenler": ["momentum", "temettu", "esas", "sektor"],
+                                          "bolum": (6, 4)},
+        "Reel büyüme (satış ve faaliyet kârı TÜFE üstü)": {**p, "bilesenler": ["reel_buyume"],
+                                                          "filtreler": {"reel_buyume_pozitif": True}},
+        "Düşüş sonrası kalite (BIST 100 zirveden %20+ aşağı)": {**p, "dusus_esigi": 0.20,
+                                                                "filtreler": {"kalite": True, "likit_sira": True}},
+        "Temettü: süreklilik + %10 verim tavanı": {**p, "bilesenler": ["temettu"],
+                                                  "filtreler": {"temettu_surekli": True, "temettu_tavan": 0.10}},
+        "Uygulama puanı + temettü sürekliliği/tavanı": {**p, "bilesenler": ["momentum", "temettu", "esas"],
+                                                       "bolum": (6, 4),
+                                                       "filtreler": {"temettu_surekli": True, "temettu_tavan": 0.10}},
+        **temel,
+    }
+
+
+ALT_DONEMLER = [("2005-2009", "2005-01-01", "2009-12-31"), ("2010-2014", "2010-01-01", "2014-12-31"),
+                ("2015-2019", "2015-01-01", "2019-12-31"), ("2020-2025", "2020-01-01", "2025-12-31")]
+
+
+def alt_donem_tablosu(gozlem: dict[str, pd.DataFrame], senaryolar: dict) -> str:
+    """Her senaryo ve alt dönem için rastgele portföylere göre yüzdelik (6 ay / 12 ay). %90 ve üstü = geçti."""
+    from src import dogruluk as dg
+
+    bas = "| Senaryo | " + " | ".join(f"{a} 6 ay | {a} 12 ay" for a, _, _ in ALT_DONEMLER) + " |"
+    sat = [bas, "|" + "---|" * (1 + 2 * len(ALT_DONEMLER))]
+    for sen, obs in gozlem.items():
+        n = min(senaryolar.get(sen, {}).get("pozisyon_sayisi", 5), 10)
+        hucre = []
+        for _, a, b in ALT_DONEMLER:
+            for ufuk in UFUKLAR:
+                g = obs[(obs["ufuk"] == ufuk) & (obs["secim_n"] > 0) & (obs["tarih"] >= a) & (obs["tarih"] <= b)]
+                r = dg.rastgele_kiyas(dict(zip(g["tarih"], g["secim"])), dict(zip(g["tarih"], g["evren_getiriler"])), n=n)
+                hucre.append("–" if not r else f"%{r['yuzdelik']*100:.0f}{' ✅' if r['gecti'] else ''}")
+        sat.append(f"| {sen} | " + " | ".join(hucre) + " |")
+    return "\n".join(sat)
 
 
 def main() -> int:
@@ -579,8 +903,19 @@ def main() -> int:
         print(f"[uyari] dolar/TL alınamadı, şok kapısı yalnız oynaklıkla: {type(e).__name__}: {e}", file=sys.stderr)
         kur = None
     n = ayar.get("ilk_n", kural.get("pozisyon_sayisi", 5))
-    kural = {**kural, "_kur": kur, "_cikislar": dict(CIKISLAR)}
-    senaryolar = senaryolar_(n)
+    uyg = None
+    try:
+        uyg = uygulama_verisi(fiyatlar, endeks.index, kural.get("likidite_ilk", 100), enflasyon=enflasyon)
+    except Exception as e:
+        print(f"[uyari] uygulama puanı verisi alınamadı: {type(e).__name__}: {e}", file=sys.stderr)
+    if uyg is not None:
+        try:
+            from src import evren as ev_
+            uyg["sektor"] = ev_.sektor_haritasi()
+        except Exception as e:
+            print(f"[uyari] sektör haritası alınamadı: {type(e).__name__}", file=sys.stderr)
+    kural = {**kural, "_kur": kur, "_cikislar": dict(CIKISLAR), "_uygulama": uyg}
+    senaryolar = senaryolar_(n, uygulama=uyg is not None)
 
     kilit_t = dg.kilit_tarihi()
     acik = dg.kilit_acik_mi("sinyal_testi")
@@ -592,20 +927,27 @@ def main() -> int:
     deneme, sr_var = dg.deneme_sayisi(), dg.sharpe_varyansi("6 ay")
     durustluk, gecen = [], []
     for sen, obs in gozlem.items():
-        k = kapilar(obs, sen, n, deneme + len(senaryolar), sr_var, kaydet=True)
+        k = kapilar(obs, sen, min(senaryolar[sen].get("pozisyon_sayisi", n), 10), deneme + len(senaryolar), sr_var,
+                    kaydet=True)
         durustluk += kapilar_md(sen, k)
         if k["gecti"]:
             gecen.append(sen)
 
     kilit_md = [dg.kilit_md("sinyal_testi", acik)]
     if acik:
-        ac = calistir(fiyatlar, endeks, enflasyon, kural, senaryolar)
+        ac_obs = {}
+        ac = calistir(fiyatlar, endeks, enflasyon, kural, senaryolar, gozlem_sakla=ac_obs)
         for sen in senaryolar:
             for ufuk in UFUKLAR:
                 o = ac.get((sen, f"{kilit_t.year} ve sonrası (örneklem dışı)", ufuk)) or {}
                 if o.get("Seçim gözlemi"):
+                    g = ac_obs[sen]
+                    g = g[(g["ufuk"] == ufuk) & (g["secim_n"] > 0) & (g["tarih"] >= kilit_t)]
+                    r = dg.rastgele_kiyas(dict(zip(g["tarih"], g["secim"])), dict(zip(g["tarih"], g["evren_getiriler"])),
+                                          n=min(senaryolar[sen].get("pozisyon_sayisi", n), 10))
+                    ry = f", rastgele portföylerin %{r['yuzdelik']*100:.0f}'inden iyi" if r else ""
                     kilit_md.append(f"- {sen}, {ufuk}: seçilen − evren {_yuzde(o['Seçilen - evren (ort.)'])}, "
-                                    f"seçilenler reel {_yuzde(o['Seçilenler reel (ort.)'])} ({o['Hafta']} hafta).")
+                                    f"seçilenler reel {_yuzde(o['Seçilenler reel (ort.)'])}{ry} ({o['Hafta']} hafta).")
     elif gecen:
         kilit_md.append(f"- İlk iki kapıdan geçenler: {', '.join(gecen)}. Kilit bir kez açılarak doğrulanmalı.")
 
@@ -616,8 +958,26 @@ def main() -> int:
         kapi_sok = kapi_serisi(endeks, ort, SOK_KAPISI, kur)
         sok = sok_analizi(gozlem["Sizin kurallar"], kapi_ma, kapi_sok)
 
+    rejimler = {"BIST 100 trendde (40h ort. üstü)": endeks > endeks.rolling(40, min_periods=40).mean()}
+    if kur is not None:
+        k_ = kur.reindex(endeks.index).ffill()
+        rejimler["Kur hızlı yükseliyor (26h +%15)"] = k_.pct_change(26, fill_method=None) > 0.15
+    try:
+        from src import dagilim_testi as dt_
+        from src.birlesik_test import reel_faiz
+        _, faiz, tufe_y, *_ = dt_.veri_topla(ayar.get("baslangic", "2000-01-01"), vergi_sonrasi=False)
+        rf = reel_faiz(faiz, tufe_y, endeks.index)
+        if rf.notna().sum() > 100:
+            rejimler["Reel faiz eksi"] = (rf < 0).where(rf.notna(), False)
+            f_ = faiz[~faiz.index.duplicated(keep="last")].sort_index().reindex(endeks.index, method="ffill")
+            rejimler["Faiz düşüyor/sabit (13h)"] = (f_ <= f_.shift(13)).where(f_.shift(13).notna(), False)
+    except Exception as e:
+        print(f"[uyari] faiz rejimi alınamadı: {type(e).__name__}: {e}", file=sys.stderr)
+    rejim_md = rejim_tablosu(gozlem, senaryolar, rejimler)
+
     metin = rapor(ozetler, len(fiyatlar), endeks.index[0], endeks.index[-1], n, ayar.get("eski_alim_sayisi"),
-                  durustluk=durustluk, kilit=kilit_md, sok=sok, cikan_sayisi=len(CIKISLAR))
+                  durustluk=durustluk, kilit=kilit_md, sok=sok, cikan_sayisi=len(CIKISLAR),
+                  alt_donem=alt_donem_tablosu(gozlem, senaryolar), rejim=rejim_md)
     yol = KOK / "raporlar" / f"sinyal_testi_{date.today().isoformat()}.md"
     yol.parent.mkdir(exist_ok=True)
     yol.write_text(metin, encoding="utf-8")

@@ -63,3 +63,23 @@ kayitlar:
     hipotez: "Momentum kuralının haftalık seçtiği ilk 5 hisse 6-12 ayda aynı haftanın en likit 100 hissesini ve TÜFE'yi yener. Benzer projelerden alınan adaylar da aynı ölçütle sınanır: düşük oynaklık (52h oynaklığı en düşük 5), 52 hafta zirvesine yakınlık (kapanış / 52h en yüksek, en büyük 5), Abdi-Ranaldo alış-satış farkıyla gerçekçi maliyet, şok kapısı (dolar/TL 4 haftada +%10 veya BIST 100 13h oynaklığı geçmişin %80 yüzdeliği üstü -> alım yok)."
     kural: "src/sinyal_testi.py 09.12.2026 sürümü; parametreler sonuçlara bakılmadan sabitlendi, değiştirilmeden."
     olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + kilitli 2026'da seçilen − evren > 0. Geçmeyen aday kurallara eklenmez."
+  - tarih: 2026-12-09
+    test: sinyal_testi
+    hipotez: "Uygulamadaki birleşik stratejinin hisse seçimi (src/birlesik_test.puanla + hisse_sec, değiştirilmeden) 6-12 ayda aynı haftanın likit 100 evreninden rastgele seçilen 10 hisseyi yener."
+    kural: "Spekülatifler hariç; 6 hisse en likit 30'dan, 4 diğerlerinden; piyasa kapısı yok; 2005'ten veri."
+    olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + kilitli 2026."
+  - tarih: 2026-12-09
+    test: sinyal_testi
+    hipotez: "Bileşen ayrıştırması ve yeni adaylar (src/sinyal_testi.senaryolar_, 09.12.2026 sürümü): yalnız momentum/temettü/esas ve ikili birleşimler; puansız geniş yayılım (spekülatifler hariç en likit 30); 52h zirvesi; sektör dönüşü (sektörün 26h göreceli gücü) ve uygulama puanı + sektör; sektör seçimi (en güçlü 3 sektörün en likit 10 hissesi; en güçlü 3 sektörde uygulama puanı; reel büyüme ortancası en yüksek 3 sektörde uygulama puanı); reel büyüme (TTM satış ve faaliyet kârı yıllık büyümesi TÜFE üstü, ikisinin küçüğüyle sıralı); düşüş sonrası kalite (BIST 100 52h zirvesinden %20+ aşağıyken kârlı, net borç/FAVÖK<2, son 12 ayda temettü ödemiş, en likit 10); temettü sürekliliği (son 5 yılın 4'ünde ödemiş) + %10 verim tavanı; uygulama puanı + bu temettü filtresi. Makro rejim (trend, kur, reel faiz, faiz yönü) ve alt dönem kırılımları yalnız açıklayıcıdır, kural seçmek için kullanılmaz."
+    kural: "Hepsi spekülatifler hariç, kapısız, 10 hisse (geniş yayılım 30), likit-100 evren, 2005'ten; parametreler sonuçtan önce sabit."
+    olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + alt dönemlerin çoğunda %90 civarı + kilitli 2026."
+  - tarih: 2026-12-10
+    test: sinyal_testi
+    hipotez: "Önerilen puan: momentum + temettü verimi + sektör gücü (sektörün 26h göreceli gücü) sıralarının ortalaması, esas faaliyet payı çıkarıldı; spekülatifler hariç, 10 hisse (6 en likit 30'dan, 4 diğerlerinden), kapısız. 10.12.2026 raporundaki bileşen ayrıştırmasından türetildi (esas tek başına rastgelenin gerisinde, sektör gücü en tutarlı); bu yüzden geliştirme dönemi sonucu iyimserdir, asıl kanıt kilitli 2026'dır."
+    kural: "src/sinyal_testi.py 10.12.2026 sürümü, değiştirilmeden."
+    olcut: "Kilitli 2026'da (kilit bir kez açılır) 6 ayda seçilen − evren > 0 ve rastgele portföylerin %90'ı; ayrıca En güçlü 3 sektörde uygulama puanı ve Sektör dönüşü aynı ölçütle."
+  - tarih: 2026-12-10
+    test: sektor_senaryo
+    hipotez: "Makro senaryo tetikleyicileri config/makro.yaml sektor_duyarliligi beklentilerine göre sektörleri öngörür: petrol şoku (Brent 13h +%20) kimya-petrole olumlu, ulaştırmaya olumsuz; faiz indirimi (politika faizi 13h öncesinden düşük) banka, GYO, faktoring, ticaret, inşaata olumlu; faiz artırımı sigortaya olumlu, GYO ve inşaata olumsuz; kur sıçraması (dolar/TL 13h +%15) metal ana, tekstil, çimento, ulaştırma, turizme olumlu, bankaya olumsuz. Sektör rotasyonu zamanlaması: 13/26/52h güç x 4/13/26h yeniden seçim x ilk 3 / ilk 6 çıkış eşiği (18 varyant) + dönüş (52h en zayıf 3)."
+    kural: "src/sektor_senaryo.py 10.12.2026 sürümü; olaylar arası en az 13 hafta; ufuk 13 ve 26 hafta; eşit ağırlıklı sektör sepetleri, en az 3 hisse; 2026 ve ona taşan son 26 hafta kilitli."
+    olcut: "Senaryo: en az 5 olay, rastgele sektörlerin %90'ından iyi (olumsuzda %10'undan kötü), olayların %60'ında doğru yön. Zamanlama: rastgele 3 sektörün %90'ı, alt dönemlerin çoğunda eşit ağırlık üstü, Deflated Sharpe %95."

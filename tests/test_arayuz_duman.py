@@ -161,7 +161,20 @@ def test_sayfa_hatasiz_acilir(sahte_veri, sayfa):
     assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
 
 
-def test_tarama_ve_portfoy_dugmeleri(sahte_veri):
+@pytest.fixture
+def kriter_listesi_sahte(monkeypatch):
+    """Son tüm BIST taramasında kriterlere uyan hisseler (takip listesi artık yalnız buradan gelir)."""
+    import datetime as dt
+
+    from src import canli_takip
+
+    df = pd.DataFrame({"kod": ["THYAO", "ASELS"], "bolum": ["BIST 100"] * 2, "skor": [4.0, 3.8], "kapanis": [300, 150]})
+    monkeypatch.setattr(canli_takip, "listeler", lambda *a, **k: {dt.date(2026, 12, 8): df})
+    import streamlit as st
+    st.cache_data.clear()
+
+
+def test_tarama_ve_portfoy_dugmeleri(sahte_veri, kriter_listesi_sahte):
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
@@ -626,7 +639,7 @@ def test_rapor_basliginda_ve_tarih_seciminde_calisma_saati(sahte_veri):
         assert all(_re.search(saat, s) for s in secim[0].options)
 
 
-def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri):
+def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri, kriter_listesi_sahte):
     """Hata: kutuda yeni hisse seçili, 'Ara'ya basınca önceki hissenin raporu geliyordu."""
     from streamlit.testing.v1 import AppTest
 
@@ -667,7 +680,7 @@ def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri):
 
 
 def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
-    """Takip listesi: son tüm BIST taramasında skoru eşiği geçen hisseler + isteğe bağlı eski liste."""
+    """Takip listesi: yalnız son tüm BIST taramasında skoru eşiği geçen hisseler (eski sabit liste yok)."""
     from src import canli_takip
     from streamlit.testing.v1 import AppTest
 
@@ -677,7 +690,7 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
         encoding="utf-8")
     monkeypatch.setattr(canli_takip, "KLASOR", tmp_path)
     from src import tarama
-    # Açık repodaki sabit liste boştur (asıl liste gizli depoda); eski listeyi ekleme düğmesi için sabit bir liste
+    # Sabit liste dolu olsa bile arayüzdeki takip listesine karışmamalı
     monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["ASELS", "CCOLA"])
     monkeypatch.setattr(canli_takip, "listeler", lambda klasor=tmp_path: {
         __import__("datetime").date.fromisoformat(y.stem[6:]): pd.read_csv(y) for y in sorted(tmp_path.glob("liste_*.csv"))})
@@ -691,8 +704,26 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
     assert "08.12.2026" in metin and "2 hisse" in metin
     dugme = next(b for b in at.button if "Takip listesini tara" in b.label)
     assert "(2 hisse)" in dugme.label  # AKBNK 3,15 eşiğin altında, eski haftanın AAA'sı yok
-    at.toggle(key="eski_liste_ekle").set_value(True).run()
-    assert "(2 hisse)" not in next(b for b in at.button if "Takip listesini tara" in b.label).label
+    assert not at.toggle  # "Eski sabit listeyi de ekle" anahtarı kaldırıldı
+    assert not any("sabit liste" in (t.label or "") for t in at.toggle)
+
+
+def test_tarama_kaydi_yoksa_sabit_listeye_donmez(sahte_veri, monkeypatch):
+    """Tarama kaydı yokken eski sabit liste kullanılmaz: takip listesi boş, tarama düğmesi kapalı."""
+    from src import canli_takip, tarama
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["ASELS", "CCOLA"])
+    monkeypatch.setattr(canli_takip, "listeler", lambda *a, **k: {})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "📋 Tarama"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    dugme = next(b for b in at.button if "Takip listesini tara" in b.label)
+    assert "(0 hisse)" in dugme.label and dugme.disabled
+    assert not any("ASELS" in m.value for m in [*at.markdown, *at.caption])
 
 
 def test_kurum_hedefi_yoksa_rapor_linkleri(sahte_veri, monkeypatch):
