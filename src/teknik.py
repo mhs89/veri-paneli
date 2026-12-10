@@ -23,8 +23,9 @@ def ema(seri: pd.Series, periyot: int) -> pd.Series:
 
 # RSI ölçeği (10.12.2026, KTLEV): klasik RSI fiyat farkını TL olarak ölçer. Hisse %95 çökünce dipteki günlerin
 # TL kayıpları küçük kaldığından RSI 31'in altına inmedi, "aşırı satım" hiç görünmedi. "yuzde" ölçeği farkı
-# logaritmik fiyatla (yüzde değişim) alır. Hangisinin kullanılacağı src/rsi_testi.py sonucuyla seçilir;
-# RSI_OLCEK ortam değişkeni testte iki ölçeği karşılaştırmak içindir.
+# logaritmik fiyatla (yüzde değişim) alır. src/rsi_testi.py (10.12.2026, ön kayıtlı kural) yüzde ölçeğini
+# kabul etmedi: RSI kullanan bir kural kötüleşti. Bu yüzden varsayılan klasik kaldı; yüzde ölçeği yalnız
+# açıkça istenince (olcek="yuzde") kullanılır. RSI_OLCEK ortam değişkeni iki ölçeği karşılaştırmak içindir.
 RSI_OLCEKLERI = ("fark", "yuzde")
 RSI_OLCEK = os.environ.get("RSI_OLCEK", "fark")
 

@@ -27,7 +27,7 @@ def test_klasik_rsi_coküste_asiri_satim_gostermez_yuzde_gosterir():
 
 
 def test_varsayilan_olcek_ve_tablo():
-    assert teknik.RSI_OLCEK == "fark"            # test sonucuna göre değiştirilecek
+    assert teknik.RSI_OLCEK == "fark"            # rsi_testi 10.12.2026: klasik kaldı
     t = pd.DataFrame({"A": _ktlev_gibi(), "B": _ktlev_gibi() * 2})
     r = tf._rsi(t, olcek="yuzde")
     assert np.allclose(r["A"].dropna(), r["B"].dropna())   # yüzde RSI fiyat düzeyinden bağımsız
