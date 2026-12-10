@@ -234,3 +234,69 @@ def test_cikanlar_bulten_arsivinden_eklenir(monkeypatch):
     ek = st_.fiyatlar_ekle_cikanlar(f, arsiv)
     assert ek == ["CIKAN"] and "CIKAN" in f and st_.CIKISLAR["CIKAN"] == gunler[199]
     assert st_.fiyatlar_ekle_cikanlar({}, pd.DataFrame()) == []
+
+
+def test_uygulama_secimi_puan_ve_bolum():
+    kodlar = [f"H{i}" for i in range(40)]
+    mom = pd.Series(np.arange(40, dtype=float), index=kodlar)          # H39 en güçlü
+    tem = pd.Series(np.nan, index=kodlar)
+    esas = pd.Series(np.nan, index=kodlar)
+    uygun = pd.Series(True, index=kodlar)
+    hacim = pd.Series(np.arange(40, 0, -1, dtype=float), index=kodlar)  # H0..H29 en likit 30
+    sec = st_.uygulama_secimi(mom, tem, esas, uygun, hacim)
+    assert len(sec) == 10
+    assert sec[:6] == ["H29", "H28", "H27", "H26", "H25", "H24"] and set(sec[6:]) == {"H39", "H38", "H37", "H36"}
+
+
+def test_temettu_verimi_son_52_hafta():
+    idx = pd.date_range("2020-01-03", periods=80, freq="W-FRI")
+    kap = pd.DataFrame({"A": 10.0, "B": 10.0}, index=idx)
+    tv = st_.temettu_verimi({"A": pd.Series([1.0], index=[idx[5]])}, kap)
+    assert tv.at[idx[4], "A"] == 0 and abs(tv.at[idx[5], "A"] - 0.1) < 1e-12 and tv.at[idx[60], "A"] == 0
+    assert tv["B"].isna().all()
+
+
+def test_uygulama_senaryosu_kapisiz_calisir():
+    f, e, enf = _piyasa(hafta=160)
+    dusen = pd.Series(np.linspace(100, 50, len(e)), index=e.index)
+    k = {**KURAL, "likidite_ilk": 5, "secim": "uygulama", "kapi_yok": True, "uygulama_bolum": (1, 1),
+         "_uygulama": {"temettu": {}, "esas": None}}
+    sec, _ = st_.haftalik_secimler(f, dusen, k)
+    assert len(sec) and sec.groupby("tarih").size().max() == 2  # düşen piyasada da seçer (kapı yok)
+
+
+def test_uygulama_verisi_aglarsiz(monkeypatch):
+    from src import fikir_testi, temel_test, tms29
+    f, e, _ = _piyasa(hafta=160)
+    monkeypatch.setattr(tms29, "yukle", lambda *a, **k: None)
+    monkeypatch.setattr(fikir_testi, "_temettuler", lambda kodlar: {})
+    monkeypatch.setattr(temel_test, "mali_veri", lambda k, q: {})
+    monkeypatch.setattr(temel_test, "gostergeler", lambda v, y, c, p: {"esas_faaliyet_payi": 0.8})
+    u = st_.uygulama_verisi(f, e.index, likidite_ilk=3, esas_bas=(2019, 1))
+    assert u["esas_hisse"] >= 3 and (u["esas"].dropna(how="all") == 0.8).all().all()
+
+
+def test_sektor_momentumu_ve_rejim_tablosu():
+    f, e, enf = _piyasa(hafta=200)
+    kap = pd.DataFrame({k: v["Close"] for k, v in f.items()})
+    gg = kap.pct_change(26)
+    sm = st_.sektor_momentumu(gg, {"A": "X", "B": "X", "C": "X", "D": "Y"})
+    assert (sm["A"].dropna() == sm["B"].dropna()).all() and sm["D"].isna().all()
+    sakla = {}
+    st_.calistir(f, e, enf, {**KURAL, "islem_bitis": "2030-01-01", "pozisyon_sayisi": 1}, {"K": {}}, gozlem_sakla=sakla)
+    rj = {"Trend": pd.Series(True, index=e.index), "Yok": None}
+    md = st_.rejim_tablosu(sakla, {"K": {"pozisyon_sayisi": 1}}, rj)
+    assert "Trend: evet" in md and "| K |" in md and "Yok" not in md
+
+
+def test_ust_sektorler_ve_puan_secimi():
+    idx = pd.date_range("2020-01-03", periods=3, freq="W-FRI")
+    kodlar = [f"H{i}" for i in range(9)]
+    harita = {k: ("X" if i < 3 else "Y" if i < 6 else "Z") for i, k in enumerate(kodlar)}
+    sek = pd.DataFrame([[3, 3, 3, 1, 1, 1, 2, 2, 2]] * 3, index=idx, columns=kodlar, dtype=float)
+    oz = {"_harita": harita, "sektor": sek, "momentum": sek * 0 + np.arange(9)}
+    assert set(st_.ust_sektorler(oz, idx[0], kodlar, 1)) == {"H0", "H1", "H2"}
+    uygun = pd.Series(True, index=kodlar)
+    sec = st_.puan_secimi(oz, idx[0], uygun, None, {"bilesenler": ["momentum"], "pozisyon_sayisi": 2,
+                                                    "filtreler": {"ust_sektor": 2}})
+    assert sec == ["H8", "H7"]  # en güçlü iki sektör X ve Z; puanı en yüksek ikisi Z'den

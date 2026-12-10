@@ -63,6 +63,16 @@ kayitlar:
     hipotez: "Momentum kuralının haftalık seçtiği ilk 5 hisse 6-12 ayda aynı haftanın en likit 100 hissesini ve TÜFE'yi yener. Benzer projelerden alınan adaylar da aynı ölçütle sınanır: düşük oynaklık (52h oynaklığı en düşük 5), 52 hafta zirvesine yakınlık (kapanış / 52h en yüksek, en büyük 5), Abdi-Ranaldo alış-satış farkıyla gerçekçi maliyet, şok kapısı (dolar/TL 4 haftada +%10 veya BIST 100 13h oynaklığı geçmişin %80 yüzdeliği üstü -> alım yok)."
     kural: "src/sinyal_testi.py 09.12.2026 sürümü; parametreler sonuçlara bakılmadan sabitlendi, değiştirilmeden."
     olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + kilitli 2026'da seçilen − evren > 0. Geçmeyen aday kurallara eklenmez."
+  - tarih: 2026-12-09
+    test: sinyal_testi
+    hipotez: "Uygulamadaki birleşik stratejinin hisse seçimi (src/birlesik_test.puanla + hisse_sec, değiştirilmeden) 6-12 ayda aynı haftanın likit 100 evreninden rastgele seçilen 10 hisseyi yener."
+    kural: "Spekülatifler hariç; 6 hisse en likit 30'dan, 4 diğerlerinden; piyasa kapısı yok; 2005'ten veri."
+    olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + kilitli 2026."
+  - tarih: 2026-12-09
+    test: sinyal_testi
+    hipotez: "Bileşen ayrıştırması ve yeni adaylar (src/sinyal_testi.senaryolar_, 09.12.2026 sürümü): yalnız momentum/temettü/esas ve ikili birleşimler; puansız geniş yayılım (spekülatifler hariç en likit 30); 52h zirvesi; sektör dönüşü (sektörün 26h göreceli gücü) ve uygulama puanı + sektör; sektör seçimi (en güçlü 3 sektörün en likit 10 hissesi; en güçlü 3 sektörde uygulama puanı; reel büyüme ortancası en yüksek 3 sektörde uygulama puanı); reel büyüme (TTM satış ve faaliyet kârı yıllık büyümesi TÜFE üstü, ikisinin küçüğüyle sıralı); düşüş sonrası kalite (BIST 100 52h zirvesinden %20+ aşağıyken kârlı, net borç/FAVÖK<2, son 12 ayda temettü ödemiş, en likit 10); temettü sürekliliği (son 5 yılın 4'ünde ödemiş) + %10 verim tavanı; uygulama puanı + bu temettü filtresi. Makro rejim (trend, kur, reel faiz, faiz yönü) ve alt dönem kırılımları yalnız açıklayıcıdır, kural seçmek için kullanılmaz."
+    kural: "Hepsi spekülatifler hariç, kapısız, 10 hisse (geniş yayılım 30), likit-100 evren, 2005'ten; parametreler sonuçtan önce sabit."
+    olcut: "Rastgele portföylerin %90'ı (6 ve 12 ay) + Deflated Sharpe %95 + alt dönemlerin çoğunda %90 civarı + kilitli 2026."
   - tarih: 2026-12-10
     test: kuzey_testi
     hipotez: "Değer + tutma + kâr alma yöntemi (Kuzey Borsa yöntemi, kullanıcının anlattığı haliyle): adil değerin altındaki kârlı, büyüyen, borcu makul hisseyi al; bilanço bozulunca ya da fiyat adil değerin 2 katına çıkıp trend bozulunca sat. 6-12 ayda TÜFE'yi açık farkla ve BIST 100/50/30'u yener, aynı işlem takvimindeki rastgele hisse seçimini (R1) ve aynı sektörden rastgele seçimi (R2) geçer."
