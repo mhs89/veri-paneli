@@ -67,6 +67,8 @@ def test_eslesme_ve_seriler_tutarli():
     assert og.hisse_serisi("TAVHL", ayar) == "YOLCU_GELIR"
     assert og.hisse_serisi("EREGL", ayar) == "C24"
     assert og.hisse_serisi("GARAN", ayar) is None
+    if not og.EVDS_DOSYA.exists():  # veri gizli depoda; açık repoda yalnız eşleme denetlenir
+        return
     evds = og.evds_tablosu()
     for seri in list(ayar["eslesme"]) + ["BCD", "USD", "TUFE"]:
         assert seri in evds.columns, seri

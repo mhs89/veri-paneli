@@ -14,6 +14,8 @@ Kontroller (her biri bir "tür"):
   emsal      emsal büyüklük uyumsuzluğu (sektör ortalaması şirketten 10 kat küçük şirketlerden)
   veri_yok   "veri yok" yüzünden nötr (3) puan alan kriter; karar bu yüzden değişiyorsa ciddiyet yüksek
   ayrisma    modeller arası büyük ayrışma (adil değer modelleri, skor ile adil aralık, skor ile kurumlar)
+  kaynak     kaynaklar arası oran farkı: bizim mali tablodan hesapladığımız F/K, PD/DD, FD/FAVÖK, ROE ile İş Yatırım
+             ve Yahoo arasında eşik üstü fark; kârın çoğu tek seferlik; oran hesaplanamadı (src/oranlar.py)
 
 Çıktı: raporlar/denetim_YYYY-MM-DD.md. Bilgi amaçlıdır; puan ve kararı DEĞİŞTİRMEZ.
 
@@ -50,6 +52,7 @@ TUR_ADI = {
     "emsal": "Emsal büyüklük uyumsuzluğu",
     "veri_yok": "Veri yok yüzünden nötr puan",
     "ayrisma": "Modeller arası büyük ayrışma",
+    "kaynak": "Kaynaklar arası oran farkı",
 }
 GRUP_ADI = {
     "degerleme": "Değerleme", "kalite": "Kalite", "bilanco": "Bilanço", "trend_goreceli_guc": "Trend",
@@ -234,6 +237,50 @@ def yabanci_birim_kontrolu(kod: str, ev_satir: dict) -> list[Bulgu]:
     return []
 
 
+def oran_kaynak_kontrolu(kod: str, ev_satir: dict) -> list[Bulgu]:
+    """Bizim hesapladığımız oranlar (src/oranlar.py, evrene_uygula) kaynaklarla tutuyor mu, kâr temiz mi.
+
+    evren satırında oran_kaynak sütunu yoksa hesap hiç uygulanmamıştır; bu durum raporda tek satırla yazılır
+    (her hissede ayrı bulgu üretilmez)."""
+    from src import oranlar
+
+    if "oran_kaynak" not in ev_satir:
+        return []
+    b: list[Bulgu] = []
+    if ev_satir.get("oran_kaynak") != "hesap":
+        notu = ev_satir.get("oran_notu")
+        b.append(Bulgu(kod, "kaynak", "orta", "oran_hesaplanamadi",
+                       "Oranlar mali tablodan hesaplanamadı" + (f" ({notu})" if isinstance(notu, str) and notu else "")
+                       + "; skor İş Yatırım'ın hazır oranlarını kullanıyor, çapraz kontrol yok.", "Skor: değerleme, kalite"))
+        return b
+    for oran, ad in oranlar.KARSILASTIRMA.items():
+        esik = oranlar._esik(oran)
+        bicim = (lambda v: _yuzde(v)) if oran == "roe" else (lambda v: _tr(v, 2))
+        h = _s(ev_satir.get(oran))
+        for kaynak, kad, ciddiyet in (("isy", "İş Yatırım", "orta"), ("yahoo", "Yahoo", "düşük")):
+            f, k = _s(ev_satir.get(f"fark_{oran}_{kaynak}")), _s(ev_satir.get(f"{oran}_{kaynak}"))
+            if f is not None and f > esik and h is not None and k is not None:
+                b.append(Bulgu(kod, "kaynak", ciddiyet, f"oran_{kaynak}_farkli",
+                               f"{ad}: bizim hesap {bicim(h)}, {kad} {bicim(k)} (fark "
+                               + (f"{_tr(f * 100, 1)} puan" if oran == "roe" else _yuzde(f)) + "). Skor bizim hesabı "
+                               "kullanıyor; dönem, kâr tanımı (ana ortaklık) ya da TMS 29 birimi farklı olabilir.",
+                               "Skor: değerleme/kalite"))
+    tek, fk, duz = _s(ev_satir.get("tek_seferlik_pay")), _s(ev_satir.get("fk")), _s(ev_satir.get("duz_fk"))
+    if tek is not None and abs(tek) >= oranlar.TEK_SEFERLIK_ESIK and fk is not None:
+        b.append(Bulgu(kod, "kaynak", "orta" if tek > 0 else "düşük", "tek_seferlik_kar",
+                       f"Son 12 ay kârının {_yuzde(tek)}'i tek seferlik / esas faaliyet dışı kalemlerden "
+                       f"(yatırım faaliyeti ya da sermaye piyasası kârı). F/K {_tr(fk, 2)}, düzeltilmiş F/K "
+                       + (_tr(duz, 2) if duz is not None and duz > 0 else "anlamsız (esas kâr yok)")
+                       + ". Değerleme puanı hisseyi olduğundan ucuz gösterebilir.", "Skor: değerleme (F/K)"))
+    ft = ev_satir.get("finans_turu")
+    sek = ev_satir.get("sektor")
+    if isinstance(ft, str) and ft in oranlar.FINANS_SEKTOR and isinstance(sek, str) and sek not in FINANSAL:
+        b.append(Bulgu(kod, "sektor", "orta", "finans_formati_sektor",
+                       f"Mali tablosu {ft} formatında ama skor hisseyi \"{sek}\" sektöründe puanlıyor.",
+                       "Skor (sektör içi sıralama, finans ölçütleri)"))
+    return b
+
+
 def rapor_birim_kontrolu(kod: str, ev_satir: dict, rapor) -> list[Bulgu]:
     """Şirket raporundaki ROE (yüzde) ile evrendeki ROE (oran) aynı şirket için aynı büyüklükte olmalı."""
     if rapor is None:
@@ -359,6 +406,7 @@ def denetle(g: Girdi, agirliklar: dict | None = None, esikler: dict | None = Non
         bulgular += finansal_kontrolu(kod, sektor, r)
         bulgular += asiri_deger_kontrolu(kod, ev)
         bulgular += yabanci_birim_kontrolu(kod, ev)
+        bulgular += oran_kaynak_kontrolu(kod, ev)
         bulgular += rapor_birim_kontrolu(kod, ev, r)
         bulgular += emsal_kontrolu(kod, r)
         skor = (getattr(r, "skor", None) or {}) if r is not None else {}
@@ -437,6 +485,7 @@ def markdown(bulgular: list[Bulgu], g: Girdi, agirliklar: dict, kaynak: str, sim
         sat.append(f"- `{kural}`: {payda} hissenin {adet}'inde. Örnek: {ornek}")
     sat.append("")
 
+    sat += oran_hesabi_bolumu(g.evren, g.kodlar)
     sat += ["## Hisse bazında bulgular", "",
             "Ciddiyet: **yüksek** = karar ya da gösterilen yorum yanlış olabilir; **orta** = hesap yanlış emsal/veriyle "
             "yapılıyor; **düşük** = dikkat.", ""]
@@ -457,6 +506,22 @@ def markdown(bulgular: list[Bulgu], g: Girdi, agirliklar: dict, kaynak: str, sim
         sat += [f"Şirket raporu üretilemediği için yalnızca tarama verisiyle denetlenenler ({len(eksik_rapor)}): "
                 + ", ".join(eksik_rapor) + ".", ""]
     return "\n".join(sat)
+
+
+def oran_hesabi_bolumu(ev: pd.DataFrame | None, kodlar: list[str]) -> list[str]:
+    """Oranları kendimiz hesaplıyor muyuz, kaynaklarla ne kadar tutuyor (taranan hisseler)."""
+    sat = ["## Oran hesabı (mali tablodan, src/oranlar.py)", ""]
+    if ev is None or "oran_kaynak" not in ev:
+        return sat + ["**Uygulanmadı:** data/oranlar.csv yok ya da eski; skor ve ekranlar İş Yatırım'ın hazır oranlarını "
+                      "kullanıyor, kaynaklar arası kontrol yapılmadı. \"Oranlar\" iş akışının son çalışmasına bakın.", ""]
+    e = ev.reindex([k for k in kodlar if k in ev.index])
+    hes = int((e["oran_kaynak"] == "hesap").sum())
+    durum = e.get("kaynak_durumu", pd.Series(dtype=object)).value_counts()
+    sat.append(f"Taranan {len(e)} hissenin {hes}'inde oranlar bizim hesabımız. Kaynak durumu: "
+               + (", ".join(f"{k} {v}" for k, v in durum.items()) or "–") + ".")
+    if "oran_tarihi" in ev and ev["oran_tarihi"].notna().any():
+        sat.append(f"Hesap tarihi: {ev['oran_tarihi'].dropna().max()}.")
+    return sat + [""]
 
 
 # ---------------------------------------------------------------- veri toplama

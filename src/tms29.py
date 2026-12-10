@@ -158,12 +158,16 @@ def son_rapor(tarih: date) -> tuple[int, int]:
     return y, c
 
 
-def kayit_birimi(y: int, c: int, cekim: date | None = None, model: str | None = None) -> tuple[int, int]:
-    """(y, c) rakamının, `cekim` gününde kaynaktan alındığında hangi çeyrek sonunun TL'sinde olduğu."""
+def kayit_birimi(y: int, c: int, cekim: date | None = None, model: str | None = None,
+                 son: tuple[int, int] | None = None) -> tuple[int, int]:
+    """(y, c) rakamının, `cekim` gününde kaynaktan alındığında hangi çeyrek sonunun TL'sinde olduğu.
+
+    son: şirketin açıklanmış en son çeyreği biliniyorsa (canlı tablo, ör. src/oranlar.py) takvim tahmini
+    (son_rapor) yerine o kullanılır: raporunu geç açıklayan şirkette geçmiş dönemler o son raporun TL'sindedir."""
     model = model or BIRIM_MODELI
     if model == "kendi":
         return y, c
-    s = son_rapor(cekim or date.today())
+    s = son or son_rapor(cekim or date.today())
     sonraki = (y + 1, c)
     if sonraki < TMS29_BASLANGIC:
         return y, c
