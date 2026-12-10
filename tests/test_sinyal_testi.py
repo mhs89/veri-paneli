@@ -300,3 +300,16 @@ def test_ust_sektorler_ve_puan_secimi():
     sec = st_.puan_secimi(oz, idx[0], uygun, None, {"bilesenler": ["momentum"], "pozisyon_sayisi": 2,
                                                     "filtreler": {"ust_sektor": 2}})
     assert sec == ["H8", "H7"]  # en güçlü iki sektör X ve Z; puanı en yüksek ikisi Z'den
+
+
+def test_tam_seri_kisa_geleni_yeniden_ister(monkeypatch):
+    import time
+    monkeypatch.setattr(time, "sleep", lambda *_: None)
+    cagri = []
+
+    def getir():
+        cagri.append(1)
+        bas = "2012-06-01" if len(cagri) == 1 else "2005-01-01"
+        return pd.Series(1.0, index=pd.date_range(bas, periods=10, freq="W-FRI"))
+    s = st_.tam_seri(getir, "2005-01-01", "X")
+    assert len(cagri) == 2 and s.index.min().year == 2005

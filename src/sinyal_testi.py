@@ -620,6 +620,29 @@ def rapor(ozetler: dict, evren_sayisi: int, bas: pd.Timestamp, bit: pd.Timestamp
     return "\n".join(satirlar) + "\n"
 
 
+def tam_seri(getir, baslangic: str, ad: str, deneme: int = 3, tolerans_gun: int = 400):
+    """Kaynak bazen kısa geçmiş döndürüyor (bir çalıştırmada TÜFE/endeks 2012'den başladı ve tüm sonuçlar
+    kaydı). Başlangıçtan `tolerans_gun`den geç başlayan seri yeniden istenir; en uzunu kullanılır ve uyarı yazılır."""
+    import time
+
+    en_iyi = None
+    for i in range(deneme):
+        try:
+            s = getir()
+        except Exception as e:
+            print(f"[uyari] {ad} alınamadı ({i + 1}. deneme): {type(e).__name__}", file=sys.stderr)
+            s = None
+        if s is not None and len(s) and (en_iyi is None or s.index.min() < en_iyi.index.min()):
+            en_iyi = s
+        if en_iyi is not None and (en_iyi.index.min() - pd.Timestamp(baslangic)).days <= tolerans_gun:
+            return en_iyi
+        time.sleep(5 * (i + 1))
+    if en_iyi is None:
+        raise ValueError(f"{ad} alınamadı")
+    print(f"[uyari] {ad} geçmişi {en_iyi.index.min():%m.%Y}'den başlıyor (istenen {baslangic})", file=sys.stderr)
+    return en_iyi
+
+
 CIKISLAR: dict[str, pd.Timestamp] = {}   # uzun_veri doldurur: borsadan çıkan pay -> son işlem günü
 
 
@@ -699,9 +722,14 @@ def uzun_veri(evren: list[str], baslangic: str, es_zamanli: int = 8):
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         fiyatlar = {k: v for k, v in h.map(bir, evren) if v is not None}
     fiyatlar_ekle_cikanlar(fiyatlar)
-    endeks = geri_test._haftalik(veri._standartlastir(uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"]
-    tufe = bp.Inflation().tufe(start=baslangic)
-    tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
+    endeks = tam_seri(lambda: geri_test._haftalik(veri._standartlastir(
+        uzun_tarihce(bp.Index("XU100"), baslangic, "XU100")))["Close"], baslangic, "XU100")
+
+    def _tufe():
+        t = bp.Inflation().tufe(start=baslangic)
+        t.index = pd.to_datetime(t.index).tz_localize(None)
+        return t
+    tufe = tam_seri(_tufe, baslangic, "TÜFE")
     enflasyon = (1 + tufe["MonthlyInflation"].sort_index() / 100).cumprod().resample("W-FRI").last().ffill()
     return fiyatlar, endeks, enflasyon
 
@@ -803,6 +831,8 @@ def senaryolar_(n: int, uygulama: bool = False) -> dict[str, dict]:
                                               "filtreler": {"ust_sektor": 3}},
         "Reel büyümesi en yüksek 3 sektörde uygulama puanı": {**p, "bilesenler": ["momentum", "temettu", "esas"],
                                                              "filtreler": {"ust_sektor": 3, "sektor_olcut": "reel_buyume"}},
+        "Önerilen puan: momentum + temettü + sektör (esassız)": {**p, "bilesenler": ["momentum", "temettu", "sektor"],
+                                                                "bolum": (6, 4)},
         "Uygulama puanı + sektör dönüşü": {**p, "bilesenler": ["momentum", "temettu", "esas", "sektor"],
                                           "bolum": (6, 4)},
         "Reel büyüme (satış ve faaliyet kârı TÜFE üstü)": {**p, "bilesenler": ["reel_buyume"],
@@ -905,13 +935,19 @@ def main() -> int:
 
     kilit_md = [dg.kilit_md("sinyal_testi", acik)]
     if acik:
-        ac = calistir(fiyatlar, endeks, enflasyon, kural, senaryolar)
+        ac_obs = {}
+        ac = calistir(fiyatlar, endeks, enflasyon, kural, senaryolar, gozlem_sakla=ac_obs)
         for sen in senaryolar:
             for ufuk in UFUKLAR:
                 o = ac.get((sen, f"{kilit_t.year} ve sonrası (örneklem dışı)", ufuk)) or {}
                 if o.get("Seçim gözlemi"):
+                    g = ac_obs[sen]
+                    g = g[(g["ufuk"] == ufuk) & (g["secim_n"] > 0) & (g["tarih"] >= kilit_t)]
+                    r = dg.rastgele_kiyas(dict(zip(g["tarih"], g["secim"])), dict(zip(g["tarih"], g["evren_getiriler"])),
+                                          n=min(senaryolar[sen].get("pozisyon_sayisi", n), 10))
+                    ry = f", rastgele portföylerin %{r['yuzdelik']*100:.0f}'inden iyi" if r else ""
                     kilit_md.append(f"- {sen}, {ufuk}: seçilen − evren {_yuzde(o['Seçilen - evren (ort.)'])}, "
-                                    f"seçilenler reel {_yuzde(o['Seçilenler reel (ort.)'])} ({o['Hafta']} hafta).")
+                                    f"seçilenler reel {_yuzde(o['Seçilenler reel (ort.)'])}{ry} ({o['Hafta']} hafta).")
     elif gecen:
         kilit_md.append(f"- İlk iki kapıdan geçenler: {', '.join(gecen)}. Kilit bir kez açılarak doğrulanmalı.")
 
