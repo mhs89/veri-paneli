@@ -100,6 +100,16 @@ st.markdown(
     .kutu .deg {font-size: .78rem; font-weight: 600;}
     .yukari {background: rgba(34,197,94,.10); border-color: rgba(34,197,94,.45);} .yukari .deg {color: #16a34a;}
     .asagi {background: rgba(239,68,68,.09); border-color: rgba(239,68,68,.40);} .asagi .deg {color: #dc2626;}
+    .kuresel {display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px;}
+    .kuresel .grup {font-size: .74rem; font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .03em;
+                    margin: 8px 0 2px 0; grid-column: 1 / -1;}
+    .kuresel .ks {display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; padding: 3px 0;
+                  border-bottom: 1px solid rgba(128,128,128,.12);}
+    .kuresel .ks .ad {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+    .kuresel .ks .sag {white-space: nowrap; text-align: right;} .kuresel .ks .sag b {font-weight: 600;}
+    .kuresel .ks .deg {display: inline-block; min-width: 72px; font-weight: 600; font-size: .82rem;}
+    .kuresel .ks.yukari, .kuresel .ks.asagi {background: none;} .kuresel .ks.yukari .deg {color: #16a34a;}
+    .kuresel .ks.asagi .deg {color: #dc2626;}
     .favori {display: flex; justify-content: space-between; align-items: center; border-radius: 12px; padding: 10px 14px;
              margin: 6px 0 2px 0; border: 1px solid rgba(128,128,128,.25);}
     .favori .kod {font-size: 1.15rem; font-weight: 700;} .favori .sag {text-align: right;}
@@ -768,7 +778,7 @@ def _isit_hisse(kod: str) -> None:
 def _isit_ortak() -> None:
     """Sayfaların ilk açılışta beklettiği ortak veriler (şirket listesi, sektör/endeks üyeleri, KAP akışı…)."""
     isler = [hisse_listesi, sirket_adlari, sektor_haritasi, piyasa_ozeti, dis_etken_serileri,
-             lambda: endeks_1y("XU100")]
+             lambda: endeks_1y("XU100"), lambda: kuresel_veri(bekle=0)]
     isler += [lambda e=e: endeks_uyeleri(e) for e in ENDEKS_FILTRELERI.values()]
 
     def calis(f):
@@ -2300,6 +2310,98 @@ def piyasa_ozeti() -> list[dict] | None:
     return piyasa.ozet()
 
 
+# ---------------------------------------------------------------- özet: küresel piyasa kartı (yalnız bilgi)
+
+KURESEL_TAZE_SN = 15 * 60
+
+
+@st.cache_resource(show_spinner=False)
+def _kuresel_durum() -> dict:
+    """Tüm oturumların paylaştığı son küresel veri; arka planda tazelenir, sayfa beklemez."""
+    return {"veri": None, "zaman": 0.0, "is": None, "kilit": threading.Lock()}
+
+
+def _kuresel_cek(durum: dict) -> None:
+    try:
+        from src import kuresel
+
+        veri = kuresel.topla()
+        if veri:
+            durum["veri"], durum["zaman"] = veri, time.time()
+            yerel_kaydet("ortak_kuresel", veri)
+    except Exception as e:
+        print(f"[uyari] küresel kart: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def kuresel_veri(bekle: float = 8.0) -> tuple[list[dict] | None, bool]:
+    """(satırlar, canlı mı). Tazelik geçtiyse arka planda yeniler; hiç veri yoksa en fazla `bekle` sn bekler,
+    olmazsa hazır paketteki (Actions) son kaydı verir."""
+    durum = _kuresel_durum()
+    if "pytest" in sys.modules:  # testlerde iş parçacığı yok: sahte veri test bitmeden, aynı akışta okunur
+        _kuresel_cek(durum)
+        return durum["veri"], bool(durum["veri"])
+    with durum["kilit"]:
+        eski = time.time() - durum["zaman"] > KURESEL_TAZE_SN
+        is_ = durum["is"]
+        if eski and (is_ is None or not is_.is_alive()):
+            is_ = durum["is"] = threading.Thread(target=_kuresel_cek, args=(durum,), name="kuresel", daemon=True)
+            is_.start()
+    if durum["veri"] is None and is_ is not None and bekle > 0:
+        is_.join(bekle)
+    if durum["veri"]:
+        return durum["veri"], True
+    hazir = hazir_kayit("ortak_kuresel")
+    return (hazir[0], False) if hazir is not None and hazir[0] else (None, False)
+
+
+def _kuresel_deger(k: dict) -> str:
+    ad, v = str(k.get("ad", "")), k.get("deger")
+    if k.get("tur") == "faiz":
+        return "%" + _sayi_tr(v, 2)
+    basamak = 4 if ad == "EUR/USD" or "/TL" in ad else (0 if ad.startswith(("Bitcoin", "Nikkei")) else 2)
+    return _sayi_tr(v, basamak)
+
+
+def _kuresel_degisim(k: dict) -> tuple[str, str]:
+    if k.get("tur") == "faiz":
+        bp = k.get("degisim_bp")
+        if not isinstance(bp, (int, float)) or pd.isna(bp):
+            return "–", ""
+        yon = _yon(round(bp, 1))
+        return ("▲ " if yon == "yukari" else "▼ " if yon == "asagi" else "") + f"{bp:+.0f} bp", yon
+    return _degisim(k.get("degisim")), _yon(k.get("degisim"))
+
+
+def kuresel_karti() -> None:
+    """Küresel piyasa kartı: dünya borsaları, dolar/ABD faizi, petrol, Türkiye, metaller. Skora girmez."""
+    try:
+        from src.kuresel import GRUPLAR
+        veri, canli = kuresel_veri()
+    except Exception as e:
+        print(f"[uyari] küresel kart: {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    with st.expander("🌍 Küresel piyasa", expanded=True):
+        if not veri:
+            st.caption("Küresel piyasa verisi şu an alınamadı; birkaç dakika sonra sayfayı yenileyin.")
+            return
+        parca = []
+        for grup in GRUPLAR:
+            satirlar = [k for k in veri if k.get("grup") == grup]
+            if not satirlar:
+                continue
+            parca.append(f"<div class='grup'>{grup}</div>")
+            for k in satirlar:
+                deg, yon = _kuresel_degisim(k)
+                parca.append(f"<div class='ks {yon}'><span class='ad'>{k.get('ad', '')}</span>"
+                             f"<span class='sag'><b>{_kuresel_deger(k)}</b> <span class='deg'>{deg}</span></span></div>")
+        st.markdown(f"<div class='kuresel'>{''.join(parca)}</div>", unsafe_allow_html=True)
+        zamanlar = [k["zaman"] for k in veri if isinstance(k.get("zaman"), datetime)]
+        son = f" Son veri: {max(zamanlar):%d.%m.%Y}." if zamanlar else ""
+        st.caption("Günlük değişim bir önceki kapanışa göre; faizlerde baz puan (bp). Ons altın/gümüş gram fiyat ve "
+                   "dolardan türetilir. TLREF yerine TCMB politika faizi gösterilir. Yalnız bilgi amaçlıdır; skora ve "
+                   "kurallara girmez." + son + ("" if canli else " (Canlı veri alınamadı; sabah/akşam hazırlanan kayıt.)"))
+
+
 ENDEKS_FILTRELERI = {"BIST 30": "XU030", "BIST 100": "XU100", "Yıldız Pazar": "XYLDZ"}
 
 
@@ -2661,6 +2763,7 @@ def kapi_ve_dagilim_kutusu() -> None:
 def sekme_ozet() -> None:
     kapi_ve_dagilim_kutusu()
     piyasa_kutulari()
+    kuresel_karti()
     favori_bolumu()
     with st.expander("ℹ️ Nasıl kullanılır"):
         sekme_yardim()

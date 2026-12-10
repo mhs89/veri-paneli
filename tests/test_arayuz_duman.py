@@ -144,6 +144,11 @@ def sahte_veri(monkeypatch, sahte_raporlar):
             2 + __import__("numpy").cumsum(__import__("numpy").random.default_rng(7).normal(0, 0.02, 520)),
             index=pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=520))),
         ("src.piyasa", "ozet", lambda: [{"ad": "BIST 100", "deger": 10000.0, "degisim_gun": -0.01}]),
+        ("src.kuresel", "topla", lambda: [
+            {"ad": "S&P 500 vadeli", "grup": "Küresel", "tur": "fiyat", "deger": 6000.0, "degisim": 0.004,
+             "degisim_bp": None, "zaman": __import__("datetime").datetime(2026, 12, 10)},
+            {"ad": "ABD 10 yıllık faiz", "grup": "Dolar ve ABD faizi", "tur": "faiz", "deger": 4.12, "degisim": None,
+             "degisim_bp": -3.0, "zaman": __import__("datetime").datetime(2026, 12, 10)}]),
         ("src.kap_akisi", "son", lambda gun=3, kodlar=None: [{"kod": "THYAO", "sirket": "THY", "tarih": "07.12.2026",
                                                               "saat": "10:00", "baslik": "x", "ozet": "", "url": "",
                                                               "kategori": "Diğer"}]),
