@@ -221,19 +221,28 @@ def zamanlama_tablosu(sek_g: pd.DataFrame, bas: pd.Timestamp, bit: pd.Timestamp,
     return pd.DataFrame(satirlar), fazla6
 
 
-def su_an(sek_g: pd.DataFrame, tetik: dict[str, pd.Series], senaryo_sonuc: dict, bakis: int = 26, n: int = 3) -> dict:
-    """Uygulama için: bugün açık tetikleyiciler, geçmişte tutup tutmadığı ve en güçlü sektörler."""
+def su_an(sek_g: pd.DataFrame, tetik: dict[str, pd.Series], senaryo_sonuc: dict, bakis: int = 13, n: int = 3) -> dict:
+    """Uygulama için: bugün açık tetikleyiciler, geçmişte tutup tutmadığı ve en güçlü sektörler.
+    Güç sırası 13 haftalık getiriyle (zamanlama testinde öne çıkan ölçü); 26 haftalık güç bilgi için."""
     endeks = (1 + sek_g.fillna(0.0)).cumprod()
     son = sek_g.index[-1]
-    guc = (endeks.iloc[-1] / endeks.iloc[-1 - bakis] - 1).dropna().sort_values(ascending=False)
+
+    def guc(h):
+        return (endeks.iloc[-1] / endeks.iloc[-1 - h] - 1).dropna() if len(endeks) > h else pd.Series(dtype=float)
+    g13, g26 = guc(bakis), guc(26)
+    sira = g13.sort_values(ascending=False)
     acik = []
     for ad, seri in tetik.items():
         if bool(seri.reindex([son]).fillna(False).iloc[0]):
             aciklama, olumlu, olumsuz = SENARYOLAR[ad]
             acik.append({"senaryo": ad, "aciklama": aciklama, "olumlu": olumlu, "olumsuz": olumsuz,
                          "gecmiste": senaryo_sonuc.get(ad, {})})
-    return {"tarih": f"{son:%Y-%m-%d}", "guclu_sektorler": [{"sektor": s, "guc_26h": float(v)} for s, v in guc.head(n).items()],
-            "acik_senaryolar": acik}
+    return {"tarih": f"{son:%Y-%m-%d}", "olcut": f"{bakis} haftalık getiri",
+            "guclu_sektorler": [{"sektor": s, f"guc_{bakis}h": float(v),
+                                 "guc_26h": float(g26[s]) if s in g26 and pd.notna(g26[s]) else None}
+                                for s, v in sira.head(n).items()],
+            "tum_sektorler": [{"sektor": s, f"guc_{bakis}h": float(v)} for s, v in sira.items()],
+            "acik_senaryolar": acik, "senaryo_gecmisi": senaryo_sonuc}
 
 
 def tuttu_mu(r: dict | None, olumlu: bool) -> str:
@@ -345,7 +354,7 @@ def main() -> int:
     (KOK / "data").mkdir(exist_ok=True)
     (KOK / "data" / "sektor_senaryo.json").write_text(json.dumps(durum, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    su_an_md = [f"- En güçlü 3 sektör (26 hafta): " + ", ".join(f"{x['sektor']} ({_y(x['guc_26h'])})"
+    su_an_md = [f"- En güçlü 3 sektör (13 hafta): " + ", ".join(f"{x['sektor']} ({_y(x['guc_13h'])})"
                                                               for x in durum["guclu_sektorler"])]
     for a in durum["acik_senaryolar"]:
         gec = "; ".join(f"{k}: {v['hukum']}" for k, v in a["gecmiste"].items()) or "geçmiş sonucu yok"
