@@ -66,6 +66,13 @@ def _tz_siz(s: pd.Series) -> pd.Series:
     return pd.Series(s.to_numpy(dtype=float), index=idx.normalize()).sort_index()
 
 
+def _naif(t) -> pd.Timestamp:
+    """Saat dilimli tarihi saat dilimsiz güne çevirir (borsapy İstanbul, Yahoo New York saatiyle döner; karşılaştırma
+    TypeError vermesin)."""
+    t = pd.Timestamp(t)
+    return (t.tz_localize(None) if t.tzinfo is not None else t).normalize()
+
+
 def haftalik(s: pd.Series) -> pd.Series:
     return _tz_siz(s).resample("W-FRI").last().dropna()
 
@@ -107,7 +114,7 @@ def _ols(y: np.ndarray, X: np.ndarray) -> dict:
 
 def _deger(s: pd.Series, tarih: pd.Timestamp) -> float | None:
     s = _tz_siz(s)
-    once = s[s.index <= tarih]
+    once = s[s.index <= _naif(tarih)]
     if once.empty:
         return None
     v = float(once.iloc[-1])
@@ -128,6 +135,11 @@ def ayristir(hedef: pd.Series, endeks: pd.Series | None, faktorler: dict[str, di
     kontrol: emsallerin ortanca fiyat endeksi; verilirse faktörün katkısı sektörün ötesinde ölçülür
     (sektör payı ayrıca hesaplandığı için emtia etkisi iki kez sayılmasın).
     Dönüş: {faktorler: [...], r2, r2_taban, r2_artis, hafta, beta_piyasa, anlamli, toplam_katki} ya da None."""
+    if not faktorler or hedef is None or hedef.dropna().empty:
+        return None
+    bas, bit = _naif(bas), _naif(bit)
+    faktorler = {a: f for a, f in faktorler.items()
+                 if f and f.get("seri") is not None and not f["seri"].dropna().empty}
     if not faktorler:
         return None
     y = _degisim(haftalik(hedef), "getiri").rename("_y")
@@ -287,7 +299,9 @@ def emtia_aciklamasi(varlik: str, seriler: dict[str, dict], gun: int, ayar: dict
     if not tanim or tanim["hedef"] not in seriler:
         return None
     hedef = seriler[tanim["hedef"]]["seri"]
-    bit = bit if bit is not None else _tz_siz(hedef).index[-1]
+    if hedef is None or hedef.dropna().empty:
+        return None
+    bit = _naif(bit) if bit is not None else _tz_siz(hedef).index[-1]
     bas = bit - pd.Timedelta(days=gun)
     hareket = donem_degisimi(hedef, "getiri", bas, bit)
     faktorler = {a: seriler[a] for a in tanim.get("faktorler", []) if a in seriler}
