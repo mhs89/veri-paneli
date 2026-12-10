@@ -22,8 +22,56 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import streamlit as st
 
-from src import sirket_raporu as sr
-from src.kurum_tahmin import ONERI_RENK, oneri_grubu, tahmin_ozeti
+
+def src_modullerini_tazele(onek: str = "src.", kayit: dict | None = None) -> list[str]:
+    """Streamlit Cloud kod güncellenince streamlit_app.py'yi yeniden çalıştırır ama daha önce yüklenmiş src/
+    modüllerini bellekte eski hâlleriyle tutabiliyor (10.12.2026: Özet 'AttributeError: kapiya_gore_dagilim' ile
+    çöktü; aynı gün 'neden düştü' bölümünde de oldu). Her çalıştırmanın başında, dosyası değişen modül yeniden
+    yüklenir. Kayıt süreç boyunca sys üzerinde tutulur (bu dosya her çalıştırmada baştan yürütülür).
+    Kayıtsız modül: ilk kontrolde ya da dosyası önceki kontrolden sonra değiştiyse yeniden yüklenir.
+    Döndürür: yeniden yüklenen modül adları."""
+    import importlib
+
+    kayit = kayit if kayit is not None else sys.__dict__.setdefault("_veri_paneli_src_mtime", {})
+    onceki = kayit.get("__kontrol__")          # önceki kontrolün zamanı (None: bu süreçte ilk kontrol)
+    simdi_zaman = time.time()
+    yenilenen = []
+    for ad in sorted(k for k in list(sys.modules) if k.startswith(onek)):
+        mod = sys.modules.get(ad)
+        dosya = getattr(mod, "__file__", None)
+        if not dosya or not os.path.exists(dosya):
+            continue
+        mt = os.path.getmtime(dosya)
+        eski = kayit.get(ad)
+        if eski is None:
+            bayat = onceki is None or mt >= onceki
+        else:
+            bayat = mt != eski
+        if bayat:
+            try:
+                importlib.reload(mod)
+                yenilenen.append(ad)
+            except Exception as e:
+                print(f"[uyari] {ad} yeniden yüklenemedi: {type(e).__name__}: {e}", file=sys.stderr)
+        kayit[ad] = mt
+    # İkinci tur: 'from src.x import y' ile alınan adlar, x yeniden yüklendikten sonra yeni hâline bağlansın
+    for ad in yenilenen:
+        try:
+            importlib.reload(sys.modules[ad])
+        except Exception as e:
+            print(f"[uyari] {ad} ikinci yeniden yükleme: {type(e).__name__}: {e}", file=sys.stderr)
+    kayit["__kontrol__"] = simdi_zaman
+    if yenilenen:
+        print(f"[bilgi] güncellenen modüller yeniden yüklendi: {', '.join(yenilenen)}", file=sys.stderr)
+    return yenilenen
+
+
+# Testlerde yapılmaz: monkeypatch ile kurulan sahte veriler silinmesin
+if "pytest" not in sys.modules:
+    src_modullerini_tazele()
+
+from src import sirket_raporu as sr  # noqa: E402  (tazelemeden sonra)
+from src.kurum_tahmin import ONERI_RENK, oneri_grubu, tahmin_ozeti  # noqa: E402
 
 KOK = Path(__file__).resolve().parent
 # Testler sahte rapor klasörü verebilsin (açık repoda raporlar/ yok; gizli depodan iner)
@@ -2550,7 +2598,11 @@ def kapi_ve_dagilim_kutusu() -> None:
     except Exception:
         pass
     if h and h.get("dagilim"):
-        g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], kapi_rejim)
+        try:
+            g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], kapi_rejim)
+        except Exception as e:  # bu kutudaki bir hata Özet sayfasını düşürmesin
+            print(f"[uyari] kapı-dağılım: {type(e).__name__}: {e}", file=sys.stderr)
+            g, kapi_notu = h["dagilim"], ""
         tarih = ".".join(reversed(str(h.get("tarih", "")).split("-")))
         reel = f", reel faiz %{h['reel_faiz'] * 100:.1f}".replace(".", ",") if h.get("reel_faiz") is not None else ""
         satirlar.append(f"⚖️ <b>Önerilen dağılım</b><div class='dagilim'>"
@@ -2572,7 +2624,7 @@ def kapi_ve_dagilim_kutusu() -> None:
         return
     st.markdown("<div class='kart ozet-kart'>" + "".join(f"<div class='satir'>{x}</div>" for x in satirlar)
                 + "<div class='kucuk'>" + ("Kapı dağılımın hisse payına da uygulanır (kurallar.yaml). "
-                if bs.kapi_dagilima_bagli() else "Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) "
+                if getattr(bs, "kapi_dagilima_bagli", lambda: False)() else "Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) "
                 "belirlenir. ") + "Ayrıntı: Raporlar › Günlük › Birleşik strateji. Kurallardan çıkar, yatırım tavsiyesi "
                 "değildir.</div></div>", unsafe_allow_html=True)
 
