@@ -1352,3 +1352,47 @@ def test_portfoy_uygulamadan_kaldirildi(sahte_veri, depo, monkeypatch, google):
     at.run()
     assert not at.exception
     assert not any("Portföy" in str(o) for p in at.pills for o in p.options)
+
+
+def test_hazir_veri_kacan_saat():
+    """Zamanlama kaçarsa uygulama yedeği: son üretim saatinden (40 dk payla) beri çalışma yoksa o saat döner."""
+    from datetime import datetime, timezone
+    from src import hazir_veri as hv
+
+    tr = hv.TR
+    persembe_aksam = datetime(2026, 12, 10, 19, 40, tzinfo=tr)
+    assert hv.kacan_saat(persembe_aksam, datetime(2026, 12, 10, 3, 35, tzinfo=timezone.utc)) == \
+        datetime(2026, 12, 10, 18, 45, tzinfo=tr)                                # sabahki çalıştı, akşamki yok
+    assert hv.kacan_saat(persembe_aksam, datetime(2026, 12, 10, 18, 50, tzinfo=tr)) is None
+    assert hv.kacan_saat(datetime(2026, 12, 10, 19, 0, tzinfo=tr), None) == \
+        datetime(2026, 12, 10, 6, 30, tzinfo=tr)                                 # 18:45 payı dolmadı
+    cumartesi = datetime(2026, 12, 12, 12, 0, tzinfo=tr)
+    assert hv.kacan_saat(cumartesi, datetime(2026, 12, 11, 18, 50, tzinfo=tr)) is None  # hafta sonu üretim yok
+    assert hv.kacan_saat(cumartesi, datetime(2026, 12, 11, 6, 40, tzinfo=tr)) == datetime(2026, 12, 11, 18, 45, tzinfo=tr)
+    assert hv.kacan_saat(datetime(2026, 12, 14, 7, 0, tzinfo=tr), datetime(2026, 12, 11, 18, 50, tzinfo=tr)) is None
+
+
+def test_zamanlayici_tum_saatleri_baslatir():
+    """Saatler tek dosyada: her cron bir iş akışına eşlenmiş, eşlenen dosyalar var, başka dosyada zamanlama yok."""
+    import re
+    import yaml
+
+    klasor = KOK / ".github" / "workflows"
+    z = yaml.safe_load((klasor / "zamanlayici.yml").read_text(encoding="utf-8"))
+    on = z.get(True) or z.get("on")
+    cronlar = [c["cron"] for c in on["schedule"]]
+    betik = z["jobs"]["baslat"]["steps"][0]["run"]
+    eslesme = dict(re.findall(r'"([^"]+)"\)\s+isler="([^"]+)"', betik))
+    assert set(cronlar) == set(eslesme) and len(cronlar) == len(set(cronlar))
+    for isler in eslesme.values():
+        for d in isler.split():
+            assert (klasor / d).exists(), d
+    for d in klasor.glob("*.yml"):
+        if d.name != "zamanlayici.yml":
+            icerik = yaml.safe_load(d.read_text(encoding="utf-8"))
+            assert "schedule" not in (icerik.get(True) or icerik.get("on") or {}), d.name
+    # uygulama yedeği aynı saatleri bekler
+    from src import hazir_veri as hv
+    for saat, dakika in hv.URETIM_SAATLERI:
+        utc = f"{dakika} {saat - 3} * * 1-5"
+        assert eslesme.get(utc) == "hazir_veri.yml", utc
