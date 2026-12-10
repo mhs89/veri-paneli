@@ -661,7 +661,19 @@ def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri, kriter_listesi_
     ara()
     assert kod() == "THYAO"
     assert not at.exception, [e.message for e in at.exception]
-    assert 'class="kod">THYAO<' in "\n".join(m.value for m in at.markdown)  # hisse üst kartı
+    ust = "\n".join(m.value for m in at.markdown)
+    assert 'class="kod">THYAO<' in ust  # hisse üst kartı
+    assert 'class="puan ' in ust  # üst kartta skor rozeti
+
+
+def test_puan_rozeti():
+    import streamlit_app as app
+    r = app.puan_rozeti({"skor": 3.0}, ("sinirda", "Skor 3.00 / 5."))
+    assert 'class="puan sinirda"' in r and "3,00/5 · Sınırda" in r
+    assert "4,25/5 · Uyuyor" in app.puan_rozeti({"skor": 4.25}, ("uygun", ""))
+    assert "/5" not in app.puan_rozeti({"skor": None}, ("veri_yok", "")) and "Veri yetersiz" in app.puan_rozeti({}, ("veri_yok", ""))
+    assert "Elendi" in app.puan_rozeti({"skor": 1.0}, ("elendi", ""))
+    assert app.puan_rozeti(None, None) == ""
 
 
 def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
