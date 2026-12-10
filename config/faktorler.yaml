@@ -1,0 +1,63 @@
+# Emtia/makro faktörleri (src/faktor_ayristirma.py). Yalnızca bilgi ekranları ("Neden düştü / yükseldi?",
+# altın-gümüş-dolar açıklaması); puan ve kararı ETKİLEMEZ.
+#
+# Faktörün etkisi ve yönü varsayılmaz, hissenin son 1 yıllık haftalık getirisinden regresyonla ölçülür.
+# |t| < 2 ya da uyuma katkı 5 puandan azsa ekranda "açıklanamadı" yazar.
+#
+# tur: getiri (yüzde değişim) | fark (düzey farkı: $/varil marj, faiz puanı, VIX)
+# Kaynak: yf (Yahoo Finance sembolü), fred (FRED seri kodu, anahtarsız CSV), formul (yf sembollerinin doğrusal bileşimi)
+seriler:
+  brent:          {ad: "Brent petrol", birim: "$", tur: getiri, yf: "BZ=F"}
+  # Rafineri marjı: Akdeniz marjı için ücretsiz seri yok; ABD dizel (NY Harbor ULSD) vadelisi ile Brent farkı
+  # orta distilat marjının yaklaşık göstergesidir (Tüpraş üretiminin büyük kısmı dizel ve jet yakıtı).
+  dizel_marji:    {ad: "Dizel marjı (ABD dizel − Brent)", birim: "$/varil", tur: fark, formul: {"HO=F": 42, "BZ=F": -1}}
+  dogalgaz:       {ad: "Avrupa doğalgazı (TTF)", birim: "€/MWh", tur: getiri, yf: "TTF=F"}
+  ons_altin:      {ad: "Ons altın", birim: "$", tur: getiri, yf: "GC=F"}
+  ons_gumus:      {ad: "Ons gümüş", birim: "$", tur: getiri, yf: "SI=F"}
+  dolar_endeksi:  {ad: "Dolar endeksi (DXY)", birim: "", tur: getiri, yf: "DX-Y.NYB"}
+  abd_reel_faiz:  {ad: "ABD 10 yıllık reel faiz", birim: "puan", tur: fark, fred: DFII10}
+  abd_2y:         {ad: "ABD 2 yıllık faiz (Fed beklentisi)", birim: "puan", tur: fark, fred: DGS2}
+  vix:            {ad: "Korku endeksi (VIX)", birim: "puan", tur: fark, yf: "^VIX"}
+  usdtry:         {ad: "Dolar/TL", birim: "TL", tur: getiri, yf: "TRY=X"}
+
+# Hangi hisseye hangi faktörler: önce kod, sonra iş modeli grubu (config/alt_sektor.yaml), sonra BIST sektörü.
+# En fazla 2 faktör: 52 haftalık veride daha fazlası rastlantısal uyum üretir.
+hisse:
+  kod:
+    TUPRS: [brent, dizel_marji]     # rafineri: ham petrol fiyatı (stok kazancı) ve ürün marjı
+    AYGAZ: [brent]                  # LPG ve akaryakıt dağıtımı
+    KOZAL: [ons_altin]              # altın madenciliği
+    KOZAA: [ons_altin]
+    TRALT: [ons_altin]
+  alt_sektor:
+    Havayolu: [brent]               # yakıt maliyeti
+    Petrokimya ve elyaf: [brent]    # hammadde (nafta) ve ürün fiyatları; yön ölçülür, varsayılmaz
+    Elektrik üretimi: [dogalgaz]
+    Gübre: [dogalgaz]               # amonyak üretiminde ana girdi
+    Demir çelik: [usdtry]           # ihracat
+    Otomotiv üreticileri: [usdtry]  # ihracat
+  sektor:
+    Tekstil: [usdtry]
+
+# Borsada gerçek emsali olmayan hisseler: sektör payı BIST sektörüne düşülerek hesaplanmaz (yanıltır).
+emsal_yok:
+  TUPRS: "Borsada başka rafineri yok; BIST'in 'Kimya, petrol, plastik' sektöründeki SASA, PETKM gibi şirketler farklı iş yapar. Sektör payı hesaplanmadı."
+
+# Altın, gümüş ve dolar için "Neden düştü / yükseldi?" (Haberler sayfası ve altın-dolar raporu).
+# beklenen: genel piyasa kuralına göre faktör artınca varlığa etkisi (+1 olumlu, -1 olumsuz). Ölçülen ilişki ayrıca gösterilir.
+emtia:
+  Ons altın:
+    hedef: ons_altin
+    faktorler: [dolar_endeksi, abd_reel_faiz, abd_2y, vix]
+    beklenen: {dolar_endeksi: -1, abd_reel_faiz: -1, abd_2y: -1, vix: 1}
+    not: "Merkez bankası alımları ve altın fonu (ETF) akışları için ücretsiz güncel veri yok; açıklanamayan kısmın içindedir."
+  Ons gümüş:
+    hedef: ons_gumus
+    faktorler: [ons_altin, dolar_endeksi, vix]
+    beklenen: {ons_altin: 1, dolar_endeksi: -1, vix: -1}
+    not: "Gümüş hem değerli metal hem sanayi metalidir; sanayi talebi verisi haftalık yayımlanmıyor."
+  Dolar/TL:
+    hedef: usdtry
+    faktorler: [dolar_endeksi, vix]
+    beklenen: {dolar_endeksi: 1, vix: 1}
+    not: "Dolar/TL büyük ölçüde TCMB'nin kontrollü kur politikasıyla yavaş ve düzenli artar; dış etkenlerle açıklanan kısım genelde küçüktür."
