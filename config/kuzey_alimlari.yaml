@@ -14,3 +14,5 @@ olaylar:
      kaynak: "Kuzey Borsa paylaşımı 02.06.2026: '35 TL'de alırken hedefim 65 TL idi... biraz beklettin'. 35 TL 2024 ortası-2025 başı ve Ara 2025-Oca 2026'da görüldü; 'beklettin' (arada 24 TL'ye düşüş) nedeniyle ilk dönem seçildi, belirsiz."}
   - {kod: ARDYZ, tur: sat, tarih: "2026-06-02", tahmin: false,
      kaynak: "Kuzey Borsa paylaşımı 02.06.2026: hedef 65 TL aşıldı, +%90 kârla orta vadeli portföyden çıkarıldı (önceden konan hedef fiyatta satış)."}
+  - {kod: TUPRS, tur: degerlendirme, tarih: "2026-10-12", tahmin: false,
+     kaynak: "Kuzey Borsa 'TÜPRAŞ tamam mı devam mı?' videosu, 12.10.2026 (grafikte Bollinger, iki ortalama, Parabolic SAR, endekse göre güç)."}

@@ -181,7 +181,7 @@ def rapor(sonuclar: list[dict]) -> str:
          "Yüzdelik: o gün en likit 100 hisse içinde kaç hisseden yüksek. Bilgi amaçlıdır, yatırım tavsiyesi değildir.", ""]
     for s in sonuclar:
         o = s["olay"]
-        r += [f"## {o['kod']} {'alım' if o['tur'] == 'al' else 'satış'}: "
+        r += [f"## {o['kod']} {({'al': 'alım', 'sat': 'satış'}).get(o['tur'], 'değerlendirme')}: "
               f"{s['t']:%d.%m.%Y}" if s.get("t") is not None else f"## {o['kod']}: gün bulunamadı", "",
               f"- Gün nasıl bulundu: {s.get('nasil', '–')}" + (" (tahmini olay)" if o.get("tahmin") else ""),
               f"- Kaynak: {o.get('kaynak', '–')}"]
