@@ -204,7 +204,9 @@ def emtia_payi(hisse_kapanis: pd.Series, endeks: pd.DataFrame | None, faktorler:
     try:
         sonuc = fa.ayristir(k, endeks["Close"] if endeks is not None and not endeks.empty else None,
                             faktorler, pd.Timestamp(bas), pd.Timestamp(bit), kontrol=kontrol)
-    except Exception:
+    except Exception as e:
+        import sys
+        print(f"[uyari] emtia/makro ayrıştırma: {type(e).__name__}: {e}", file=sys.stderr)
         sonuc = None
     deger = sonuc["toplam_katki"] if sonuc and sonuc["anlamli"] else None
     return ({"ad": "Emtia/makro", "deger": deger, "kisa": fa.kisa_metin(sonuc),
@@ -224,14 +226,18 @@ def analiz(hisse: pd.DataFrame, endeks: pd.DataFrame | None, emsaller: dict[str,
     b = beta(k, endeks["Close"]) if r_m is not None else None
     piyasa = (b if b is not None else 1.0) * r_m if r_m is not None else 0.0
 
-    emsal_getirileri = [g for g in (_getiri(s, gun) for s in (emsaller or {}).values()) if g is not None]
+    emsaller = {e: s for e, s in (emsaller or {}).items() if s is not None}
+    emsal_getirileri = [g for g in (_getiri(s, gun) for s in emsaller.values()) if g is not None]
     yeterli = len(emsal_getirileri) >= MIN_EMSAL
     r_s = float(pd.Series(emsal_getirileri).median()) if yeterli else None
     sektor_payi = (r_s - (r_m or 0.0)) if r_s is not None else 0.0
     kontrol = None
     if yeterli and faktorler:
         from src import faktor_ayristirma as fa
-        kontrol = fa.emsal_ortanca_endeksi(emsaller)
+        try:
+            kontrol = fa.emsal_ortanca_endeksi(emsaller)
+        except Exception:
+            kontrol = None
     emtia, emtia_sonuc = emtia_payi(k, endeks, faktorler, gun, kontrol)
     emtia_deger = (emtia or {}).get("deger") or 0.0
     ozel = toplam - piyasa - sektor_payi - emtia_deger
