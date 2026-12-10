@@ -4,7 +4,9 @@
 olaylar:
   - {kod: ASTOR, tur: al, pencere: ["2025-09-15", "2025-12-15"], fiyat: 100, tahmin: true,
      kaynak: "Kullanıcı: '100'lerden, dipten almıştır'. ASTOR Eki-Kas 2025'te 88-100 bandında dipte."}
-  - {kod: ASTOR, tur: sat, pencere: ["2026-06-01", "2026-07-15"], fiyat: 250, tahmin: true,
-     kaynak: "Kullanıcı: '~250'den satmıştır'. Video başlığı ASTOR -> TÜPRAŞ rotasyonu: satış TUPRS alımıyla aynı dönem varsayıldı (Haziran 2026 dibi ~262). Nisan 2026'da da 250 geçildi."}
-  - {kod: TUPRS, tur: al, pencere: ["2026-06-01", "2026-07-15"], fiyat: 225, tahmin: true,
-     kaynak: "Video ATuXjjSZ1Nk (Ağustos 2026 sonu): '200'lü fiyatlardan girdi, şimdi 406, 2 ayda %80' -> ~225 TL, Haziran sonu/Temmuz başı 2026."}
+  - {kod: ASTOR, tur: sat, pencere: ["2026-04-01", "2026-07-15"], fiyat: 250, tahmin: true,
+     kaynak: "Kullanıcı: '~250'den satmıştır'. 250 ilk kez Nisan 2026'da geçildi; Haziran dibi ~262."}
+  - {kod: TUPRS, tur: al, pencere: ["2025-12-01", "2026-02-27"], fiyat: 200, tahmin: true,
+     kaynak: "Kullanıcı: 'savaştan önce almıştır' (Mart 2026 savaşı). Video: '200'lü fiyatlardan', eğitim grubu maliyeti 165-200."}
+  - {kod: TUPRS, tur: sat, pencere: ["2026-08-15", "2026-10-15"], fiyat: 410, tahmin: true,
+     kaynak: "Kullanıcı: 'değerlenince satmıştır'. Ağustos sonu videosunda hâlâ eldeydi (406 TL, hedefe %15); zirve Eylül 2026 ~424."}
