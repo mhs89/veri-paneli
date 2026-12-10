@@ -8,9 +8,6 @@ on:
   schedule:
     - cron: "0 3 * * 1-5"   # hafta içi 06:00 (İstanbul), hazır veri paketinden (06:30) önce
   workflow_dispatch: {}
-  push:   # GEÇİCİ: ilk tüm evren tablosu için dalda bir kez çalışır; birleştirmeden önce kaldırılır
-    branches: [claude/project-thread-0clg02]
-    paths: [".github/workflows/oranlar.yml", "src/oranlar.py"]
 
 permissions:
   contents: write
