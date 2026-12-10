@@ -4,8 +4,7 @@ name: Akil sagligi denetimi
 # birim hatası, emsal büyüklüğü, veri yok yüzünden nötr puan, modeller arası ayrışma) kullanıcıdan önce
 # yakalar ve raporlar/denetim_YYYY-MM-DD.md olarak kaydeder. Puan ve kararı değiştirmez.
 on:
-  schedule:
-    - cron: "15 4 * * 1-5"   # hafta içi 07:15 (İstanbul), sabahki hazır veri paketinden (06:30) sonra; birkaç dakika
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   workflow_dispatch: {}
 
 permissions:

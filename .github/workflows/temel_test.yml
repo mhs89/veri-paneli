@@ -2,8 +2,7 @@ name: Temel skor testi
 
 on:
   workflow_dispatch: {}
-  schedule:
-    - cron: "0 3 1 * *"   # her ayın 1'i 06:00 (İstanbul)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   push:
     branches: [main]
     paths: ["src/temel_test.py", ".github/workflows/temel_test.yml"]

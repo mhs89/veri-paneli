@@ -5,8 +5,7 @@ name: Oranlar (mali tablodan hesap ve kaynak kontrolu)
 # Çıktı: data/oranlar.csv (skor ve ekranlar bunu kullanır, hazır veri paketi 06:30'da okur) ve
 # raporlar/oran_farklari_YYYY-MM-DD.md (kaynaklar arası fark tablosu). Gizli repo ayarlıysa oraya yazılır.
 on:
-  schedule:
-    - cron: "0 3 * * 1-5"   # hafta içi 06:00 (İstanbul), hazır veri paketinden (06:30) önce
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   workflow_dispatch: {}
 
 permissions:

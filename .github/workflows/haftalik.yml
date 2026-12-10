@@ -1,8 +1,7 @@
 name: Haftalik tarama
 
 on:
-  schedule:
-    - cron: "30 5 * * 1"   # Pazartesi 08:30 (İstanbul, UTC+3)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   workflow_dispatch: {}     # GitHub'da "Run workflow" ile elle başlatma
   # Not: main'e her kod yüklemesinde çalışması kaldırıldı (Aralık 2026'da aylık Actions süresinin ~%60'ını
   # yiyordu: 76 çalışma x ~18 dk). Tarama Pazartesi sabahı ya da elle başlatılınca çalışır.
