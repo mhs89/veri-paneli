@@ -176,6 +176,13 @@ st.markdown(
     .hisse-baslik .birim {font-size: .78rem; font-weight: 500; opacity: .7;}
     .hisse-baslik .deg {font-size: .88rem; font-weight: 600; margin-top: 1px;}
     .hisse-baslik.yukari .deg {color: #16a34a;} .hisse-baslik.asagi .deg {color: #dc2626;}
+    .hisse-baslik .kod-satir {display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
+    .hisse-baslik .puan {font-size: .78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+        white-space: nowrap; border: 1px solid rgba(128,128,128,.35); background: rgba(128,128,128,.14);}
+    .hisse-baslik .puan.uygun {background: rgba(22,163,74,.16); border-color: rgba(22,163,74,.45); color: #16a34a;}
+    .hisse-baslik .puan.sinirda {background: rgba(202,138,4,.16); border-color: rgba(202,138,4,.5); color: #ca8a04;}
+    .hisse-baslik .puan.uygun_degil, .hisse-baslik .puan.elendi {background: rgba(220,38,38,.13);
+        border-color: rgba(220,38,38,.45); color: #dc2626;}
     @media (max-width: 640px) {
         .block-container {padding-top: 2.2rem; padding-left: .8rem; padding-right: .8rem;}
         h3 {font-size: 1.3rem !important;}
@@ -1060,9 +1067,25 @@ def kart(sinif: str, baslik: str, metin: str) -> None:
     st.markdown(f'<div class="kart {sinif}"><h3>{baslik}</h3><p>{metin}</p></div>', unsafe_allow_html=True)
 
 
+PUAN_KISA = {"uygun": "Uyuyor", "sinirda": "Sınırda", "uygun_degil": "Uymuyor",
+             "elendi": "Elendi", "veri_yok": "Veri yetersiz"}
+
+
+def puan_rozeti(skor: dict | None, karar) -> str:
+    """Üst karttaki skor rozeti, örn. "3,00/5 · Sınırda"; karar yoksa boş."""
+    if not karar:
+        return ""
+    sinif = karar[0]
+    deger = (skor or {}).get("skor") if isinstance(skor, dict) else None
+    parca = [f"{_sayi_tr(deger, 2)}/5"] if isinstance(deger, (int, float)) and deger == deger and sinif not in ("elendi", "veri_yok") else []
+    parca.append(PUAN_KISA.get(sinif, ""))
+    metin = " · ".join(x for x in parca if x)
+    return f'<span class="puan {sinif}" title="Kriter skoru (1–5)">{metin}</span>' if metin else ""
+
+
 def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, rozet: str = "",
-                  anahtar: str = "hisse_serit") -> None:
-    """Hisse sayfasının üst kartı: kod, şirket adı, büyük fiyat ve günlük değişim, sektör ve endeksler."""
+                  anahtar: str = "hisse_serit", puan: str = "") -> None:
+    """Hisse sayfasının üst kartı: kod, skor rozeti, şirket adı, büyük fiyat ve günlük değişim, sektör ve endeksler."""
     yon = "yukari" if isinstance(degisim, (int, float)) and degisim > 0 else (
         "asagi" if isinstance(degisim, (int, float)) and degisim < 0 else "")
     fiyat_html = (f'<div class="fiyat">{_sayi_tr(fiyat, 2)} <span class="birim">TL</span></div>'
@@ -1079,7 +1102,8 @@ def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, 
     zemin = {"dark": koyu, "light": acik}.get(tema, f"{koyu} @media (prefers-color-scheme: light) {{{acik}}}")
     with st.container(key=anahtar):
         st.markdown(f'<style>{zemin}</style>'
-                    f'<div class="hisse-baslik {yon}"><div class="ust"><div class="sol"><div class="kod">{kod}</div>'
+                    f'<div class="hisse-baslik {yon}"><div class="ust"><div class="sol">'
+                    f'<div class="kod-satir"><div class="kod">{kod}</div>{puan}</div>'
                     f'<div class="alt">{alt}</div></div><div class="sag">{fiyat_html}</div></div></div>',
                     unsafe_allow_html=True)
 
@@ -1962,7 +1986,12 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     except Exception:
         pass
     fiyat = fiyat or r.metrik.get("kapanis")
-    hisse_basligi(kod, r.ad, fiyat, degisim, r.sektor, rozet)
+    puan = ""
+    try:
+        puan = puan_rozeti(r.skor, r.karar)
+    except Exception:
+        pass
+    hisse_basligi(kod, r.ad, fiyat, degisim, r.sektor, rozet, puan=puan)
     try:
         favoriler = favorileri_yukle()
     except Exception:
