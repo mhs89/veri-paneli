@@ -2,9 +2,6 @@ name: RSI olcegi testi
 
 on:
   workflow_dispatch: {}
-  push:
-    branches: [claude/project-thread-0clg02]   # geçici: ilk çalıştırma için, sonra kaldırılır
-    paths: [".github/workflows/rsi_testi.yml"]
 
 permissions:
   contents: write
