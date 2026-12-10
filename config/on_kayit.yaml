@@ -78,6 +78,7 @@ kayitlar:
     hipotez: "Önerilen puan: momentum + temettü verimi + sektör gücü (sektörün 26h göreceli gücü) sıralarının ortalaması, esas faaliyet payı çıkarıldı; spekülatifler hariç, 10 hisse (6 en likit 30'dan, 4 diğerlerinden), kapısız. 10.12.2026 raporundaki bileşen ayrıştırmasından türetildi (esas tek başına rastgelenin gerisinde, sektör gücü en tutarlı); bu yüzden geliştirme dönemi sonucu iyimserdir, asıl kanıt kilitli 2026'dır."
     kural: "src/sinyal_testi.py 10.12.2026 sürümü, değiştirilmeden."
     olcut: "Kilitli 2026'da (kilit bir kez açılır) 6 ayda seçilen − evren > 0 ve rastgele portföylerin %90'ı; ayrıca En güçlü 3 sektörde uygulama puanı ve Sektör dönüşü aynı ölçütle."
+  - tarih: 2026-12-10
     test: kuzey_testi
     hipotez: "Değer + tutma + kâr alma yöntemi (Kuzey Borsa yöntemi, kullanıcının anlattığı haliyle): adil değerin altındaki kârlı, büyüyen, borcu makul hisseyi al; bilanço bozulunca ya da fiyat adil değerin 2 katına çıkıp trend bozulunca sat. 6-12 ayda TÜFE'yi açık farkla ve BIST 100/50/30'u yener, aynı işlem takvimindeki rastgele hisse seçimini (R1) ve aynı sektörden rastgele seçimi (R2) geçer."
     kural: "src/kuzey_testi.py 10.12.2026 sürümü; K1 ana kural, K2 (pahalıysa hemen sat) ve K3 (12 ay tut) kıyas; aylık kontrol, en çok 10 hisse, boş yer katılım fonunda; 2019-04-15 - 2025-12-31; sabitler sonuçlara bakılmadan yazıldı, değiştirilmeden."
