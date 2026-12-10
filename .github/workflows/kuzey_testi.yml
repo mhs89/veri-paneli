@@ -1,0 +1,52 @@
+name: Deger ve kar alma testi
+
+# Değer + tutma + kâr alma yöntemi ("Kuzey Borsa yöntemi") geçmiş testi (src/kuzey_testi.py).
+# Elle (Actions > Deger ve kar alma testi > Run workflow) veya test dosyası ya da bu dosya değişince çalışır
+# (önce tüm testler ve sayfaların duman testi koşar).
+# "kilidi_ac" işaretlenirse 2026 kilitli dönemi bir kez açılır ve açılış sayılır (src/dogruluk.py).
+on:
+  workflow_dispatch:
+    inputs:
+      kilidi_ac:
+        description: "2026 kilitli dönemini aç (her açılış kayda geçer)"
+        type: boolean
+        default: false
+  push:
+    paths: ["src/kuzey_testi.py", "tests/test_kuzey_testi.py", ".github/workflows/kuzey_testi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  kuzey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Değer ve kâr alma testi
+        env:
+          KILIDI_AC: ${{ inputs.kilidi_ac && 'kuzey_testi' || '' }}
+        run: python -m src.kuzey_testi
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Değer ve kâr alma testi raporu"
