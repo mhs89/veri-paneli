@@ -1,0 +1,10 @@
+# Kuzey Borsa'nın bilinen alım/satımları (src/kuzey_alimlari.py). Betimleyici inceleme: o gün göstergeler ne diyordu?
+# tarih kesin biliniyorsa "tarih", bilinmiyorsa "pencere" + "fiyat": pencerede kapanışı fiyata en yakın gün seçilir.
+# kaynak: nereden bilindiği. Tahmini olanlar "tahmin: true" ile işaretli; kullanıcı düzeltince güncellenir.
+olaylar:
+  - {kod: TUPRS, tur: al, pencere: ["2026-05-15", "2026-07-15"], fiyat: 200, tahmin: true,
+     kaynak: "Video ATuXjjSZ1Nk (Ağustos 2026 sonu): 'yaklaşık 200'lü fiyatlardan portföye girdi', '2 ay içinde %80'"}
+  - {kod: ASTOR, tur: sat, pencere: ["2026-04-15", "2026-07-15"], fiyat: null, tahmin: true,
+     kaynak: "Video Tdnf0cIKBoA başlığı: ASTOR -> TÜPRAŞ rotasyonu; TUPRS alımı öncesi satış varsayıldı"}
+  - {kod: ASTOR, tur: al, pencere: ["2025-09-15", "2026-01-15"], fiyat: null, tahmin: true,
+     kaynak: "Proje belleği: ~6-8 ay tutup adil değerin ~%100 üstünde sattı"}

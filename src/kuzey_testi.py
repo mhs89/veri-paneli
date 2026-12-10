@@ -571,7 +571,8 @@ def main() -> int:
     return 0
 
 
-def veri_yukle(test_adi: str = TEST_ADI):
+def veri_yukle(test_adi: str = TEST_ADI, bitis_zorla: pd.Timestamp | None = None,
+               tarihler_zorla: list | None = None):
     """Fiyat, mali arşiv, pay sayısı, sektör ve kıyas serilerini yükler (alfa_testi de kullanır).
     Dönüş: bitis, kilit_acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan."""
     from concurrent.futures import ThreadPoolExecutor
@@ -587,10 +588,13 @@ def veri_yukle(test_adi: str = TEST_ADI):
     tms29.yukle()
     kurallar = kurallari_oku()
     bugun = pd.Timestamp(date.today())
-    acik = dg.kilit_acik_mi(test_adi)
-    if acik:
-        dg.kilit_acilisi_kaydet(test_adi)
-    bitis = bugun if acik else min(GELISTIRME_BITIS, dg.kilit_tarihi() - pd.Timedelta(days=1))
+    if bitis_zorla is not None:      # betimleyici incelemeler (kural sınaması değil): kilit kullanılmaz
+        acik, bitis = False, bitis_zorla
+    else:
+        acik = dg.kilit_acik_mi(test_adi)
+        if acik:
+            dg.kilit_acilisi_kaydet(test_adi)
+        bitis = bugun if acik else min(GELISTIRME_BITIS, dg.kilit_tarihi() - pd.Timedelta(days=1))
 
     kodlar = [c["symbol"] for c in bp.Index("XUTUM").components]
     gunluk = {}
@@ -609,7 +613,7 @@ def veri_yukle(test_adi: str = TEST_ADI):
     gunluk = {k: g for k, g in gunluk.items() if len(g) > 0}
     endeks = endeks[endeks.index <= bitis]
 
-    tarihler = kontrol_tarihleri(BASLANGIC, bitis)
+    tarihler = list(tarihler_zorla) if tarihler_zorla is not None else kontrol_tarihleri(BASLANGIC, bitis)
     adaylar: set[str] = set()
     for t in tarihler:
         tutar = {}
