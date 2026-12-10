@@ -163,7 +163,8 @@ def hisse_gostergeleri(kod: str, bugun: date | None = None, evds: pd.DataFrame |
                        v: dict | None = None, ayar: dict | None = None) -> dict:
     """Bir hisse için bugün bilinen öncü göstergeler (bilgi amaçlı). Her alan veri yoksa None."""
     ayar = ayar or ayarlar()
-    evds = evds if evds is not None else evds_tablosu()
+    if evds is None:  # veri dosyası yoksa (ör. açık repo, gizli veri inmemiş) göstergeler boş kalır
+        evds = evds_tablosu() if EVDS_DOSYA.exists() else pd.DataFrame(index=pd.Index([], name="ceyrek"))
     v = v if v is not None else mali_oku(kod)
     sonuc: dict = {"kod": kod, "sektor": None, "kur": None, "marj": None}
 
