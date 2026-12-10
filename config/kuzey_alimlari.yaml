@@ -15,4 +15,4 @@ olaylar:
   - {kod: ARDYZ, tur: sat, tarih: "2026-06-02", tahmin: false,
      kaynak: "Kuzey Borsa paylaşımı 02.06.2026: hedef 65 TL aşıldı, +%90 kârla orta vadeli portföyden çıkarıldı (önceden konan hedef fiyatta satış)."}
   - {kod: TUPRS, tur: degerlendirme, tarih: "2026-10-12", tahmin: false,
-     kaynak: "Kuzey Borsa 'TÜPRAŞ tamam mı devam mı?' videosu, 12.10.2026 (grafikte Bollinger, iki ortalama, Parabolic SAR, endekse göre güç)."}
+     kaynak: "Kuzey Borsa 'TÜPRAŞ tamam mı devam mı?' videosu, 12.10.2026 (grafikte Bollinger, iki ortalama, Parabolic SAR, endekse göre güç). Karar: 'sıkıntılı bir şey görmüyoruz', petrolün yükselişine göre TUT. Bu yüzden 24.09 satışı tahmini kesin değil; satış 12.10 sonrası olabilir."}
