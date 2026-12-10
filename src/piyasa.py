@@ -1,4 +1,4 @@
-"""Piyasa özeti: BIST 100, döviz, altın, petrol için son değer ve günlük değişim (uygulamanın üst şeridi)."""
+"""Piyasa özeti: BIST 100, döviz, altın, gümüş, petrol için son değer ve günlük değişim (uygulamanın üst şeridi)."""
 from __future__ import annotations
 
 import sys
@@ -12,8 +12,18 @@ KALEMLER = [  # (ad, grup, kaynak, kod)
     ("Euro/TL", "Döviz", "fx", "EUR"),
     ("Gram altın", "Emtia", "fx", "gram-altin"),
     ("Ons altın ($)", "Emtia", "turet", "ons"),
+    ("Gram gümüş", "Emtia", "fx", "gram-gumus"),
+    ("Ons gümüş ($)", "Emtia", "turet", "ons-gumus"),   # XAG/USD
     ("Brent petrol ($)", "Emtia", "fx", "BRENT"),
 ]
+
+
+TURET_KAYNAK = {"ons": "gram-altin", "ons-gumus": "gram-gumus"}  # türetilen ons ($) -> gram (TL) kaynağı
+
+
+def ons_turet(gram_tl: pd.Series, usd_tl: pd.Series) -> pd.Series:
+    """Ons ($) = gram fiyatı (TL) / dolar (TL) × 31,1035. Altın ve gümüş için aynı formül."""
+    return (gram_tl / usd_tl.reindex(gram_tl.index, method="ffill") * ONS_GRAM).dropna()
 
 
 def _seri(kaynak: str, kod: str) -> pd.Series:
@@ -39,9 +49,8 @@ def ozet() -> list[dict]:
     for ad, grup, kaynak, kod in KALEMLER:
         try:
             if kaynak == "turet":
-                # Kaynağın ons serisi tutarsız çıktı; gram altın ve dolardan türetilir
-                g, u = seriler["gram-altin"], seriler["USD"]
-                s = (g / u.reindex(g.index, method="ffill") * ONS_GRAM).dropna()
+                # Kaynağın ons serisi tutarsız çıktı; gram fiyat (TL) ve dolardan türetilir
+                s = ons_turet(seriler[TURET_KAYNAK[kod]], seriler["USD"])
             else:
                 s = seriler[kod] = _seri(kaynak, kod)
             r = satir(ad, grup, s)

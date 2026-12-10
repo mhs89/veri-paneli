@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 import pandas as pd
 
@@ -46,3 +47,14 @@ def test_ons_turet():
     idx = pd.date_range("2026-01-02", periods=3, freq="W-FRI")
     s = emtia.ons_turet({"gram-altin": pd.Series([4000.0, 4100, 4200], idx), "USD": pd.Series([40.0, 41, 42], idx)})
     assert abs(s.iloc[0] - 100 * 31.1035) < 1e-6
+
+
+def test_ons_gumus_turet():
+    import pandas as pd
+    from src import emtia, piyasa
+    idx = pd.date_range("2026-01-02", periods=3, freq="W-FRI")
+    gram, usd = pd.Series([90.0, 93.0, 96.0], idx), pd.Series([42.0, 42.5, 43.0], idx)
+    ons = emtia.ons_turet({"gram-gumus": gram, "USD": usd}, "gram-gumus")
+    assert ons.iloc[-1] == pytest.approx(96.0 / 43.0 * 31.1035)
+    assert piyasa.ons_turet(gram, usd).iloc[-1] == pytest.approx(ons.iloc[-1])
+    assert any(k[3] == "ons-gumus" for k in piyasa.KALEMLER) and piyasa.TURET_KAYNAK["ons-gumus"] == "gram-gumus"

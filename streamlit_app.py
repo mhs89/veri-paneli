@@ -1238,12 +1238,11 @@ ALIM_CEVABI = {
 UYARI_ISARET = {"olumlu": "🟢", "olumsuz": "🔴", "bilgi": "ℹ️"}
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def piyasa_rejimi_bilgisi() -> str | None:
-    """BIST 100 40 haftalık ortalamanın üstünde mi (yukselis / dusus / bilinmiyor)."""
-    from src import teknik, veri
+    """BIST 100 40 haftalık ortalamanın üstünde mi (yukselis / dusus / bilinmiyor).
+    Özet'teki kapı kutusuyla aynı kaynak (piyasa_kapisi): iki ekran farklı sayı göstermesin."""
     try:
-        return teknik.piyasa_durumu(veri.endeks_gecmisi("XU100", "2y")).get("rejim")
+        return piyasa_kapisi().get("rejim")
     except Exception:
         return None
 
@@ -1251,11 +1250,11 @@ def piyasa_rejimi_bilgisi() -> str | None:
 GIRIS_SINIF = {"uygun": "uygun", "bekle": "sinirda", "bilinmiyor": "veri_yok"}
 
 
-def giris_karti(d: dict) -> None:
+def giris_karti(d: dict, g: dict | None = None) -> None:
     """Kurallı giriş zamanı kartı (piyasa kapısı + 40 haftalık ortalama teyidi + giriş bölgesi). Bilgi amaçlı."""
     try:
         from src import seviyeler
-        g = seviyeler.giris_zamani(d, piyasa_rejimi_bilgisi())
+        g = g or seviyeler.giris_zamani(d, piyasa_rejimi_bilgisi())
     except Exception:
         return
     if g.get("durum") == "bekle" and g.get("piyasa_acik") is False:
@@ -1294,6 +1293,19 @@ def rsi_karti(rsi) -> None:
         kart(e[0], e[1], e[2] + " Yalnızca bilgi; puanı etkilemez.")
 
 
+def periyot_notu(d: dict) -> str:
+    """Göstergelerin hangi periyottan ve hangi tarihten geldiğini tek satırda söyler (tek 40h ort. kaynağı)."""
+    t = d.get("veri_tarihi")
+    tarih = f" · son kapanış {t:%d.%m.%Y}" if t is not None and hasattr(t, "strftime") else ""
+    ort = d.get("ort40h")
+    rsi = d.get("rsi_haftalik")
+    parca = [f"40 haftalık ort. {_fmt(ort)}" if ort is not None else None,
+             f"haftalık RSI {rsi:.0f}" if isinstance(rsi, (int, float)) and not pd.isna(rsi) else None]
+    return ("🗓️ Haftalık göstergeler (6-12 ay vade kuralı): " + " · ".join(p for p in parca if p)
+            + " (40 haftalık basit ortalama, Cuma kapanışlı haftalık mumlar" + tarih + "). "
+            "'Teknik' sekmesindeki günlük osilatörler ve fiyat grafiğinin dönem düğmeleri bu kurala girmez.")
+
+
 def teknik_ozet_bolumu(kod: str) -> None:
     """Hisse sayfasında hemen görünen kısa teknik durum: alım bölgesinde miyiz, destek/direnç, ortalamalar."""
     try:
@@ -1305,8 +1317,20 @@ def teknik_ozet_bolumu(kod: str) -> None:
         return
     bolge = d.get("bolge") or "Kararsız"
     st.markdown("##### 📍 Alım bölgesinde miyiz?")
-    kart(BOLGE_SINIF.get(bolge, "veri_yok"), ALIM_CEVABI.get(bolge, bolge), "")
-    giris_karti(d)
+    try:
+        from src import seviyeler
+        g = seviyeler.giris_zamani(d, piyasa_rejimi_bilgisi())
+    except Exception:
+        g = None
+    if g and g.get("piyasa_acik") is False:
+        # Kapı kapalıyken tek kart: "Evet, alım bölgesi" gibi okunabilecek ikinci bir kart gösterilmez
+        giris_karti(d, g)
+        st.caption(f"Hissenin kendi teknik görünümü (kapıdan bağımsız, alım sinyali değildir): "
+                   f"{ALIM_CEVABI.get(bolge, bolge)}")
+    else:
+        kart(BOLGE_SINIF.get(bolge, "veri_yok"), ALIM_CEVABI.get(bolge, bolge), "")
+        giris_karti(d, g)
+    st.caption(periyot_notu(d))
     with st.expander("Destek, direnç ve RSI"):
         rsi_karti(d.get("rsi_haftalik"))
         metin = seviye_metni(d)
@@ -1324,10 +1348,10 @@ def seviye_bolumu(kod: str) -> None:
     if not d:
         st.info("Destek/direnç hesabı alınamadı.")
         return
+    # Alım bölgesi / giriş / RSI kartları sayfanın üstünde ("Alım bölgesinde miyiz?") bir kez gösterilir;
+    # burada yalnız ayrıntı (yorum, hedefler, tablolar) var, aynı kartlar tekrarlanmaz.
     bolge = d.get("bolge") or "Kararsız"
-    kart(BOLGE_SINIF.get(bolge, "veri_yok"), f"📍 {bolge}", d.get("yorum") or "")
-    giris_karti(d)
-    rsi_karti(d.get("rsi_haftalik"))
+    st.markdown(f"**📍 {bolge}.** {d.get('yorum') or ''}")
     k1, k2, k3 = st.columns(3)
     k1.metric("Fiyat", _fmt(d.get("fiyat")))
     k2.metric("Aşağı hedef", _fmt(d.get("asagi_hedef")),
@@ -1345,9 +1369,9 @@ def seviye_bolumu(kod: str) -> None:
 
     tablo("Destekler (düşüşte durabileceği yerler)", d.get("destekler"))
     tablo("Dirençler (yükselişte zorlanabileceği yerler)", d.get("direncler"))
-    ort = [("50 günlük ort.", d.get("ort50g")), ("200 günlük ort.", d.get("ort200g")),
-           ("40 haftalık ort.", d.get("ema40h")), ("Haftalık RSI", d.get("rsi_haftalik"))]
-    st.caption(" · ".join(f"{a}: {_fmt(v)}" for a, v in ort if v is not None))
+    ort = [("50 günlük ort.", d.get("ort50g")), ("200 günlük ort.", d.get("ort200g"))]
+    st.caption("Günlük: " + " · ".join(f"{a}: {_fmt(v)}" for a, v in ort if v is not None))
+    st.caption(periyot_notu(d))
     st.caption("Seviyeler geçmiş fiyat hareketlerinden hesaplanır; kesin değildir, yatırım tavsiyesi değildir.")
 
 
@@ -2441,7 +2465,7 @@ def piyasa_kutulari() -> None:
         st.caption(f"Piyasa verisi alınamadı: {e}")
         return
     if veri is None:
-        st.caption("Piyasa kutucukları (BIST 100, dolar, euro, altın, Brent) bir sonraki güncellemeyle gelecek.")
+        st.caption("Piyasa kutucukları (BIST 100, dolar, euro, altın, gümüş, Brent) bir sonraki güncellemeyle gelecek.")
         return
     veri = list(veri)
     try:
@@ -2465,8 +2489,10 @@ def piyasa_kutulari() -> None:
 PIYASA_KAYNAK = {
     "BIST 100": ("endeks", "XU100"), "BIST 30": ("endeks", "XU030"), "BIST Yıldız": ("endeks", "XYLDZ"),
     "Dolar/TL": ("fx", "USD"), "Euro/TL": ("fx", "EUR"), "Gram altın": ("fx", "gram-altin"),
-    "Ons altın ($)": ("turet", "ons"), "Brent petrol ($)": ("fx", "BRENT"),
+    "Ons altın ($)": ("turet", "ons"), "Gram gümüş": ("fx", "gram-gumus"), "Ons gümüş ($)": ("turet", "ons-gumus"),
+    "Brent petrol ($)": ("fx", "BRENT"),
 }
+TURET_GRAM = {"ons": "Gram altın", "ons-gumus": "Gram gümüş"}  # türetilen ons ($) -> kutudaki gram (TL) kalemi
 GRAFIK_DONEMLERI = {"1 hafta": 7, "1 ay": 31, "3 ay": 92, "6 ay": 183, "1 yıl": 366}
 
 
@@ -2474,12 +2500,12 @@ def _piyasa_serisi_al(kaynak: str, kod: str) -> pd.Series:
     import borsapy as bp
 
     if kaynak == "turet":
-        from src.piyasa import ONS_GRAM
+        from src.piyasa import ons_turet
 
-        g, u = piyasa_gecmisi("Gram altın"), piyasa_gecmisi("Dolar/TL")
+        g, u = piyasa_gecmisi(TURET_GRAM[kod]), piyasa_gecmisi("Dolar/TL")
         if g is None or u is None:
             return pd.Series(dtype=float)
-        return (g / u.reindex(g.index, method="ffill") * ONS_GRAM).dropna()
+        return ons_turet(g, u)
     nesne = bp.Index(kod) if kaynak == "endeks" else bp.FX(kod)
     df = nesne.history(period="1y")
     df.index = pd.to_datetime(df.index).tz_localize(None)
@@ -2696,8 +2722,13 @@ def kapi_ve_dagilim_kutusu() -> None:
         h = bs.hedef()
     except Exception:
         h = None
+    kapi_rejim = None
+    try:
+        kapi_rejim = piyasa_kapisi().get("rejim")
+    except Exception:
+        pass
     if h and h.get("dagilim"):
-        g = h["dagilim"]
+        g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], kapi_rejim)
         tarih = ".".join(reversed(str(h.get("tarih", "")).split("-")))
         reel = f", reel faiz %{h['reel_faiz'] * 100:.1f}".replace(".", ",") if h.get("reel_faiz") is not None else ""
         satirlar.append(f"⚖️ <b>Önerilen dağılım</b><div class='dagilim'>"
@@ -2705,12 +2736,22 @@ def kapi_ve_dagilim_kutusu() -> None:
                         f"<span><b>%{g.get('altin', 0) * 100:.0f}</b> gram altın</span>"
                         f"<span><b>%{g.get('fon', 0) * 100:.0f}</b> katılım fonu</span></div>"
                         f"<div class='aciklama'>Birleşik strateji, {tarih} dengelemesi{reel}; 6 ayda bir dengelenir, "
-                        "arada değişmez.</div>")
+                        "arada değişmez.</div>"
+                        + (f"<div class='aciklama'>🔗 {kapi_notu}</div>" if kapi_notu else ""))
+    try:
+        d = piyasa_kapisi()
+        if d.get("ort40h") and d.get("veri_tarihi"):
+            satirlar.append(f"<span class='kucuk'>Kapı verisi: BIST 100 {_fmt(d.get('endeks'))}, 40 haftalık basit "
+                            f"ortalama {_fmt(d['ort40h'])} (Cuma kapanışlı haftalık mumlar, son kapanış "
+                            f"{d['veri_tarihi']:%d.%m.%Y})</span>")
+    except Exception:
+        pass
     if not satirlar:
         return
     st.markdown("<div class='kart ozet-kart'>" + "".join(f"<div class='satir'>{x}</div>" for x in satirlar)
-                + "<div class='kucuk'>Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) "
-                "belirlenir. Ayrıntı: Raporlar › Günlük › Birleşik strateji. Kurallardan çıkar, yatırım tavsiyesi "
+                + "<div class='kucuk'>" + ("Kapı dağılımın hisse payına da uygulanır (kurallar.yaml). "
+                if bs.kapi_dagilima_bagli() else "Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) "
+                "belirlenir. ") + "Ayrıntı: Raporlar › Günlük › Birleşik strateji. Kurallardan çıkar, yatırım tavsiyesi "
                 "değildir.</div></div>", unsafe_allow_html=True)
 
 
@@ -2860,6 +2901,8 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     donem = st.segmented_control("Dönem", list(ha.DONEMLER), default="Günlük", key="hareket_donem",
                                  label_visibility="collapsed") or "Günlük"
     gun = ha.DONEMLER[donem]
+    st.caption(f"⏱️ Dönem düğmeleri yalnız fiyat değişimini ({donem.lower()}) açıklar; alım kuralındaki haftalık "
+               "göstergeleri (40 haftalık ortalama, haftalık RSI) değiştirmez.")
     try:
         hisse = fiyat_gecmisi_1y(kod)
     except Exception as e:
@@ -2980,6 +3023,9 @@ def teknik_gorunum_bolumu(kod: str) -> None:
     if not t:
         st.caption("Teknik görünüm için yeterli fiyat geçmişi yok.")
         return
+    st.info("⏱️ Bu sekme GÜNLÜK periyottur (kısa vadeli osilatörler ve günlük ortalamalar). 6-12 ay alım kuralı "
+            "HAFTALIK göstergelere bakar (40 haftalık ortalama, haftalık RSI; sayfanın üstündeki 'Alım bölgesinde "
+            "miyiz?'). Buradaki AL/SAT sayımı karara girmez.", icon="🗓️")
     say = t["sayim"]
     konum = (t["puan"] + 1) / 2 * 100  # -1..1 -> 0..100
     dilimler = "".join(
