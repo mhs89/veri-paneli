@@ -416,8 +416,11 @@ def _grup_sirasi(sektor: str | None) -> tuple[str, ...]:
     return (sr.GRUP_SANAYI, sr.GRUP_FINANS_DIGER, sr.GRUP_FINANS)
 
 
-def tablo_al(kod: str, sektor: str | None = None, adet: int = 9) -> tuple[pd.DataFrame, str | None]:
-    """İş Yatırım çeyreklik tablosu (bilanço + gelir + nakit birlikte, gelir birikimli) ve formatı."""
+def tablo_al(kod: str, sektor: str | None = None, adet: int = 12) -> tuple[pd.DataFrame, str | None]:
+    """İş Yatırım çeyreklik tablosu (bilanço + gelir + nakit birlikte, gelir birikimli) ve formatı.
+
+    12 çeyrek (4'erli üç istek): bir yıl önceki son 12 ay için 9 çeyrek gerekir; 9 istenince son tek dönemlik
+    istek düşüyor ve reel büyüme hiç hesaplanamıyordu (ilk tam çalışma, 10.12.2026)."""
     from src import sirket_raporu as sr
 
     for grup in _grup_sirasi(sektor):
