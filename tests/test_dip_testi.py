@@ -64,4 +64,11 @@ def test_rapor():
     s = dt.calistir(tar, gunluk, endeks, {}, {}, pd.Series({"A": "Ticaret", "B": "Ticaret"}),
                     {"TÜFE": tufe, "BIST 100": endeks}, None, tar[-1], adet=5, kaydet=False, kesitler=kes)
     m = dt.rapor(s)
-    assert "Ön kayıtlı ölçüt (D1)" in m and "Ön kayıtlı ölçüt (D3" in m and "İşlemler (D1)" in m
+    assert "Ön kayıtlı ölçüt (D1)" in m and "Ön kayıtlı ölçüt (D3" in m and "(D4" in m and "İşlemler (D1)" in m
+
+
+def test_donus_isaretle():
+    df = pd.DataFrame({"potansiyel": [0.4, 0.4, 0.4, 0.2], "reel_faaliyet": [0.1, 0.1, -0.1, 0.1],
+                       "reel_faaliyet_onceki": [-0.2, 0.05, -0.2, -0.2], "net_ttm": [1, 1, 1, 1],
+                       "net_borc_favok": [1, 1, 1, 1], "pahalilik": [0.4] * 4}, index=list("ABCD"))
+    assert list(dt.donus_isaretle(df)["al"]) == [True, False, False, False]

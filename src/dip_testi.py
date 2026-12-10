@@ -29,10 +29,11 @@ BORC_SINIRI = 3.0
 VARYANTLAR = {
     "D1": "Ana kural: adil değerin >=%30 altı + faaliyet kârı reel düşüyor + kârlı + NB/FAVÖK<3 al; adil değere ulaşınca sat",
     "D2": "Aynı alım, 12 ay tut",
+    "D4": "Dönüş: adil değerin >=%30 altı + reel faaliyet kârı büyümesi bu çeyrek >=0, bir önceki çeyrek <0 (yeni dönmüş); adil değerde sat",
     "D3": "Temel + teknik teyit: D1 alımı, ayrıca SAR fiyatın altında + 9g ort > 21g ort + endekse göre güç 50g ortalamasının üstünde",
 }
 # kuzey_testi.simule varyant anlamları: "K2" = pahali olunca hemen sat (+ bozulma), "K3" = 12 ay tut
-SIMULE = {"D1": "K2", "D2": "K3", "D3": "K2"}
+SIMULE = {"D1": "K2", "D2": "K3", "D3": "K2", "D4": "K2"}
 
 
 def dip_isaretle(df: pd.DataFrame) -> pd.DataFrame:
@@ -44,6 +45,17 @@ def dip_isaretle(df: pd.DataFrame) -> pd.DataFrame:
                         & (n("net_borc_favok") < BORC_SINIRI)).fillna(False)
     df["bozulma"] = (n("net_ttm") <= 0).fillna(False)
     df["pahali"] = (n("pahalilik") <= 0).fillna(False)
+    return df
+
+
+def donus_isaretle(df: pd.DataFrame) -> pd.DataFrame:
+    """D4: ucuz + reel faaliyet kârı büyümesi negatiften pozitife yeni dönmüş."""
+    df = dip_isaretle(df)
+    n = lambda s: pd.to_numeric(df[s], errors="coerce") if s in df else pd.Series(np.nan, index=df.index)
+    likit = df["likit"].astype(bool) if "likit" in df else pd.Series(True, index=df.index)
+    df["al"] = likit & ((n("potansiyel") >= ALIM_POTANSIYEL) & (n("reel_faaliyet") >= 0)
+                        & (n("reel_faaliyet_onceki") < 0) & (n("net_ttm") > 0)
+                        & (n("net_borc_favok") < BORC_SINIRI)).fillna(False)
     return df
 
 
@@ -69,6 +81,7 @@ def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, a
             df = kz.kesit_isaretli(t, gunluk, endeks, pay, mali, sektor)
             if len(df):
                 kesitler[t] = df
+    kes4 = {t: donus_isaretle(df) for t, df in kesitler.items()}
     kesitler = {t: dip_isaretle(df) for t, df in kesitler.items()}
     for t, df in kesitler.items():
         print(f"[bilgi] {t.date()}: dip alım adayı {int(df['al'].sum())}", file=sys.stderr)
@@ -76,7 +89,8 @@ def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, a
     bas = kt[0] if kt else kz.BASLANGIC
     havuz = kz.havuzlar(kesitler)   # D3'ün rastgele kıyası da aynı evrenden (teyit şansa açık)
     kes3 = {t: teknik_teyit(df, gunluk, endeks, t) for t, df in kesitler.items()}
-    sonuclar = {v: kz.simule(kes3 if v == "D3" else kesitler, gunluk, SIMULE[v], bitis, nakit, sektor) for v in VARYANTLAR}
+    secim = {"D3": kes3, "D4": kes4}
+    sonuclar = {v: kz.simule(secim.get(v, kesitler), gunluk, SIMULE[v], bitis, nakit, sektor) for v in VARYANTLAR}
     for v, s in sonuclar.items():   # neden metinleri bu kurala göre
         for i in s.islemler:
             i.neden = {"adil değerin 2 katı": "adil değere ulaştı", "bilanço bozuldu": "net kâr <= 0"}.get(i.neden, i.neden)
@@ -89,7 +103,7 @@ def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, a
         ozetler[ad_] = kz.ozet(kz.Sonuc(dd), {"TÜFE": kiyas["TÜFE"]})
     r1 = {v: kz.rastgele_kiyas(sonuclar[v], kt, havuz, gunluk, bitis, nakit, adet=adet) for v in VARYANTLAR}
     r2 = {v: kz.rastgele_kiyas(sonuclar[v], kt, havuz, gunluk, bitis, nakit, sektor, adet=adet) for v in VARYANTLAR}
-    dsr, dsr_d1, dsr_d3 = [], None, None
+    dsr, dsr_d1, dsr_d3, dsr_d4 = [], None, None, None
     for v in VARYANTLAR:
         x = dg.fazla_getiri(sonuclar[v].deger, kiyas["TÜFE"], bas, bitis, ay=6)
         if kaydet:
@@ -97,6 +111,7 @@ def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, a
         d = dg.deflated_sharpe(x, dg.deneme_sayisi(), dg.sharpe_varyansi("6 ay"))
         dsr_d1 = d if v == "D1" else dsr_d1
         dsr_d3 = d if v == "D3" else dsr_d3
+        dsr_d4 = d if v == "D4" else dsr_d4
         dsr.append(dg.dsr_md(v, d))
     bugun_df = None
     if kt:
@@ -108,6 +123,8 @@ def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, a
     return {"bas": bas, "bit": bitis, "ozetler": ozetler, "r1": r1, "r2": r2, "dsr": dsr,
             "olcut": olcut_md(ozetler, r1.get("D1"), dsr_d1),
             "olcut3": olcut_md(ozetler, r1.get("D3"), dsr_d3, "D3"),
+            "olcut4": olcut_md(ozetler, r1.get("D4"), dsr_d4, "D4"),
+            "islemler4": sonuclar["D4"].islemler,
             "sektor": kz.sektor_dagilimi(sonuclar["D1"]), "islemler": sonuclar["D1"].islemler, "bugun": bugun_df}
 
 
@@ -144,6 +161,7 @@ def rapor(s: dict) -> str:
     if o1 is not None and o3 is not None:
         r += [f"- Teknik teyidin katkısı (D3 − D1): {y(o3 - o1)} yıllık", ""]
     r += ["## Ön kayıtlı ölçüt (D3, temel + teknik teyit)", ""] + s["olcut3"] + [""]
+    r += ["## Ön kayıtlı ölçüt (D4, bilanço dipten yeni dönmüş)", ""] + s["olcut4"] + [""]
     a1, a2 = s["r1"].get("D1"), s["r2"].get("D1")
     if a1 and a2:
         r += [f"- Sektör katkısı (R2 ortanca − R1 ortanca): {y(a2['rastgele_medyan'] - a1['rastgele_medyan'])} yıllık",
@@ -161,6 +179,10 @@ def rapor(s: dict) -> str:
         r.append(f"| {i.kod} | {i.sektor or '–'} | {i.giris:%m.%Y} | {i.cikis:%m.%Y} "
                  f"| {i.neden} | {y(i.getiri)} |" if i.cikis is not None else
                  f"| {i.kod} | {i.sektor or '–'} | {i.giris:%m.%Y} | – | {i.neden} | {y(i.getiri)} |")
+    r += ["", "## İşlemler (D4)", "", "| Hisse | Sektör | Alım kararı | Satış kararı | Neden | Getiri |", "|---|---|---|---|---|---|"]
+    for i in s.get("islemler4", []):
+        r.append(f"| {i.kod} | {i.sektor or '–'} | {i.giris:%m.%Y} | "
+                 + (f"{i.cikis:%m.%Y}" if i.cikis is not None else "–") + f" | {i.neden} | {y(i.getiri)} |")
     b = s.get("bugun")
     if b is not None and len(b):
         r += ["", "## Son kontrol gününde alım kuralını geçenler (bilgi; ölçüt geçilmediyse karar kuralı değildir)", "",

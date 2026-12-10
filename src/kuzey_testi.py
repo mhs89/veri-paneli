@@ -550,7 +550,8 @@ def kesit_isaretli(t, gunluk, endeks, pay, mali, sektor) -> pd.DataFrame:
         pdg = df.at[kod, "kapanis"] * pay.get(kod, np.nan)
         v = mali.get(kod) or {}
         ek.append({"kod": kod, **ad.buyukluk_ve_gecmis(v, gunluk[kod], pay.get(kod), t, yy, cc, pdg),
-                   "reel_faaliyet": reel_buyume(v, "faaliyet", yy, cc), "reel_net": reel_buyume(v, "net", yy, cc)})
+                   "reel_faaliyet": reel_buyume(v, "faaliyet", yy, cc), "reel_net": reel_buyume(v, "net", yy, cc),
+                   "reel_faaliyet_onceki": reel_buyume(v, "faaliyet", *tt.onceki(yy, cc))})
     df = df.join(pd.DataFrame(ek).set_index("kod"))
     df = ad.adil_deger_hesapla(df, sektor)
     # 200 günlük ortalama (fiyat_ozeti'ndeki ort_ustu) zaten var
