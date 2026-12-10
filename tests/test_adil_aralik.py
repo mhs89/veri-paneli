@@ -33,6 +33,11 @@ def test_havalimani_havayolu_ile_karsilastirilmaz():
     # 2 şirket < 3: kendi geçmişi kullanılır, havayolunun düşük F/K'sı (5,4) değil
     fk = next(m for m in s["modeller"] if m["model"] == "F/K")
     assert "kendi" in fk["kaynak"] and abs(fk["bant"][1] - 12.3) < 1e-9
+    # F/K (kendi geçmişi) ile FD/FAVÖK birbirinden fiyatın %50'sinden fazla uzak: aralık verilmez
+    assert s["alt"] is None and s["belirsizlik"] == "çok yüksek" and "çok uzak" in s["neden"]
+    ev = _evren()
+    ev.loc["TAVHL", "fd_favok_tarihsel_ort"] = 6.0     # modeller yakınsa aralık ve "yüksek" belirsizlik
+    s = aa.hesapla("TAVHL", ev, 285.0, net_borc_tl=20e9, alt=ALT)
     assert s["alt"] < s["orta"] < s["ust"] and s["orta"] > 285.0 * 0.9
     assert s["belirsizlik"] == "yüksek"
     metin = aa.ozet_metni(s, 285.0)
@@ -110,3 +115,38 @@ def test_gyo_yalnizca_pddd_holdingde_favok_yok():
 
 def test_sise_cam_grubunda():
     assert aa.alt_sektor_haritasi()["SISE"] == "Cam"
+
+
+def test_ayrisan_modellerde_aralik_verilmez_nedeni_yazilir():
+    """ASTOR (10.12.2026): F/K ve FD/FAVÖK modelleri fiyattan çok farklı yerlere düşünce en uçtaki iki model
+    birleştirilip 77–247 TL gibi kullanılamaz bir aralık çıkıyordu. Artık "belirsiz" ve nedeni."""
+    satirlar = {}
+    for i, fk in enumerate([18, 20, 22, 24, 26]):
+        satirlar[f"E{i}"] = dict(sektor="Metal eşya, makine", fk=fk, fd_favok=8.0, fk_tarihsel_ort=20.0,
+                                 fd_favok_tarihsel_ort=8.0, favok_marji=0.15, net_marj=0.08,
+                                 piyasa_degeri_mn_tl=1000 * (i + 1), hacim_3a_mn_usd=5)
+    # FAVÖK'e göre ucuz (FD/FAVÖK 5 < 8), net kâra göre pahalı (F/K 30 > 20): FAVÖK net kâra dönmüyor
+    satirlar["HEDEF"] = dict(sektor="Metal eşya, makine", fk=30.0, fd_favok=5.0, fk_tarihsel_ort=20.0,
+                             fd_favok_tarihsel_ort=8.0, favok_marji=0.33, net_marj=0.10, favok_soy=8e8,
+                             net_borc=0.0, azinlik=0.0, piyasa_degeri_mn_tl=4000, hacim_3a_mn_usd=20)
+    ev = pd.DataFrame(satirlar).T.infer_objects()
+    s = aa.hesapla("HEDEF", ev, 100.0, alt={})
+    kullanilan = [m for m in s["modeller"] if m["kullanildi"]]
+    assert {m["model"] for m in kullanilan} >= {"F/K", "FD/FAVÖK"}
+    assert s["ayrisma"] > aa.AYRISMA_MAX
+    assert s["alt"] is None and s["orta"] is None and s["ust"] is None and s["belirsizlik"] == "çok yüksek"
+    assert "FAVÖK'üne göre ucuz, net kârına göre pahalı" in s["neden"] and "%33" in s["neden"]
+
+
+def test_tek_model_aralikta_uclar_birlesmez():
+    s = aa.hesapla("TAVHL", _evren(), 285.0, net_borc_tl=20e9, alt=ALT)
+    kullanilan = [m for m in s["modeller"] if m["kullanildi"]]
+    if s["alt"] is not None:
+        assert (s["ust"] - s["alt"]) / 285.0 <= aa.GENISLIK_MAX
+        assert s["alt"] >= min(m["fiyatlar"][0] for m in kullanilan)
+
+
+def test_yeni_emsal_gruplari():
+    alt = aa.alt_sektor_haritasi()
+    assert alt["ASTOR"] == alt["EUPWR"] == alt["GEREL"]
+    assert alt.get("BVSAN") != alt["ASTOR"]
