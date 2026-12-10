@@ -1325,3 +1325,31 @@ def test_sektor_senaryo_dosyasi_yoksa_bolum_gizli(sahte_veri, tmp_path, monkeypa
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     assert "hangi sektörler öne çıkabilir" not in "\n".join(m.value for m in at.markdown)
+
+
+def test_ayni_hissenin_canli_raporu_tek_kez_hesaplanir(monkeypatch):
+    """Sayfa yeniden çalışınca (Ara'ya ikinci basış) yeni iş açılmaz; çubuk %0'da takılı kalmaz."""
+    import threading
+
+    import streamlit_app as app
+
+    serbest = threading.Event()
+    cagri = []
+
+    def yavas_rapor(kod, _ilerleme=None):
+        cagri.append(kod)
+        _ilerleme(0.5, "Bilanço")
+        serbest.wait(5)
+        return kod
+
+    monkeypatch.setattr(app, "rapor", yavas_rapor)
+    app._UCUSTAKI.clear()
+    is1, durum1 = app.canli_rapor_baslat("ZZZZ")
+    is2, durum2 = app.canli_rapor_baslat("ZZZZ")
+    assert is1 is is2 and durum1 is durum2  # ikinci çağrı sürmekte olan işe bağlanır, ilerlemeyi görür
+    serbest.set()
+    assert is1.result(timeout=5) == "ZZZZ" and cagri == ["ZZZZ"]
+    is3, _ = app.canli_rapor_baslat("ZZZZ")  # bittikten sonra yeni istek yeni iş açar (önbellekten hızlı döner)
+    is3.result(timeout=5)
+    assert is3 is not is1
+    app._UCUSTAKI.clear()

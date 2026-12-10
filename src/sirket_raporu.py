@@ -277,6 +277,35 @@ FINANS_GRUPLARI = (GRUP_FINANS, GRUP_FINANS_DIGER)
 CEYREK_ADEDI = 12
 _UZUN_ONBELLEK: dict = {}
 _UZUN_SURE = 6 * 3600
+# Başarısız istekler de kısa süre hatırlanır: İş Yatırım bir hisse için hata verirken (ör. ASTOR, 10.12.2026)
+# aynı tablo her bölüm için 3 format x 2 yol yeniden isteniyor, her deneme 30 sn'ye kadar sürebiliyordu.
+_HATA_SURE = 20 * 60
+_GRUP_HATA: dict = {}  # (kod, grup) -> (zaman, hata metni)
+
+
+def _grup_hatali_mi(kod: str | None, grup: str, saat=None) -> str | None:
+    import time
+
+    if not isinstance(kod, str):
+        return None
+    kayit = _GRUP_HATA.get((kod.upper(), grup))
+    if kayit and (saat or time.time)() - kayit[0] < _HATA_SURE:
+        return kayit[1]
+    return None
+
+
+def _istek_hatasi_mi(hata: Exception) -> bool:
+    """İsteğin kendisi başarısız (ağ, zaman aşımı, sunucu reddi). 'Bu formatta veri yok' yanıtı sayılmaz."""
+    adlar = {c.__name__ for c in type(hata).__mro__}
+    return bool(adlar & {"APIError", "RateLimitError", "HTTPError", "TimeoutException", "TimeoutError",
+                         "ConnectionError", "JSONDecodeError"})
+
+
+def _grup_hatasi_kaydet(kod: str | None, grup: str, hata: Exception, saat=None) -> None:
+    import time
+
+    if isinstance(kod, str) and _istek_hatasi_mi(hata):
+        _GRUP_HATA[(kod.upper(), grup)] = ((saat or time.time)(), type(hata).__name__)
 
 
 def _grup_sirasi(banka: bool) -> tuple[str, ...]:
@@ -296,6 +325,9 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
     kayit = _UZUN_ONBELLEK.get(anahtar)
     if kayit and time.time() - kayit[0] < _UZUN_SURE:
         return kayit[1].copy()
+    onceki = _grup_hatali_mi(kod, grup)
+    if onceki:
+        raise RuntimeError(f"{kod} {grup}: az önce {onceki} verdi, {_HATA_SURE // 60} dk yeniden denenmez")
     from datetime import datetime
 
     from borsapy._providers.isyatirim import get_isyatirim_provider
@@ -304,8 +336,14 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
     donemler = p._get_periods(datetime.now().year, True, count=5)[:adet]
     parcalar: list[pd.DataFrame] = []
     for i in range(0, len(donemler), 4):
-        df = p._fetch_financial_table(symbol=kod.upper(), table_name="", financial_group=grup,
-                                      periods=donemler[i:i + 4])
+        try:
+            df = p._fetch_financial_table(symbol=kod.upper(), table_name="", financial_group=grup,
+                                          periods=donemler[i:i + 4])
+        except Exception as e:
+            if not parcalar:  # ilk istek bile gelmediyse bu format bu hisse için bir süre denenmez
+                _grup_hatasi_kaydet(kod, grup, e)
+                raise
+            break
         if df is None or df.empty or (parcalar and list(df.index) != list(parcalar[0].index)):
             break
         parcalar.append(df)
@@ -331,6 +369,10 @@ def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.Data
     kod = getattr(ticker, "_symbol", None)
     hatalar = []
     for grup in _grup_sirasi(banka):
+        onceki = _grup_hatali_mi(kod, grup)
+        if onceki:  # bu format bu hisse için az önce hata verdi: yeniden 30 sn beklenmez
+            hatalar.append(f"{grup}: {onceki} (önbellekte)")
+            continue
         if ceyreklik and isinstance(kod, str):
             try:
                 df = uzun_ceyrekler(kod, grup)
@@ -345,6 +387,7 @@ def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.Data
             hatalar.append(f"{grup}: boş")
         except Exception as e:
             hatalar.append(f"{grup}: {type(e).__name__}")
+            _grup_hatasi_kaydet(kod, grup, e)
     return pd.DataFrame(), None, "; ".join(hatalar)
 
 

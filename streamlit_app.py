@@ -115,8 +115,8 @@ st.markdown(
     .kart p:empty {display: none;}
     /* Hisse üst kartı: kod, ad, büyük fiyat */
     /* Yapışkanlık kabın dış sarmalayıcısına verilir (yoksa yalnız kendi kutusu içinde kalır) */
-    div:has(> .st-key-hisse_serit) {position: sticky; top: 3.75rem; z-index: 99;}
-    .st-key-hisse_serit {padding: 4px 0 6px 0;}
+    div:has(> [class*="st-key-hisse_serit"]) {position: sticky; top: 3.75rem; z-index: 99;}
+    [class*="st-key-hisse_serit"] {padding: 4px 0 6px 0;}
     .hisse-baslik {border-radius: 16px; padding: 10px 14px; border: 1px solid rgba(128,128,128,.28);
         background: rgba(128,128,128,.09);}
     .hisse-baslik .ust {display: flex; justify-content: space-between; align-items: center; gap: 10px;}
@@ -1014,7 +1014,8 @@ def kart(sinif: str, baslik: str, metin: str) -> None:
     st.markdown(f'<div class="kart {sinif}"><h3>{baslik}</h3><p>{metin}</p></div>', unsafe_allow_html=True)
 
 
-def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, rozet: str = "") -> None:
+def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, rozet: str = "",
+                  anahtar: str = "hisse_serit") -> None:
     """Hisse sayfasının üst kartı: kod, şirket adı, büyük fiyat ve günlük değişim, sektör ve endeksler."""
     yon = "yukari" if isinstance(degisim, (int, float)) and degisim > 0 else (
         "asagi" if isinstance(degisim, (int, float)) and degisim < 0 else "")
@@ -1027,10 +1028,10 @@ def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, 
         tema = st.context.theme.type  # ilk çalıştırmada bilinmeyebilir: o zaman cihaz ayarına göre
     except Exception:
         tema = None
-    koyu = ".st-key-hisse_serit {background: rgb(23,22,20);} .hisse-baslik {background: rgb(36,35,33);}"
-    acik = ".st-key-hisse_serit {background: #fff;} .hisse-baslik {background: rgb(244,244,245);}"
+    koyu = f".st-key-{anahtar} {{background: rgb(23,22,20);}} .hisse-baslik {{background: rgb(36,35,33);}}"
+    acik = f".st-key-{anahtar} {{background: #fff;}} .hisse-baslik {{background: rgb(244,244,245);}}"
     zemin = {"dark": koyu, "light": acik}.get(tema, f"{koyu} @media (prefers-color-scheme: light) {{{acik}}}")
-    with st.container(key="hisse_serit"):
+    with st.container(key=anahtar):
         st.markdown(f'<style>{zemin}</style>'
                     f'<div class="hisse-baslik {yon}"><div class="ust"><div class="sol"><div class="kod">{kod}</div>'
                     f'<div class="alt">{alt}</div></div><div class="sag">{fiyat_html}</div></div></div>',
@@ -1739,27 +1740,20 @@ def sekme_hisse() -> None:
         hisse_raporu_goster(kod, r, zaman)
         return
     _ilerleme_izleyicisini_kur()
-    cubuk = st.empty()
-    durum = {"oran": 0.0, "bas": time.time()}
-
-    def ilerleme(oran: float, metin: str) -> None:  # arka plandaki rapor işinden çağrılır; ekrana ana akış yazar
-        durum["oran"], durum["metin"] = max(durum["oran"], min(oran, 1.0)), metin
-
-    # Rapor ayrı iş parçacığında hazırlanır, ekran çubuğu buradan yarım saniyede bir güncellenir
-    # (önbellekli fonksiyonun içinden ekrana yazılamaz)
-    with _CANLI_KILIT:
-        _CANLI_RAPOR["sayi"] += 1
-    is_ = _rapor_havuzu().submit(rapor, kod, ilerleme)
-
-    def bitti(_):
-        with _CANLI_KILIT:
-            _CANLI_RAPOR["sayi"] = max(_CANLI_RAPOR["sayi"] - 1, 0)
-
-    is_.add_done_callback(bitti)
+    is_, durum = canli_rapor_baslat(kod)
+    # Puan kartı arkada hazırlanırken fiyat ve teknik özet hemen gösterilir (İş Yatırım'ı beklemez)
+    on = st.empty()
+    with on.container():
+        on_gorunum(kod)
+        cubuk = st.empty()
+        try:
+            teknik_ozet_bolumu(kod)
+        except Exception:
+            pass
     try:
         while not is_.done():
             gecen = int(time.time() - durum["bas"])
-            cubuk.progress(durum["oran"], text=f"{kod} · %{durum['oran'] * 100:.0f} · "
+            cubuk.progress(durum["oran"], text=f"Puan kartı · %{durum['oran'] * 100:.0f} · "
                                                f"{durum.get('metin') or 'Hazırlanıyor'}… ({gecen} sn)")
             time.sleep(0.4)
         r = is_.result()
@@ -1767,9 +1761,52 @@ def sekme_hisse() -> None:
         cubuk.empty()
         st.error(f"{kod} için rapor hazırlanamadı: {e}")
         return
-    cubuk.empty()
+    on.empty()
     yerel_kaydet(f"rapor_{kod}", r)
     hisse_raporu_goster(kod, r, None)
+
+
+# Aynı hissenin canlı raporu tek kez hesaplanır: sayfa yeniden çalışınca (Ara'ya basmak, sekme değişimi) yeni iş
+# açılmaz, sürmekte olana bağlanılır. Eskiden ikinci iş önbellek kilidinde beklerken çubuk %0'da kalıyordu.
+_UCUSTAKI: dict[str, tuple] = {}
+
+
+def canli_rapor_baslat(kod: str):
+    """(future, ilerleme durumu). Sürmekte olan iş varsa onu döndürür."""
+    with _CANLI_KILIT:
+        kayit = _UCUSTAKI.get(kod)
+        if kayit and not kayit[0].done():
+            return kayit
+        durum = {"oran": 0.0, "bas": time.time()}
+
+        def ilerleme(oran: float, metin: str) -> None:  # arka plandaki rapor işinden çağrılır
+            durum["oran"], durum["metin"] = max(durum["oran"], min(oran, 1.0)), metin
+
+        _CANLI_RAPOR["sayi"] += 1
+        is_ = _rapor_havuzu().submit(rapor, kod, ilerleme)
+        _UCUSTAKI[kod] = (is_, durum)
+
+    def bitti(_):
+        with _CANLI_KILIT:
+            _CANLI_RAPOR["sayi"] = max(_CANLI_RAPOR["sayi"] - 1, 0)
+
+    is_.add_done_callback(bitti)
+    return is_, durum
+
+
+def on_gorunum(kod: str) -> None:
+    """Rapor beklenirken: kod, şirket adı, anlık fiyat ve günlük değişim (yalnız fiyat verisi gerekir)."""
+    fiyat = degisim = None
+    try:
+        fiyat, degisim = son_fiyat(kod)
+    except Exception:
+        pass
+    try:
+        ad = sirket_adlari().get(kod)
+    except Exception:
+        ad = None
+    hisse_basligi(kod, ad.title() if isinstance(ad, str) else None, fiyat, degisim, hisse_sektoru(kod),
+                  anahtar="hisse_serit_on")
 
 
 def _canli_guncelle(kod: str) -> None:

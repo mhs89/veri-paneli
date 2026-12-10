@@ -217,3 +217,57 @@ def test_roe_her_zaman_yuzde_ve_enflasyon_kiyasi_yalnizca_banka_sigortada():
     # Sigortada enflasyon kıyası kalır, cari oran gösterilmez
     m = {x.baslik: x for x in sr.bilanco_yorumu(b, 25, 20, 0.30, es, banka=False, sektor="Sigorta")}
     assert "Enflasyon" in m["Kârlılık"].metin and "Kısa vadeli ödeme gücü" not in m
+
+
+def test_hata_veren_mali_tablo_formati_bir_sure_yeniden_denenmez(monkeypatch):
+    """İş Yatırım bir hisse için hata verince aynı format 20 dk içinde yeniden istenmez (her deneme 30 sn sürebiliyor)."""
+    from src import sirket_raporu as sr
+
+    sr._GRUP_HATA.clear()
+    cagri = []
+
+    from borsapy.exceptions import APIError as sr_hata
+
+    class Ticker:
+        _symbol = "ZZZZ"
+
+        def get_balance_sheet(self, quarterly, financial_group):
+            cagri.append(financial_group)
+            raise sr_hata("API Error")
+
+        get_income_stmt = get_cashflow = get_balance_sheet
+
+    def uzun(kod, grup, adet=12):
+        cagri.append("uzun_" + grup)
+        hata = sr._grup_hatali_mi(kod, grup)
+        if hata:
+            raise RuntimeError(hata)
+        sr._grup_hatasi_kaydet(kod, grup, sr_hata("API Error"))
+        raise sr_hata("API Error")
+
+    monkeypatch.setattr(sr, "uzun_ceyrekler", uzun)
+    df, grup, hata = sr.tablo_getir(Ticker(), "bilanco", True, False)
+    assert df.empty and grup is None and hata
+    ilk = len(cagri)
+    assert ilk == 6  # 3 format x (uzun yol + borsapy yolu)
+    df, grup, hata = sr.tablo_getir(Ticker(), "bilanco", True, False)
+    assert len(cagri) == ilk and "önbellekte" in hata  # ikinci kez hiç istek yok
+    # süre dolunca yeniden denenir
+    for k in list(sr._GRUP_HATA):
+        sr._GRUP_HATA[k] = (sr._GRUP_HATA[k][0] - sr._HATA_SURE - 1, sr._GRUP_HATA[k][1])
+    sr.tablo_getir(Ticker(), "bilanco", True, False)
+    assert len(cagri) > ilk
+    sr._GRUP_HATA.clear()
+
+
+def test_veri_yok_yaniti_hata_olarak_hatirlanmaz():
+    """'Bu formatta veri yok' hızlı bir yanıttır; yalnız isteğin kendisi başarısızsa format atlanır."""
+    from borsapy.exceptions import APIError, DataNotAvailableError
+    from src import sirket_raporu as sr
+
+    sr._GRUP_HATA.clear()
+    sr._grup_hatasi_kaydet("ZZZZ", "UFRS", DataNotAvailableError("No financial data"))
+    assert sr._grup_hatali_mi("ZZZZ", "UFRS") is None
+    sr._grup_hatasi_kaydet("ZZZZ", "UFRS", APIError("Failed to fetch"))
+    assert sr._grup_hatali_mi("ZZZZ", "UFRS") == "APIError"
+    sr._GRUP_HATA.clear()
