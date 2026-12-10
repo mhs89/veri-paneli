@@ -2,12 +2,12 @@
 # tarih kesin biliniyorsa "tarih", bilinmiyorsa "pencere" + "fiyat": pencerede kapanışı fiyata en yakın gün seçilir.
 # Fiyat seviyeleri kullanıcıdan (10.12.2026) ve videolardan; pencereler fiyat geçmişine bakılarak seçildi.
 olaylar:
-  - {kod: ASTOR, tur: al, pencere: ["2025-09-15", "2025-12-15"], fiyat: 100, tahmin: true,
-     kaynak: "Kullanıcı: '100'lerden, dipten almıştır'. ASTOR Eki-Kas 2025'te 88-100 bandında dipte."}
-  - {kod: ASTOR, tur: sat, pencere: ["2026-04-01", "2026-07-15"], fiyat: 250, tahmin: true,
-     kaynak: "Kullanıcı: '~250'den satmıştır'. 250 ilk kez Nisan 2026'da geçildi; Haziran dibi ~262."}
-  - {kod: TUPRS, tur: al, pencere: ["2026-02-01", "2026-02-27"], fiyat: 215, tahmin: true,
-     kaynak: "Kullanıcı: 'savaştan önce, Şubat civarı almıştır' (Mart 2026 savaşı); Şubat 2026 bandı 212-240. Video: '200'lü fiyatlardan', eğitim grubu maliyeti 165-200."}
+  - {kod: ASTOR, tur: al, pencere: ["2025-09-15", "2025-12-15"], fiyat: 90, tahmin: true,
+     kaynak: "Kuzey paylaşımı: ortalama maliyet 90 TL (portföyün %35'i). Kullanıcı: '100'lerden, dipten almıştır'. ASTOR Eki-Kas 2025'te 88-100 bandında dipte."}
+  - {kod: ASTOR, tur: sat, pencere: ["2026-04-01", "2026-07-15"], fiyat: 270, tahmin: true,
+     kaynak: "Kuzey paylaşımı: ortalama satış 270 TL (%200), para tamamen TUPRS'a. Kullanıcı: '~250'den satmıştır'. 250 ilk kez Nisan 2026'da geçildi; Haziran dibi ~262."}
+  - {kod: TUPRS, tur: al, pencere: ["2026-01-01", "2026-02-27"], fiyat: 200, tahmin: true,
+     kaynak: "Kullanıcı: 'savaştan önce, Şubat civarı almıştır' (Mart 2026 savaşı); Kuzey paylaşımı: ortalama maliyet 200 TL, paylaşım günü ~410 (%105). Not: 200 TL Ocak 2026'da görüldü, ASTOR 270'e Nisan'dan önce çıkmadı; 'ASTOR parasının tamamı TUPRS'a' ile ortalamalar tam tutarlı değil. Video: '200'lü fiyatlardan', eğitim grubu maliyeti 165-200."}
   - {kod: TUPRS, tur: sat, pencere: ["2026-08-15", "2026-10-15"], fiyat: 410, tahmin: true,
      kaynak: "SATIŞ TARİHİ BİLİNMİYOR (kullanıcı: 'iyi kârda satıyor, millete geç söylüyor'); bu yalnızca Eylül zirvesi bölgesine bakıştır. Kullanıcı: 'değerlenince satmıştır'. Ağustos sonu videosunda hâlâ eldeydi (406 TL, hedefe %15); zirve Eylül 2026 ~424."}
   - {kod: ARDYZ, tur: al, pencere: ["2024-06-01", "2025-02-28"], fiyat: 35, tahmin: true,
