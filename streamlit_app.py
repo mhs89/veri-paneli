@@ -5,6 +5,7 @@ Bulutta:  Streamlit Community Cloud bu dosyayı ana dosya olarak çalıştırır
 """
 from __future__ import annotations
 
+import os
 import tempfile
 import json
 import threading
@@ -26,7 +27,8 @@ from src import sirket_raporu as sr
 from src.kurum_tahmin import ONERI_RENK, oneri_grubu, tahmin_ozeti
 
 KOK = Path(__file__).resolve().parent
-RAPORLAR = KOK / "raporlar"
+# Testler sahte rapor klasörü verebilsin (açık repoda raporlar/ yok; gizli depodan iner)
+RAPORLAR = Path(os.environ.get("RAPOR_KLASORU") or KOK / "raporlar")
 
 st.set_page_config(page_title="Borsa Takip", page_icon="📈", layout="centered", initial_sidebar_state="collapsed")
 
@@ -2719,6 +2721,23 @@ def endeks_1y(kod: str = "XU100") -> pd.DataFrame | None:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def faktor_serileri(anahtarlar: tuple[str, ...]) -> dict[str, dict]:
+    """Emtia/makro faktör serileri (Yahoo Finance, FRED); 1 saat önbellek."""
+    from src import faktor_ayristirma as fa
+    return fa.seriler_getir(list(anahtarlar))
+
+
+def hisse_faktor_anahtarlari(kod: str, sektor: str | None) -> list[str]:
+    from src import adil_aralik as aa
+    from src import faktor_ayristirma as fa
+    try:
+        alt = aa.alt_sektor_haritasi().get(kod.upper())
+    except Exception:
+        alt = None
+    return fa.hisse_faktorleri(kod, alt, sektor)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def dis_etken_serileri() -> dict[str, pd.Series]:
     import borsapy as bp
     sonuc = {}
@@ -2760,8 +2779,8 @@ def hareket_olaylari(kod: str, ad: str | None, takvim_gun: int) -> list[dict]:
                             "baslik": f"KAP: {b.get('baslik', '')}", "link": b.get("url")})
     except Exception:
         pass
-    try:
-        for h in hisse_haberleri(kod, ad):
+    try:  # dönemin tamamı (1 yıllık açıklamada yalnızca son 14 günün haberleri değil)
+        for h in hisse_haberleri(kod, ad, max(14, takvim_gun)):
             olaylar.append({**h, "tarih": _olay_tarihi(h.get("tarih"))})
     except Exception:
         pass
@@ -2783,8 +2802,11 @@ def hareket_emsalleri(kod: str, sektor: str | None, n: int = EMSAL_MAX) -> list[
     """"Neden düştü" sektör payı için benzerler: önce iş modeline göre alt sektör, sonra BIST sektörü;
     her grupta piyasa değeri büyükten küçüğe (alfabetik ilk 6 değil)."""
     from src import adil_aralik as aa
+    from src import faktor_ayristirma as fa
 
     kod = kod.upper()
+    if fa.emsal_yok_notu(kod):  # borsada gerçek emsali yok (ör. TUPRS): BIST sektörüne düşmek yanıltır
+        return []
     try:
         ev = evren()
         pd_deger = pd.to_numeric(ev["piyasa_degeri_mn_tl"], errors="coerce") if ev is not None else None
@@ -2852,6 +2874,14 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         dis = dis_etken_serileri()
     except Exception:
         dis = {}
+    from src import faktor_ayristirma as fa
+    anahtarlar = hisse_faktor_anahtarlari(kod, sektor)
+    faktorler = None
+    if anahtarlar:
+        try:
+            faktorler = faktor_serileri(tuple(anahtarlar)) or None
+        except Exception:
+            faktorler = None
     enflasyon = None
     if gun >= 126:
         try:
@@ -2860,7 +2890,7 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         except Exception:
             enflasyon = None
     s = ha.analiz(hisse, endeks, emsaller, dis, hareket_olaylari(kod, ad, HAREKET_PENCERE[gun]), gun=gun, sektor=sektor,
-                  enflasyon=enflasyon)
+                  enflasyon=enflasyon, faktorler=faktorler, emsal_notu=fa.emsal_yok_notu(kod))
     toplam = s["toplam"]
     sinif = "veri_yok" if toplam is None else ("uygun" if toplam > 0 else "uygun_degil")
     kart(sinif, f"{donem}: {ha._yuzde(toplam)}", s["ozet"])
@@ -2868,7 +2898,7 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         return
     satirlar = []
     for p in s["parcalar"]:
-        renk = "#1f9d55" if p["deger"] > 0 else "#d64545"
+        renk = "#8a8f98" if p["deger"] is None else ("#1f9d55" if p["deger"] > 0 else "#d64545")
         satirlar.append(f"<div class='madde' style='display:flex;justify-content:space-between'>"
                         f"<span><b>{p['ad']}</b><br><span class='kucuk'>{p['aciklama']}</span></span>"
                         f"<b style='color:{renk}'>{ha._yuzde(p['deger'])}</b></div>")
@@ -2880,6 +2910,10 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         satirlar.append(f"<div class='madde'><b>Hacim</b><br><span class='kucuk'>Dönem ortalaması önceki 50 günün "
                         f"{_sayi_tr(s['hacim'], 1)} katı</span></div>")
     st.markdown("".join(satirlar), unsafe_allow_html=True)
+    baglam = emtia_haber_basliklari(tuple(anahtarlar), HAREKET_PENCERE[gun]) if anahtarlar else []
+    if baglam:
+        with st.expander(f"Emtia ve sektör başlıkları ({len(baglam)}; bağlam, neden sayılmaz)"):
+            haber_listesi(baglam[:15])
     if s.get("onemli"):
         st.markdown("**Dönemin önemli olayları**")
         haber_listesi([{**o, "kaynak": f"{o.get('kaynak') or ''} · {o['etiket']}" if o.get("etiket") else o.get("kaynak")}
@@ -2888,7 +2922,10 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         with st.expander(f"Dönemdeki tüm olaylar ({len(s['olaylar'])}, önem sırasıyla)"):
             haber_listesi(s["olaylar"][:20])
     st.caption("Kurallarla hesaplanır: piyasa payı = beta × BIST 100; sektör payı = benzer hisselerin ortancası − "
-               "BIST 100 (en az 3 emsal; piyasa değeri hissenin %10'undan küçük olanlar alınmaz); kalan şirkete özeldir. "
+               "BIST 100 (en az 3 emsal; piyasa değeri hissenin %10'undan küçük olanlar alınmaz; borsada gerçek emsali "
+               "olmayan şirkette hesaplanmaz); emtia/makro payı = son 1 yılın haftalık verisiyle ölçülen duyarlılık × "
+               "emtianın dönemdeki değişimi (ilişki istatistiksel olarak zayıfsa 'açıklanamadı' denir, katkı sayılmaz); "
+               "kalan şirkete özeldir. "
                "Kurum hedef güncellemeleri neden sayılmaz, çünkü hedefler çoğu zaman fiyatı izler. Yalnızca bilgi amaçlıdır.")
 
 
@@ -3572,7 +3609,72 @@ def kap_listesi(gun: int) -> list[dict] | None:
     return kap_akisi.son(gun)
 
 
-HABER_TURLERI = ["KAP", "Gündem", "Döviz", "Altın", "Hisse"]
+HABER_TURLERI = ["KAP", "Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse"]
+# Haber türü -> üstünde gösterilen "Neden düştü / yükseldi?" varlıkları (config/faktorler.yaml 'emtia')
+HABER_NEDEN = {"Altın": ["Ons altın", "Ons gümüş"], "Döviz": ["Dolar/TL"]}
+EMTIA_DONEMLER = {"Haftalık": 7, "Aylık": 30, "3 Aylık": 91, "6 Aylık": 182, "1 Yıllık": 365}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def emtia_aciklama_verisi(varlik: str, gun: int) -> dict | None:
+    from src import faktor_ayristirma as fa
+    ayar = fa.ayarlari_oku()
+    tanim = (ayar.get("emtia") or {}).get(varlik)
+    if not tanim:
+        return None
+    seriler = faktor_serileri(tuple([tanim["hedef"]] + list(tanim.get("faktorler", []))))
+    return fa.emtia_aciklamasi(varlik, seriler, gun, ayar)
+
+
+def emtia_neden_bolumu(varliklar: list[str]) -> None:
+    """Altın, gümüş, dolar için 'Neden düştü / yükseldi?': etkenlerin ölçülen katkısı ve açıklanamayan kısım."""
+    from src import faktor_ayristirma as fa
+    st.markdown("##### 🔍 Neden düştü / yükseldi?")
+    varlik = varliklar[0]
+    if len(varliklar) > 1:
+        varlik = st.segmented_control("Varlık", varliklar, default=varliklar[0], key="emtia_neden_varlik",
+                                      label_visibility="collapsed") or varliklar[0]
+    donem = st.segmented_control("Dönem", list(EMTIA_DONEMLER), default="Aylık", key="emtia_neden_donem",
+                                 label_visibility="collapsed") or "Aylık"
+    try:
+        with st.spinner("Etkenler hesaplanıyor…"):
+            r = emtia_aciklama_verisi(varlik, EMTIA_DONEMLER[donem])
+    except Exception as e:
+        st.caption(f"Hesaplanamadı: {e}")
+        return
+    if not r or r.get("toplam") is None:
+        st.caption("Bu varlık için veri alınamadı (Yahoo Finance/FRED). Bir süre sonra yeniden deneyin.")
+        return
+    sinif = "uygun" if r["toplam"] > 0 else "uygun_degil"
+    kart(sinif, f"{varlik} · {donem}: {fa._yuzde(r['toplam'])}", r["ozet"])
+    satirlar = []
+    for f in r["satirlar"]:
+        olculen = (f"ölçülen katkı {fa._yuzde(f['katki'])}" if f["katki"] is not None
+                   else "ölçülen ilişki zayıf (katkı sayılmadı)")
+        kural = f" · {f['kural']}" if f.get("kural") else ""
+        renk = "#8a8f98" if f["katki"] is None else ("#1f9d55" if f["katki"] > 0 else "#d64545")
+        satirlar.append(f"<div class='madde' style='display:flex;justify-content:space-between'>"
+                        f"<span><b>{f['ad']}</b><br><span class='kucuk'>{fa.degisim_metni(f)}{kural}</span></span>"
+                        f"<b style='color:{renk}'>{olculen}</b></div>")
+    if r.get("aciklanamayan") is not None:
+        satirlar.append(f"<div class='madde'><b>Açıklanamayan</b><br><span class='kucuk'>"
+                        f"{fa._yuzde(r['aciklanamayan'])}: haberler, merkez bankası alımları, fon akışları, "
+                        f"spekülatif pozisyonlar gibi ölçülemeyen etkenler</span></div>")
+    st.markdown("".join(satirlar), unsafe_allow_html=True)
+    if r.get("not"):
+        st.caption(r["not"])
+    try:
+        ayar = fa.ayarlari_oku()["emtia"][varlik]
+        baglam = emtia_haber_basliklari(tuple([ayar["hedef"]] + list(ayar.get("faktorler", []))),
+                                        EMTIA_DONEMLER[donem])
+    except Exception:
+        baglam = []
+    if baglam:
+        with st.expander(f"Dönemin ilgili başlıkları ({len(baglam)})"):
+            haber_listesi(baglam[:15])
+    st.caption("Katkılar son 2 yılın haftalık verisiyle ölçülen duyarlılıktan hesaplanır (Yahoo Finance, FRED). "
+               "'Genel kural' piyasanın bilinen eğilimidir (ör. dolar güçlenince altın baskılanır); ölçülen ilişki "
+               "dönemden döneme değişebilir. Yalnızca bilgi amaçlıdır, yatırım tavsiyesi değildir.")
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -3582,9 +3684,15 @@ def kategori_haberleri(ad: str) -> list[dict]:
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def hisse_haberleri(kod: str, ad: str | None) -> list[dict]:
+def hisse_haberleri(kod: str, ad: str | None, gun: int = 14) -> list[dict]:
     from src import sektor_gelismeleri as sg
-    return sg.hisse(kod, ad)
+    return sg.hisse(kod, ad, gun=gun, en_fazla=15 if gun <= 31 else 40)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def emtia_haber_basliklari(anahtarlar: tuple[str, ...], gun: int) -> list[dict]:
+    from src import sektor_gelismeleri as sg
+    return sg.faktor_haberleri(list(anahtarlar), gun=gun)
 
 
 def haber_listesi(kayitlar: list[dict], bos: str = "Haber bulunamadı.") -> None:
@@ -3608,8 +3716,11 @@ def sekme_haberler() -> None:
     if tur == "KAP":
         sekme_kap()
         return
+    if tur in HABER_NEDEN:
+        emtia_neden_bolumu(HABER_NEDEN[tur])
     st.subheader(f"{tur} haberleri")
-    st.caption("Yalnızca başlık ve bağlantı; haberi kaynağında okuyun. Son 2 gün, 15 dakikada bir yenilenir.")
+    st.caption("Yalnızca başlık ve bağlantı; haberi kaynağında okuyun. Google Haberler (birçok yayın) ile AA Ekonomi ve "
+               "Bloomberg HT akışları; son 2 gün, 15 dakikada bir yenilenir.")
     try:
         haber_listesi(kategori_haberleri(tur))
     except Exception as e:

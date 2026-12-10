@@ -83,8 +83,11 @@ def _ekran(olcut: str | None = None) -> pd.DataFrame:
     return sc.run()
 
 
-def evren_verisi(tanilama: bool = True) -> pd.DataFrame:
-    """Tüm BIST: her ölçüt ayrı sorguyla alınıp birleştirilir; sektör ve BIST 100 üyeliği eklenir."""
+def evren_verisi(tanilama: bool = True, hesap_oranlar: bool = True) -> pd.DataFrame:
+    """Tüm BIST: her ölçüt ayrı sorguyla alınıp birleştirilir; sektör ve BIST 100 üyeliği eklenir.
+
+    hesap_oranlar: F/K, PD/DD, FD/FAVÖK, ROE ve marjlar mali tablolardan bizim hesabımızla değiştirilir
+    (src/oranlar.py, data/oranlar.csv; İş Yatırım'ın hazır değeri <oran>_isy sütununda kalır)."""
     from borsapy._providers.isyatirim_screener import get_screener_provider
 
     saglayici = get_screener_provider()
@@ -111,6 +114,12 @@ def evren_verisi(tanilama: bool = True) -> pd.DataFrame:
     df["sektor"] = [sektorler.get(k) for k in df.index]
     df["sektor_grubu"] = df["sektor"].map(sektor_grubu)
     df["bist100"] = df.index.isin(endeks_uyeleri("XU100"))
+    if hesap_oranlar:
+        from src import oranlar
+        try:
+            df = oranlar.evrene_uygula(df, oranlar.oku())
+        except Exception as e:
+            print(f"[uyari] hesaplanan oranlar uygulanamadı, İş Yatırım oranları kullanılıyor: {e}", file=sys.stderr)
     if tanilama:
         (KOK / "raporlar" / "_tanilama").mkdir(parents=True, exist_ok=True)
         dolu = df.notna().mean().map(lambda v: f"%{v*100:.0f}")

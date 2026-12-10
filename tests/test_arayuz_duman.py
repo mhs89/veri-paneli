@@ -27,9 +27,37 @@ def test_pyflakes_tanimsiz_ad_yok():
     assert sayi == 0, cikti.getvalue()
 
 
+# Açık repoda raporlar/ yok (gizli depodan iner): testler bu sahte raporlarla çalışır
+SAHTE_RAPORLAR = {
+    "tarama_2026-12-01.md": "# Haftalık tarama\n\nTHYAO 3,9\n",
+    "tarama_2026-12-08.md": "# Haftalık tarama\n\nTHYAO 4,1\n",
+    "makro_son.md": "# Makro ve risk durumu\n\nRisk sakin.\n",
+    "emtia_son.md": "# Altın, gümüş ve dolar\n\nAltın yatay.\n",
+    "portfoy_son.md": "# Portföy durumu\n\nYEREL\n",
+    "geri_test_2026-12-08.md": "# Geçmiş veri testi\n\nÖrnek.\n",
+}
+
+
 @pytest.fixture
-def sahte_veri(monkeypatch):
-    from src import bilanco, metrikler, sirket_raporu as sr, veri
+def sahte_raporlar(tmp_path, monkeypatch):
+    import json
+    klasor = tmp_path / "raporlar"
+    klasor.mkdir()
+    for ad, metin in SAHTE_RAPORLAR.items():
+        (klasor / ad).write_text(metin, encoding="utf-8")
+    # 08.12.2026 18:45 / 01.12.2026 18:40 İstanbul (UTC+3)
+    (klasor / "_saatler.json").write_text(json.dumps({"tarama_2026-12-08.md": 1796744700,
+                                                      "tarama_2026-12-01.md": 1796139600}), encoding="utf-8")
+    monkeypatch.setenv("RAPOR_KLASORU", str(klasor))
+    return klasor
+
+
+@pytest.fixture
+def sahte_veri(monkeypatch, sahte_raporlar):
+    from src import bilanco, metrikler, sirket_raporu as sr, tarama, veri
+
+    # Açık repodaki sabit takip listesi boş (asıl liste gizli depoda)
+    monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["THYAO", "PGSUS"])
 
     sys.path.insert(0, str(KOK / "tests"))
     from test_sirket_raporu import BILANCO, GELIR_CEYREK, GELIR_YIL
@@ -106,6 +134,15 @@ def sahte_veri(monkeypatch):
             {"baslik": ("BDDK yeni düzenleme duyurdu" if "BDDK" in sorgu or "Merkez" in sorgu else "Havalimanı yolcu rekoru"),
              "link": "https://example.com/h", "kaynak": "Örnek Haber",
              "tarih": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)}]),
+        ("src.sektor_gelismeleri", "_oku", lambda url: []),
+        # Emtia/makro faktörleri (Yahoo Finance, FRED) ağa çıkmasın: sahte haftalık seriler
+        ("src.faktor_ayristirma", "_yf", lambda semboller, donem="2y": {
+            s: pd.Series(100 + __import__("numpy").cumsum(__import__("numpy").random.default_rng(i).normal(0, 1, 520)),
+                         index=pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=520))
+            for i, s in enumerate(semboller)}),
+        ("src.faktor_ayristirma", "_fred", lambda kod, yil=3: pd.Series(
+            2 + __import__("numpy").cumsum(__import__("numpy").random.default_rng(7).normal(0, 0.02, 520)),
+            index=pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=520))),
         ("src.piyasa", "ozet", lambda: [{"ad": "BIST 100", "deger": 10000.0, "degisim_gun": -0.01}]),
         ("src.kap_akisi", "son", lambda gun=3, kodlar=None: [{"kod": "THYAO", "sirket": "THY", "tarih": "07.12.2026",
                                                               "saat": "10:00", "baslik": "x", "ozet": "", "url": "",
@@ -562,16 +599,27 @@ def test_hisse_sayfasi_teknik_temel_ve_endeks_rozeti(sahte_veri, temel_sahte):
         assert donem in at.segmented_control(key="hareket_donem").options
         at.segmented_control(key="hareket_donem").set_value(donem).run()
         assert not at.exception and f"{donem}:" in _sayfa_metni(at)
+    # THYAO havayolu: emtia/makro satırı (Brent) görünür
+    assert "Emtia/makro" in _sayfa_metni(at)
 
 
 def test_haberler_sayfasi_kategoriler(sahte_veri):
     at = _uygulama("📰 Haberler", google=False)
     at.run()
     assert not at.exception and "KAP bildirimleri" in _sayfa_metni(at)
-    for tur in ("Gündem", "Döviz", "Altın", "Hisse"):
+    for tur in ("Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse"):
         at.segmented_control(key="haber_turu").set_value(tur).run()
         assert not at.exception, [e.message for e in at.exception]
         assert f"{tur} haberleri" in _sayfa_metni(at) and "example.com/h" in _sayfa_metni(at)
+        if tur in ("Altın", "Döviz"):
+            assert "Neden düştü / yükseldi?" in _sayfa_metni(at)
+    at.segmented_control(key="haber_turu").set_value("Altın").run()
+    for varlik in ("Ons altın", "Ons gümüş"):
+        at.segmented_control(key="emtia_neden_varlik").set_value(varlik).run()
+        for donem in ("Haftalık", "1 Yıllık"):
+            at.segmented_control(key="emtia_neden_donem").set_value(donem).run()
+            assert not at.exception, [e.message for e in at.exception]
+            assert f"{varlik} · {donem}" in _sayfa_metni(at)
 
 
 def test_endeks_filtresi_tarama_ve_kap(sahte_veri, temel_sahte):
