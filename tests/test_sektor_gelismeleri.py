@@ -55,3 +55,29 @@ def test_hisse_haberi_basliginda_sirket_gecmeli():
     assert sg.baslikta_geciyor("Turkcell'in yatırımcılarına temettü", "TCELL", "Turkcell")
     assert sg.baslikta_geciyor("BIST 30'da satışlar: TTKOM ve TCELL sert geriledi", "TCELL", "Turkcell")
     assert not sg.baslikta_geciyor("BofA temettü hissesinde alımları artırdı", "TCELL", "Turkcell")
+
+
+def test_uzun_donemde_after_kisa_donemde_when():
+    import urllib.parse
+    from src import sektor_gelismeleri as sg
+    assert "when%3A14d" in sg._url("TUPRS", 14)
+    uzun = urllib.parse.unquote(sg._url("TUPRS", 366))
+    assert "after:" in uzun and "when:" not in uzun
+
+
+def test_dogrudan_rss_kelimeyle_suzulur_ve_kategoriye_eklenir(monkeypatch):
+    from datetime import datetime, timezone
+    from src import sektor_gelismeleri as sg
+    simdi = datetime.now(timezone.utc)
+    akis = [{"baslik": "Brent petrol 90 doların altında", "link": "https://a/1", "kaynak": "–", "tarih": simdi},
+            {"baslik": "Dijital avro sınırı", "link": "https://a/2", "kaynak": "–", "tarih": simdi}]
+    secilen = sg.dogrudan(("petrol",), gun=2, okuyucu=lambda url: akis)
+    assert [k["baslik"] for k in secilen] == ["Brent petrol 90 doların altında"]
+    assert secilen[0]["kaynak"] in sg.DOGRUDAN_RSS
+    monkeypatch.setattr(sg, "_getir", lambda sorgu, gun: [{"baslik": "OPEC üretimi", "link": "https://g/1",
+                                                           "kaynak": "Örnek", "tarih": simdi}])
+    monkeypatch.setattr(sg, "_oku", lambda url: akis)
+    basliklar = {k["baslik"] for k in sg.kategori("Emtia")}
+    assert basliklar == {"OPEC üretimi", "Brent petrol 90 doların altında"}
+    assert sg.faktor_haberleri(["brent", "yok"], gun=30)[0]["tur"] == "baglam"
+    assert sg.faktor_haberleri(["yok"]) == []

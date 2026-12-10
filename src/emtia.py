@@ -181,6 +181,29 @@ Bilgi amaçlıdır, yatırım tavsiyesi değildir. Sinyaller haftalık grafiğe 
 """
 
 
+def neden_bolumu() -> str:
+    """'Neden düştü / yükseldi?': etkenlerin ölçülen katkısı (src/faktor_ayristirma.py). Hata raporu durdurmaz."""
+    try:
+        from src import faktor_ayristirma as fa
+        fayar = fa.ayarlari_oku()
+        anahtarlar = sorted({a for t in (fayar.get("emtia") or {}).values() for a in [t["hedef"], *t.get("faktorler", [])]})
+        seriler = fa.seriler_getir(anahtarlar, fayar)
+        satirlar = []
+        for varlik in fayar.get("emtia") or {}:
+            for gun, ad in ((7, "Son 1 hafta"), (30, "Son 1 ay")):
+                r = fa.emtia_aciklamasi(varlik, seriler, gun, fayar)
+                if r:
+                    satirlar.append(f"- **{varlik}, {ad.lower()}:** {r['ozet']}")
+        if not satirlar:
+            return ""
+        return ("\n## Neden düştü / yükseldi?\n\nEtkenler: dolar endeksi, ABD reel ve 2 yıllık faiz (Fed beklentisi), "
+                "korku endeksi (VIX). Katkılar son 2 yılın haftalık verisiyle ölçülür; ilişki zayıfsa "
+                "'açıklanamadı' yazılır.\n\n" + "\n".join(satirlar) + "\n")
+    except Exception as e:
+        print(f"[uyari] neden bölümü: {type(e).__name__}: {e}", file=sys.stderr)
+        return ""
+
+
 def main() -> int:
     ayar = ayarlari_oku()
     analizler, seriler = [], {}
@@ -202,7 +225,7 @@ def main() -> int:
                             "Gümüş altına göre pahalı." if oran.iloc[-1] < ort * 0.9 else "Oran ortalamaya yakın."))
     sira = {"Ons altın ($)": 0, "Gram altın (TL)": 1, "Gram gümüş (TL)": 2, "Dolar/TL": 3}
     analizler.sort(key=lambda a: sira.get(a.ad, 9))
-    metin = rapor(analizler, ekler, ayar)
+    metin = rapor(analizler, ekler, ayar) + neden_bolumu()
     d = KOK / "raporlar"
     (d / "emtia_son.md").write_text(metin, encoding="utf-8")
     print(metin)
