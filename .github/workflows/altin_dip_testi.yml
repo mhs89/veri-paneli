@@ -5,7 +5,7 @@ name: Altin dip testi
 on:
   workflow_dispatch: {}
   push:
-    branches: [main, claude/project-thread-ghzlxt]   # geçici: PR dalında ilk uzun çalıştırma; birleşmeden önce silinecek
+    branches: [main]
     # Yalnızca testin kendi kodu değişince (her dal ve her test değişikliğinde çalışması Actions süresini yiyordu)
     paths: ["src/altin_dip_testi.py"]
 
