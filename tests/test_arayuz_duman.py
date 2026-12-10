@@ -27,9 +27,37 @@ def test_pyflakes_tanimsiz_ad_yok():
     assert sayi == 0, cikti.getvalue()
 
 
+# Açık repoda raporlar/ yok (gizli depodan iner): testler bu sahte raporlarla çalışır
+SAHTE_RAPORLAR = {
+    "tarama_2026-12-01.md": "# Haftalık tarama\n\nTHYAO 3,9\n",
+    "tarama_2026-12-08.md": "# Haftalık tarama\n\nTHYAO 4,1\n",
+    "makro_son.md": "# Makro ve risk durumu\n\nRisk sakin.\n",
+    "emtia_son.md": "# Altın, gümüş ve dolar\n\nAltın yatay.\n",
+    "portfoy_son.md": "# Portföy durumu\n\nYEREL\n",
+    "geri_test_2026-12-08.md": "# Geçmiş veri testi\n\nÖrnek.\n",
+}
+
+
 @pytest.fixture
-def sahte_veri(monkeypatch):
-    from src import bilanco, metrikler, sirket_raporu as sr, veri
+def sahte_raporlar(tmp_path, monkeypatch):
+    import json
+    klasor = tmp_path / "raporlar"
+    klasor.mkdir()
+    for ad, metin in SAHTE_RAPORLAR.items():
+        (klasor / ad).write_text(metin, encoding="utf-8")
+    # 08.12.2026 18:45 / 01.12.2026 18:40 İstanbul (UTC+3)
+    (klasor / "_saatler.json").write_text(json.dumps({"tarama_2026-12-08.md": 1796744700,
+                                                      "tarama_2026-12-01.md": 1796139600}), encoding="utf-8")
+    monkeypatch.setenv("RAPOR_KLASORU", str(klasor))
+    return klasor
+
+
+@pytest.fixture
+def sahte_veri(monkeypatch, sahte_raporlar):
+    from src import bilanco, metrikler, sirket_raporu as sr, tarama, veri
+
+    # Açık repodaki sabit takip listesi boş (asıl liste gizli depoda)
+    monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["THYAO", "PGSUS"])
 
     sys.path.insert(0, str(KOK / "tests"))
     from test_sirket_raporu import BILANCO, GELIR_CEYREK, GELIR_YIL
@@ -106,6 +134,15 @@ def sahte_veri(monkeypatch):
             {"baslik": ("BDDK yeni düzenleme duyurdu" if "BDDK" in sorgu or "Merkez" in sorgu else "Havalimanı yolcu rekoru"),
              "link": "https://example.com/h", "kaynak": "Örnek Haber",
              "tarih": __import__("datetime").datetime.now(__import__("datetime").timezone.utc)}]),
+        ("src.sektor_gelismeleri", "_oku", lambda url: []),
+        # Emtia/makro faktörleri (Yahoo Finance, FRED) ağa çıkmasın: sahte haftalık seriler
+        ("src.faktor_ayristirma", "_yf", lambda semboller, donem="2y": {
+            s: pd.Series(100 + __import__("numpy").cumsum(__import__("numpy").random.default_rng(i).normal(0, 1, 520)),
+                         index=pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=520))
+            for i, s in enumerate(semboller)}),
+        ("src.faktor_ayristirma", "_fred", lambda kod, yil=3: pd.Series(
+            2 + __import__("numpy").cumsum(__import__("numpy").random.default_rng(7).normal(0, 0.02, 520)),
+            index=pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=520))),
         ("src.piyasa", "ozet", lambda: [{"ad": "BIST 100", "deger": 10000.0, "degisim_gun": -0.01}]),
         ("src.kap_akisi", "son", lambda gun=3, kodlar=None: [{"kod": "THYAO", "sirket": "THY", "tarih": "07.12.2026",
                                                               "saat": "10:00", "baslik": "x", "ozet": "", "url": "",
@@ -133,7 +170,20 @@ def test_sayfa_hatasiz_acilir(sahte_veri, sayfa):
     assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
 
 
-def test_tarama_ve_portfoy_dugmeleri(sahte_veri):
+@pytest.fixture
+def kriter_listesi_sahte(monkeypatch):
+    """Son tüm BIST taramasında kriterlere uyan hisseler (takip listesi artık yalnız buradan gelir)."""
+    import datetime as dt
+
+    from src import canli_takip
+
+    df = pd.DataFrame({"kod": ["THYAO", "ASELS"], "bolum": ["BIST 100"] * 2, "skor": [4.0, 3.8], "kapanis": [300, 150]})
+    monkeypatch.setattr(canli_takip, "listeler", lambda *a, **k: {dt.date(2026, 12, 8): df})
+    import streamlit as st
+    st.cache_data.clear()
+
+
+def test_tarama_ve_portfoy_dugmeleri(sahte_veri, kriter_listesi_sahte):
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
@@ -549,16 +599,58 @@ def test_hisse_sayfasi_teknik_temel_ve_endeks_rozeti(sahte_veri, temel_sahte):
         assert donem in at.segmented_control(key="hareket_donem").options
         at.segmented_control(key="hareket_donem").set_value(donem).run()
         assert not at.exception and f"{donem}:" in _sayfa_metni(at)
+    # THYAO havayolu: emtia/makro satırı (Brent) görünür
+    assert "Emtia/makro" in _sayfa_metni(at)
+    # Fiyat sayfanın başında büyük görünür
+
+
+def test_neden_bolumu_analiz_hata_verirse_cokmez(sahte_veri, monkeypatch):
+    """Canlıda güncelleme sonrası eski modül 'unexpected keyword' TypeError verdi (10.12.2026): bölüm çökmemeli."""
+    from src import hareket_analizi as ha
+    from streamlit.testing.v1 import AppTest
+
+    gercek = ha.analiz
+    cagri = {"n": 0}
+
+    def eski_surum(*a, faktorler=None, emsal_notu=None, **k):
+        cagri["n"] += 1
+        if faktorler is not None or emsal_notu is not None:
+            raise TypeError("analiz() got an unexpected keyword argument 'faktorler'")
+        return gercek(*a, **k)
+
+    monkeypatch.setattr(ha, "analiz", eski_surum)
+    monkeypatch.setattr("importlib.reload", lambda m: m)
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    at.segmented_control(key="hareket_donem").set_value("Aylık").run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "Aylık:" in _sayfa_metni(at) and cagri["n"] >= 2
+
+    monkeypatch.setattr(ha, "analiz", lambda *a, **k: (_ for _ in ()).throw(TypeError("bozuk veri")))
+    at.segmented_control(key="hareket_donem").set_value("Haftalık").run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "açıklanamadı" in _sayfa_metni(at)
 
 
 def test_haberler_sayfasi_kategoriler(sahte_veri):
     at = _uygulama("📰 Haberler", google=False)
     at.run()
     assert not at.exception and "KAP bildirimleri" in _sayfa_metni(at)
-    for tur in ("Gündem", "Döviz", "Altın", "Hisse"):
+    for tur in ("Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse"):
         at.segmented_control(key="haber_turu").set_value(tur).run()
         assert not at.exception, [e.message for e in at.exception]
         assert f"{tur} haberleri" in _sayfa_metni(at) and "example.com/h" in _sayfa_metni(at)
+        if tur in ("Altın", "Döviz"):
+            assert "Neden düştü / yükseldi?" in _sayfa_metni(at)
+    at.segmented_control(key="haber_turu").set_value("Altın").run()
+    for varlik in ("Ons altın", "Ons gümüş"):
+        at.segmented_control(key="emtia_neden_varlik").set_value(varlik).run()
+        for donem in ("Haftalık", "1 Yıllık"):
+            at.segmented_control(key="emtia_neden_donem").set_value(donem).run()
+            assert not at.exception, [e.message for e in at.exception]
+            assert f"{varlik} · {donem}" in _sayfa_metni(at)
 
 
 def test_endeks_filtresi_tarama_ve_kap(sahte_veri, temel_sahte):
@@ -598,7 +690,7 @@ def test_rapor_basliginda_ve_tarih_seciminde_calisma_saati(sahte_veri):
         assert all(_re.search(saat, s) for s in secim[0].options)
 
 
-def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri):
+def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri, kriter_listesi_sahte):
     """Hata: kutuda yeni hisse seçili, 'Ara'ya basınca önceki hissenin raporu geliyordu."""
     from streamlit.testing.v1 import AppTest
 
@@ -639,7 +731,7 @@ def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri):
 
 
 def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
-    """Takip listesi: son tüm BIST taramasında skoru eşiği geçen hisseler + isteğe bağlı eski liste."""
+    """Takip listesi: yalnız son tüm BIST taramasında skoru eşiği geçen hisseler (eski sabit liste yok)."""
     from src import canli_takip
     from streamlit.testing.v1 import AppTest
 
@@ -649,7 +741,7 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
         encoding="utf-8")
     monkeypatch.setattr(canli_takip, "KLASOR", tmp_path)
     from src import tarama
-    # Açık repodaki sabit liste boştur (asıl liste gizli depoda); eski listeyi ekleme düğmesi için sabit bir liste
+    # Sabit liste dolu olsa bile arayüzdeki takip listesine karışmamalı
     monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["ASELS", "CCOLA"])
     monkeypatch.setattr(canli_takip, "listeler", lambda klasor=tmp_path: {
         __import__("datetime").date.fromisoformat(y.stem[6:]): pd.read_csv(y) for y in sorted(tmp_path.glob("liste_*.csv"))})
@@ -663,8 +755,26 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
     assert "08.12.2026" in metin and "2 hisse" in metin
     dugme = next(b for b in at.button if "Takip listesini tara" in b.label)
     assert "(2 hisse)" in dugme.label  # AKBNK 3,15 eşiğin altında, eski haftanın AAA'sı yok
-    at.toggle(key="eski_liste_ekle").set_value(True).run()
-    assert "(2 hisse)" not in next(b for b in at.button if "Takip listesini tara" in b.label).label
+    assert not at.toggle  # "Eski sabit listeyi de ekle" anahtarı kaldırıldı
+    assert not any("sabit liste" in (t.label or "") for t in at.toggle)
+
+
+def test_tarama_kaydi_yoksa_sabit_listeye_donmez(sahte_veri, monkeypatch):
+    """Tarama kaydı yokken eski sabit liste kullanılmaz: takip listesi boş, tarama düğmesi kapalı."""
+    from src import canli_takip, tarama
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(tarama, "takip_listesi", lambda *a, **k: ["ASELS", "CCOLA"])
+    monkeypatch.setattr(canli_takip, "listeler", lambda *a, **k: {})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "📋 Tarama"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    dugme = next(b for b in at.button if "Takip listesini tara" in b.label)
+    assert "(0 hisse)" in dugme.label and dugme.disabled
+    assert not any("ASELS" in m.value for m in [*at.markdown, *at.caption])
 
 
 def test_kurum_hedefi_yoksa_rapor_linkleri(sahte_veri, monkeypatch):

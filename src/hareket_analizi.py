@@ -4,7 +4,10 @@ Hissenin seçilen dönemdeki getirisi üç parçaya ayrılır:
     piyasa  = beta × BIST 100 getirisi            (beta: son 1 yıl günlük getirilerden)
     sektör  = sektördeki diğer hisselerin ortanca (medyan) getirisi − BIST 100 getirisi
               (ortanca: tek bir aşırı hareketli emsal sektör payını çarpıtmasın)
-    şirkete özel = toplam − piyasa − sektör
+    emtia/makro = sektöre özgü emtia ve makro serilerinin ölçülen katkısı (src/faktor_ayristirma.py; ör. TUPRS için
+                  Brent ve dizel marjı, havayolları için Brent). Haftalık regresyonla ölçülür; ilişki zayıfsa
+                  "açıklanamadı" denir ve katkı sayılmaz. Günlük dönemde ölçülmez.
+    şirkete özel = toplam − piyasa − sektör − emtia/makro
 Yanına dış etkenler (petrol, dolar, altın; sektöre göre yönüyle), hacim (dönem ortalaması / önceki 50 gün)
 ve dönemdeki olaylar (KAP, haber başlıkları, kurum hedef değişiklikleri) eklenir; tek satırlık özet üretilir.
 
@@ -185,9 +188,35 @@ def _oran(v: float) -> str:
     return f"%{abs(v) * 100:.1f}".replace(".", ",")
 
 
+def emtia_payi(hisse_kapanis: pd.Series, endeks: pd.DataFrame | None, faktorler: dict[str, dict] | None,
+               gun: int, kontrol: pd.Series | None = None) -> tuple[dict | None, dict | None]:
+    """(emtia parçası, ayrıştırma sonucu). Faktör tanımlı değilse (None, None)."""
+    from src import faktor_ayristirma as fa
+    if not faktorler:
+        return None, None
+    if gun < 5:
+        return ({"ad": "Emtia/makro", "deger": None, "kisa": "",
+                 "aciklama": "Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saatlerde kapanır."},
+                None)
+    k = hisse_kapanis.dropna()
+    bit = k.index[-1]
+    bas = k.index[max(len(k) - 1 - gun, 0)]
+    try:
+        sonuc = fa.ayristir(k, endeks["Close"] if endeks is not None and not endeks.empty else None,
+                            faktorler, pd.Timestamp(bas), pd.Timestamp(bit), kontrol=kontrol)
+    except Exception as e:
+        import sys
+        print(f"[uyari] emtia/makro ayrıştırma: {type(e).__name__}: {e}", file=sys.stderr)
+        sonuc = None
+    deger = sonuc["toplam_katki"] if sonuc and sonuc["anlamli"] else None
+    return ({"ad": "Emtia/makro", "deger": deger, "kisa": fa.kisa_metin(sonuc),
+             "aciklama": fa.ozet_metni(sonuc)}, sonuc)
+
+
 def analiz(hisse: pd.DataFrame, endeks: pd.DataFrame | None, emsaller: dict[str, pd.Series] | None = None,
            dis_etkenler: dict[str, pd.Series] | None = None, olaylar: list[dict] | None = None,
-           gun: int = 1, sektor: str | None = None, enflasyon: float | None = None) -> dict:
+           gun: int = 1, sektor: str | None = None, enflasyon: float | None = None,
+           faktorler: dict[str, dict] | None = None, emsal_notu: str | None = None) -> dict:
     k = hisse["Close"]
     toplam = _getiri(k, gun)
     if toplam is None:
@@ -197,11 +226,21 @@ def analiz(hisse: pd.DataFrame, endeks: pd.DataFrame | None, emsaller: dict[str,
     b = beta(k, endeks["Close"]) if r_m is not None else None
     piyasa = (b if b is not None else 1.0) * r_m if r_m is not None else 0.0
 
-    emsal_getirileri = [g for g in (_getiri(s, gun) for s in (emsaller or {}).values()) if g is not None]
+    emsaller = {e: s for e, s in (emsaller or {}).items() if s is not None}
+    emsal_getirileri = [g for g in (_getiri(s, gun) for s in emsaller.values()) if g is not None]
     yeterli = len(emsal_getirileri) >= MIN_EMSAL
     r_s = float(pd.Series(emsal_getirileri).median()) if yeterli else None
     sektor_payi = (r_s - (r_m or 0.0)) if r_s is not None else 0.0
-    ozel = toplam - piyasa - sektor_payi
+    kontrol = None
+    if yeterli and faktorler:
+        from src import faktor_ayristirma as fa
+        try:
+            kontrol = fa.emsal_ortanca_endeksi(emsaller)
+        except Exception:
+            kontrol = None
+    emtia, emtia_sonuc = emtia_payi(k, endeks, faktorler, gun, kontrol)
+    emtia_deger = (emtia or {}).get("deger") or 0.0
+    ozel = toplam - piyasa - sektor_payi - emtia_deger
 
     parcalar = [
         {"ad": "Piyasa", "deger": piyasa,
@@ -209,10 +248,14 @@ def analiz(hisse: pd.DataFrame, endeks: pd.DataFrame | None, emsaller: dict[str,
          if r_m is not None else "Endeks verisi yok"},
         {"ad": "Sektör", "deger": sektor_payi,
          "aciklama": f"{len(emsal_getirileri)} benzer hissenin ortancası {_yuzde(r_s)}" if r_s is not None
-         else (f"Yalnızca {len(emsal_getirileri)} benzer büyüklükte hisse var; sektör payı hesaplanmadı"
-               if emsal_getirileri else "Benzer büyüklükte emsal yok; sektör payı hesaplanmadı")},
-        {"ad": "Şirkete özel", "deger": ozel, "aciklama": "Piyasa ve sektörle açıklanamayan kısım"},
+         else emsal_notu or (f"Yalnızca {len(emsal_getirileri)} benzer büyüklükte hisse var; sektör payı hesaplanmadı"
+                             if emsal_getirileri else "Benzer büyüklükte emsal yok; sektör payı hesaplanmadı")},
     ]
+    if emtia:
+        parcalar.append(emtia)
+    parcalar.append({"ad": "Şirkete özel", "deger": ozel,
+                     "aciklama": "Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım" if emtia
+                     else "Piyasa ve sektörle açıklanamayan kısım"})
 
     dis = []
     duyarlilik = SEKTOR_DIS_ETKEN.get(sektor or "", {})
@@ -234,7 +277,7 @@ def analiz(hisse: pd.DataFrame, endeks: pd.DataFrame | None, emsaller: dict[str,
     olaylar = sorted((olay_siniflandir(o) for o in olaylar or []), key=lambda o: (-o["onem"], -_zaman(o)))
     baglam = zirve_baglami(k, toplam)
     return {"toplam": toplam, "parcalar": parcalar, "dis": dis, "hacim": hacim, "olaylar": olaylar,
-            "onemli": onemli_olaylar(olaylar), "baglam": baglam,
+            "onemli": onemli_olaylar(olaylar), "baglam": baglam, "emtia": emtia_sonuc,
             "ozet": ozet_cumlesi(toplam, parcalar, dis, hacim, olaylar, gun, baglam, r_m, enflasyon),
             "reel": reel_getiri(toplam, enflasyon, gun)}
 
@@ -271,6 +314,8 @@ def ozet_cumlesi(toplam: float, parcalar: list[dict], dis: list[dict], hacim: fl
     esik = ESIK.get(gun, 0.02)
     fark = (toplam - piyasa_getiri) if piyasa_getiri is not None else None
     ozel = next((p["deger"] for p in parcalar if p["ad"] == "Şirkete özel"), None)
+    emtia = next((p for p in parcalar if p["ad"] == "Emtia/makro"), None)
+    parcalar = [p for p in parcalar if p.get("deger") is not None]
     if abs(toplam) < esik and fark is not None and abs(piyasa_getiri) >= esik and abs(fark) >= esik:
         # Hisse yerinde ama piyasa belirgin hareket etmiş: asıl haber göreli performans
         hisse_metni = f"yerinde durdu ({_yuzde(toplam)})" if gun < 126 else f"yalnızca {_yuzde(toplam)} değişti"
@@ -293,6 +338,8 @@ def ozet_cumlesi(toplam: float, parcalar: list[dict], dis: list[dict], hacim: fl
     elif abs(toplam) < esik:
         cumle = (f"Belirgin bir hareket yok ({_yuzde(toplam)})." if gun < 126 else
                  f"Dönem getirisi {_yuzde(toplam)}; bu süre için sınırlı bir hareket.")
+        if emtia and emtia.get("deger") is not None and abs(emtia["deger"]) >= esik / 2:
+            cumle += f" Emtia/makro payı {_yuzde(emtia['deger'])} ({emtia['kisa']}); fark diğer etkenlerle dengelendi."
     else:
         # Toplamla aynı yöndeki en büyük parça
         ayni_yon = [p for p in parcalar if p["deger"] * toplam > 0]
@@ -308,12 +355,19 @@ def ozet_cumlesi(toplam: float, parcalar: list[dict], dis: list[dict], hacim: fl
                 cumle = (f"{hareketin} ({_yuzde(toplam)}) {nicelik} şirkete özel; bu dönemde hareketi açıklayan "
                          "KAP bildirimi veya haber bulunamadı.")
             cumle += kurum_notu(olaylar, toplam)
+        elif baskin["ad"] == "Emtia/makro":
+            cumle = f"{hareketin} ({_yuzde(toplam)}) {nicelik} emtia/makro kaynaklı ({baskin['kisa']})."
         elif baskin["ad"] == "Piyasa":
             cumle = f"{hareketin} ({_yuzde(toplam)}) {nicelik} piyasa kaynaklı ({baskin['aciklama']})."
         else:
             cumle = f"{hareketin} ({_yuzde(toplam)}) {nicelik} sektör kaynaklı ({baskin['aciklama']})."
+        if emtia and baskin["ad"] != "Emtia/makro":
+            if emtia.get("deger") is not None and abs(emtia["deger"]) >= esik / 2:
+                cumle += f" Emtia/makro payı {_yuzde(emtia['deger'])} ({emtia['kisa']})."
+            elif emtia.get("deger") is None and gun >= 5:
+                cumle += " Emtia/makro etkisi bu dönem için açıklanamadı (ilişki zayıf)."
         etkili = [d for d in dis if d["etki"] and (d["etki"] == "olumsuz") == (toplam < 0)]
-        if etkili:
+        if etkili and not emtia:
             cumle += " Dış etken: " + ", ".join(dis_etken_metni(d) for d in etkili) + "."
         if fark is not None and abs(fark) >= 2 * esik and fark * toplam < 0:
             cumle += (f" Yine de piyasadan {_oran(fark)} daha iyi." if fark > 0
