@@ -89,6 +89,11 @@ kayitlar:
     kural: "src/sektor_takip.py 10.12.2026 sürümü, değiştirilmeden; üyeler ve kapanışlar dondurma günü saklanır; sonradan fiyatı olmayan hisse dışarıda kalır."
     olcut: "Örtüşmeyen 26 haftalık gözlemlerin ortalamasında eşit ağırlık üstü ve ortalama yüzdelik %50'nin üstünde; yargı en az 4 örtüşmeyen gözlemden sonra."
   - tarih: 2026-12-10
+    test: birlesik_test
+    hipotez: "Piyasa kapısını (BIST 100 40 haftalık basit ortalama) birleşik stratejinin dağılımına bağlamak sonucu kötüleştirmez: dengeleme günü kapı kapalıysa hisse payı katılım fonunda bekler, kapının açıldığı ilk hafta hedef kurulur, kapı sonradan kapanırsa hisse satılmaz."
+    kural: "src/birlesik_test.kapili_hedefler 10.12.2026 sürümü; hisse seçimi ve dağılım değiştirilmeden; 2020-2025."
+    olcut: "kapi_karari: yıllık getiri, 6 ayda %5+ ve 12 ayda %10+ enflasyon yenme oranlarının hiçbirinde kapısızdan düşük değilse config/kurallar.yaml piyasa_rejimi.dagilima_uygula true yapılır; değilse false kalır. Kullanıcı kararı (Mustafa, 10.12.2026): önce test, geçerse bağla."
+  - tarih: 2026-12-10
     test: kuzey_testi
     hipotez: "Değer + tutma + kâr alma yöntemi (Kuzey Borsa yöntemi, kullanıcının anlattığı haliyle): adil değerin altındaki kârlı, büyüyen, borcu makul hisseyi al; bilanço bozulunca ya da fiyat adil değerin 2 katına çıkıp trend bozulunca sat. 6-12 ayda TÜFE'yi açık farkla ve BIST 100/50/30'u yener, aynı işlem takvimindeki rastgele hisse seçimini (R1) ve aynı sektörden rastgele seçimi (R2) geçer."
     kural: "src/kuzey_testi.py 10.12.2026 sürümü; K1 ana kural, K2 (pahalıysa hemen sat) ve K3 (12 ay tut) kıyas; aylık kontrol, en çok 10 hisse, boş yer katılım fonunda; 2019-04-15 - 2025-12-31; sabitler sonuçlara bakılmadan yazıldı, değiştirilmeden."

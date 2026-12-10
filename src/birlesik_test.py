@@ -88,6 +88,42 @@ def simule(getiri: pd.DataFrame, hedefler: dict[pd.Timestamp, dict[str, float]])
     return pd.Series(sonuc, index=getiri.index)
 
 
+def kapili_hedefler(hedefler: dict[pd.Timestamp, dict[str, float]], kapi_acik: pd.Series,
+                    idx: pd.DatetimeIndex) -> dict[pd.Timestamp, dict[str, float]]:
+    """Kapı varyantı (10.12.2026 ön kayıt; config/kurallar.yaml piyasa_rejimi.dagilima_uygula):
+    dengeleme günü piyasa kapısı kapalıysa (BIST 100 40 haftalık basit ortalamanın altında) hisse payı katılım
+    fonunda bekler; bir sonraki dengelemeye kadar kapının açıldığı ilk hafta o dengelemenin hedefi kurulur.
+    Kapı sonradan kapanırsa eldeki hisseler satılmaz (mevcutlar tutulur)."""
+    tarihler = sorted(hedefler)
+    sonuc: dict[pd.Timestamp, dict[str, float]] = {}
+    for i, t in enumerate(tarihler):
+        h = hedefler[t]
+        if bool(kapi_acik.get(t, True)):
+            sonuc[t] = h
+            continue
+        hisse = sum(w for k, w in h.items() if k not in ("altin", "fon"))
+        sonuc[t] = {"altin": h.get("altin", 0.0), "fon": h.get("fon", 0.0) + hisse}
+        bit = tarihler[i + 1] if i + 1 < len(tarihler) else None
+        sonra = [d for d in idx if d > t and (bit is None or d < bit) and bool(kapi_acik.get(d, False))]
+        if sonra:
+            sonuc[sonra[0]] = h
+    return sonuc
+
+
+def kapi_karari(kapisiz: dict, kapili: dict) -> tuple[bool, list[tuple[str, bool]]]:
+    """Ön kayıtlı karar (10.12.2026): kapı dağılıma ancak 2020-2025'te hiçbir ana ölçütte kapısızdan kötü değilse bağlanır."""
+    def d(o, k):
+        return o.get(k) if o.get(k) is not None and pd.notna(o.get(k)) else -np.inf
+    kos = [
+        ("Yıllık getiri kapısızdan düşük değil", d(kapili, "Yıllık getiri") >= d(kapisiz, "Yıllık getiri")),
+        ("6 ayda enflasyonu %5+ yendiği dönem oranı kapısızdan düşük değil",
+         d(kapili, "6 ayda enflasyonu %5+ yendiği dönem") >= d(kapisiz, "6 ayda enflasyonu %5+ yendiği dönem")),
+        ("12 ayda enflasyonu %10+ yendiği yıl oranı kapısızdan düşük değil",
+         d(kapili, "12 ayda enflasyonu %10+ yendiği yıl") >= d(kapisiz, "12 ayda enflasyonu %10+ yendiği yıl")),
+    ]
+    return all(v for _, v in kos), kos
+
+
 # ----------------------------------------------------------------- değerlendirme
 def olc(s: pd.Series, tufe: pd.Series | None, bas: pd.Timestamp, bit: pd.Timestamp) -> dict:
     from src.fikir_testi import degerlendir
@@ -196,6 +232,10 @@ def main() -> int:
                          "Hisseler": ", ".join(secim),
                          "Esas faaliyet verisi": f"%{esas.notna().mean()*100:.0f}", "Temettü verisi": f"%{tem.notna().mean()*100:.0f}"})
 
+    from src import teknik
+    kapi_acik = (endeks > teknik.ortalama_40h(endeks)).where(teknik.ortalama_40h(endeks).notna(), True)
+    hedefler_kapi = kapili_hedefler(hedefler, kapi_acik, idx)
+    st_kapi = simule(g, hedefler_kapi)
     st = simule(g, hedefler)
     sab = simule(g, sabit_hedef)
     st_brut, sab_brut = simule(g_brut, hedefler), simule(g_brut, sabit_hedef)
@@ -222,6 +262,10 @@ def main() -> int:
     def y(v):
         return f"%{v*100:+.0f}" if v is not None and pd.notna(v) else "–"
 
+    o_kapi = olc(st_kapi, tufe, *REFERANS)
+    kapi_gecti, kapi_kos = kapi_karari(o_st, o_kapi)
+    kapali_deng = sum(1 for t in tarihler if not bool(kapi_acik.get(t, True)))
+
     def o(v):
         return f"%{v*100:.0f}" if v is not None and pd.notna(v) else "–"
     tablo = pd.DataFrame([
@@ -239,6 +283,12 @@ def main() -> int:
          "Yıllık getiri": y((1 + np.nanmedian(r_ref)) ** (1 / 6) - 1), "En büyük düşüş": "–",
          "6 ayda enflasyonu %5+ yendiği dönem": "–", "12 ayda enflasyonu %10+ yendiği yıl": "–", "2026": y(np.nanmedian(r26))},
     ])
+    kapi_tablo = pd.DataFrame([
+        {"Strateji": ad, "Yıllık getiri": y(o_["Yıllık getiri"]), "En büyük düşüş": y(o_["En büyük düşüş"]),
+         "6 ayda enflasyonu %5+ yendiği dönem": o(o_["6 ayda enflasyonu %5+ yendiği dönem"]),
+         "12 ayda enflasyonu %10+ yendiği yıl": o(o_["12 ayda enflasyonu %10+ yendiği yıl"])}
+        for ad, o_ in (("Birleşik (kapısız, canlıdaki)", o_st), ("Birleşik + piyasa kapısı", o_kapi))])
+    kapi_md = "\n".join(f"- {'✅' if v else '❌'} {ad}" for ad, v in kapi_kos)
     vergi_tablo = pd.DataFrame([
         {"Strateji": ad, "Yıllık getiri (vergi öncesi)": y(olc(b, tufe, *REFERANS)["Yıllık getiri"]),
          "Yıllık getiri (vergi sonrası)": y(olc(n, tufe, *REFERANS)["Yıllık getiri"]),
@@ -274,6 +324,18 @@ Rastgele portföylere göre yüzdelik: %{yuzdelik*100:.0f}.
 ## 2020-2025 ve 2026
 
 {tablo.to_markdown(index=False)}
+
+## Piyasa kapısı dağılıma bağlansın mı? (10.12.2026 ön kayıt)
+
+Varyant: dengeleme günü BIST 100 40 haftalık basit ortalamanın altındaysa hisse payı katılım fonunda bekler, kapının
+açıldığı ilk hafta hedef kurulur; kapı sonradan kapanırsa hisse satılmaz. 2020-2025'te {kapali_deng} / {len(tarihler)}
+dengeleme kapı kapalıyken yapıldı. Karar kuralı (önceden): üç ölçütün hiçbirinde kapısızdan kötü değilse bağlanır.
+
+**Sonuç: {'BAĞLANIR (dagilima_uygula: true önerilir)' if kapi_gecti else 'bağlanmaz (dagilima_uygula: false kalır)'}**
+
+{kapi_md}
+
+{kapi_tablo.to_markdown(index=False)}
 
 ## İkinci ölçüt: BIST 100, BIST 50 ve BIST 30'a göre (6 ve 12 ay)
 

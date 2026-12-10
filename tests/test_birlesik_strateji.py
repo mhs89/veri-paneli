@@ -51,3 +51,22 @@ def test_rapor_metni():
     m = bs.rapor({**_kayit("2026-12-08"), "reel_faiz": 0.06}, {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0},
                  date(2026, 12, 8), "")
     assert "Ocak 2027" in m and "%60 hisse" in m
+
+
+def test_kapiya_gore_dagilim_tek_kural():
+    from src import birlesik_strateji as bs
+    d = {"hisse": 0.4, "altin": 0.2, "fon": 0.4}
+    # Bağlı değilse dağılım aynen kalır ama kapı kapalıyken açıklama verilir
+    g, notu = bs.kapiya_gore_dagilim(d, "dusus", bagli=False)
+    assert g == d and "kapıdan bağımsız" in notu
+    # Bağlıysa kapı kapalıyken hisse payı fona geçer
+    g, notu = bs.kapiya_gore_dagilim(d, "dusus", bagli=True)
+    assert g == {"hisse": 0.0, "altin": 0.2, "fon": 0.8} and "katılım fonunda" in notu
+    # Kapı açıksa hiçbir şey değişmez
+    assert bs.kapiya_gore_dagilim(d, "yukselis", bagli=True) == (d, "")
+
+
+def test_fon_kodu_ayikla():
+    from src import birlesik_strateji as bs
+    assert bs.fon_kodu_ayikla("Katılım fonu (PPK)") == "PPK"
+    assert bs.fon_kodu_ayikla(None) is None and bs.fon_kodu_ayikla("Katılım fonu") is None

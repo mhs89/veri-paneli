@@ -27,3 +27,24 @@ def test_simule_kayma_ve_dengeleme():
     g = pd.DataFrame({"A": [0, 1.0, 0, 0], "fon": 0.0}, index=idx)
     v = bt.simule(g, {idx[0]: {"A": 0.5, "fon": 0.5}})
     assert abs(v.iloc[-1] - 1.5 * (1 - bt.MALIYET / 2)) < 1e-9
+
+
+def test_kapili_hedefler_kapi_kapaliyken_fonda_bekler_acilinca_kurar():
+    import pandas as pd
+    from src import birlesik_test as bt
+    idx = pd.date_range("2024-01-05", periods=30, freq="W-FRI")
+    t0, t1 = idx[0], idx[26]
+    h = {"altin": 0.2, "fon": 0.4, "A": 0.2, "B": 0.2}
+    kapi = pd.Series(False, index=idx)
+    kapi.iloc[5:] = True
+    sonuc = bt.kapili_hedefler({t0: h, t1: h}, kapi, idx)
+    assert sonuc[t0] == {"altin": 0.2, "fon": 0.8}
+    assert sonuc[idx[5]] == h            # kapının açıldığı ilk hafta hedef kurulur
+    assert sonuc[t1] == h and len(sonuc) == 3
+
+
+def test_kapi_karari():
+    from src import birlesik_test as bt
+    a = {"Yıllık getiri": 0.30, "6 ayda enflasyonu %5+ yendiği dönem": 0.6, "12 ayda enflasyonu %10+ yendiği yıl": 0.5}
+    assert bt.kapi_karari(a, dict(a))[0]
+    assert not bt.kapi_karari(a, {**a, "Yıllık getiri": 0.29})[0]

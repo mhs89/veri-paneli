@@ -14,6 +14,7 @@ import pandas as pd
 
 from src import teknik
 
+UZAK_ESIK = 0.25   # "Pahalı / uzak" ve giriş kartındaki "ortalamadan uzak" eşiği (tek yerde)
 YAKINLIK = 0.04      # fiyat desteğin en fazla %4 üstündeyse "desteğe yakın"
 KUME = 0.03          # birbirine %3'ten yakın dip/tepeler tek seviye sayılır
 PENCERE = 3          # haftalık dip/tepe: iki yanındaki 3 haftadan düşük/yüksek
@@ -49,8 +50,8 @@ def seviye_analizi(gunluk: pd.DataFrame) -> dict:
     ort50 = float(gk.rolling(50).mean().iloc[-1]) if len(gk) >= 50 else None
     ort200 = float(gk.rolling(200).mean().iloc[-1]) if len(gk) >= 200 else None
     ema10h = float(teknik.ema(k, 10).iloc[-1])
-    ema40h = float(teknik.ema(k, 40).iloc[-1])
-    ort40h = float(k.rolling(40).mean().iloc[-1]) if len(k) >= 40 else None  # geri testteki giriş kuralı bununla
+    # Tek 40 haftalık ortalama: basit ortalama (teknik.ortalama_40h); kapı, giriş teyidi ve ekran aynı sayıyı kullanır
+    ort40h = float(teknik.ortalama_40h(k).iloc[-1]) if len(k) >= 40 else None
     rsi = float(teknik.rsi(k).iloc[-1])
     atr = float(teknik.atr(hf).iloc[-1])
 
@@ -64,7 +65,7 @@ def seviye_analizi(gunluk: pd.DataFrame) -> dict:
         direncler = [(float(son["High"].max()), 1)] if son["High"].max() > fiyat else []
 
     ilk_destek = destekler[0][0] if destekler else None
-    ort_destek = max([o for o in (ort200, ema40h) if o and o < fiyat], default=None)
+    ort_destek = max([o for o in (ort200, ort40h) if o and o < fiyat], default=None)
     # Olası düşüş: en yakın destek ile 2 ATR'den hangisi daha yakınsa
     atr_hedef = fiyat - 2 * atr
     asagi_hedef = max([x for x in (ilk_destek, atr_hedef) if x], default=atr_hedef)
@@ -72,7 +73,7 @@ def seviye_analizi(gunluk: pd.DataFrame) -> dict:
 
     trend_yukari = ort200 is not None and fiyat > ort200 and (ort50 or 0) > ort200
     trend_asagi = ort200 is not None and fiyat < ort200 and ort50 is not None and ort50 < ort200
-    ortalamadan = fiyat / ema40h - 1
+    ortalamadan = fiyat / ort40h - 1 if ort40h else 0.0
     destege_yakin = (ilk_destek is not None and fiyat <= ilk_destek * (1 + YAKINLIK)) or \
                     (ort_destek is not None and fiyat <= ort_destek * (1 + YAKINLIK))
 
@@ -81,7 +82,7 @@ def seviye_analizi(gunluk: pd.DataFrame) -> dict:
             "Fiyat 200 günlük ortalamanın altında ve 50 günlük ortalama da 200'ün altında. "
             f"Aşağı gitmeye devam edebilir; bir sonraki destek {asagi_hedef:.2f}. Dönüş işareti (200 günlüğün "
             "üstüne çıkış) gelmeden alım için acele edilmemeli.")
-    elif rsi >= 70 or ortalamadan >= 0.25:
+    elif rsi >= 70 or ortalamadan >= UZAK_ESIK:
         bolge, yorum = "Pahalı / uzak", (
             f"Fiyat 40 haftalık ortalamanın %{ortalamadan*100:.0f} üstünde, haftalık RSI {rsi:.0f}. "
             f"Kısa vadede geri çekilme olabilir; {asagi_hedef:.2f} civarına çekilme daha iyi alım noktası olur.")
@@ -98,7 +99,8 @@ def seviye_analizi(gunluk: pd.DataFrame) -> dict:
             "Fiyat ortalamaların arasında; net trend yok. Destek ve direnç arasında dalgalanabilir.")
 
     return {
-        "fiyat": fiyat, "ort50g": ort50, "ort200g": ort200, "ema10h": ema10h, "ema40h": ema40h, "ort40h": ort40h,
+        "fiyat": fiyat, "ort50g": ort50, "ort200g": ort200, "ema10h": ema10h, "ort40h": ort40h,
+        "veri_tarihi": pd.Timestamp(gunluk.index[-1]).to_pydatetime(),
         "rsi_haftalik": rsi, "atr_haftalik": atr,
         "destekler": [{"seviye": round(s, 2), "test": n, "uzaklik": s / fiyat - 1} for s, n in destekler],
         "direncler": [{"seviye": round(s, 2), "test": n, "uzaklik": s / fiyat - 1} for s, n in direncler],
@@ -108,8 +110,6 @@ def seviye_analizi(gunluk: pd.DataFrame) -> dict:
         "bolge": bolge, "yorum": yorum,
     }
 
-
-UZAK_ESIK = 0.25   # seviye_analizi'ndeki "Pahalı / uzak" eşiğiyle aynı
 
 
 def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
@@ -125,7 +125,7 @@ def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
                "giris_alt", "giris_ust", "piyasa_acik"}.
     """
     fiyat = s.get("fiyat")
-    teyit = s.get("ort40h") or s.get("ema40h")
+    teyit = s.get("ort40h")
     destekler = s.get("destekler") or []
     ilk = destekler[0]["seviye"] if destekler else None
     if ilk is None and teyit and fiyat and teyit < fiyat:
@@ -136,6 +136,9 @@ def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
              "piyasa_acik": None if piyasa_rejimi in (None, "bilinmiyor") else piyasa_rejimi == "yukselis"}
     f = lambda v: f"{v:.2f}"
     bolge_metni = f" Giriş bölgesi {f(giris_alt)}–{f(giris_ust)} (ilk destek ve %4 üstü)." if giris_alt else ""
+    # Kapı kapalıyken bu bir alım bölgesi değil, kapı açılırsa izlenecek koşullu seviyedir
+    kosullu_metni = (f" Kapı açılırsa izlenecek koşullu seviye: {f(giris_alt)}–{f(giris_ust)} (ilk destek ve %4 üstü); "
+                     "şu an alım bölgesi değildir." if giris_alt else "")
     if not fiyat or not teyit:
         return {**sonuc, "durum": "bilinmiyor", "baslik": "⚪ Giriş zamanı hesaplanamadı",
                 "aciklama": "40 haftalık ortalama için yeterli fiyat geçmişi yok."}
@@ -154,9 +157,9 @@ def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
             teknik = f"Teknik teyit var: fiyat 40 haftalık ortalamanın ({f(teyit)}) üstünde."
 
     if sonuc["piyasa_acik"] is False:
-        return {**sonuc, "durum": "bekle", "baslik": "🔴 Bekle: piyasa kapısı kapalı",
+        return {**sonuc, "durum": "bekle", "kosullu": True, "baslik": "🔴 Yeni alım yok: piyasa kapısı kapalı",
                 "aciklama": ("BIST 100 40 haftalık ortalamasının altında; kurala göre yeni alım yok, para katılım fonunda "
-                             "bekler. Endeks ortalamanın üstüne çıkınca hisse için: " + teknik + bolge_metni)}
+                             "bekler. Kapı açılırsa hisse için: " + teknik + kosullu_metni)}
     if not teknik_tamam:
         return {**sonuc, "durum": "bekle", "baslik": "🟡 Bekle: teknik toparlanma bekleniyor",
                 "aciklama": teknik + bolge_metni}
@@ -180,6 +183,6 @@ def metin(s: dict) -> str:
     r = ", ".join(f"{x['seviye']:.2f} (%{x['uzaklik']*100:+.0f})" for x in s["direncler"]) or "–"
     return (f"**{s['bolge']}.** {s['yorum']}\n\n"
             f"- Destekler: {d}\n- Dirençler: {r}\n"
-            f"- Ortalamalar: 50 gün {f(s['ort50g'])}, 200 gün {f(s['ort200g'])}, 40 hafta {f(s['ema40h'])}\n"
+            f"- Ortalamalar: 50 gün {f(s['ort50g'])}, 200 gün {f(s['ort200g'])}, 40 hafta {f(s.get('ort40h'))}\n"
             f"- Olası düşüş: {f(s['asagi_hedef'])} (%{s['asagi_risk']*100:+.0f}); "
             f"ilk direnç: {f(s['yukari_hedef'])}")
