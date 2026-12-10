@@ -193,3 +193,28 @@ def test_finans_sirketlerinde_fdfavok_ve_borc_maddesi_yok():
     sanayi = {m.baslik for m in sr.bilanco_yorumu(b, 20.0, 10.0, 0.3, ayar, False, "Ulaştırma")}
     assert {"Borç durumu", "Kısa vadeli ödeme gücü"} <= sanayi
     assert sr.oran_kriterleri(_rapor(sektor="Ulaştırma")) == ("fk", "pddd", "fd_favok")
+
+
+def test_adil_belirsiz_ve_genis_aralik_uyarisi():
+    modeller = [{"model": "F/K", "fiyatlar": [45, 50, 55], "kullanildi": True},
+                {"model": "FD/FAVÖK", "fiyatlar": [180, 200, 220], "kullanildi": True}]
+    belirsiz = {"modeller": modeller, "ayrisma": 1.5, "alt": None, "orta": None, "ust": None,
+                "belirsizlik": "çok yüksek", "neden": "Yöntemler birbirinden çok uzak."}
+    b = az.ayrisma_kontrolu("ASTOR", {"skor": 3.0}, belirsiz, 100.0, ESIK)
+    k = _kurallar(b)
+    assert "adil_belirsiz" in k and "adil_model_ayrisma" not in k and "adil_model_uc" not in k
+    assert "çok uzak" in next(x for x in b if x.kural == "adil_belirsiz").aciklama
+    genis = {"modeller": modeller, "ayrisma": 0.3, "alt": 77.57, "orta": 160.0, "ust": 246.94, "belirsizlik": "yüksek"}
+    assert "adil_aralik_genis" in _kurallar(az.ayrisma_kontrolu("ASTOR", {"skor": 3.0}, genis, 161.4, ESIK))
+    dar = dict(genis, alt=150.0, ust=175.0)
+    assert "adil_aralik_genis" not in _kurallar(az.ayrisma_kontrolu("ASTOR", {"skor": 3.0}, dar, 161.4, ESIK))
+
+
+def test_ad_ile_finans_turu_uyusmazligi():
+    b = az.sektor_kontrolu("XBNK", {"sektor": "Gıda, içecek"}, "ÖRNEK BANKASI T.A.Ş.", {})
+    assert "ad_sektor_uyusmuyor" in _kurallar(b)
+    # elle eşlenmişse ya da ad genel bir sözcükse (enerji, ticaret) uyarı yok
+    assert "ad_sektor_uyusmuyor" not in _kurallar(
+        az.sektor_kontrolu("XBNK", {"sektor": "Banka"}, "ÖRNEK BANKASI T.A.Ş.", {"XBNK": "Banka"}))
+    assert "ad_sektor_uyusmuyor" not in _kurallar(
+        az.sektor_kontrolu("ASTOR", {"sektor": "Metal eşya, makine"}, "ASTOR ENERJİ A.Ş.", {}))

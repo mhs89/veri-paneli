@@ -9,7 +9,8 @@ yaklaşık 100 hisse hiçbir sektör endeksinde yok. Sırayla:
   3. şirket adındaki ifadeler (ör. "GAYRİMENKUL YATIRIM" -> GYO, "BANKASI" -> Banka)
 
 Kullanım yerleri: sektör kıyası, "Neden düştü" sektör payı, adil değer emsalleri, sektör sayfası.
-PUAN VE KARAR HESABINDA KULLANILMAZ (tarama aynı evren verisiyle çalışmaya devam eder).
+Elle eşleme (1) 10.12.2026'dan beri skor hesabında da geçerlidir (evren.sektor_haritasi); ad kuralı (3)
+yalnızca bilgi ekranlarında kullanılır ve akil_sagligi'nda finans türü uyuşmazlığını yakalamaya yarar.
 """
 from __future__ import annotations
 

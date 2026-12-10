@@ -62,7 +62,8 @@ VERGI = {"sanayi": 0.25, "finans": 0.30, "gyo": 0.0}
 # Skorda ve ekranlarda kullanılan, bizim hesapladığımız oran sütunları (evrendeki aynı adlı sütunun yerine geçer)
 ORAN_SUTUNLARI = ["fk", "pddd", "fd_favok", "roe", "favok_marji", "net_marj"]
 EK_SUTUNLAR = ["duz_fk", "net_borc_favok", "nakit_donusumu", "cari_oran", "satis_buyume_reel", "net_kar_buyume_reel",
-               "tek_seferlik_pay", "finans_turu", "son_ceyrek", "tablo_formati", "oran_notu"]
+               "tek_seferlik_pay", "finans_turu", "son_ceyrek", "tablo_formati", "oran_notu",
+               "favok_soy", "net_borc", "azinlik"]   # adil aralık FD/FAVÖK modeli aynı tanımı kullansın
 KARSILASTIRMA = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "roe": "ROE"}
 # Yahoo bu şirketlerde döviz raporlama nedeniyle oranları yanlış birimle verir (capraz_kontrol.py ile aynı liste)
 DOVIZ_RAPORLAYAN = {"THYAO", "PGSUS", "ENKAI", "TAVHL", "CLEBI"}
@@ -316,7 +317,7 @@ def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str |
         fd = pdg + net_borc + azinlik if pdg and net_borc is not None else None
         cfo = s("cfo")
         sonuc.update({
-            "satis_soy": _r(satis, 0), "favok_soy": _r(favok, 0), "net_borc": _r(net_borc, 0),
+            "satis_soy": _r(satis, 0), "favok_soy": _r(favok, 0), "net_borc": _r(net_borc, 0), "azinlik": _r(azinlik, 0),
             "fd_favok": _r(_bol(fd, favok), 2) if fd and favok else None,
             "net_borc_favok": _r(_bol(net_borc, favok), 2) if favok and favok > 0 and net_borc is not None else None,
             "favok_marji": _r(_bol(favok, satis), 4) if satis and satis > 0 and favok is not None else None,

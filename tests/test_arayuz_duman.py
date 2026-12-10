@@ -1015,7 +1015,9 @@ def test_adil_deger_uygun_emsal_yoksa_model_dusulur_fark_buyukse_belirsiz(sahte_
     from src import adil_aralik
     sys.path.insert(0, str(KOK / "tests"))
     from test_adil_aralik import ALT, _evren
-    aralik = adil_aralik.hesapla("TAVHL", _evren(), 285.0, net_borc_tl=20e9, alt=ALT)
+    ev = _evren()
+    ev.loc["TAVHL", "fd_favok_tarihsel_ort"] = 6.0   # modeller yakın: aralık verilir (uzaksa "belirsiz")
+    aralik = adil_aralik.hesapla("TAVHL", ev, 285.0, net_borc_tl=20e9, alt=ALT)
     monkeypatch.setattr(adil_aralik, "hesapla", lambda *a, **k: aralik)
     import streamlit as st
     st.cache_data.clear()

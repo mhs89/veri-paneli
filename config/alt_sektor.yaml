@@ -16,7 +16,17 @@ gruplar:
   Otomotiv yan sanayi:
     uyeler: [EGEEN, BRISA, JANTS, FMIZP, GOODY, TMSN, DITAS]
   Savunma:
-    uyeler: [ASELS, SDTTR, ALTNY]
+    uyeler: [ASELS, SDTTR, ALTNY, KATMR]
+  Elektrik ekipmanı (trafo, şalt, pano, kablo):   # BIST metal eşya/makinede; 10.12.2026 ASTOR emsal düzeltmesi
+    uyeler: [ASTOR, BETAE, EUPWR, GEREL, SARAE, ALVES]
+  Gemi inşa ve bakım:
+    uyeler: [HATSN, OZATD]
+  Güneş paneli üretimi:
+    uyeler: [CWENE, SMRTG, KLYPV]
+  Doğal gaz dağıtımı:
+    uyeler: [AHGAZ, ENERY]
+  İlaç ve ilaç dağıtımı:
+    uyeler: [ORZAX, GENIL, SELEC]
   Beyaz eşya ve elektronik:
     uyeler: [ARCLK, VESBE, VESTL]
   Petrokimya ve elyaf:

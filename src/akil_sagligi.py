@@ -36,6 +36,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import yaml
 
+from src import sektor_eslesme
+
 KOK = Path(__file__).resolve().parents[1]
 TR = ZoneInfo("Europe/Istanbul")
 
@@ -43,6 +45,9 @@ TR = ZoneInfo("Europe/Istanbul")
 # kaldıraç işin kendisi). Holding ve GYO ayrıca: konsolide FAVÖK / değerleme kazancı.
 FINANSAL = ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring", "Yatırım ortaklığı")
 FAVOK_ANLAMSIZ = FINANSAL + ("Holding", "GYO")
+# Şirket adından kesin çıkan iş modelleri (ad kuralının geri kalanı "ticaret", "enerji" gibi genel sözcüklere
+# dayanır, 10.12.2026 taramasında 256 likit hissede 33 yanlış alarm verdi; o yüzden yalnız bunlar denetlenir)
+AD_KESIN = ("Banka", "Sigorta", "GYO", "Yatırım ortaklığı", "Finansal kiralama/faktoring", "Aracı kurum")
 CIDDIYET_SIRA = {"yüksek": 0, "orta": 1, "düşük": 2}
 TUR_ADI = {
     "sektor": "Sektör / iş modeli uyumsuzluğu",
@@ -60,6 +65,7 @@ GRUP_ADI = {
     "kurum_hedef_revizyon": "Kurum hedef revizyonu", "makro_sektor": "Makro/sektör görünümü",
 }
 SISTEMIK_ORAN = 0.5   # bir kural taranan hisselerin yarısından fazlasında tetikleniyorsa kök neden ortaktır
+GENISLIK_MAX = 0.6   # adil aralık (üst − alt) / fiyat bundan genişse kullanılamaz (src/adil_aralik.py ile aynı)
 EMSAL_KAT = 10.0      # şirket, sektör ortalamasını oluşturan emsallerin ortancasından 10 kat büyük/küçükse
 
 
@@ -137,6 +143,14 @@ def sektor_kontrolu(kod: str, ev_satir: dict, ad: str | None, elle: dict[str, st
                        f"Holding sayılıyor ama şirket adı ({ad}) holding değil; BIST yalnızca XHOLD endeksine "
                        "koyduğu için olabilir. İş modelini kontrol edip config/sektor_eslesme.yaml'a ekleyin.",
                        "Skor ve bilgi ekranları"))
+    tahmin = sektor_eslesme.addan_sektor(ad) if ad else None
+    if (kod not in elle and skor_sektor and tahmin in AD_KESIN and tahmin != skor_sektor
+):
+        b.append(Bulgu(kod, "sektor", "orta", "ad_sektor_uyusmuyor",
+                       f"Şirket adı ({ad}) **{tahmin}** iş modelini gösteriyor, skor ise **{skor_sektor}** "
+                       "sektöründe puanlıyor. Finans şirketleri ayrı ölçütlerle değerlenir; yanlış grupta oranlar "
+                       "ve emsaller anlamsızlaşır. İş modelini kontrol edip config/sektor_eslesme.yaml'a ekleyin.",
+                       "Skor (sektör içi sıralama), emsaller, adil aralık"))
     if not skor_sektor:
         b.append(Bulgu(kod, "sektor", "orta", "skor_sektoru_yok",
                        "Hisse hiçbir BIST sektör endeksinde yok; skor hesabında sektör içi sıralama \"diğer\" "
@@ -355,12 +369,23 @@ def ayrisma_kontrolu(kod: str, skor: dict, adil: dict | None, fiyat: float | Non
     if adil and adil.get("modeller"):
         ayr = _s(adil.get("ayrisma"))
         kullanilan = [m for m in adil["modeller"] if m.get("kullanildi")]
-        if ayr is not None and ayr > 0.5 and len(kullanilan) >= 2:
+        alt_f, ust_f = _s(adil.get("alt")), _s(adil.get("ust"))
+        if alt_f is not None and ust_f is not None and fiyat and (ust_f - alt_f) / fiyat > GENISLIK_MAX:
+            # adil_aralik bu durumda aralık vermemeli; verdiyse kural bozulmuş demektir
+            b.append(Bulgu(kod, "ayrisma", "yüksek", "adil_aralik_genis",
+                           f"Adil aralık {_tr(alt_f, 2)}–{_tr(ust_f, 2)} TL, fiyatın ({_tr(fiyat, 2)}) "
+                           f"%{(ust_f - alt_f) / fiyat * 100:.0f}'i genişliğinde: kullanılamaz, \"belirsiz\" denmeliydi.",
+                           "Adil değer aralığı"))
+        if alt_f is None and kullanilan and adil.get("belirsizlik") == "çok yüksek":
+            b.append(Bulgu(kod, "ayrisma", "orta", "adil_belirsiz",
+                           "Adil aralık verilmedi (belirsiz). " + str(adil.get("neden") or ""),
+                           "Adil değer aralığı"))
+        elif ayr is not None and ayr > 0.5 and len(kullanilan) >= 2:
             ozet = ", ".join(f"{m['model']} {_tr(m['fiyatlar'][1], 2)}" for m in kullanilan)
             b.append(Bulgu(kod, "ayrisma", "orta", "adil_model_ayrisma",
                            f"Adil değer modelleri fiyata göre %{ayr * 100:.0f} ayrışıyor ({ozet}; fiyat {_tr(fiyat, 2)}). "
                            "Aralık güvenilmez; modellerden biri bu şirkete uymuyor olabilir.", "Adil değer aralığı"))
-        if adil.get("belirsizlik") == "çok yüksek":
+        if adil.get("belirsizlik") == "çok yüksek" and not kullanilan:
             b.append(Bulgu(kod, "ayrisma", "düşük", "adil_model_uc",
                            "Tüm adil değer modelleri aşırı uçta (fiyata göre +%100 üstü ya da −%60 altı).",
                            "Adil değer aralığı"))
@@ -439,7 +464,7 @@ def sistemik(bulgular: list[Bulgu], taranan: int, raporlu: int) -> list[tuple[st
 
 RAPOR_KURALLARI = {"notr_puan", "karar_notr_yuzunden", "fdfavok_finansal", "sanayi_bilanco_olcutu",
                    "bilanco_puani_finansal", "roe_birim", "emsal_kucuk", "emsal_buyuk", "ham_sektor_adi",
-                   "adil_model_ayrisma", "adil_model_uc", "skor_uygun_adil_pahali", "skor_zayif_adil_ucuz", "kurum_ters"}
+                   "adil_model_ayrisma", "adil_model_uc", "adil_belirsiz", "adil_aralik_genis", "skor_uygun_adil_pahali", "skor_zayif_adil_ucuz", "kurum_ters"}
 
 
 def eksik_grup_ozeti(raporlar: dict, agirliklar: dict) -> list[tuple[str, int, int]]:

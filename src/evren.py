@@ -59,6 +59,11 @@ def sektor_haritasi() -> dict[str, str]:
     for kod, ad in HOLDING_DISI.items():
         if harita.get(kod) in (None, "Holding"):
             harita[kod] = ad
+    # Elle eşleme (config/sektor_eslesme.yaml) endeks üyeliğinden önce gelir: endekste olmayan ya da endeksi iş
+    # modelini yansıtmayan hisseler skorda da doğru grupta puanlansın (10.12.2026: ASELS, MPARK, KTLEV, TRALT gibi
+    # ~25 likit hisse skorda sektörsüz "diğer" grubundaydı).
+    from src import sektor_eslesme
+    harita.update(sektor_eslesme.elle_esleme())
     return harita
 
 
