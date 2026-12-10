@@ -43,3 +43,16 @@ def test_olay_satiri_ve_rapor():
     m = ka.rapor([{"olay": {"kod": "A", "tur": "al", "kaynak": "deneme"}, "t": t, "nasil": "tarih verildi",
                    "kapanis": 100.0, "ileri": {3: 0.1, 6: None, 12: None}, "satir": x}])
     assert "Adil değere uzaklık" in m and "A alım" in m
+
+
+def test_grafik_gostergeleri_yukselen_trend():
+    g = _g(np.linspace(100, 200, 300))
+    g["High"], g["Low"] = g["Close"] * 1.01, g["Close"] * 0.99
+    e = pd.Series(np.linspace(100, 120, 300), index=g.index)
+    x = ka.grafik_gostergeleri(g, e, g.index[-1])
+    assert x["sar_alti"] and x["ort9_ustu_21"] and x["endekse_gore_ort_ustu"] and x["endekse_gore_63g"] > 0
+    assert x["bollinger_b"] > 0.5
+    d = _g(np.linspace(200, 100, 300))
+    d["High"], d["Low"] = d["Close"] * 1.01, d["Close"] * 0.99
+    y = ka.grafik_gostergeleri(d, e, d.index[-1])
+    assert not y["sar_alti"] and not y["ort9_ustu_21"] and not y["endekse_gore_ort_ustu"]

@@ -48,6 +48,56 @@ def olay_gunu(g: pd.DataFrame, olay: dict) -> tuple[pd.Timestamp | None, str]:
     return k.idxmin(), "fiyat bilinmiyor: pencerenin EN DÜŞÜK kapanışı (kusursuz zamanlama varsayımı)"
 
 
+def parabolik_sar(y: pd.Series, d: pd.Series, adim: float = 0.02, maks: float = 0.2) -> pd.Series:
+    """Klasik Parabolic SAR (Wilder). y: yüksek, d: düşük. Dönüş: her gün SAR değeri."""
+    y, d = y.to_numpy(float), d.to_numpy(float)
+    n = len(y)
+    sar = np.full(n, np.nan)
+    if n < 3:
+        return pd.Series(sar)
+    yukari, af, ep, sar[0] = True, adim, y[0], d[0]
+    for i in range(1, n):
+        s = sar[i - 1] + af * (ep - sar[i - 1])
+        if yukari:
+            s = min(s, d[i - 1], d[i - 2] if i > 1 else d[i - 1])
+            if d[i] < s:
+                yukari, s, ep, af = False, ep, d[i], adim
+            elif y[i] > ep:
+                ep, af = y[i], min(af + adim, maks)
+        else:
+            s = max(s, y[i - 1], y[i - 2] if i > 1 else y[i - 1])
+            if y[i] > s:
+                yukari, s, ep, af = True, ep, y[i], adim
+            elif d[i] < ep:
+                ep, af = d[i], min(af + adim, maks)
+        sar[i] = s
+    return pd.Series(sar)
+
+
+def grafik_gostergeleri(g: pd.DataFrame, endeks: pd.Series | None, t: pd.Timestamp) -> dict:
+    """Kuzey Borsa'nın grafiğindeki göstergeler (Matriks ekranı, 10.12.2026 kullanıcı ekran görüntüsü): Bollinger (20, 2),
+    kısa/uzun hareketli ortalama (9/21 gün varsayıldı), Parabolic SAR, endekse göre göreli güç."""
+    g = g[g.index <= t]
+    k = g["Close"]
+    out = {"bollinger_b": np.nan, "ort9_ustu_21": None, "sar_alti": None, "endekse_gore_ort_ustu": None,
+           "endekse_gore_63g": np.nan}
+    if len(k) >= 30:
+        o, sd = k.tail(20).mean(), k.tail(20).std()
+        out["bollinger_b"] = float((k.iloc[-1] - (o - 2 * sd)) / (4 * sd)) if sd > 0 else np.nan
+        out["ort9_ustu_21"] = bool(k.tail(9).mean() > k.tail(21).mean())
+        y = g["High"] if "High" in g else k
+        d = g["Low"] if "Low" in g else k
+        sar = parabolik_sar(y.tail(250), d.tail(250))
+        out["sar_alti"] = bool(sar.iloc[-1] < k.iloc[-1])      # SAR fiyatın altında = yükselen trend
+    if endeks is not None and len(k) >= 70:
+        e = endeks[endeks.index <= t].reindex(k.index).ffill()
+        oran = (k / e).dropna()
+        if len(oran) >= 70:
+            out["endekse_gore_ort_ustu"] = bool(oran.iloc[-1] > oran.tail(50).mean())
+            out["endekse_gore_63g"] = float(oran.iloc[-1] / oran.iloc[-64] - 1)
+    return out
+
+
 def teknik(g: pd.DataFrame, t: pd.Timestamp) -> dict:
     k = g["Close"][g.index <= t]
     h = k.resample("W-FRI").last().dropna()
@@ -85,6 +135,10 @@ GOSTERGELER = [  # (sütun, ad, biçim)
     ("zirve52_uzaklik", "52 hafta zirvesine uzaklık", "y"), ("dip52_uzaklik", "52 hafta dibinden uzaklık", "y"),
     ("rsi_haftalik", "Haftalık RSI", "x"), ("sektor_sirasi", "Sektörün 26 hafta göreli gücü sırası", "s"),
     ("surucu", "Emtia sürücüsü (26 hafta)", "t"),
+    ("bollinger_b", "Bollinger %B (0 alt bant, 1 üst bant)", "x"), ("ort9_ustu_21", "Kısa ortalama uzunun üstünde (9/21 gün)", "b"),
+    ("sar_alti", "Parabolic SAR fiyatın altında (yükselen trend)", "b"),
+    ("endekse_gore_ort_ustu", "Endekse göre güç 50 günlük ortalamasının üstünde", "b"),
+    ("endekse_gore_63g", "Endekse göre son 3 ay", "y"),
 ]
 
 
@@ -97,7 +151,9 @@ def _bicim(v, b):
 
 def olay_satiri(df: pd.DataFrame, kod: str, g: pd.DataFrame, t: pd.Timestamp, sektor: pd.Series, seriler: dict) -> dict:
     df = df.copy()
-    tk = pd.DataFrame({k: teknik(gg, t) for k, gg in ((k, df.attrs["gunluk"][k]) for k in df.index)}).T
+    en = df.attrs.get("endeks")
+    tk = pd.DataFrame({k: {**teknik(gg, t), **grafik_gostergeleri(gg, en, t)}
+                       for k, gg in ((k, df.attrs["gunluk"][k]) for k in df.index)}).T
     df = df.join(tk)
     sek = pd.Series({k: sektor.get(k) for k in df.index})
     guc = pd.to_numeric(df["gg26"], errors="coerce").groupby(sek).median().dropna().sort_values(ascending=False)
@@ -108,7 +164,7 @@ def olay_satiri(df: pd.DataFrame, kod: str, g: pd.DataFrame, t: pd.Timestamp, se
     for c, _, _ in GOSTERGELER:
         if c in df:
             satir[c] = df.loc[kod, c]
-            if c not in ("al", "ort_ustu"):
+            if c not in ("al", "ort_ustu", "ort9_ustu_21", "sar_alti", "endekse_gore_ort_ustu"):
                 satir[c + "_yuzdelik"] = yuzdelik(df[c], kod)
     satir["aday_sirasi"] = f"{list(aday.index).index(kod) + 1} / {len(aday)}" if kod in aday.index else f"– / {len(aday)}"
     s = sektor.get(kod)
@@ -171,6 +227,7 @@ def main() -> int:
         if t is not None and o["kod"] in gunluk:
             df = kz.kesit_isaretli(t, gunluk, endeks, pay, mali, sektor)
             df.attrs["gunluk"] = gunluk
+            df.attrs["endeks"] = endeks
             g = gunluk[o["kod"]]
             s.update(kapanis=float(g["Close"][g.index <= t].iloc[-1]),
                      ileri={ay: ileri(g, t, ay) for ay in (3, 6, 12)},
