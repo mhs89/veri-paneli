@@ -5,6 +5,7 @@ Bulutta:  Streamlit Community Cloud bu dosyayı ana dosya olarak çalıştırır
 """
 from __future__ import annotations
 
+import os
 import tempfile
 import json
 import threading
@@ -26,7 +27,8 @@ from src import sirket_raporu as sr
 from src.kurum_tahmin import ONERI_RENK, oneri_grubu, tahmin_ozeti
 
 KOK = Path(__file__).resolve().parent
-RAPORLAR = KOK / "raporlar"
+# Testler sahte rapor klasörü verebilsin (açık repoda raporlar/ yok; gizli depodan iner)
+RAPORLAR = Path(os.environ.get("RAPOR_KLASORU") or KOK / "raporlar")
 
 st.set_page_config(page_title="Borsa Takip", page_icon="📈", layout="centered", initial_sidebar_state="collapsed")
 
