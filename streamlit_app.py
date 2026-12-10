@@ -68,6 +68,26 @@ st.markdown(
     .favsatir.yukari, .favsatir.asagi {background: none; border: none;}
     /* Markdown tabloları telefonda taşmasın: yatay kaydırma */
     div[data-testid="stMarkdownContainer"] table {display: block; overflow-x: auto; white-space: nowrap; font-size: .85rem;}
+    /* Sayfa menüsü: düzenli ızgara (telefonda 4+3, iki satır); düğmeler eşit genişlikte */
+    .st-key-sayfa [data-testid="stButtonGroup"] > div {display: grid !important; grid-template-columns: repeat(4, 1fr);
+        gap: 4px; width: 100%;}
+    .st-key-sayfa button {width: 100%; min-width: 0; margin: 0 !important; border-radius: 10px !important;
+        padding: 6px 4px; justify-content: center;}
+    .st-key-sayfa button p {font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+    /* Rapor metinlerindeki başlıklar sayfa başlığını ezmesin */
+    div[data-testid="stMarkdownContainer"] h1 {font-size: 1.55rem; padding: .6rem 0 .3rem 0;}
+    div[data-testid="stMarkdownContainer"] h2 {font-size: 1.3rem; padding: .5rem 0 .25rem 0;}
+    div[data-testid="stMarkdownContainer"] h3 {font-size: 1.15rem;}
+    @media (max-width: 640px) {
+        .block-container {padding-top: 2.2rem; padding-left: .8rem; padding-right: .8rem;}
+        h3 {font-size: 1.3rem !important;}
+        .st-key-sayfa button p {font-size: .82rem;}
+        /* Hisse raporundaki sekmeler: küçük yazı, daha çok sekme görünsün */
+        button[data-baseweb="tab"] p {font-size: .85rem;}
+        button[data-baseweb="tab"] {padding-left: 2px; padding-right: 2px;}
+        .kart h3 {font-size: 1.05rem !important;}
+        .kart p, .madde {font-size: .92rem;}
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -908,13 +928,6 @@ def tarama_etiketleri(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def eski_takip_listesi() -> list[str]:
-    """config/takip_listesi.yaml: projenin başındaki sabit liste (haftalık tarama da bunu kullanır)."""
-    from src import tarama
-
-    return tarama.takip_listesi()
-
-
 @st.cache_data(ttl=3600, show_spinner=False)
 def kriter_listesi() -> tuple[str | None, list[dict]]:
     """Son tam BIST taramasında kriterlerimize uyan hisseler (skor ≥ uygun eşiği).
@@ -939,9 +952,9 @@ def kriter_listesi() -> tuple[str | None, list[dict]]:
 
 
 def takip_listesi() -> list[str]:
-    """Takip listesi: son taramada kriterlere uyan hisseler; tarama kaydı yoksa eski sabit liste."""
+    """Takip listesi: son tüm BIST taramasında kriterlere uyan hisseler (tarama kaydı yoksa boş)."""
     _, uyanlar = kriter_listesi()
-    return [u["kod"] for u in uyanlar] or eski_takip_listesi()
+    return [u["kod"] for u in uyanlar]
 
 
 # ---------------------------------------------------------------- görünüm parçaları
@@ -1628,9 +1641,11 @@ def sekme_hisse() -> None:
             st.button(f"{r['ticker']} · {str(r['name']).title()}", key=f"sec_{r['ticker']}",
                       on_click=hisseye_git, args=(str(r["ticker"]).upper(),), use_container_width=True)
 
-    with st.expander("Takip listesinden seç"):
-        st.pills("Takip listesi", takip_listesi(), key="hizli_secim", label_visibility="collapsed",
-                 on_change=_takipten_sec)
+    takip = takip_listesi()
+    if takip:
+        with st.expander("Takip listesinden seç"):
+            st.pills("Takip listesi", takip, key="hizli_secim", label_visibility="collapsed",
+                     on_change=_takipten_sec)
     kod = st.session_state.get("sorgu_kodu")
     if not kod:
         return
@@ -1984,17 +1999,15 @@ def sekme_tarama() -> None:
         st.caption(" · ".join(f"{u['kod']} {_sayi_tr(u['skor'], 2)}" for u in uyanlar))
         liste = [u["kod"] for u in uyanlar]
     else:
-        st.caption("Henüz kayıtlı tüm BIST taraması yok; eski sabit liste kullanılıyor.")
-        liste = eski_takip_listesi()
-    eski = eski_takip_listesi()
-    if uyanlar and st.toggle(f"Eski sabit listeyi de ekle ({len(eski)} hisse)", key="eski_liste_ekle"):
-        liste = liste + eski
+        st.info("Henüz kayıtlı tüm BIST taraması yok. Aşağıdan tüm BIST'i tarayabilir ya da kendi kodlarınızı yazabilirsiniz.")
+        liste = []
     ek = st.text_input("Kendi eklemek istediğiniz kodlar (isteğe bağlı)", placeholder="ör. ASELS, BIMAS",
                        key="tarama_ek_kodlar")
     kodlar = tuple(dict.fromkeys(liste + [k.strip().upper() for k in ek.replace(";", ",").split(",") if k.strip()]))
 
     calistir = None
-    if st.button(f"▶️ Takip listesini tara ({len(kodlar)} hisse)", type="primary", use_container_width=True):
+    if st.button(f"▶️ Takip listesini tara ({len(kodlar)} hisse)", type="primary", use_container_width=True,
+                 disabled=not kodlar):
         calistir = kodlar
     if st.button("🌐 Tüm BIST'i tara (5–15 dakika sürer)", use_container_width=True):
         calistir = ("__TUM_BIST__",)
