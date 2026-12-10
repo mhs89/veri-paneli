@@ -601,6 +601,37 @@ def test_hisse_sayfasi_teknik_temel_ve_endeks_rozeti(sahte_veri, temel_sahte):
         assert not at.exception and f"{donem}:" in _sayfa_metni(at)
     # THYAO havayolu: emtia/makro satırı (Brent) görünür
     assert "Emtia/makro" in _sayfa_metni(at)
+    # Fiyat sayfanın başında büyük görünür
+
+
+def test_neden_bolumu_analiz_hata_verirse_cokmez(sahte_veri, monkeypatch):
+    """Canlıda güncelleme sonrası eski modül 'unexpected keyword' TypeError verdi (10.12.2026): bölüm çökmemeli."""
+    from src import hareket_analizi as ha
+    from streamlit.testing.v1 import AppTest
+
+    gercek = ha.analiz
+    cagri = {"n": 0}
+
+    def eski_surum(*a, faktorler=None, emsal_notu=None, **k):
+        cagri["n"] += 1
+        if faktorler is not None or emsal_notu is not None:
+            raise TypeError("analiz() got an unexpected keyword argument 'faktorler'")
+        return gercek(*a, **k)
+
+    monkeypatch.setattr(ha, "analiz", eski_surum)
+    monkeypatch.setattr("importlib.reload", lambda m: m)
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    at.segmented_control(key="hareket_donem").set_value("Aylık").run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "Aylık:" in _sayfa_metni(at) and cagri["n"] >= 2
+
+    monkeypatch.setattr(ha, "analiz", lambda *a, **k: (_ for _ in ()).throw(TypeError("bozuk veri")))
+    at.segmented_control(key="hareket_donem").set_value("Haftalık").run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "açıklanamadı" in _sayfa_metni(at)
 
 
 def test_haberler_sayfasi_kategoriler(sahte_veri):

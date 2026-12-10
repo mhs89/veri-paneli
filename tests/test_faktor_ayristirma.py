@@ -138,3 +138,44 @@ def test_hareket_analizi_emtia_parcasi_ve_tupras_emsal_notu():
     assert e1["deger"] is None and "Günlük" in e1["aciklama"]
     # Faktör yoksa eski üç parça
     assert [p["ad"] for p in ha.analiz(hdf, edf, gun=250)["parcalar"]] == ["Piyasa", "Sektör", "Şirkete özel"]
+
+
+def _tz_seriler():
+    rng = np.random.default_rng(11)
+    n = 300
+    ist = pd.bdate_range("2025-10-01", periods=n, tz="Europe/Istanbul")
+    ny = pd.bdate_range("2025-10-01", periods=n, tz="America/New_York")
+    r_b = rng.normal(0, 0.02, n)
+    hisse = pd.Series(100 * np.cumprod(1 + 0.6 * r_b + rng.normal(0, 0.005, n)), index=ist)
+    endeks = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.01, n)), index=ist)
+    brent = pd.Series(60 * np.cumprod(1 + r_b), index=ny)
+    return hisse, endeks, brent
+
+
+def test_canli_veri_gibi_saat_dilimli_seriler_calisir():
+    """Canlıda borsapy İstanbul, Yahoo New York saat dilimiyle döner; karşılaştırma TypeError vermemeli (10.12.2026)."""
+    hisse, endeks, brent = _tz_seriler()
+    s = fa.ayristir(hisse, endeks, {"brent": _f(brent)}, hisse.index[-251], hisse.index[-1])
+    assert s is not None and s["anlamli"]
+    r = ha.analiz(pd.DataFrame({"Close": hisse}), pd.DataFrame({"Close": endeks}), {}, {}, [], gun=250,
+                  faktorler={"brent": _f(brent)})
+    emtia = next(p for p in r["parcalar"] if p["ad"] == "Emtia/makro")
+    assert emtia["deger"] is not None
+
+
+def test_eksik_bos_none_veriler_cokertmez():
+    hisse, endeks, brent = _tz_seriler()
+    hdf, edf = pd.DataFrame({"Close": hisse}), pd.DataFrame({"Close": endeks})
+    bos = {"brent": _f(pd.Series(dtype=float))}
+    nanli = {"brent": _f(brent * np.nan)}
+    none_seri = {"brent": {"seri": None, "tur": "getiri", "ad": "Brent"}}
+    for faktorler in (bos, nanli, none_seri, {}, None):
+        for gun in (1, 5, 21, 250):
+            for endeks_df in (edf, None):
+                r = ha.analiz(hdf, endeks_df, {"A": None, "B": hisse, "C": hisse * 1.01, "D": hisse * 0.99}, {}, [],
+                              gun=gun, faktorler=faktorler, emsal_notu=None)
+                assert r["toplam"] is not None
+    kisa = ha.analiz(pd.DataFrame({"Close": hisse.tail(20)}), edf, {}, {}, [], gun=250, faktorler={"brent": _f(brent)})
+    assert kisa["toplam"] is None
+    assert fa.ayristir(pd.Series(dtype=float), endeks, {"brent": _f(brent)}, hisse.index[0], hisse.index[-1]) is None
+    assert fa.emtia_aciklamasi("Ons altın", {"ons_altin": _f(pd.Series(dtype=float))}, 30) is None

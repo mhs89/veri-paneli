@@ -2852,6 +2852,33 @@ def hareket_emsalleri(kod: str, sektor: str | None, n: int = EMSAL_MAX) -> list[
     return secilen[:n]
 
 
+def hareket_analizi_guvenli(*args, **kwargs) -> dict | None:
+    """ha.analiz'i çökmeden çalıştırır. Uygulama güncellendiğinde Streamlit src/ modüllerinin eski sürümünü bellekte
+    tutabiliyor (yeni parametre 'unexpected keyword' TypeError verir, 10.12.2026): önce modüller yeniden yüklenir,
+    olmazsa emtia/makro adımı olmadan denenir, o da olmazsa None döner ve ekranda 'açıklanamadı' yazar."""
+    import importlib
+    import sys
+
+    from src import hareket_analizi as ha
+    try:
+        return ha.analiz(*args, **kwargs)
+    except Exception as e:
+        print(f"[uyari] hareket analizi: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        from src import faktor_ayristirma as fa
+        importlib.reload(fa)
+        ha = importlib.reload(ha)
+        return ha.analiz(*args, **kwargs)
+    except Exception as e:
+        print(f"[uyari] hareket analizi (yeniden yükleme sonrası): {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        sade = {k: v for k, v in kwargs.items() if k not in ("faktorler", "emsal_notu")}
+        return ha.analiz(*args, **sade)
+    except Exception as e:
+        print(f"[uyari] hareket analizi (emtiasız): {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
 def hareket_bolumu(kod: str, ad: str | None) -> None:
     """'Neden düştü / yükseldi?' kutusu. Bilgi amaçlı; kararı etkilemez."""
     from src import hareket_analizi as ha
@@ -2906,8 +2933,12 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
             enflasyon = getiri.son_yillik_tufe()
         except Exception:
             enflasyon = None
-    s = ha.analiz(hisse, endeks, emsaller, dis, hareket_olaylari(kod, ad, HAREKET_PENCERE[gun]), gun=gun, sektor=sektor,
-                  enflasyon=enflasyon, faktorler=faktorler, emsal_notu=fa.emsal_yok_notu(kod))
+    s = hareket_analizi_guvenli(hisse, endeks, emsaller, dis, hareket_olaylari(kod, ad, HAREKET_PENCERE[gun]), gun=gun,
+                                sektor=sektor, enflasyon=enflasyon, faktorler=faktorler,
+                                emsal_notu=fa.emsal_yok_notu(kod))
+    if s is None:
+        st.caption("Bu dönem için hareket açıklanamadı (veri hatası). Diğer dönemleri deneyebilirsiniz.")
+        return
     toplam = s["toplam"]
     sinif = "veri_yok" if toplam is None else ("uygun" if toplam > 0 else "uygun_degil")
     kart(sinif, f"{donem}: {ha._yuzde(toplam)}", s["ozet"])
