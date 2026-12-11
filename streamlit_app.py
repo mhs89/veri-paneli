@@ -2607,6 +2607,16 @@ def ek_endeks_kutulari() -> list[dict]:
     return sonuc
 
 
+def _eski_etiketi(k: dict) -> str:
+    """Kaynak bugünün verisini vermediyse kutuda verinin gününü yazar (eski rakam canlı sanılmasın)."""
+    if not k.get("eski") or not k.get("zaman"):
+        return ""
+    try:
+        return f' <span style="opacity:.7">· {pd.Timestamp(k["zaman"]).strftime("%d.%m")} verisi</span>'
+    except Exception:
+        return ""
+
+
 def piyasa_kutulari(d: dict | None = None) -> None:
     try:
         d = d if d is not None else piyasa_verisi()
@@ -2629,7 +2639,7 @@ def piyasa_kutulari(d: dict | None = None) -> None:
     html = "".join(
         f'<div class="kutu {_yon(k.get("degisim_gun"))}"><div class="ad">{k.get("ad", "")}</div>'
         f'<div class="deger">{_sayi_tr(k.get("deger"), 4 if "/" in str(k.get("ad", "")) else 2)}</div>'
-        f'<div class="deg">{_degisim(k.get("degisim_gun"))}</div></div>'
+        f'<div class="deg">{_degisim(k.get("degisim_gun"))}{_eski_etiketi(k)}</div></div>'
         for k in veri
     )
     st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
@@ -2657,7 +2667,11 @@ def _piyasa_serisi_al(kaynak: str, kod: str) -> pd.Series:
         if g is None or u is None:
             return pd.Series(dtype=float)
         return ons_turet(g, u)
-    nesne = bp.Index(kod) if kaynak == "endeks" else bp.FX(kod)
+    if kaynak == "fx":  # kutuyla aynı kaynak (TradingView, yedek canlidoviz): grafiğin son noktası kutuyu tutsun
+        from src.piyasa import _seri
+
+        return _seri("fx", kod, "1y")
+    nesne = bp.Index(kod)
     df = nesne.history(period="1y")
     df.index = pd.to_datetime(df.index).tz_localize(None)
     return df["Close"].dropna()
@@ -4357,6 +4371,29 @@ def _zamanlama_yedegi_kontrol(token: str) -> None:
         print(f"[uyari] zamanlama yedeği: {type(e).__name__}: {e}", file=sys.stderr)
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def surum_bilgisi() -> tuple[str, float | None]:
+    """Çalışan sürüm: (kısa commit kodu, o commit'in zamanı Unix saniye). Git yoksa dosya saatine düşer."""
+    try:
+        cikti = subprocess.run(["git", "log", "-1", "--format=%h %ct"], cwd=KOK,
+                               capture_output=True, text=True, timeout=5).stdout.split()
+        if len(cikti) == 2:
+            return cikti[0], float(cikti[1])
+    except Exception:
+        pass
+    try:
+        return "", Path(__file__).stat().st_mtime
+    except OSError:
+        return "", None
+
+
+def surum_satiri() -> None:
+    """Her sayfanın altında hangi sürümün çalıştığını ve ne zaman güncellendiğini gösterir."""
+    kod, an = surum_bilgisi()
+    zaman = datetime.fromtimestamp(an, ZoneInfo("Europe/Istanbul")).strftime("%d.%m.%Y %H:%M") if an else "bilinmiyor"
+    st.caption(f"Sürüm {kod or 'bilinmiyor'} · son güncelleme {zaman} (İstanbul)")
+
+
 def main() -> None:
     canli_yamalari_kur()
     try:
@@ -4365,6 +4402,7 @@ def main() -> None:
         pass
     isiticiyi_baslat()
     if not giris_kontrolu():
+        surum_satiri()
         return
     kisisel_ciktilari_al()
     zamanlama_yedegi()
@@ -4379,6 +4417,8 @@ def main() -> None:
         SAYFALAR[3]: sekme_sektorler, SAYFALAR[4]: sekme_haberler, SAYFALAR[5]: sekme_raporlar,
     }[sayfa]()
     adrese_yaz()
+    st.divider()
+    surum_satiri()
 
 
 main()
