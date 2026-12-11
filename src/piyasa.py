@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
@@ -43,16 +44,58 @@ def satir(ad: str, grup: str, seri: pd.Series) -> dict | None:
             "zaman": s.index[-1].to_pydatetime()}
 
 
-def ozet() -> list[dict]:
-    seriler: dict[str, pd.Series] = {}
+def gecmis_onbellegini_bosalt(varliklar) -> int:
+    """borsapy'nin döviz/maden geçmişi için tuttuğu 1 saatlik önbelleği bu varlıklar için boşaltır.
+
+    Özet kutuları günlük seriyi (bugünün çubuğu gün içinde değişir) borsapy'den alıyor; borsapy aynı günün
+    serisini 1 saat saklıyordu, uygulamanın kendi önbelleğiyle birlikte kutular 75 dakikaya kadar eski
+    kalabiliyordu (11.12.2026). Silinen kayıt sayısını döndürür; hata olursa 0."""
+    try:
+        from borsapy.cache import get_cache
+
+        onbellek = get_cache()
+        varliklar = set(varliklar)
+        onekler = ("canlidoviz:history:", "dovizcom:history:", "canlidoviz:current:", "dovizcom:current:")
+        with onbellek._lock:
+            silinecek = [k for k in onbellek._store
+                         if k.startswith(onekler) and k.split(":")[2] in varliklar]
+            for k in silinecek:
+                del onbellek._store[k]
+        return len(silinecek)
+    except Exception:
+        return 0
+
+
+def ozet(endeks: pd.Series | None = None) -> list[dict]:
+    """Kutuların son değeri ve günlük değişimi. Kalemler aynı anda istenir (önceden sırayla, ~8 istek).
+
+    endeks verilirse BIST 100 için yeniden istek atılmaz: Özet'teki kapı kutusuyla aynı seri kullanılır,
+    iki kutu aynı anda farklı BIST 100 değeri göstermez."""
+    gercek = [(ad, grup, kaynak, kod) for ad, grup, kaynak, kod in KALEMLER if kaynak != "turet"]
+    gecmis_onbellegini_bosalt(kod for _, _, kaynak, kod in gercek if kaynak == "fx")
+
+    def al(kalem):
+        ad, _, kaynak, kod = kalem
+        if kod == "XU100" and endeks is not None and not endeks.dropna().empty:
+            return kod, endeks.dropna()
+        try:
+            return kod, _seri(kaynak, kod)
+        except Exception as e:
+            print(f"[uyari] piyasa {ad}: {type(e).__name__}: {e}", file=sys.stderr)
+            return kod, None
+
+    with ThreadPoolExecutor(max_workers=len(gercek), thread_name_prefix="piyasa") as havuz:
+        seriler = {kod: s for kod, s in havuz.map(al, gercek) if s is not None}
     sonuc = []
     for ad, grup, kaynak, kod in KALEMLER:
         try:
             if kaynak == "turet":
                 # Kaynağın ons serisi tutarsız çıktı; gram fiyat (TL) ve dolardan türetilir
                 s = ons_turet(seriler[TURET_KAYNAK[kod]], seriler["USD"])
+            elif kod in seriler:
+                s = seriler[kod]
             else:
-                s = seriler[kod] = _seri(kaynak, kod)
+                continue
             r = satir(ad, grup, s)
             if r:
                 sonuc.append(r)

@@ -1456,3 +1456,16 @@ def test_zamanlayici_tum_saatleri_baslatir():
         for saat, dakika in t["saatler"]:
             utc = f"{dakika} {saat - 3} * * 1-5"
             assert t["is"] in eslesme.get(utc, "").split(), (t["is"], utc)
+
+
+def test_ozet_kutulari_saatini_yazar_ve_tazele_dugmesi(sahte_veri):
+    """Özet kutuları arka planda tazelenir; saat yazılır, yalnız kutuları yenileyen düğme hatasız çalışır."""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("itibarıyla" in c.value for c in at.caption)
+    at.button(key="piyasa_tazele").click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "BIST 100" in "\n".join(m.value for m in at.markdown)

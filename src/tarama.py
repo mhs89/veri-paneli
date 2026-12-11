@@ -7,6 +7,8 @@ Kullanım:
 from __future__ import annotations
 
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
@@ -77,13 +79,19 @@ def yabanci_degisim_puan(pay, goreli_yuzde) -> float | None:
     return pay - pay / (1 + r / 100)
 
 
+# Arayüz, taramayı çalıştırdığı iş parçacığında bunu ayarlayarak hisseleri aynı anda puanlatır (sayi, baslatici:
+# havuzdaki her iş parçacığında bir kez çalışan fonksiyon). Ayarlanmamışsa (GitHub Actions) hisseler sırayla puanlanır.
+ES_ZAMANLI = threading.local()
+
+
 def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kontrol: bool = True) -> pd.DataFrame:
     """Verilen hisseleri puanlar. evren_df verilirse oranlar sektör içi sıralamayla puanlanır."""
     kurallar = temel_skor.kurallari_oku()
     kurallar["getiri_varsayimlari"] = getiri.varsayimlari_guncelle(kurallar["getiri_varsayimlari"])
     endeks = metrikler._guvenli(lambda: veri.endeks_gecmisi("XU100", "2y"))
-    tum = {}
-    for i, k in enumerate(kodlar):
+
+    def bir(i_k):
+        i, k = i_k
         m = metrikler.topla(k, endeks)
         satir = evren_df.loc[k] if evren_df is not None and k in evren_df.index else None
         m = _evrenle_birlestir(m, satir)
@@ -94,7 +102,15 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
             m.setdefault("esas_faaliyet_payi", b.get("esas_faaliyet_payi"))
             if m.get("roe") is None:
                 m["roe"] = b.get("roe_bilanco")
-        tum[k] = m
+        return k, m
+
+    paralel = max(int(getattr(ES_ZAMANLI, "sayi", 1) or 1), 1)
+    if paralel > 1 and len(kodlar) > 1:
+        with ThreadPoolExecutor(max_workers=paralel, thread_name_prefix="puanla",
+                                initializer=getattr(ES_ZAMANLI, "baslatici", None)) as havuz:
+            tum = dict(havuz.map(bir, enumerate(kodlar)))  # sıra korunur
+    else:
+        tum = dict(map(bir, enumerate(kodlar)))
     sektor_medyanlarini_doldur(tum)
 
     # Sektör içi puanlar: evren varsa evrenle birlikte, yoksa yalnızca bu hisseler arasında
