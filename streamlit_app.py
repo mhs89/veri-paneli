@@ -947,8 +947,11 @@ def _sure(sn: float) -> str:
     return f"{sn // 60} dk {sn % 60:02d} sn" if sn >= 60 else f"{sn} sn"
 
 
-def tarama_calistir(kodlar: tuple[str, ...]) -> pd.DataFrame:
-    """Taramayı çalıştırır, ilerlemeyi ekranda canlı gösterir."""
+TARAMA_ES_ZAMANLI = 3  # arayüzde hisseler aynı anda puanlanır (GitHub taraması sırayla kalır)
+
+
+def tarama_calistir(kodlar: tuple[str, ...], bildir=None) -> pd.DataFrame:
+    """Taramayı çalıştırır. bildir(oran, metin, alt): ilerleme haberi (verilmezse ekrana çubuk çizilir)."""
     from src import tarama, temel_skor
 
     _ilerleme_izleyicisini_kur()
@@ -959,25 +962,31 @@ def tarama_calistir(kodlar: tuple[str, ...]) -> pd.DataFrame:
     else:
         toplam = len(kodlar)
 
-    cubuk = st.progress(0.0, text="Hazırlanıyor…")
-    bilgi = st.empty()
+    if bildir is None:
+        cubuk, bilgi = st.progress(0.0, text="Hazırlanıyor…"), st.empty()
+
+        def bildir(oran, metin, alt=""):
+            cubuk.progress(oran, text=metin)
+            (bilgi.caption(alt) if alt else bilgi.empty())
+
     baslangic = time.time()
     durum = {"n": 0, "ilk": None}
+    kilit = threading.Lock()
 
     def dinleyici(kod: str) -> None:
-        simdi = time.time()
-        if durum["ilk"] is None:
-            durum["ilk"] = simdi
-        durum["n"] += 1
-        n = durum["n"]
-        bitti = n - 1
+        with kilit:
+            simdi = time.time()
+            if durum["ilk"] is None:
+                durum["ilk"] = simdi
+            durum["n"] += 1
+            bitti = max(durum["n"] - TARAMA_ES_ZAMANLI, 0)  # aynı anda birkaç hisse işlenir
         hisse_basi = (simdi - durum["ilk"]) / bitti if bitti else None
         kalan = f" · tahmini {_sure(hisse_basi * (toplam - bitti))} kaldı" if hisse_basi else ""
         ust = "en fazla " if tum_bist else ""
-        oran = min(bitti / toplam, 1.0)
+        oran = min(bitti / toplam, 1.0) if toplam else 0.0
         on = "2. aşama: " if tum_bist else ""
-        cubuk.progress(oran, text=f"{on}{bitti}/{ust}{toplam} hisse bitti (%{oran * 100:.0f}) · şimdi: {kod}{kalan}")
-        bilgi.caption(f"Geçen süre {_sure(simdi - baslangic)}. Sayfayı kapatmayın; telefon ekranı kapanırsa tarama yarıda kalabilir.")
+        bildir(oran, f"{on}{bitti}/{ust}{toplam} hisse bitti (%{oran * 100:.0f}) · şimdi: {kod}{kalan}",
+               f"Geçen süre {_sure(simdi - baslangic)}.")
 
     from src import evren as ev
 
@@ -987,13 +996,17 @@ def tarama_calistir(kodlar: tuple[str, ...]) -> pd.DataFrame:
     def asama() -> None:
         asama_durum["n"] += 1
         n = min(asama_durum["n"], olcut_sayisi)
-        cubuk.progress((n - 1) / olcut_sayisi,
-                       text=f"1. aşama: tüm BIST'in oranları alınıyor · {n}/{olcut_sayisi} (%{(n - 1) / olcut_sayisi * 100:.0f})")
-        bilgi.caption(f"Geçen süre {_sure(time.time() - baslangic)}.")
+        bildir((n - 1) / olcut_sayisi,
+               f"1. aşama: tüm BIST'in oranları alınıyor · {n}/{olcut_sayisi} (%{(n - 1) / olcut_sayisi * 100:.0f})",
+               f"Geçen süre {_sure(time.time() - baslangic)}.")
+
+    def havuz_baslat() -> None:  # puanlama havuzundaki her iş parçacığı ilerlemeyi aynı yere bildirir
+        _ILERLEME.dinleyici, _ILERLEME.asama, _ILERLEME.onbellek = dinleyici, asama, False
 
     if tum_bist:
-        cubuk.progress(0.0, text="1. aşama: tüm BIST'in oranları alınıyor…")
+        bildir(0.0, "1. aşama: tüm BIST'in oranları alınıyor…")
     _ILERLEME.dinleyici, _ILERLEME.asama, _ILERLEME.onbellek = dinleyici, asama, tum_bist
+    tarama.ES_ZAMANLI.sayi, tarama.ES_ZAMANLI.baslatici = TARAMA_ES_ZAMANLI, havuz_baslat
     try:
         if tum_bist:
             df, _ = tarama.evren_taramasi()
@@ -1002,14 +1015,79 @@ def tarama_calistir(kodlar: tuple[str, ...]) -> pd.DataFrame:
     finally:
         _ILERLEME.dinleyici = _ILERLEME.asama = None
         _ILERLEME.onbellek = False
-    cubuk.progress(0.99, text="Bilgi etiketleri…")
+        tarama.ES_ZAMANLI.sayi, tarama.ES_ZAMANLI.baslatici = 1, None
+    bildir(0.99, "Bilgi etiketleri…")
     try:
         df = tarama_etiketleri(df)
     except Exception as e:
         print(f"[uyari] tarama etiketleri: {type(e).__name__}: {e}", file=sys.stderr)
-    cubuk.progress(1.0, text=f"Bitti · {len(df)} hisse · {_sure(time.time() - baslangic)}")
-    bilgi.empty()
+    bildir(1.0, f"Bitti · {len(df)} hisse · {_sure(time.time() - baslangic)}")
     return df
+
+
+# ---------------------------------------------------------------- tarama: sunucuda arka planda
+# 11.12.2026: tarama sayfanın içinde çalışıyordu; geri tuşu, başka sayfaya geçmek ya da telefon ekranının
+# kapanması taramayı yarıda kesiyordu. Artık sunucuda ayrı iş parçacığında sürer; kişi başına son iş saklanır,
+# sayfaya dönünce ilerleme ya da sonuç görünür.
+
+@st.cache_resource(show_spinner=False)
+def _tarama_isleri() -> dict:
+    return {"kilit": threading.Lock(), "isler": {}}
+
+
+def _tarama_anahtari() -> str:
+    if "pytest" in sys.modules:  # testler birbirinin taramasını görmesin (depo süreç boyunca paylaşılır)
+        return st.session_state.setdefault("_tarama_test_anahtari", f"test_{time.time_ns()}")
+    return _eposta() or "ortak"
+
+
+def tarama_isi() -> dict | None:
+    return _tarama_isleri()["isler"].get(_tarama_anahtari())
+
+
+def tarama_baslat(kodlar: tuple[str, ...]) -> bool:
+    """Taramayı arka planda başlatır; bu kişinin süren bir taraması varsa yenisini başlatmaz."""
+    depo, anahtar = _tarama_isleri(), _tarama_anahtari()
+    with depo["kilit"]:
+        eski = depo["isler"].get(anahtar)
+        if eski and eski["durum"] == "calisiyor":
+            return False
+        is_ = {"kodlar": kodlar, "durum": "calisiyor", "oran": 0.0, "metin": "Hazırlanıyor…", "alt": "",
+               "baslangic": time.time(), "bitis": None, "df": None, "hata": None}
+        depo["isler"][anahtar] = is_
+
+    def bildir(oran, metin, alt=""):
+        is_.update(oran=float(oran), metin=metin, alt=alt)
+
+    def calis():
+        try:
+            is_["df"] = tarama_calistir(kodlar, bildir)
+            is_["durum"] = "bitti"
+        except Exception as e:
+            is_["hata"] = f"{type(e).__name__}: {e}"
+            is_["durum"] = "hata"
+        finally:
+            is_["bitis"] = time.time()
+
+    if "pytest" in sys.modules:  # testlerde aynı akışta biter
+        calis()
+    else:
+        threading.Thread(target=calis, name=f"tarama_{anahtar}", daemon=True).start()
+    return True
+
+
+@st.fragment(run_every=2)
+def tarama_ilerlemesi() -> None:
+    """Süren taramanın çubuğu (2 sn'de bir). Bitince sayfa sonuçla yeniden çizilir."""
+    is_ = tarama_isi()
+    if not is_:
+        return
+    if is_["durum"] == "calisiyor":
+        st.progress(min(max(is_["oran"], 0.0), 1.0), text=is_["metin"])
+        st.caption(f"Geçen süre {_sure(time.time() - is_['baslangic'])}. Tarama sunucuda sürüyor: başka sayfaya "
+                   "geçebilir, geri tuşuna basabilir ya da telefonu kapatabilirsiniz; dönünce sonucu burada görürsünüz.")
+    elif st.session_state.get("tarama_gosterilen") != is_["bitis"]:
+        st.rerun()
 
 
 def tarama_etiketleri(df: pd.DataFrame) -> pd.DataFrame:
@@ -2240,19 +2318,28 @@ def sekme_tarama() -> None:
     kodlar = tuple(dict.fromkeys(liste + [k.strip().upper() for k in ek.replace(";", ",").split(",") if k.strip()]))
 
     calistir = None
+    suruyor = bool((tarama_isi() or {}).get("durum") == "calisiyor")
     if st.button(f"▶️ Takip listesini tara ({len(kodlar)} hisse)", type="primary", use_container_width=True,
-                 disabled=not kodlar):
+                 disabled=not kodlar or suruyor):
         calistir = kodlar
-    if st.button("🌐 Tüm BIST'i tara (5–15 dakika sürer)", use_container_width=True):
+    if st.button("🌐 Tüm BIST'i tara (5–15 dakika sürer)", use_container_width=True, disabled=suruyor):
         calistir = ("__TUM_BIST__",)
     if calistir:
-        try:
-            df = tarama_calistir(calistir)
-            st.session_state["tarama_sonucu"] = (df, datetime.now().strftime("%d.%m.%Y %H:%M"))
-        except Exception as e:
-            st.error(f"Tarama yarıda kaldı: {type(e).__name__}: {e}. Veri sitelerinden biri yanıt vermemiş olabilir; "
-                     "birkaç dakika sonra tekrar deneyin.")
+        tarama_baslat(calistir)
+    is_ = tarama_isi()
+    if is_ and is_["durum"] == "bitti" and st.session_state.get("tarama_gosterilen") != is_["bitis"]:
+        st.session_state["tarama_sonucu"] = (is_["df"], datetime.fromtimestamp(is_["bitis"], TR_SAAT)
+                                             .strftime("%d.%m.%Y %H:%M"))
+        st.session_state["tarama_gosterilen"] = is_["bitis"]
+    elif is_ and is_["durum"] == "hata" and st.session_state.get("tarama_gosterilen") != is_["bitis"]:
+        st.session_state["tarama_gosterilen"] = is_["bitis"]
+        st.error(f"Tarama yarıda kaldı: {is_['hata']}. Veri sitelerinden biri yanıt vermemiş olabilir; "
+                 "birkaç dakika sonra tekrar deneyin.")
+    if is_ and is_["durum"] == "calisiyor":
+        tarama_ilerlemesi()
     sonuc = st.session_state.get("tarama_sonucu")
+    if sonuc is None and is_ and is_["durum"] == "bitti":  # yeni oturum (sayfa yenilendi): son sonucu göster
+        sonuc = (is_["df"], datetime.fromtimestamp(is_["bitis"], TR_SAAT).strftime("%d.%m.%Y %H:%M"))
     if sonuc:
         df, zaman = sonuc
         st.success(f"Son tarama · {zaman} · {len(df)} hisse")
@@ -2301,13 +2388,75 @@ def _sayi_tr(v, basamak: int = 2) -> str:
     return f"{v:,.{basamak}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-@st.cache_data(ttl=900, show_spinner=False)
-def piyasa_ozeti() -> list[dict] | None:
+# ---------------------------------------------------------------- özet: canlı piyasa verisi (arka planda tazelenir)
+
+PIYASA_TAZE_SN = 5 * 60      # kutular ve kapı bu kadar eskiyince arka planda yeniden alınır
+PIYASA_EKRAN_SN = 60         # Özet açıkken kutular bu aralıkla kendiliğinden yeniden çizilir (sayfa yenilenmeden)
+
+
+@st.cache_resource(show_spinner=False)
+def _piyasa_durum() -> dict:
+    """Tüm oturumların paylaştığı son piyasa verisi (kutular, BIST 30/Yıldız, kapı).
+
+    11.12.2026: kutular her biri ayrı önbellekte (15 dk, kapı 30-90 dk, borsapy 1 saat) tutuluyordu; süre dolunca
+    sayfayı açan kişi 10 isteğin sırayla bitmesini bekliyor, kapıdaki BIST 100 ile kutudaki BIST 100 farklı
+    anlarda alındığı için farklı çıkıyordu. Artık hepsi aynı anda, arka planda, birlikte tazelenir."""
+    return {"veri": None, "zaman": 0.0, "is": None, "kilit": threading.Lock()}
+
+
+def _piyasa_topla() -> dict:
+    from src import piyasa, teknik, veri
+
+    def endeks_cek():
+        try:
+            df = veri.endeks_gecmisi("XU100", "1y")
+            return df if isinstance(df, pd.DataFrame) and not df.empty else None
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix="piyasa_ozet") as havuz:
+        f_endeks, f_ek = havuz.submit(endeks_cek), havuz.submit(ek_endeks_kutulari)
+        endeks = f_endeks.result()
+        try:
+            kutular = piyasa.ozet(endeks=endeks["Close"]) if endeks is not None else piyasa.ozet()
+        except TypeError:  # endeks almayan eski/sahte sürüm
+            kutular = piyasa.ozet()
+        try:
+            ek = f_ek.result()
+        except Exception:
+            ek = []
+    return {"kutular": kutular, "ek": ek, "kapi": teknik.piyasa_durumu(endeks), "endeks": endeks}
+
+
+def _piyasa_cek(durum: dict) -> None:
     try:
-        from src import piyasa
-    except ImportError:
-        return None
-    return piyasa.ozet()
+        veri = _piyasa_topla()
+        if veri.get("kutular") or veri.get("endeks") is not None:
+            durum["veri"], durum["zaman"] = veri, time.time()
+    except Exception as e:
+        print(f"[uyari] piyasa özeti: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def piyasa_verisi(bekle: float = 10.0, zorla: bool = False) -> dict:
+    """{kutular, ek, kapi, endeks, zaman}. Eskiyse arka planda yeniler ve beklemeden eldekini verir;
+    hiç veri yoksa (uygulama yeni başladı) en fazla `bekle` sn bekler. zorla: tazelemeyi şimdi başlat ve bekle."""
+    durum = _piyasa_durum()
+    if "pytest" in sys.modules:  # testlerde iş parçacığı yok: sahte veri her seferinde aynı akışta okunur
+        _piyasa_cek(durum)
+        return {**(durum["veri"] or {}), "zaman": durum["zaman"]}
+    with durum["kilit"]:
+        eski = zorla or time.time() - durum["zaman"] > PIYASA_TAZE_SN
+        is_ = durum["is"]
+        if eski and (is_ is None or not is_.is_alive()):
+            is_ = durum["is"] = threading.Thread(target=_piyasa_cek, args=(durum,), name="piyasa", daemon=True)
+            is_.start()
+    if (durum["veri"] is None or zorla) and is_ is not None and bekle > 0:
+        is_.join(bekle)
+    return {**(durum["veri"] or {}), "zaman": durum["zaman"]}
+
+
+def piyasa_ozeti() -> list[dict] | None:
+    return piyasa_verisi().get("kutular")
 
 
 # ---------------------------------------------------------------- özet: küresel piyasa kartı (yalnız bilgi)
@@ -2443,7 +2592,6 @@ def endeks_rozetleri(kod: str) -> str:
     return " · ".join(adlar)
 
 
-@st.cache_data(ttl=900, show_spinner=False)
 def ek_endeks_kutulari() -> list[dict]:
     """BIST 30 ve BIST Yıldız kutuları (piyasa özetinde yoksa)."""
     from src import veri
@@ -2459,19 +2607,31 @@ def ek_endeks_kutulari() -> list[dict]:
     return sonuc
 
 
-def piyasa_kutulari() -> None:
+def _eski_etiketi(k: dict) -> str:
+    """Kaynak bugünün verisini vermediyse kutuda verinin gününü yazar (eski rakam canlı sanılmasın)."""
+    if not k.get("eski") or not k.get("zaman"):
+        return ""
     try:
-        veri = piyasa_ozeti()
+        return f' <span style="opacity:.7">· {pd.Timestamp(k["zaman"]).strftime("%d.%m")} verisi</span>'
+    except Exception:
+        return ""
+
+
+def piyasa_kutulari(d: dict | None = None) -> None:
+    try:
+        d = d if d is not None else piyasa_verisi()
+        veri = d.get("kutular")
     except Exception as e:
         st.caption(f"Piyasa verisi alınamadı: {e}")
         return
-    if veri is None:
-        st.caption("Piyasa kutucukları (BIST 100, dolar, euro, altın, gümüş, Brent) bir sonraki güncellemeyle gelecek.")
+    if not veri:
+        st.caption("Piyasa kutucukları (BIST 100, dolar, euro, altın, gümüş, Brent) şu an alınamadı; "
+                   "birkaç dakika içinde kendiliğinden gelir.")
         return
     veri = list(veri)
     try:
         mevcut = {str(k.get("ad", "")).lower() for k in veri}
-        ekler = [k for k in ek_endeks_kutulari() if k["ad"].lower() not in mevcut]
+        ekler = [k for k in (d.get("ek") or []) if k["ad"].lower() not in mevcut]
         bist100 = next((i for i, k in enumerate(veri) if "100" in str(k.get("ad", ""))), -1)
         veri[bist100 + 1:bist100 + 1] = ekler
     except Exception:
@@ -2479,7 +2639,7 @@ def piyasa_kutulari() -> None:
     html = "".join(
         f'<div class="kutu {_yon(k.get("degisim_gun"))}"><div class="ad">{k.get("ad", "")}</div>'
         f'<div class="deger">{_sayi_tr(k.get("deger"), 4 if "/" in str(k.get("ad", "")) else 2)}</div>'
-        f'<div class="deg">{_degisim(k.get("degisim_gun"))}</div></div>'
+        f'<div class="deg">{_degisim(k.get("degisim_gun"))}{_eski_etiketi(k)}</div></div>'
         for k in veri
     )
     st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
@@ -2507,7 +2667,11 @@ def _piyasa_serisi_al(kaynak: str, kod: str) -> pd.Series:
         if g is None or u is None:
             return pd.Series(dtype=float)
         return ons_turet(g, u)
-    nesne = bp.Index(kod) if kaynak == "endeks" else bp.FX(kod)
+    if kaynak == "fx":  # kutuyla aynı kaynak (TradingView, yedek canlidoviz): grafiğin son noktası kutuyu tutsun
+        from src.piyasa import _seri
+
+        return _seri("fx", kod, "1y")
+    nesne = bp.Index(kod)
     df = nesne.history(period="1y")
     df.index = pd.to_datetime(df.index).tz_localize(None)
     return df["Close"].dropna()
@@ -2694,21 +2858,27 @@ def favori_bolumu() -> None:
     st.caption("✕ favoriden çıkarır. Eklemek için hisse raporundaki ⭐ düğmesini kullanın.")
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
 def piyasa_kapisi() -> dict:
-    """Kurallardan: BIST 100'ün 40 haftalık ortalamaya göre konumu (kurallar.yaml → piyasa_rejimi)."""
+    """Kurallardan: BIST 100'ün 40 haftalık ortalamaya göre konumu (kurallar.yaml → piyasa_rejimi).
+    Özet kutularıyla aynı anda, aynı BIST 100 serisinden hesaplanır."""
+    kapi = piyasa_verisi().get("kapi")
+    if kapi:
+        return kapi
     from src import teknik
 
     return teknik.piyasa_durumu(endeks_1y("XU100"))
 
 
-def kapi_ve_dagilim_kutusu() -> None:
+def kapi_ve_dagilim_kutusu(pv: dict | None = None) -> None:
     """Özet'in en üstü: piyasa kapısı ve birleşik stratejinin güncel dağılımı (kurallardan; tavsiye değildir)."""
     from src import birlesik_strateji as bs
 
+    def kapi() -> dict:  # bu kutu tek okumayla çizilir (kutularla aynı an)
+        return (pv or {}).get("kapi") or piyasa_kapisi()
+
     satirlar = []
     try:
-        d = piyasa_kapisi()
+        d = kapi()
         fark = d.get("fark")
         if d.get("rejim") == "yukselis":
             satirlar.append(f"🟢 <b>Piyasa kapısı: AÇIK</b><div class='aciklama'>BIST 100, 40 haftalık ortalamanın "
@@ -2725,7 +2895,7 @@ def kapi_ve_dagilim_kutusu() -> None:
         h = None
     kapi_rejim = None
     try:
-        kapi_rejim = piyasa_kapisi().get("rejim")
+        kapi_rejim = kapi().get("rejim")
     except Exception:
         pass
     if h and h.get("dagilim"):
@@ -2744,11 +2914,11 @@ def kapi_ve_dagilim_kutusu() -> None:
                         "arada değişmez.</div>"
                         + (f"<div class='aciklama'>🔗 {kapi_notu}</div>" if kapi_notu else ""))
     try:
-        d = piyasa_kapisi()
+        d = kapi()
         if d.get("ort40h") and d.get("veri_tarihi"):
             satirlar.append(f"<span class='kucuk'>Kapı verisi: BIST 100 {_fmt(d.get('endeks'))}, 40 haftalık basit "
-                            f"ortalama {_fmt(d['ort40h'])} (Cuma kapanışlı haftalık mumlar, son kapanış "
-                            f"{d['veri_tarihi']:%d.%m.%Y})</span>")
+                            f"ortalama {_fmt(d['ort40h'])} (Cuma kapanışlı haftalık mumlar, son veri "
+                            f"{d['veri_tarihi']:%d.%m.%Y}{_veri_saati_metni(pv)})</span>")
     except Exception:
         pass
     if not satirlar:
@@ -2760,10 +2930,35 @@ def kapi_ve_dagilim_kutusu() -> None:
                 "değildir.</div></div>", unsafe_allow_html=True)
 
 
-def sekme_ozet() -> None:
-    kapi_ve_dagilim_kutusu()
-    piyasa_kutulari()
+def _veri_saati_metni(pv: dict | None) -> str:
+    z = (pv or {}).get("zaman") or 0
+    return f", {datetime.fromtimestamp(z, TR_SAAT):%H:%M} itibarıyla" if z else ""
+
+
+@st.fragment(run_every=PIYASA_EKRAN_SN)
+def canli_ozet() -> None:
+    """Kapı, kutular ve küresel kart: Özet açıkken dakikada bir kendiliğinden yeniden çizilir; veri arka planda
+    5 dakikada bir tazelenir. Sayfayı yenilemek ya da GitHub'da rapor çalıştırmak gerekmez."""
+    pv = piyasa_verisi()
+    kapi_ve_dagilim_kutusu(pv)
+    piyasa_kutulari(pv)
+    k1, k2 = st.columns([3, 1])
+    z = pv.get("zaman") or 0
+    if z:
+        yas = int((time.time() - z) // 60)
+        k1.caption(f"Veriler {datetime.fromtimestamp(z, TR_SAAT):%H:%M} itibarıyla"
+                   + (f" ({yas} dk önce)" if yas >= 1 else "") + ". Kendiliğinden tazelenir; borsa verisi "
+                   "kaynağında yaklaşık 15 dk gecikmeli olabilir.")
+    if k2.button("🔄 Tazele", key="piyasa_tazele", use_container_width=True,
+                 help="Yalnız bu kutuları şimdi yeniden alır (birkaç saniye)"):
+        with st.spinner("Kutular tazeleniyor…"):
+            piyasa_verisi(bekle=20, zorla=True)
+        st.rerun(scope="fragment")
     kuresel_karti()
+
+
+def sekme_ozet() -> None:
+    canli_ozet()
     favori_bolumu()
     with st.expander("ℹ️ Nasıl kullanılır"):
         sekme_yardim()
@@ -2803,13 +2998,11 @@ def hisse_faktor_anahtarlari(kod: str, sektor: str | None) -> list[str]:
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def dis_etken_serileri() -> dict[str, pd.Series]:
-    import borsapy as bp
+    from src.piyasa import fx_gecmis  # TradingView, eski günler ve yedek canlidoviz
     sonuc = {}
     for ad, kod in (("Brent petrol", "BRENT"), ("Dolar/TL", "USD"), ("Gram altın", "gram-altin")):
         try:
-            df = bp.FX(kod).history(period="1y")
-            df.index = pd.to_datetime(df.index).tz_localize(None)
-            sonuc[ad] = df["Close"].dropna()
+            sonuc[ad] = fx_gecmis(kod, "1y").dropna()
         except Exception:
             continue
     return sonuc
@@ -4080,8 +4273,25 @@ def _kisisel_cikti_indir(zaman_dilimi: int) -> int:
     return ks.indir(_sir("GITHUB_TOKEN"), repo, dal)
 
 
+@st.cache_resource(show_spinner=False)
+def _kisisel_durum() -> dict:
+    return {"is": None, "dilim": None, "ilk": False, "kilit": threading.Lock()}
+
+
+def _kisisel_indir_arka(dilim: int, durum: dict) -> None:
+    try:
+        _kisisel_cikti_indir(dilim)
+    except Exception as e:
+        print(f"[uyari] gizli repodan raporlar indirilemedi: {type(e).__name__}: {e}", file=sys.stderr)
+    finally:
+        durum["ilk"] = True
+
+
 def kisisel_ciktilari_al() -> None:
     """Açık repoda raporlar ve veri çıktıları yoktur: gizli repodan indirilir (yarım saatte bir tazelenir).
+
+    İndirme (11.12.2026: ~20 MB arşiv) arka planda yapılır; sayfa yalnız uygulama yeni başladığında ilk
+    indirmeyi en çok 30 sn bekler. Önceden her yarım saatte sayfayı ilk açan kişi indirmeyi bekliyordu.
 
     Testlerde indirilmez: ortamda GITHUB_TOKEN varsa testler gizli repodaki takip listesini ve raporları
     çalışma klasörüne yazıyordu. Takip listesi değiştiği için ikinci çalıştırmada test_tarama_ve_portfoy_dugmeleri
@@ -4091,23 +4301,28 @@ def kisisel_ciktilari_al() -> None:
         return
     if not _sir("GITHUB_TOKEN") or not sr.ayarlari_oku()["github"].get("kisisel_repo"):
         return
-    try:
-        sayi = _kisisel_cikti_indir(int(time.time() // 1800))
-        if sayi:
-            st.session_state["_kisisel_cikti"] = sayi
-    except Exception as e:
-        print(f"[uyari] gizli repodan raporlar indirilemedi: {type(e).__name__}: {e}", file=sys.stderr)
+    durum, dilim = _kisisel_durum(), int(time.time() // 1800)
+    with durum["kilit"]:
+        is_ = durum["is"]
+        if durum["dilim"] != dilim and (is_ is None or not is_.is_alive()):
+            durum["dilim"] = dilim
+            is_ = durum["is"] = threading.Thread(target=_kisisel_indir_arka, args=(dilim, durum),
+                                                 name="kisisel_indir", daemon=True)
+            is_.start()
+    if not durum["ilk"] and is_ is not None:
+        is_.join(30)
 
 
-# Hazır veri yedeği: GitHub zamanlamayı kaçırırsa (10.12.2026'da bu repoda hiç çalışmadı) uygulama açılınca
-# son beklenen üretim saatinden sonra hazir_veri.yml hiç çalışmamışsa onu bir kez başlatır.
+# Zamanlama yedeği: GitHub zamanlamayı kaçırırsa (10 ve 11.12.2026'da bu repoda hiç çalışmadı) uygulama
+# açılınca saati geçmiş oranlar, hazır veri ve denetim işlerini sırayla birer kez başlatır (src/hazir_veri.py
+# > YEDEK_ISLER). Önceki iş bitmeden sonraki başlatılmaz; bir sonraki bakışta (10 dk sonra) sıra ona gelir.
 @st.cache_resource(show_spinner=False)
-def _hazir_veri_baslatilan() -> dict:
+def _yedek_baslatilan() -> dict:
     return {}
 
 
-def hazir_veri_yedegi() -> None:
-    """Zamanlanmış hazır veri çalışması kaçtıysa GitHub'da başlatır (sunucu başına, kaçan saat başına bir kez).
+def zamanlama_yedegi() -> None:
+    """Zamanlanmış işler kaçtıysa GitHub'da başlatır (sunucu başına, iş ve kaçan saat başına bir kez).
 
     Uygulamayı yavaşlatmasın: en çok 10 dakikada bir, arka planda bakar.
     """
@@ -4116,35 +4331,65 @@ def hazir_veri_yedegi() -> None:
     token = _sir("GITHUB_TOKEN")
     if not token:
         return
-    durum = _hazir_veri_baslatilan()
+    durum = _yedek_baslatilan()
     if time.time() - durum.get("kontrol", 0) < 600:
         return
     durum["kontrol"] = time.time()
     try:
-        arka_plan(_hazir_veri_kontrol, token)
+        arka_plan(_zamanlama_yedegi_kontrol, token)
     except Exception:
         pass
 
 
-def _hazir_veri_kontrol(token: str) -> None:
+def _zamanlama_yedegi_kontrol(token: str) -> None:
     try:
-        ayar = sr.ayarlari_oku()["github"]
-        c = son_calisma(token, ayar["repo"], "hazir_veri.yml")
-        if c is None:
-            return  # durum okunamadı: körlemesine başlatma
-        son = datetime.fromisoformat(str(c["zaman"]).replace("Z", "+00:00")) if c.get("zaman") else None
         from src import hazir_veri as hv
 
-        kacan = hv.kacan_saat(datetime.now(TR_SAAT), son)
-        baslatilan = _hazir_veri_baslatilan()
-        if kacan is None or c.get("durum") != "completed" or baslatilan.get("son") == kacan:
-            return
-        baslatilan["son"] = kacan
-        tamam, mesaj = github_tetikle(token, ayar, "hazir_veri.yml")
-        print(f"[bilgi] hazır veri yedeği ({kacan:%d.%m %H:%M} kaçtı): {'başlatıldı' if tamam else mesaj}",
-              file=sys.stderr)
+        ayar = sr.ayarlari_oku()["github"]
+        calismalar = {}
+        for t in hv.YEDEK_ISLER:
+            c = son_calisma(token, ayar["repo"], t["is"])  # None: okunamadı, körlemesine başlatılmaz
+            if c is not None:
+                c = dict(c, zaman=datetime.fromisoformat(str(c["zaman"]).replace("Z", "+00:00"))
+                         if c.get("zaman") else None)
+            calismalar[t["is"]] = c
+        baslatilan = _yedek_baslatilan()
+        basladi = False
+        for is_akisi, kacan in hv.yedek_baslatilacaklar(datetime.now(TR_SAAT), calismalar):
+            if baslatilan.get(is_akisi) == kacan:
+                continue
+            baslatilan[is_akisi] = kacan
+            tamam, mesaj = github_tetikle(token, ayar, is_akisi)
+            basladi = basladi or tamam
+            print(f"[bilgi] zamanlama yedeği: {is_akisi} ({kacan:%d.%m %H:%M} kaçtı): "
+                  f"{'başlatıldı' if tamam else mesaj}", file=sys.stderr)
+        if basladi:
+            son_calisma.clear()
     except Exception as e:
-        print(f"[uyari] hazır veri yedeği: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"[uyari] zamanlama yedeği: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def surum_bilgisi() -> tuple[str, float | None]:
+    """Çalışan sürüm: (kısa commit kodu, o commit'in zamanı Unix saniye). Git yoksa dosya saatine düşer."""
+    try:
+        cikti = subprocess.run(["git", "log", "-1", "--format=%h %ct"], cwd=KOK,
+                               capture_output=True, text=True, timeout=5).stdout.split()
+        if len(cikti) == 2:
+            return cikti[0], float(cikti[1])
+    except Exception:
+        pass
+    try:
+        return "", Path(__file__).stat().st_mtime
+    except OSError:
+        return "", None
+
+
+def surum_satiri() -> None:
+    """Her sayfanın altında hangi sürümün çalıştığını ve ne zaman güncellendiğini gösterir."""
+    kod, an = surum_bilgisi()
+    zaman = datetime.fromtimestamp(an, ZoneInfo("Europe/Istanbul")).strftime("%d.%m.%Y %H:%M") if an else "bilinmiyor"
+    st.caption(f"Sürüm {kod or 'bilinmiyor'} · son güncelleme {zaman} (İstanbul)")
 
 
 def main() -> None:
@@ -4155,9 +4400,10 @@ def main() -> None:
         pass
     isiticiyi_baslat()
     if not giris_kontrolu():
+        surum_satiri()
         return
     kisisel_ciktilari_al()
-    hazir_veri_yedegi()
+    zamanlama_yedegi()
     kimlik_degisti_mi()
     adresten_yukle()
     st.markdown("#### 📈 Borsa Takip")
@@ -4169,6 +4415,8 @@ def main() -> None:
         SAYFALAR[3]: sekme_sektorler, SAYFALAR[4]: sekme_haberler, SAYFALAR[5]: sekme_raporlar,
     }[sayfa]()
     adrese_yaz()
+    st.divider()
+    surum_satiri()
 
 
 main()

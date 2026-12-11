@@ -1,0 +1,45 @@
+name: Adil yeniden test
+
+# Dört fikrin ve iki katmanlı yapının temettü dahil, önceden kayıtlı ortak ölçütle yeniden testi (src/adil_test.py).
+# Elle (Actions > Adil yeniden test > Run workflow) veya test dosyaları ya da bu dosya değişince çalışır
+# (önce tüm testler ve sayfaların duman testi koşar). 2026 kilitli dönemi bu testte hiç kullanılmaz.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/adil_test.py", "src/toplam_getiri.py", "tests/test_adil_test.py", "tests/test_toplam_getiri.py",
+            ".github/workflows/adil_test.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  adil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Adil yeniden test
+        run: python -m src.adil_test
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Adil yeniden test raporu"

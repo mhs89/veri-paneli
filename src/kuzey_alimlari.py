@@ -220,8 +220,8 @@ def main() -> int:
         gunler.append((t, nasil))
     tarihler = sorted({t for t, _ in gunler if t is not None})
     bugun = pd.Timestamp(date.today())
-    _, _, _, gunluk, endeks, pay, mali, sektor, _, _, _ = kz.veri_yukle("kuzey_alimlari", bitis_zorla=bugun,
-                                                                       tarihler_zorla=tarihler)
+    _, _, _, gunluk, endeks, pay, mali, sektor, _, _, _ = kz.test_verisi("kuzey_alimlari", bitis_zorla=bugun,
+                                                                        tarihler_zorla=tarihler)
     seriler = at.surucu_serileri()
     sonuclar = []
     for o, (t, nasil) in zip(olaylar, gunler):

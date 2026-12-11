@@ -206,7 +206,7 @@ def kiyas_eksikleri(kiyas: dict) -> list[str]:
 def main() -> int:
     from src import dogruluk as dg
 
-    bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = kz.veri_yukle(TEST_ADI)
+    bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = kz.test_verisi(TEST_ADI)
     eksik = kiyas_eksikleri(kiyas)
     if "TÜFE" in eksik:   # ön kayıtlı ölçüt TÜFE'ye dayanır: uzun hesaba girmeden dur
         print("[hata] TÜFE serisi indirilemedi; ön kayıtlı ölçüt hesaplanamaz. Daha sonra yeniden çalıştırın.",

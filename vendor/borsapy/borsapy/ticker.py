@@ -622,6 +622,7 @@ class Ticker(TechnicalMixin):
         start: datetime | str | None = None,
         end: datetime | str | None = None,
         actions: bool = False,
+        adjustment: str = "splits",
     ) -> pd.DataFrame:
         """
         Get historical OHLCV data.
@@ -659,6 +660,7 @@ class Ticker(TechnicalMixin):
             interval=interval,
             start=start_dt,
             end=end_dt,
+            adjustment=adjustment,  # Yama (borsa-takip, 11.12.2026): bkz. _providers/tradingview.py
         )
 
         if actions and not df.empty:

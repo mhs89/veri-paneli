@@ -338,7 +338,7 @@ def calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, s
 def main() -> int:
     from src import dogruluk as dg
 
-    bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = kz.veri_yukle(TEST_ADI)
+    bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = kz.test_verisi(TEST_ADI)
     seriler = surucu_serileri()
     s = calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis, seriler)
     s.update(kilit=dg.kilit_md(TEST_ADI, acik))
