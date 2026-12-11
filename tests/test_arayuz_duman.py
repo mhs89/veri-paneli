@@ -1387,6 +1387,45 @@ def test_hazir_veri_kacan_saat():
     assert hv.kacan_saat(cumartesi, datetime(2026, 12, 11, 18, 50, tzinfo=tr)) is None  # hafta sonu üretim yok
     assert hv.kacan_saat(cumartesi, datetime(2026, 12, 11, 6, 40, tzinfo=tr)) == datetime(2026, 12, 11, 18, 45, tzinfo=tr)
     assert hv.kacan_saat(datetime(2026, 12, 14, 7, 0, tzinfo=tr), datetime(2026, 12, 11, 18, 50, tzinfo=tr)) is None
+    # başka işin saatleriyle: oranlar 06:00
+    assert hv.kacan_saat(datetime(2026, 12, 11, 6, 45, tzinfo=tr), None, [(6, 0)]) == datetime(2026, 12, 11, 6, 0, tzinfo=tr)
+    assert hv.kacan_saat(datetime(2026, 12, 11, 6, 30, tzinfo=tr), datetime(2026, 12, 10, 6, 5, tzinfo=tr),
+                         [(6, 0)]) is None                                       # bugünkü payı dolmadı, dünkü çalıştı
+
+
+def test_zamanlama_yedegi_sirayla_baslatir():
+    """Kaçan işler sırayla: oranlar → hazır veri → denetim; önceki kaçmış ya da sürüyorsa sonraki bekler."""
+    from datetime import datetime
+    from src import hazir_veri as hv
+
+    tr = hv.TR
+    dun_aksam = {"durum": "completed", "zaman": datetime(2026, 12, 10, 19, 0, tzinfo=tr)}
+    sabah = datetime(2026, 12, 11, 8, 37, tzinfo=tr)                              # 11.12: hiçbiri çalışmadı
+    hepsi_kacti = {"oranlar.yml": dun_aksam, "hazir_veri.yml": dun_aksam, "denetim.yml": dun_aksam}
+    assert hv.yedek_baslatilacaklar(sabah, hepsi_kacti) == [("oranlar.yml", datetime(2026, 12, 11, 6, 0, tzinfo=tr))]
+
+    oranlar_suruyor = dict(hepsi_kacti, **{"oranlar.yml": {"durum": "in_progress", "zaman": sabah}})
+    assert hv.yedek_baslatilacaklar(sabah, oranlar_suruyor) == []
+
+    oranlar_bitti = dict(hepsi_kacti, **{"oranlar.yml": {"durum": "completed", "zaman": sabah}})
+    assert hv.yedek_baslatilacaklar(sabah, oranlar_bitti) == \
+        [("hazir_veri.yml", datetime(2026, 12, 11, 6, 30, tzinfo=tr))]
+
+    paket_bitti = dict(oranlar_bitti, **{"hazir_veri.yml": {"durum": "completed", "zaman": sabah}})
+    assert hv.yedek_baslatilacaklar(sabah, paket_bitti) == [("denetim.yml", datetime(2026, 12, 11, 7, 15, tzinfo=tr))]
+
+    hepsi_calisti = dict(paket_bitti, **{"denetim.yml": {"durum": "completed", "zaman": sabah}})
+    assert hv.yedek_baslatilacaklar(sabah, hepsi_calisti) == []
+
+    # okunamayan iş başlatılmaz ve sonrakini bekletir; akşam paketi sabah oranları çalıştıysa bekletilmez
+    assert hv.yedek_baslatilacaklar(sabah, dict(hepsi_kacti, **{"oranlar.yml": None})) == []
+    aksam = datetime(2026, 12, 11, 19, 30, tzinfo=tr)
+    assert hv.yedek_baslatilacaklar(aksam, hepsi_calisti) == \
+        [("hazir_veri.yml", datetime(2026, 12, 11, 18, 45, tzinfo=tr))]
+    # hafta sonu yeni saat yok: cuma akşam paketi de çalıştıysa başlatılacak iş kalmaz
+    cuma_aksam = {"durum": "completed", "zaman": datetime(2026, 12, 11, 19, 0, tzinfo=tr)}
+    assert hv.yedek_baslatilacaklar(datetime(2026, 12, 12, 12, 0, tzinfo=tr),
+                                    dict(hepsi_calisti, **{"hazir_veri.yml": cuma_aksam})) == []
 
 
 def test_zamanlayici_tum_saatleri_baslatir():
@@ -1413,3 +1452,7 @@ def test_zamanlayici_tum_saatleri_baslatir():
     for saat, dakika in hv.URETIM_SAATLERI:
         utc = f"{dakika} {saat - 3} * * 1-5"
         assert eslesme.get(utc) == "hazir_veri.yml", utc
+    for t in hv.YEDEK_ISLER:
+        for saat, dakika in t["saatler"]:
+            utc = f"{dakika} {saat - 3} * * 1-5"
+            assert t["is"] in eslesme.get(utc, "").split(), (t["is"], utc)

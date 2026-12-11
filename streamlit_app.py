@@ -4099,15 +4099,16 @@ def kisisel_ciktilari_al() -> None:
         print(f"[uyari] gizli repodan raporlar indirilemedi: {type(e).__name__}: {e}", file=sys.stderr)
 
 
-# Hazır veri yedeği: GitHub zamanlamayı kaçırırsa (10.12.2026'da bu repoda hiç çalışmadı) uygulama açılınca
-# son beklenen üretim saatinden sonra hazir_veri.yml hiç çalışmamışsa onu bir kez başlatır.
+# Zamanlama yedeği: GitHub zamanlamayı kaçırırsa (10 ve 11.12.2026'da bu repoda hiç çalışmadı) uygulama
+# açılınca saati geçmiş oranlar, hazır veri ve denetim işlerini sırayla birer kez başlatır (src/hazir_veri.py
+# > YEDEK_ISLER). Önceki iş bitmeden sonraki başlatılmaz; bir sonraki bakışta (10 dk sonra) sıra ona gelir.
 @st.cache_resource(show_spinner=False)
-def _hazir_veri_baslatilan() -> dict:
+def _yedek_baslatilan() -> dict:
     return {}
 
 
-def hazir_veri_yedegi() -> None:
-    """Zamanlanmış hazır veri çalışması kaçtıysa GitHub'da başlatır (sunucu başına, kaçan saat başına bir kez).
+def zamanlama_yedegi() -> None:
+    """Zamanlanmış işler kaçtıysa GitHub'da başlatır (sunucu başına, iş ve kaçan saat başına bir kez).
 
     Uygulamayı yavaşlatmasın: en çok 10 dakikada bir, arka planda bakar.
     """
@@ -4116,35 +4117,42 @@ def hazir_veri_yedegi() -> None:
     token = _sir("GITHUB_TOKEN")
     if not token:
         return
-    durum = _hazir_veri_baslatilan()
+    durum = _yedek_baslatilan()
     if time.time() - durum.get("kontrol", 0) < 600:
         return
     durum["kontrol"] = time.time()
     try:
-        arka_plan(_hazir_veri_kontrol, token)
+        arka_plan(_zamanlama_yedegi_kontrol, token)
     except Exception:
         pass
 
 
-def _hazir_veri_kontrol(token: str) -> None:
+def _zamanlama_yedegi_kontrol(token: str) -> None:
     try:
-        ayar = sr.ayarlari_oku()["github"]
-        c = son_calisma(token, ayar["repo"], "hazir_veri.yml")
-        if c is None:
-            return  # durum okunamadı: körlemesine başlatma
-        son = datetime.fromisoformat(str(c["zaman"]).replace("Z", "+00:00")) if c.get("zaman") else None
         from src import hazir_veri as hv
 
-        kacan = hv.kacan_saat(datetime.now(TR_SAAT), son)
-        baslatilan = _hazir_veri_baslatilan()
-        if kacan is None or c.get("durum") != "completed" or baslatilan.get("son") == kacan:
-            return
-        baslatilan["son"] = kacan
-        tamam, mesaj = github_tetikle(token, ayar, "hazir_veri.yml")
-        print(f"[bilgi] hazır veri yedeği ({kacan:%d.%m %H:%M} kaçtı): {'başlatıldı' if tamam else mesaj}",
-              file=sys.stderr)
+        ayar = sr.ayarlari_oku()["github"]
+        calismalar = {}
+        for t in hv.YEDEK_ISLER:
+            c = son_calisma(token, ayar["repo"], t["is"])  # None: okunamadı, körlemesine başlatılmaz
+            if c is not None:
+                c = dict(c, zaman=datetime.fromisoformat(str(c["zaman"]).replace("Z", "+00:00"))
+                         if c.get("zaman") else None)
+            calismalar[t["is"]] = c
+        baslatilan = _yedek_baslatilan()
+        basladi = False
+        for is_akisi, kacan in hv.yedek_baslatilacaklar(datetime.now(TR_SAAT), calismalar):
+            if baslatilan.get(is_akisi) == kacan:
+                continue
+            baslatilan[is_akisi] = kacan
+            tamam, mesaj = github_tetikle(token, ayar, is_akisi)
+            basladi = basladi or tamam
+            print(f"[bilgi] zamanlama yedeği: {is_akisi} ({kacan:%d.%m %H:%M} kaçtı): "
+                  f"{'başlatıldı' if tamam else mesaj}", file=sys.stderr)
+        if basladi:
+            son_calisma.clear()
     except Exception as e:
-        print(f"[uyari] hazır veri yedeği: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"[uyari] zamanlama yedeği: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def main() -> None:
@@ -4157,7 +4165,7 @@ def main() -> None:
     if not giris_kontrolu():
         return
     kisisel_ciktilari_al()
-    hazir_veri_yedegi()
+    zamanlama_yedegi()
     kimlik_degisti_mi()
     adresten_yukle()
     st.markdown("#### 📈 Borsa Takip")
