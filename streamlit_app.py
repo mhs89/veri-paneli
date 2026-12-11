@@ -2998,13 +2998,11 @@ def hisse_faktor_anahtarlari(kod: str, sektor: str | None) -> list[str]:
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def dis_etken_serileri() -> dict[str, pd.Series]:
-    import borsapy as bp
+    from src.piyasa import fx_gecmis  # TradingView, eski günler ve yedek canlidoviz
     sonuc = {}
     for ad, kod in (("Brent petrol", "BRENT"), ("Dolar/TL", "USD"), ("Gram altın", "gram-altin")):
         try:
-            df = bp.FX(kod).history(period="1y")
-            df.index = pd.to_datetime(df.index).tz_localize(None)
-            sonuc[ad] = df["Close"].dropna()
+            sonuc[ad] = fx_gecmis(kod, "1y").dropna()
         except Exception:
             continue
     return sonuc

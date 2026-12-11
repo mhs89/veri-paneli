@@ -874,7 +874,7 @@ def main() -> int:
     import borsapy as bp
 
     from src import dogruluk as dg
-    from src import geri_test, veri
+    from src import geri_test
     from src.temel_skor import kurallari_oku
 
     kural = kurallari_oku()["geri_test"]
@@ -897,8 +897,8 @@ def main() -> int:
     if enflasyon is not None:
         endeks = endeks[endeks.index >= enflasyon.index[0]]  # TÜFE'siz dönem reel getiri veremez
     try:
-        kur = geri_test._gunluk_kapanis_haftalik(
-            veri._standartlastir(bp.FX("USD").history(start=ayar.get("baslangic", "2000-01-01")))["Close"])
+        from src.piyasa import fx_gecmis
+        kur = geri_test._gunluk_kapanis_haftalik(fx_gecmis("USD", baslangic=ayar.get("baslangic", "2000-01-01")))
     except Exception as e:
         print(f"[uyari] dolar/TL alınamadı, şok kapısı yalnız oynaklıkla: {type(e).__name__}: {e}", file=sys.stderr)
         kur = None

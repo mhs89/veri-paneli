@@ -191,10 +191,8 @@ def veri_topla(bas: str = "2018-06-01"):
     seriler = {"hisse": endeks}
     for ad, kod in (("altin", "gram-altin"), ("dolar", "USD")):
         try:
-            h = bp.FX(kod).history(start=bas)
-            s = pd.to_numeric(h["Close"], errors="coerce")
-            s.index = pd.to_datetime(s.index).tz_localize(None)
-            seriler[ad] = s.dropna()
+            from src.piyasa import fx_gecmis
+            seriler[ad] = pd.to_numeric(fx_gecmis(kod, baslangic=str(bas)[:10]), errors="coerce").dropna()
         except Exception as e:
             print(f"[uyari] {kod}: {e}", file=sys.stderr)
     kod, fon = katilim_fonu.seri(kurallari_oku()["geri_test"].get("nakit_fon_kodu") or "otomatik", bas)

@@ -54,18 +54,21 @@ _TV_KILITLER: dict[str, threading.Lock] = {}
 TV_SAKLA_SN = 60  # gram altın, gram gümüş ve dolar kutusu aynı dolar serisini ayrı ayrı istemesin
 
 
-def _tv(kod: str, donem: str = "1mo") -> pd.Series:
+def _tv(kod: str, donem: str = "1mo", baslangic: str | None = None) -> pd.Series:
     from borsapy._providers.tradingview import get_tradingview_provider
 
+    anahtar = f"{kod}:{donem}:{baslangic}"
     with _TV_KILIT:
-        kilit = _TV_KILITLER.setdefault(f"{kod}:{donem}", threading.Lock())
+        kilit = _TV_KILITLER.setdefault(anahtar, threading.Lock())
     with kilit:  # aynı anda isteyen iş parçacıkları tek istek atsın
-        kayit = _TV_ONBELLEK.get(f"{kod}:{donem}")
+        kayit = _TV_ONBELLEK.get(anahtar)
         if kayit and time.monotonic() - kayit[0] < TV_SAKLA_SN:
             return kayit[1].copy()
         borsa, sembol = TV_SEMBOL[kod]
-        s = _gunluk(get_tradingview_provider().get_history(sembol, period=donem, interval="1d", exchange=borsa))
-        _TV_ONBELLEK[f"{kod}:{donem}"] = (time.monotonic(), s)
+        bas = pd.Timestamp(baslangic).to_pydatetime() if baslangic else None
+        s = _gunluk(get_tradingview_provider().get_history(sembol, period=donem, interval="1d",
+                                                           start=bas, exchange=borsa))
+        _TV_ONBELLEK[anahtar] = (time.monotonic(), s)
     return s.copy()
 
 
@@ -91,10 +94,58 @@ def taze_mi(s: pd.Series | None, simdi: pd.Timestamp | None = None) -> bool:
     return s is not None and not s.dropna().empty and s.dropna().index[-1].normalize() >= beklenen_gun(simdi)
 
 
-def _canlidoviz(kod: str, donem: str = "5d") -> pd.Series:
+def _canlidoviz(kod: str, donem: str = "5d", baslangic: str | None = None) -> pd.Series:
     import borsapy as bp
 
-    return _gunluk(bp.FX(kod).history(period=donem))
+    fx = bp.FX(kod)
+    return _gunluk(fx.history(start=baslangic) if baslangic else fx.history(period=donem))
+
+
+def _tv_serisi(kod: str, donem: str, baslangic: str | None = None) -> pd.Series | None:
+    """TradingView'in verdiği seri (gram altın/gümüş ons × dolardan); bu kod TradingView'de yoksa None."""
+    if kod in GRAM_TV:
+        return gram_turet(_tv(GRAM_TV[kod], donem, baslangic), _tv("USD", donem, baslangic))
+    if kod in TV_SEMBOL:
+        return _tv(kod, donem, baslangic)
+    return None
+
+
+def fx_gecmis(kod: str, donem: str = "1y", baslangic: str | None = None) -> pd.Series:
+    """Raporlar ve testler için döviz/maden/petrol günlük kapanışı (gün tarihli, saat dilimsiz).
+
+    TradingView'in kapsadığı günler TradingView'den, ondan eski günler canlidoviz'den gelir.
+    TradingView gelmezse ya da eskiyse canlidoviz'in daha yeni günleri eklenir. Hangi kaynağın
+    kullanıldığı s.attrs["kaynak"] içindedir; son günün tazeliği taze_mi ile bakılır."""
+    tv = None
+    try:
+        tv = _tv_serisi(kod, donem, baslangic)
+        tv = tv if tv is not None and not tv.empty else None
+    except Exception as e:
+        print(f"[uyari] {kod} TradingView: {type(e).__name__}: {e}", file=sys.stderr)
+    istenen_bas = pd.Timestamp(baslangic) if baslangic else None
+    cd = None
+    if (tv is None or not taze_mi(tv)
+            or (istenen_bas is not None and tv.index[0] > istenen_bas + pd.Timedelta(days=10))
+            or (istenen_bas is None and donem in ("5y", "max"))):
+        try:
+            cd = _canlidoviz(kod, donem, baslangic)
+            cd = cd if not cd.empty else None
+        except Exception as e:
+            if tv is None:
+                raise
+            print(f"[uyari] {kod} canlidoviz: {type(e).__name__}: {e}", file=sys.stderr)
+    if tv is None:
+        if cd is None:
+            raise ValueError(f"{kod} için veri yok")
+        cd.attrs["kaynak"] = "canlidoviz"
+        return cd
+    parcalar = [tv]
+    if cd is not None:
+        parcalar = [cd[cd.index < tv.index[0]], tv, cd[cd.index > tv.index[-1]]]
+    s = pd.concat([p for p in parcalar if not p.empty]).sort_index()
+    s = s[~s.index.duplicated(keep="last")]
+    s.attrs["kaynak"] = "TradingView" if cd is None or s.index[-1] <= tv.index[-1] else "TradingView+canlidoviz"
+    return s
 
 
 def _seri(kaynak: str, kod: str, donem: str = "1mo") -> pd.Series:
