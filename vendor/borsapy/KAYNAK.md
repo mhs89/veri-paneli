@@ -37,3 +37,12 @@ Bugünkü büyüklük `Fund(kod).info["fund_size"]` ile alınabiliyor.
 hacim yayınlamaz, mumlar 5 alanlı gelir. 0.6.0 yalnızca 6 alanlı mumları kabul ettiği için bu endekslerde hiç veri
 dönmüyor ("No data received"), makro/sektör görünüm puanı neredeyse tüm hisselerde boş kalıyordu. Artık 5 alanlı mum
 kabul edilir, hacim NaN yazılır (0 değil: 0 "işlem olmadı" demektir). Test: `tests/test_akil_sagligi.py`.
+
+## Yama: temettüye göre düzeltilmiş fiyat (2026-12-11)
+
+`borsapy/_providers/tradingview.py` `get_history` ve `borsapy/ticker.py` `Ticker.history` için isteğe bağlı
+`adjustment` parametresi eklendi (varsayılan `"splits"`, eski davranış değişmedi). `adjustment="dividends"`,
+TradingView'dan temettüye göre de geriye doğru düzeltilmiş seriyi ister. Aynı haftadaki iki serinin oranı temettü
+katkısını verir; bölünme düzeltmesi iki seride aynı olduğu için orana girmez. Kullanan: `src/toplam_getiri.py`
+(toplam getiri, `src/adil_test.py`). TradingView bir hisse için temettü düzeltmesi vermezse İş Yatırım temettüleri
+kullanılır.
