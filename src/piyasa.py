@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
@@ -27,12 +29,108 @@ def ons_turet(gram_tl: pd.Series, usd_tl: pd.Series) -> pd.Series:
     return (gram_tl / usd_tl.reindex(gram_tl.index, method="ffill") * ONS_GRAM).dropna()
 
 
-def _seri(kaynak: str, kod: str) -> pd.Series:
+# Döviz, maden ve petrol önce TradingView'den (BIST endeksleriyle aynı kaynak, gün içinde canlı).
+# canlidoviz'in günlük serisi 11.12.2026'da yarım saat boyunca hiç değişmedi ve günlük değişimi
+# tutarsızdı (gram altın -%3,28 iken haberlerde -%0,48); o yüzden yalnızca yedek.
+TV_SEMBOL = {  # kod -> (borsa, sembol)
+    "USD": ("FX", "USDTRY"), "EUR": ("FX", "EURTRY"), "BRENT": ("TVC", "UKOIL"),
+    "XAU": ("OANDA", "XAUUSD"), "XAG": ("OANDA", "XAGUSD"),
+}
+GRAM_TV = {"gram-altin": "XAU", "gram-gumus": "XAG"}  # gram (TL) = ons ($) × dolar (TL) / 31,1035
+
+
+def _gunluk(df: pd.DataFrame) -> pd.Series:
+    """Günlük kapanış serisi, gün tarihine göre (saat ve saat dilimi atılır)."""
+    idx = pd.to_datetime(df.index)
+    if idx.tz is not None:
+        idx = idx.tz_convert("Europe/Istanbul").tz_localize(None)
+    s = pd.Series(df["Close"].values, index=idx.normalize()).dropna()
+    return s[~s.index.duplicated(keep="last")]
+
+
+_TV_ONBELLEK: dict[str, tuple[float, pd.Series]] = {}
+_TV_KILIT = threading.Lock()
+_TV_KILITLER: dict[str, threading.Lock] = {}
+TV_SAKLA_SN = 60  # gram altın, gram gümüş ve dolar kutusu aynı dolar serisini ayrı ayrı istemesin
+
+
+def _tv(kod: str, donem: str = "1mo") -> pd.Series:
+    from borsapy._providers.tradingview import get_tradingview_provider
+
+    with _TV_KILIT:
+        kilit = _TV_KILITLER.setdefault(f"{kod}:{donem}", threading.Lock())
+    with kilit:  # aynı anda isteyen iş parçacıkları tek istek atsın
+        kayit = _TV_ONBELLEK.get(f"{kod}:{donem}")
+        if kayit and time.monotonic() - kayit[0] < TV_SAKLA_SN:
+            return kayit[1].copy()
+        borsa, sembol = TV_SEMBOL[kod]
+        s = _gunluk(get_tradingview_provider().get_history(sembol, period=donem, interval="1d", exchange=borsa))
+        _TV_ONBELLEK[f"{kod}:{donem}"] = (time.monotonic(), s)
+    return s.copy()
+
+
+def gram_turet(ons_usd: pd.Series, usd_tl: pd.Series) -> pd.Series:
+    """Gram (TL) = ons ($) × dolar (TL) / 31,1035."""
+    return (ons_usd * usd_tl.reindex(ons_usd.index, method="ffill") / ONS_GRAM).dropna()
+
+
+def beklenen_gun(simdi: pd.Timestamp | None = None) -> pd.Timestamp:
+    """Taze bir günlük serinin son çubuğunun en az hangi gün olması gerektiği (İstanbul saati).
+
+    Hafta içi bugün (gece 03:00'ten önce dün de olur), hafta sonu cuma."""
+    simdi = simdi if simdi is not None else pd.Timestamp.now(tz="Europe/Istanbul").tz_localize(None)
+    gun = simdi.normalize()
+    if simdi.hour < 3:
+        gun -= pd.Timedelta(days=1)
+    while gun.weekday() >= 5:
+        gun -= pd.Timedelta(days=1)
+    return gun
+
+
+def taze_mi(s: pd.Series | None, simdi: pd.Timestamp | None = None) -> bool:
+    return s is not None and not s.dropna().empty and s.dropna().index[-1].normalize() >= beklenen_gun(simdi)
+
+
+def _canlidoviz(kod: str, donem: str = "5d") -> pd.Series:
     import borsapy as bp
-    nesne = bp.Index(kod) if kaynak == "endeks" else bp.FX(kod)
-    df = nesne.history(period="5d")
-    df.index = pd.to_datetime(df.index).tz_localize(None)
-    return df["Close"].dropna()
+
+    return _gunluk(bp.FX(kod).history(period=donem))
+
+
+def _seri(kaynak: str, kod: str, donem: str = "1mo") -> pd.Series:
+    """Kutunun günlük serisi. Döviz/maden/petrol: TradingView, eski ya da gelmezse canlidoviz yedeği;
+    ikisi de eskiyse son günü daha yeni olan döner (kutu tarihini gösterir)."""
+    import borsapy as bp
+
+    if kaynak == "endeks":
+        return _gunluk(bp.Index(kod).history(period="5d" if donem == "1mo" else donem))
+    adaylar: list[pd.Series] = []
+    try:
+        if kod in GRAM_TV:
+            s = gram_turet(_tv(GRAM_TV[kod], donem), _tv("USD", donem))
+        elif kod in TV_SEMBOL:
+            s = _tv(kod, donem)
+        else:
+            s = None
+        if s is not None and not s.empty:
+            s.attrs["kaynak"] = "TradingView"
+            if taze_mi(s):
+                return s
+            adaylar.append(s)
+    except Exception as e:
+        print(f"[uyari] piyasa {kod} TradingView: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        s = _canlidoviz(kod, "5d" if donem == "1mo" else donem)
+        if not s.empty:
+            s.attrs["kaynak"] = "canlidoviz"
+            adaylar.append(s)
+    except Exception as e:
+        if not adaylar:
+            raise
+        print(f"[uyari] piyasa {kod} canlidoviz: {type(e).__name__}: {e}", file=sys.stderr)
+    if not adaylar:
+        raise ValueError(f"{kod} için veri yok")
+    return max(adaylar, key=lambda x: x.index[-1])  # eşitse önce gelen (TradingView)
 
 
 def satir(ad: str, grup: str, seri: pd.Series) -> dict | None:
@@ -41,7 +139,10 @@ def satir(ad: str, grup: str, seri: pd.Series) -> dict | None:
         return None
     return {"ad": ad, "grup": grup, "deger": float(s.iloc[-1]),
             "degisim_gun": float(s.iloc[-1] / s.iloc[-2] - 1) if len(s) >= 2 else None,
-            "zaman": s.index[-1].to_pydatetime()}
+            "zaman": s.index[-1].to_pydatetime(),
+            # Borsa sabah 10'dan önce ve tatilde bugünü bilmez; eski uyarısı 7/24 işleyen kalemler için
+            "eski": grup != "Borsa" and not taze_mi(s),
+            "kaynak": seri.attrs.get("kaynak", "")}
 
 
 def gecmis_onbellegini_bosalt(varliklar) -> int:
@@ -91,7 +192,9 @@ def ozet(endeks: pd.Series | None = None) -> list[dict]:
         try:
             if kaynak == "turet":
                 # Kaynağın ons serisi tutarsız çıktı; gram fiyat (TL) ve dolardan türetilir
-                s = ons_turet(seriler[TURET_KAYNAK[kod]], seriler["USD"])
+                gram = seriler[TURET_KAYNAK[kod]]
+                s = ons_turet(gram, seriler["USD"])
+                s.attrs["kaynak"] = gram.attrs.get("kaynak", "")
             elif kod in seriler:
                 s = seriler[kod]
             else:

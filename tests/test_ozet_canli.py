@@ -61,3 +61,78 @@ def test_puanla_ayni_anda_ayni_sonucu_verir(monkeypatch):
     assert list(paralel["kod"]) == list(sira["kod"]) == ["A", "B", "C", "D"]
     pd.testing.assert_frame_equal(paralel, sira)
     assert any(ad.startswith("puanla") for ad in goren)
+
+
+def _gunler(son: str, degerler: list[float]) -> pd.Series:
+    return pd.Series(degerler, index=pd.date_range(end=son, periods=len(degerler), freq="D"))
+
+
+def test_beklenen_gun_hafta_sonu_ve_gece():
+    from src import piyasa
+
+    assert piyasa.beklenen_gun(pd.Timestamp("2026-12-11 16:24")) == pd.Timestamp("2026-12-11")  # cuma
+    assert piyasa.beklenen_gun(pd.Timestamp("2026-12-13 12:00")) == pd.Timestamp("2026-12-11")  # pazar
+    assert piyasa.beklenen_gun(pd.Timestamp("2026-12-14 01:00")) == pd.Timestamp("2026-12-11")  # pzt gece
+    assert piyasa.taze_mi(_gunler("2026-12-11", [1, 2]), pd.Timestamp("2026-12-11 16:24"))
+    assert not piyasa.taze_mi(_gunler("2026-12-10", [1, 2]), pd.Timestamp("2026-12-11 16:24"))
+
+
+def test_gram_altin_tradingview_ons_ve_dolardan(monkeypatch):
+    from src import piyasa
+
+    bugun = piyasa.beklenen_gun()
+    tv = {"XAU": _gunler(bugun, [3700.0, 3665.0]), "USD": _gunler(bugun, [51.0, 51.1])}
+    monkeypatch.setattr(piyasa, "_tv", lambda kod, donem="1mo": tv[kod].copy())
+    monkeypatch.setattr(piyasa, "_canlidoviz", lambda *a, **k: (_ for _ in ()).throw(AssertionError("yedek")))
+    s = piyasa._seri("fx", "gram-altin")
+    assert s.attrs["kaynak"] == "TradingView"
+    assert abs(s.iloc[-1] - 3665.0 * 51.1 / 31.1035) < 1e-6
+    r = piyasa.satir("Gram altın", "Emtia", s)
+    assert r["eski"] is False and abs(r["degisim_gun"] - (3665 * 51.1) / (3700 * 51.0) + 1) < 1e-9
+
+
+def test_tradingview_eskiyse_ya_da_gelmezse_canlidoviz_yedegi(monkeypatch):
+    from src import piyasa
+
+    bugun = piyasa.beklenen_gun()
+    dun = bugun - pd.Timedelta(days=3)
+    monkeypatch.setattr(piyasa, "_tv", lambda kod, donem="1mo": _gunler(dun, [50.0, 50.5]))
+    monkeypatch.setattr(piyasa, "_canlidoviz", lambda kod, donem="5d": _gunler(bugun, [50.9, 51.0]))
+    s = piyasa._seri("fx", "USD")
+    assert s.attrs["kaynak"] == "canlidoviz" and s.iloc[-1] == 51.0
+
+    def patla(kod, donem="1mo"):
+        raise RuntimeError("bağlantı yok")
+    monkeypatch.setattr(piyasa, "_tv", patla)
+    assert piyasa._seri("fx", "USD").iloc[-1] == 51.0
+
+    # ikisi de eskiyse daha yeni olan döner ve kutu eski diye işaretlenir
+    monkeypatch.setattr(piyasa, "_tv", lambda kod, donem="1mo": _gunler(dun, [50.0, 50.5]))
+    monkeypatch.setattr(piyasa, "_canlidoviz", lambda kod, donem="5d": _gunler(dun - pd.Timedelta(days=1), [49.0]))
+    s = piyasa._seri("fx", "USD")
+    assert s.attrs["kaynak"] == "TradingView"
+    assert piyasa.satir("Dolar/TL", "Döviz", s)["eski"] is True
+    assert piyasa.satir("BIST 100", "Borsa", s)["eski"] is False  # borsa sabah/tatilde eski sayılmaz
+
+
+def test_tradingview_ayni_seriyi_bir_kez_ister(monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from borsapy._providers import tradingview
+    from src import piyasa
+
+    istek = []
+    kilit = threading.Lock()
+
+    class Sahte:
+        def get_history(self, sembol, **k):
+            with kilit:
+                istek.append(sembol)
+            idx = pd.date_range(end=piyasa.beklenen_gun(), periods=2, freq="D").tz_localize("Europe/Istanbul")
+            return pd.DataFrame({"Close": [51.0, 51.1]}, index=idx)
+    monkeypatch.setattr(tradingview, "get_tradingview_provider", lambda: Sahte())
+    monkeypatch.setattr(piyasa, "_TV_ONBELLEK", {})
+    with ThreadPoolExecutor(4) as h:
+        list(h.map(lambda _: piyasa._tv("USD"), range(4)))
+    assert istek == ["USDTRY"]

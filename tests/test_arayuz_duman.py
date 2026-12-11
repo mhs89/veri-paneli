@@ -173,6 +173,8 @@ def test_sayfa_hatasiz_acilir(sahte_veri, sayfa):
         at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
+    surum = [c.value for c in at.caption if c.value.startswith("Sürüm ")]
+    assert surum and "son güncelleme" in surum[-1] and "(İstanbul)" in surum[-1], surum
 
 
 @pytest.fixture
@@ -1469,3 +1471,31 @@ def test_ozet_kutulari_saatini_yazar_ve_tazele_dugmesi(sahte_veri):
     at.button(key="piyasa_tazele").click().run()
     assert not at.exception, [e.message for e in at.exception]
     assert "BIST 100" in "\n".join(m.value for m in at.markdown)
+
+
+def test_surum_satiri_git_kodunu_ve_istanbul_saatini_yazar(monkeypatch):
+    import subprocess
+    import types
+
+    import streamlit as st
+    sys.path.insert(0, str(KOK))
+    kaynak = (KOK / "streamlit_app.py").read_text(encoding="utf-8")
+    bas = kaynak.index("@st.cache_data(ttl=60, show_spinner=False)\ndef surum_bilgisi")
+    son = kaynak.index("def main() -> None:")
+    ad_alani = {"__file__": str(KOK / "streamlit_app.py")}
+    exec("from __future__ import annotations\nimport subprocess\nfrom datetime import datetime\n"
+         "from pathlib import Path\nfrom zoneinfo import ZoneInfo\nimport streamlit as st\n"
+         f"KOK = Path({str(KOK)!r})\n" + kaynak[bas:son], ad_alani)
+    # 11.12.2026 13:20 UTC = 16:20 İstanbul
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout="a989e83 1796995200\n"))
+    st.cache_data.clear()
+    assert ad_alani["surum_bilgisi"]() == ("a989e83", 1796995200.0)
+    yazilan = []
+    monkeypatch.setattr(st, "caption", yazilan.append)
+    ad_alani["surum_satiri"]()
+    assert yazilan == ["Sürüm a989e83 · son güncelleme 11.12.2026 16:20 (İstanbul)"]
+    # git yoksa çökmeden dosya saatine düşer
+    st.cache_data.clear()
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git")))
+    kod, an = ad_alani["surum_bilgisi"]()
+    assert kod == "" and an
