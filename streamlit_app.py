@@ -1036,6 +1036,8 @@ def _tarama_isleri() -> dict:
 
 
 def _tarama_anahtari() -> str:
+    if "pytest" in sys.modules:  # testler birbirinin taramasını görmesin (depo süreç boyunca paylaşılır)
+        return st.session_state.setdefault("_tarama_test_anahtari", f"test_{time.time_ns()}")
     return _eposta() or "ortak"
 
 
