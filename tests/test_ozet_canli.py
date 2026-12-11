@@ -178,3 +178,41 @@ def test_makro_eski_veriyle_alarm_vermez(monkeypatch):
         assert bool(alarmlar) is alarm_var, (alarmlar, metin[:300])
         if not alarm_var:
             assert "eski veri" in metin
+
+
+def test_paralel_puanla_takilan_hisseyi_atlar_ve_her_biteni_sayar():
+    import time as _t
+
+    from src import tarama
+
+    olay = threading.Event()
+
+    def bir(i_k):
+        i, k = i_k
+        if k == "TAKILAN":
+            olay.wait(5)  # takılan istek
+        else:
+            _t.sleep(0.05)
+        return k, {"kod": k}
+
+    bitenler = []
+    bas = _t.monotonic()
+    tum, atlanan = tarama._paralel_puanla(bir, ["A", "TAKILAN", "B", "C", "D"], 2, bitenler.append, hisse_sure=0.5)
+    sure = _t.monotonic() - bas
+    olay.set()
+    assert list(tum) == ["A", "B", "C", "D"]          # verilen sırayla, takılan yok
+    assert atlanan == ["TAKILAN"]
+    assert sorted(bitenler) == ["A", "B", "C", "D", "TAKILAN"]  # atlanan da "bitti" sayılır: çubuk %100'e varır
+    assert sure < 3, sure                               # takılan hisse taramayı bekletmedi
+
+
+def test_paralel_puanla_hatali_hisse_digerlerini_durdurmaz():
+    from src import tarama
+
+    def bir(i_k):
+        if i_k[1] == "X":
+            raise RuntimeError("kaynak hatası")
+        return i_k[1], {}
+
+    tum, atlanan = tarama._paralel_puanla(bir, ["A", "X", "B"], 3)
+    assert list(tum) == ["A", "B"] and atlanan == ["X"]
