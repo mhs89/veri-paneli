@@ -1084,8 +1084,13 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert "Piyasa kapısı: KAPALI" in metin and "%19 altında" in metin
-    assert all(x in metin for x in ("<b>%40</b> hisse", "<b>%20</b> gram altın", "<b>%40</b> katılım fonu"))
+    assert "Piyasa kapısı</small><b>Kapalı</b>" in metin and "%19 altında" in metin
+    assert all(x in metin for x in ("<span>BIST hisse sepeti</span><b>%40</b>", "<span>Gram altın</span><b>%20</b>",
+                                    "<span>Katılım fonu</span><b>%40</b>"))
+    # Tek karar kartı: ne yapılacağı ve neden, düz sözle
+    assert "Değişiklik yok, dağılımı koru" in metin or "Bu ay dengeleme ayı" in metin
+    assert "reel faiz %5,9" in metin and "%5 ve üstündeyse hisseye %40" in metin
+    assert "Sonraki dengeleme" in metin
     assert "08.12.2026" in metin
     assert "yatırım tavsiyesi" in metin
     # Kapı kapalı ve dağılım kapıdan bağımsız: ekran iki kuralın ilişkisini açıkça söyler
@@ -1106,7 +1111,8 @@ def test_ozette_kapi_dagilima_bagliysa_hisse_yuzde_sifir(sahte_veri, monkeypatch
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert all(x in metin for x in ("<b>%0</b> hisse", "<b>%20</b> gram altın", "<b>%80</b> katılım fonu"))
+    assert all(x in metin for x in ("<span>BIST hisse sepeti</span><b>%0</b>", "<span>Gram altın</span><b>%20</b>",
+                                    "<span>Katılım fonu</span><b>%80</b>"))
 
 
 def test_hisse_sayfasi_kapi_kapaliyken_kosullu_seviye_tek_kart(sahte_veri, monkeypatch):
@@ -1505,3 +1511,67 @@ def test_surum_satiri_git_kodunu_ve_istanbul_saatini_yazar(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git")))
     kod, an = ad_alani["surum_bilgisi"]()
     assert kod == "" and an
+
+
+def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
+    """Açılış ekranı: birleşik stratejinin hisse sepeti, Türkçe biçimli puan ve puanın düz sözle açıklaması."""
+    from src import birlesik_strateji
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(birlesik_strateji, "hedef", lambda *a, **k: {
+        "tarih": "2026-12-08", "reel_faiz": 0.02, "dagilim": {"hisse": 0.6, "altin": 0.2, "fon": 0.2},
+        "hisseler": [{"kod": "AAAAA", "puan": 0.712, "bist30": True}, {"kod": "BBBBB", "puan": 0.845, "bist30": False}]})
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "Hisse sepeti" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
+    assert metin.index("BBBBB") < metin.index("AAAAA")          # puanı yüksek olan üstte
+    assert "0,84" in metin and "0,71" in metin and "0.84" not in metin
+    assert "son 6 ayda endeksten iyi gitmesi" in metin
+    assert "%0 ile %5 arasındaysa hisseye %60" in metin
+
+
+def test_ozet_kutusu_eski_veride_renksiz_ve_tarihli(sahte_veri, monkeypatch):
+    """Kaynak bugünün verisini vermediyse kutu kırmızı/yeşil boyanmaz; gri 'dd.mm verisi' etiketi çıkar."""
+    from src import piyasa
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: [
+        {"ad": "BIST 100", "deger": 10795.2, "degisim_gun": -0.004},
+        {"ad": "Gram altın", "deger": 6076.02, "degisim_gun": -0.033, "eski": True, "zaman": "2026-12-10"}])
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "10.795,20" in metin and '<span class="deg asagi">▼ -0,40%</span>' in metin
+    assert '<span class="deg eski">10.12 verisi</span>' in metin and "-3,30%" not in metin
+    assert '<div class="kutu asagi">' not in metin and '<div class="kutu yukari">' not in metin
+
+
+def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
+    """ALARM.md raporun tamamını kırmızı kutuya basmaz: tek satır uyarı, tamamı katlanır bölümde."""
+    from streamlit.testing.v1 import AppTest
+    import os
+
+    klasor = Path(os.environ["RAPOR_KLASORU"])
+    (klasor / "ALARM.md").write_text("# Günlük makro kontrol\n\n**RİSK ALARMI:** Gram altın günlük -3.3% (eşik ±3%)\n\n"
+                                     "| a | b |\n|---|---|\n| 1 | 2 |\n", encoding="utf-8")
+    try:
+        at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+        at.session_state["sayfa"] = "📄 Raporlar"
+        at.run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert not at.error
+        assert any("Sert hareket: Gram altın günlük -3.3% (eşik ±3%)" in w.value for w in at.warning)
+        assert any(e.label == "Alarm raporunun tamamı" for e in at.expander)
+        # Açılış ekranında da yalnız tek satır, dağılımı değiştirmediği söylenir
+        at.session_state["sayfa"] = "🏠 Özet"
+        at.run()
+        assert "Bu uyarı dağılımı değiştirmez" in _sayfa_metni(at)
+    finally:
+        (klasor / "ALARM.md").unlink(missing_ok=True)
