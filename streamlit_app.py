@@ -94,10 +94,40 @@ st.markdown(
     .kucuk {font-size: .8rem; opacity: .7;}
     div[data-testid="stMetricValue"] {font-size: 1.35rem;}
     .kutular {display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px 0;}
-    .kutu {border-radius: 12px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.25); min-width: 0;}
+    .kutu {border-radius: 12px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.25); min-width: 0;
+        background: rgba(128,128,128,.05);}
     .kutu .ad {font-size: .72rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-    .kutu .deger {font-size: 1.02rem; font-weight: 700; margin: 2px 0;}
-    .kutu .deg {font-size: .78rem; font-weight: 600;}
+    .kutu .deger {font-size: 1.02rem; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums;}
+    /* Renk yalnız değişim etiketinde (kutunun tamamı boyanmaz); eski veride renk yok */
+    .kutu .deg {display: inline-block; font-size: .74rem; font-weight: 600; padding: 1px 7px; border-radius: 6px;
+        background: rgba(128,128,128,.14); white-space: nowrap;}
+    .kutu .deg.yukari {color: #16a34a; background: rgba(34,197,94,.14);}
+    .kutu .deg.asagi {color: #dc2626; background: rgba(239,68,68,.12);}
+    .kutu .deg.eski {font-weight: 500; opacity: .85;}
+    /* Açılış ekranı: tek karar kartı */
+    .karar {background: rgba(128,128,128,.07);}
+    .karar .ust {display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .74rem;
+        font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .05em;}
+    .karar .taze {text-transform: none; letter-spacing: 0; border-radius: 999px; padding: 3px 10px; white-space: nowrap;
+        background: rgba(128,128,128,.15);}
+    .karar .taze.ok {background: rgba(34,197,94,.15); color: #16a34a;}
+    .karar .karar-baslik {font-size: 1.3rem; font-weight: 700; line-height: 1.25; margin: 8px 0 2px 0;}
+    .karar .aciklama {font-size: .86rem; opacity: .85; margin-top: 6px; line-height: 1.45;}
+    .karar .cubuk {display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 14px 0 8px 0;}
+    .karar .varlik {display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 4px 0;}
+    .karar .varlik i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+    .karar .varlik b {font-variant-numeric: tabular-nums;}
+    .karar .ikili {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 4px 0;}
+    .karar .ikili > div {background: rgba(128,128,128,.10); border-radius: 12px; padding: 8px 10px; min-width: 0;}
+    .karar .ikili small {display: block; font-size: .74rem; opacity: .75;}
+    .karar .ikili b {font-size: .95rem;}
+    .karar .uyari {border-radius: 10px; padding: 8px 10px; margin-top: 10px; background: rgba(234,179,8,.14);
+        font-size: .88rem; line-height: 1.45;}
+    .sepet .hs {display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 2px;
+        border-bottom: 1px solid rgba(128,128,128,.15);}
+    .sepet .hs .grup {font-size: .78rem; opacity: .7; margin-left: 6px;}
+    .sepet .hs .puan {text-align: right; font-weight: 700; font-variant-numeric: tabular-nums;}
+    .sepet .hs .puan small {display: block; font-weight: 400; opacity: .7; font-size: .74rem;}
     .yukari {background: rgba(34,197,94,.10); border-color: rgba(34,197,94,.45);} .yukari .deg {color: #16a34a;}
     .asagi {background: rgba(239,68,68,.09); border-color: rgba(239,68,68,.40);} .asagi .deg {color: #dc2626;}
     .kuresel {display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px;}
@@ -2602,7 +2632,7 @@ def kuresel_karti() -> None:
     except Exception as e:
         print(f"[uyari] küresel kart: {type(e).__name__}: {e}", file=sys.stderr)
         return
-    with st.expander("🌍 Küresel piyasa", expanded=True):
+    with st.expander("🌍 Küresel piyasa"):
         if not veri:
             st.caption("Küresel piyasa verisi şu an alınamadı; birkaç dakika sonra sayfayı yenileyin.")
             return
@@ -2685,9 +2715,22 @@ def _eski_etiketi(k: dict) -> str:
     if not k.get("eski") or not k.get("zaman"):
         return ""
     try:
-        return f' <span style="opacity:.7">· {pd.Timestamp(k["zaman"]).strftime("%d.%m")} verisi</span>'
+        return f'{pd.Timestamp(k["zaman"]).strftime("%d.%m")} verisi'
     except Exception:
-        return ""
+        return "eski veri"
+
+
+def _kutu_html(k: dict) -> str:
+    """Tek piyasa kutusu: kutu nötr; yalnız değişim etiketi renklidir. Eski veride renk yok, gri 'dd.mm verisi'
+    etiketi çıkar (11.12.2026 kararı: renk yalnız gerçek sinyalde; eski rakam alarm gibi görünmesin)."""
+    ad = str(k.get("ad", ""))
+    eski = _eski_etiketi(k)
+    deger = _sayi_tr(k.get("deger"), 4 if "/" in ad else 2)
+    if eski:
+        etiket = f'<span class="deg eski">{eski}</span>'
+    else:
+        etiket = f'<span class="deg {_yon(k.get("degisim_gun"))}">{_degisim(k.get("degisim_gun"))}</span>'
+    return f'<div class="kutu"><div class="ad">{ad}</div><div class="deger">{deger}</div>{etiket}</div>'
 
 
 def piyasa_kutulari(d: dict | None = None) -> None:
@@ -2709,12 +2752,7 @@ def piyasa_kutulari(d: dict | None = None) -> None:
         veri[bist100 + 1:bist100 + 1] = ekler
     except Exception:
         pass
-    html = "".join(
-        f'<div class="kutu {_yon(k.get("degisim_gun"))}"><div class="ad">{k.get("ad", "")}</div>'
-        f'<div class="deger">{_sayi_tr(k.get("deger"), 4 if "/" in str(k.get("ad", "")) else 2)}</div>'
-        f'<div class="deg">{_degisim(k.get("degisim_gun"))}{_eski_etiketi(k)}</div></div>'
-        for k in veri
-    )
+    html = "".join(_kutu_html(k) for k in veri)
     st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
     piyasa_grafik_bolumu([str(k.get("ad", "")) for k in veri])
 
@@ -2942,65 +2980,187 @@ def piyasa_kapisi() -> dict:
     return teknik.piyasa_durumu(endeks_1y("XU100"))
 
 
-def kapi_ve_dagilim_kutusu(pv: dict | None = None) -> None:
-    """Özet'in en üstü: piyasa kapısı ve birleşik stratejinin güncel dağılımı (kurallardan; tavsiye değildir)."""
+AYLAR_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
+            "Aralık"]
+VARLIK_RENK = {"hisse": "#4F8FE8", "altin": "#E0B23A", "fon": "#8FA3B8"}
+VERI_GUNCEL_DK = 15          # veri bundan yeniyse karar kartındaki rozet "güncel" der
+
+
+def _oran_tr(v: float, basamak: int = 0) -> str:
+    return f"%{v * 100:.{basamak}f}".replace(".", ",")
+
+
+def _tarih_tr_kisa(iso: str | None) -> str:
+    try:
+        return datetime.fromisoformat(str(iso)).strftime("%d.%m.%Y")
+    except Exception:
+        return str(iso or "")
+
+
+def _sonraki_dengeleme(bugun) -> str:
+    """Birleşik strateji yılda iki kez, Ocak ve Temmuz'un ilk haftalık çalışmasında dengelenir."""
+    return f"Temmuz {bugun.year}, ilk hafta" if bugun.month <= 6 else f"Ocak {bugun.year + 1}, ilk hafta"
+
+
+def _reel_faiz_nedeni(h: dict) -> str:
+    from src.birlesik_test import rejim
+
+    rf = h.get("reel_faiz")
+    hisse = _oran_tr((h.get("dagilim") or {}).get("hisse", 0))
+    if rf is None:
+        return f"Neden bu dağılım: reel faiz alınamadı, kural varsayılan dağılımı (hisseye {hisse}) kullandı."
+    aralik = {"eksi": "eksideyse", "normal": "%0 ile %5 arasındaysa", "yuksek": "%5 ve üstündeyse"}[rejim(rf)]
+    return (f"Neden bu dağılım: reel faiz {_oran_tr(rf, 1)}. Kural, reel faiz {aralik} hisseye {hisse} veriyor.")
+
+
+def risk_alarmi_satiri() -> str | None:
+    """raporlar/ALARM.md varsa içindeki tek alarm satırı ('RİSK ALARMI: ...'), yoksa None."""
+    dosya = RAPORLAR / "ALARM.md"
+    if not dosya.exists():
+        return None
+    try:
+        for satir in dosya.read_text(encoding="utf-8").splitlines():
+            if "RİSK ALARMI" in satir:
+                return satir.replace("**", "").replace("RİSK ALARMI:", "").strip() or None
+    except Exception:
+        return None
+    return "Günlük makro kontrolde alarm var."
+
+
+def _veri_rozeti(pv: dict | None) -> str:
+    z = (pv or {}).get("zaman") or 0
+    if not z:
+        return "<span class='taze'>Veri bekleniyor</span>"
+    saat = f"{datetime.fromtimestamp(z, TR_SAAT):%H:%M}"
+    yas = int((time.time() - z) // 60)
+    if yas < VERI_GUNCEL_DK:
+        return f"<span class='taze ok'>Veri {saat} · güncel</span>"
+    return f"<span class='taze'>Veri {saat} · {yas} dk önce</span>"
+
+
+def karar_karti(pv: dict | None = None) -> None:
+    """Açılış ekranının tek karar kartı (11.12.2026 tasarımı): bugün ne yapılacağı, hedef dağılım, sonraki
+    dengeleme, piyasa kapısı ve verinin saati. Yalnız bugün var olan kurallardan (birleşik strateji + kapı)."""
     from src import birlesik_strateji as bs
 
-    def kapi() -> dict:  # bu kutu tek okumayla çizilir (kutularla aynı an)
-        return (pv or {}).get("kapi") or piyasa_kapisi()
-
-    satirlar = []
+    bugun = datetime.now(TR_SAAT).date()
     try:
-        d = kapi()
-        fark = d.get("fark")
-        if d.get("rejim") == "yukselis":
-            satirlar.append(f"🟢 <b>Piyasa kapısı: AÇIK</b><div class='aciklama'>BIST 100, 40 haftalık ortalamanın "
-                            f"%{fark * 100:.0f} üstünde; kurala göre yeni hisse alımı yapılabilir.</div>")
-        elif d.get("rejim") == "dusus":
-            satirlar.append(f"🔴 <b>Piyasa kapısı: KAPALI</b><div class='aciklama'>BIST 100, 40 haftalık ortalamanın "
-                            f"%{abs(fark) * 100:.0f} altında; kurala göre yeni hisse alımı ve ekleme yok, "
-                            "mevcutlar tutulur.</div>")
+        kapi = (pv or {}).get("kapi") or piyasa_kapisi()
     except Exception:
-        pass
+        kapi = {}
     try:
         h = bs.hedef()
     except Exception:
         h = None
-    kapi_rejim = None
-    try:
-        kapi_rejim = kapi().get("rejim")
-    except Exception:
-        pass
+    parca = [f"<div class='ust'><span>Bugünkü karar · {bugun.day} {AYLAR_TR[bugun.month - 1]}</span>"
+             f"{_veri_rozeti(pv)}</div>"]
+
+    kapi_notu = ""
     if h and h.get("dagilim"):
         try:
-            g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], kapi_rejim)
-        except Exception as e:  # bu kutudaki bir hata Özet sayfasını düşürmesin
+            g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], (kapi or {}).get("rejim"))
+        except Exception as e:  # bu kartın bir parçasındaki hata Özet sayfasını düşürmesin
             print(f"[uyari] kapı-dağılım: {type(e).__name__}: {e}", file=sys.stderr)
-            g, kapi_notu = h["dagilim"], ""
-        tarih = ".".join(reversed(str(h.get("tarih", "")).split("-")))
-        reel = f", reel faiz %{h['reel_faiz'] * 100:.1f}".replace(".", ",") if h.get("reel_faiz") is not None else ""
-        satirlar.append(f"⚖️ <b>Önerilen dağılım</b><div class='dagilim'>"
-                        f"<span><b>%{g.get('hisse', 0) * 100:.0f}</b> hisse</span>"
-                        f"<span><b>%{g.get('altin', 0) * 100:.0f}</b> gram altın</span>"
-                        f"<span><b>%{g.get('fon', 0) * 100:.0f}</b> katılım fonu</span></div>"
-                        f"<div class='aciklama'>Birleşik strateji, {tarih} dengelemesi{reel}; 6 ayda bir dengelenir, "
-                        "arada değişmez.</div>"
-                        + (f"<div class='aciklama'>🔗 {kapi_notu}</div>" if kapi_notu else ""))
+            g = h["dagilim"]
+        tarih = _tarih_tr_kisa(h.get("tarih"))
+        try:
+            dengeleme_ayi = bs.dengeleme_gerekli(bugun, h)
+        except Exception:
+            dengeleme_ayi = False
+        if dengeleme_ayi:
+            baslik = "Bu ay dengeleme ayı"
+            alt = (f"Yeni hedef paylar bu ayın ilk haftalık çalıştırmasında hesaplanır. Aşağıdaki paylar {tarih} "
+                   "dengelemesinden.")
+        else:
+            baslik = "Değişiklik yok, dağılımı koru"
+            alt = (f"Hedef paylar {tarih} dengelemesinde belirlendi. Arada değişmez; paylar dengeleme günü bu "
+                   "oranlara döner.")
+        parca.append(f"<div class='karar-baslik'>{baslik}</div><div class='aciklama'>{alt}</div>")
+        hisse_adi = "BIST 100 endeksi" if h.get("mod") == "sabit" else "BIST hisse sepeti"
+        varliklar = [("hisse", hisse_adi), ("altin", "Gram altın"), ("fon", "Katılım fonu")]
+        cubuk = "".join(f"<span style='flex:{g.get(k, 0):.4f};background:{VARLIK_RENK[k]}'></span>"
+                        for k, _ in varliklar if g.get(k, 0) > 0)
+        etiket = ", ".join(f"{_oran_tr(g.get(k, 0))} {ad}" for k, ad in varliklar)
+        parca.append(f"<div class='cubuk' role='img' aria-label='Hedef dağılım: {etiket}'>{cubuk}</div>")
+        parca.append("".join(f"<div class='varlik'><i style='background:{VARLIK_RENK[k]}'></i><span>{ad}</span>"
+                             f"<b>{_oran_tr(g.get(k, 0))}</b></div>" for k, ad in varliklar))
+    else:
+        parca.append("<div class='karar-baslik'>Dağılım kaydı henüz yok</div><div class='aciklama'>Birleşik "
+                     "strateji ilk dengelemesini yapınca hedef paylar burada görünür.</div>")
+
+    kutu_kapi = ""
     try:
-        d = kapi()
-        if d.get("ort40h") and d.get("veri_tarihi"):
-            satirlar.append(f"<span class='kucuk'>Kapı verisi: BIST 100 {_fmt(d.get('endeks'))}, 40 haftalık basit "
-                            f"ortalama {_fmt(d['ort40h'])} (Cuma kapanışlı haftalık mumlar, son veri "
-                            f"{d['veri_tarihi']:%d.%m.%Y}{_veri_saati_metni(pv)})</span>")
+        fark = kapi.get("fark")
+        if kapi.get("rejim") == "yukselis":
+            kutu_kapi = (f"<div><small>Piyasa kapısı</small><b>Açık</b><small>BIST 100, 40 haftalık ortalamanın "
+                         f"%{fark * 100:.0f} üstünde</small></div>")
+        elif kapi.get("rejim") == "dusus":
+            kutu_kapi = (f"<div><small>Piyasa kapısı</small><b>Kapalı</b><small>BIST 100, 40 haftalık ortalamanın "
+                         f"%{abs(fark) * 100:.0f} altında</small></div>")
     except Exception:
         pass
-    if not satirlar:
+    parca.append(f"<div class='ikili'><div><small>Sonraki dengeleme</small><b>{_sonraki_dengeleme(bugun)}</b></div>"
+                 f"{kutu_kapi}</div>")
+    if kapi.get("rejim") == "dusus":
+        parca.append("<div class='aciklama'>Kapı kapalıyken yeni hisse alımı ve ekleme yapılmaz, mevcutlar "
+                     "tutulur.</div>")
+    if h and h.get("dagilim"):
+        parca.append(f"<div class='aciklama'>{_reel_faiz_nedeni(h)}</div>")
+    if kapi_notu:
+        parca.append(f"<div class='aciklama'>{kapi_notu}</div>")
+    alarm = risk_alarmi_satiri()
+    if alarm:
+        parca.append(f"<div class='uyari'><b>Sert hareket:</b> {alarm}. Bu uyarı dağılımı değiştirmez; ayrıntı "
+                     "Raporlar sayfasında.</div>")
+    parca.append("<div class='kucuk' style='margin-top:10px'>Kurallardan çıkar, yatırım tavsiyesi değildir.</div>")
+    st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
+
+    with st.expander("Kapı ve dağılım nasıl hesaplanıyor"):
+        satirlar = []
+        try:
+            if kapi.get("ort40h") and kapi.get("veri_tarihi"):
+                satirlar.append(f"Kapı verisi: BIST 100 {_fmt(kapi.get('endeks'))}, 40 haftalık basit ortalama "
+                                f"{_fmt(kapi['ort40h'])} (Cuma kapanışlı haftalık mumlar, son veri "
+                                f"{kapi['veri_tarihi']:%d.%m.%Y}{_veri_saati_metni(pv)}).")
+        except Exception:
+            pass
+        satirlar.append("Kapı dağılımın hisse payına da uygulanır (kurallar.yaml)."
+                        if getattr(bs, "kapi_dagilima_bagli", lambda: False)() else
+                        "Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) belirlenir.")
+        satirlar.append("Ayrıntı: Raporlar › Günlük › Birleşik strateji.")
+        for s in satirlar:
+            st.caption(s)
+
+
+def sepet_bolumu() -> None:
+    """Birleşik stratejinin hisse sepeti; puanın ne demek olduğu düz sözle."""
+    from src import birlesik_strateji as bs
+
+    try:
+        h = bs.hedef()
+    except Exception:
+        h = None
+    if not h or not h.get("dagilim"):
         return
-    st.markdown("<div class='kart ozet-kart'>" + "".join(f"<div class='satir'>{x}</div>" for x in satirlar)
-                + "<div class='kucuk'>" + ("Kapı dağılımın hisse payına da uygulanır (kurallar.yaml). "
-                if getattr(bs, "kapi_dagilima_bagli", lambda: False)() else "Kapı tek tek yeni hisse alımları içindir; dağılım ayrı kuralla (reel faiz) "
-                "belirlenir. ") + "Ayrıntı: Raporlar › Günlük › Birleşik strateji. Kurallardan çıkar, yatırım tavsiyesi "
-                "değildir.</div></div>", unsafe_allow_html=True)
+    st.markdown("##### Hisse sepeti")
+    if h.get("mod") == "sabit" or not h.get("hisseler"):
+        st.caption("Hisse payı BIST 100 endeksinde (endeks fonu ile) tutuluyor; tek tek hisse seçilmiyor.")
+        return
+    hisseler = h["hisseler"]
+    pay = (h["dagilim"].get("hisse", 0) or 0) / max(len(hisseler), 1)
+    st.caption(f"{len(hisseler)} hisse, eşit ağırlık (her biri portföyün {_oran_tr(pay, 1)}'i). Sonraki "
+               "dengelemeye kadar değişmez.")
+    satirlar = []
+    for x in sorted(hisseler, key=lambda x: -(x.get("puan") or 0)):
+        puan = x.get("puan")
+        puan_metni = _sayi_tr(float(puan), 2) if isinstance(puan, (int, float)) and not pd.isna(puan) else "–"
+        satirlar.append(f"<div class='hs'><div><b>{x.get('kod', '')}</b><span class='grup'>"
+                        f"{'BIST 30' if x.get('bist30') else 'BIST 100'}</span></div>"
+                        f"<div class='puan'>{puan_metni}<small>puan</small></div></div>")
+    st.markdown("<div class='sepet'>" + "".join(satirlar) + "</div>", unsafe_allow_html=True)
+    st.caption("Puan 0 ile 1 arası. Hisse adaylar arasında üç ölçütte sıralanır: son 6 ayda endeksten iyi gitmesi, "
+               "temettü verimi ve kârının esas faaliyetten gelen payı. Puan bu sıraların ortalamasıdır; 1'e yaklaştıkça "
+               "daha önde. Kurallardan çıkar, yatırım tavsiyesi değildir.")
 
 
 def _veri_saati_metni(pv: dict | None) -> str:
@@ -3010,10 +3170,11 @@ def _veri_saati_metni(pv: dict | None) -> str:
 
 @st.fragment(run_every=PIYASA_EKRAN_SN)
 def canli_ozet() -> None:
-    """Kapı, kutular ve küresel kart: Özet açıkken dakikada bir kendiliğinden yeniden çizilir; veri arka planda
+    """Karar kartı ve piyasa kutuları: Özet açıkken dakikada bir kendiliğinden yeniden çizilir; veri arka planda
     5 dakikada bir tazelenir. Sayfayı yenilemek ya da GitHub'da rapor çalıştırmak gerekmez."""
     pv = piyasa_verisi()
-    kapi_ve_dagilim_kutusu(pv)
+    karar_karti(pv)
+    st.markdown("##### Piyasa")
     piyasa_kutulari(pv)
     k1, k2 = st.columns([3, 1])
     z = pv.get("zaman") or 0
@@ -3027,12 +3188,27 @@ def canli_ozet() -> None:
         with st.spinner("Kutular tazeleniyor…"):
             piyasa_verisi(bekle=20, zorla=True)
         st.rerun(scope="fragment")
-    kuresel_karti()
+
+
+def makro_bolumu() -> None:
+    dosya = RAPORLAR / "makro_son.md"
+    if not dosya.exists():
+        return
+    with st.expander("📰 Makro gündem"):
+        try:
+            st.markdown(dosya.read_text(encoding="utf-8"))
+        except Exception as e:
+            st.caption(f"Makro raporu okunamadı: {e}")
 
 
 def sekme_ozet() -> None:
     canli_ozet()
-    favori_bolumu()
+    sepet_bolumu()
+    st.markdown("##### Ayrıntılar")
+    with st.expander("⭐ Favoriler ve hisse arama"):
+        favori_bolumu()
+    kuresel_karti()
+    makro_bolumu()
     with st.expander("ℹ️ Nasıl kullanılır"):
         sekme_yardim()
     giris_bolumu("ozet")
@@ -4140,7 +4316,10 @@ def sekme_raporlar() -> None:
     rapor_yenile_bolumu()
     alarm = RAPORLAR / "ALARM.md"
     if alarm.exists():
-        st.error(alarm.read_text(encoding="utf-8"))
+        # 11.12.2026: raporun tamamı kırmızı kutuda gösteriliyordu; artık tek satır uyarı, tamamı katlanır bölümde
+        st.warning(f"Sert hareket: {risk_alarmi_satiri() or 'günlük makro kontrolde alarm var'}.")
+        with st.expander("Alarm raporunun tamamı"):
+            st.markdown(alarm.read_text(encoding="utf-8"))
     dosyalar = sorted(RAPORLAR.glob("*.md"), key=lambda p: (p.stem.split("_")[-1], p.stem), reverse=True)
     dosyalar = [d for d in dosyalar if d.name != "ALARM.md"]
     # Portföy uygulamadan kaldırıldı (10.12.2026): portföy raporları da gösterilmez
