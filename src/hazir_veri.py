@@ -78,8 +78,21 @@ URETIM_SAATLERI = [(6, 30), (18, 45)]
 KACIRMA_PAYI = 40 * 60  # zamanlama gecikebilir: saatten 40 dk sonra hâlâ çalışma yoksa kaçmış sayılır
 
 
-def kacan_saat(simdi: datetime, son_calisma: datetime | None) -> datetime | None:
-    """Payı geçmiş son üretim saati; o saatten beri hazir_veri çalışması yoksa o saat, varsa None."""
+# Uygulama yedeğinin izlediği hafta içi işler (İstanbul; zamanlayici.yml ile aynı saatler). Sıra önemli:
+# oranlar pakete girer, denetim sabahki paketi okur. "once" işi kaçmışsa ya da sürüyorsa sonraki beklenir.
+YEDEK_ISLER = [
+    {"is": "oranlar.yml", "saatler": [(6, 0)], "once": None},
+    {"is": "hazir_veri.yml", "saatler": URETIM_SAATLERI, "once": "oranlar.yml"},
+    {"is": "denetim.yml", "saatler": [(7, 15)], "once": "hazir_veri.yml"},
+]
+
+
+def kacan_saat(simdi: datetime, son_calisma: datetime | None,
+               saatler: list[tuple[int, int]] | None = None) -> datetime | None:
+    """Payı geçmiş son çalışma saati; o saatten beri çalışma yoksa o saat, varsa None.
+
+    saatler verilmezse hazır veri paketinin üretim saatleri kullanılır.
+    """
     from datetime import timedelta
 
     simdi = simdi.astimezone(TR)
@@ -87,11 +100,34 @@ def kacan_saat(simdi: datetime, son_calisma: datetime | None) -> datetime | None
         tarih = (simdi - timedelta(days=gun)).date()
         if tarih.weekday() >= 5:
             continue
-        for saat, dakika in sorted(URETIM_SAATLERI, reverse=True):
+        for saat, dakika in sorted(saatler or URETIM_SAATLERI, reverse=True):
             an = datetime(tarih.year, tarih.month, tarih.day, saat, dakika, tzinfo=TR)
             if (simdi - an).total_seconds() >= KACIRMA_PAYI:
                 return an if son_calisma is None or son_calisma < an else None
     return None
+
+
+def yedek_baslatilacaklar(simdi: datetime, calismalar: dict[str, dict | None]) -> list[tuple[str, datetime]]:
+    """Zamanlaması kaçmış ve şimdi başlatılabilecek işler: [(iş akışı dosyası, kaçan saat)].
+
+    calismalar: iş -> son çalışma {"durum": ..., "zaman": datetime | None}; None = durum okunamadı.
+    Bir iş, saati kaçmışsa, son çalışması bitmişse ve önceki işi ne kaçmış ne sürüyorsa başlatılır.
+    Durumu okunamayan iş körlemesine başlatılmaz ve sonraki işi de bekletir.
+    """
+    bekleyen: set[str] = set()
+    sonuc = []
+    for t in YEDEK_ISLER:
+        c = calismalar.get(t["is"])
+        if c is None or c.get("durum") != "completed":
+            bekleyen.add(t["is"])
+            continue
+        kacan = kacan_saat(simdi, c.get("zaman"), t["saatler"])
+        if kacan is None:
+            continue
+        bekleyen.add(t["is"])
+        if t["once"] not in bekleyen:
+            sonuc.append((t["is"], kacan))
+    return sonuc
 
 
 def taze_mi(zaman: datetime | None, simdi: datetime | None = None, saat: float = TAZE_SAAT) -> bool:
