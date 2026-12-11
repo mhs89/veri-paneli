@@ -375,6 +375,7 @@ class TradingViewProvider(BaseProvider):
         start: datetime | None = None,
         end: datetime | None = None,
         exchange: str = "BIST",
+        adjustment: str = "splits",
     ) -> pd.DataFrame:
         """
         Get historical OHLCV data from TradingView.
@@ -459,7 +460,9 @@ class TradingViewProvider(BaseProvider):
             # 3. Resolve symbol
             symbol_config = {
                 "symbol": tv_symbol,
-                "adjustment": "splits",
+                # Yama (borsa-takip, 11.12.2026): "dividends" temettüye göre de düzeltilmiş seri ister
+                # (toplam getiri için, src/toplam_getiri.py). Varsayılan değişmedi.
+                "adjustment": adjustment,
                 "session": "regular",
             }
             ws.send(self._create_message("resolve_symbol", [
