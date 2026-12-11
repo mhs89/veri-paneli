@@ -269,7 +269,7 @@ def main() -> int:
     from src import dagilim_testi as dt
     from src import dogruluk as dg
     from src import evren as ev
-    from src import geri_test, sinyal_testi, veri
+    from src import geri_test, sinyal_testi
 
     bas_veri = "2005-01-01"
     evren_kodlar = [c["symbol"] for c in bp.Index("XUTUM").components]
@@ -290,7 +290,8 @@ def main() -> int:
     except Exception as e:
         print(f"[uyari] Brent: {type(e).__name__}: {e}", file=sys.stderr)
     try:
-        dolar = geri_test._gunluk_kapanis_haftalik(veri._standartlastir(bp.FX("USD").history(start=bas_veri))["Close"])
+        from src.piyasa import fx_gecmis
+        dolar = geri_test._gunluk_kapanis_haftalik(fx_gecmis("USD", baslangic=str(bas_veri)[:10]))
     except Exception as e:
         print(f"[uyari] dolar: {type(e).__name__}: {e}", file=sys.stderr)
     try:

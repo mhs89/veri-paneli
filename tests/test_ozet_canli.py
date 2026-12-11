@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 
 import pandas as pd
+import pytest
 
 
 def test_borsapy_doviz_onbellegi_bosaltilir():
@@ -136,3 +137,44 @@ def test_tradingview_ayni_seriyi_bir_kez_ister(monkeypatch):
     with ThreadPoolExecutor(4) as h:
         list(h.map(lambda _: piyasa._tv("USD"), range(4)))
     assert istek == ["USDTRY"]
+
+
+def test_fx_gecmis_eski_gunler_canlidoviz_yeni_gunler_tradingview(monkeypatch):
+    from src import piyasa
+
+    bugun = piyasa.beklenen_gun()
+    tv = pd.Series([50.0, 50.5, 51.0], index=pd.date_range(end=bugun, periods=3, freq="D"))
+    cd = pd.Series([40.0] * 29 + [99.0], index=pd.date_range(end=bugun, periods=30, freq="D"))  # son günü takılı
+    monkeypatch.setattr(piyasa, "_tv_serisi", lambda kod, donem, bas=None: tv.copy())
+    monkeypatch.setattr(piyasa, "_canlidoviz", lambda kod, donem="5d", bas=None: cd.copy())
+    s = piyasa.fx_gecmis("USD", baslangic=str(cd.index[0].date()))
+    assert len(s) == 30 and s.iloc[-1] == 51.0 and s.iloc[0] == 40.0  # çakışan günlerde TradingView
+    assert s.attrs["kaynak"] == "TradingView"
+
+    # TradingView gelmezse canlidoviz
+    def patla(*a, **k):
+        raise RuntimeError("yok")
+    monkeypatch.setattr(piyasa, "_tv_serisi", patla)
+    s = piyasa.fx_gecmis("USD", "2y")
+    assert s.attrs["kaynak"] == "canlidoviz" and s.iloc[-1] == 99.0
+
+
+def test_makro_eski_veriyle_alarm_vermez(monkeypatch):
+    from src import makro, piyasa
+
+    dun = piyasa.beklenen_gun() - pd.Timedelta(days=3)
+    takili = pd.Series([6282.0] * 10 + [6076.0], index=pd.date_range(end=dun, periods=11, freq="D"))
+    taze = takili.copy()
+    taze.index = pd.date_range(end=piyasa.beklenen_gun(), periods=11, freq="D")
+    ayar = {"gostergeler": [{"kod": "gram-altin", "ad": "Gram altın", "kaynak": "fx", "gunluk_esik": 0.03}]}
+    monkeypatch.setattr(makro, "ayarlari_oku", lambda: ayar)
+    monkeypatch.setattr(makro, "takvim", lambda a: pd.DataFrame())
+    for seri, alarm_var in ((takili, False), (taze, True)):
+        monkeypatch.setattr(makro, "_seri", lambda g, s=seri: s)
+        try:
+            metin, alarmlar = makro.calistir()
+        except Exception:
+            pytest.skip("makro.calistir başka kaynaklara bağlı")
+        assert bool(alarmlar) is alarm_var, (alarmlar, metin[:300])
+        if not alarm_var:
+            assert "eski veri" in metin

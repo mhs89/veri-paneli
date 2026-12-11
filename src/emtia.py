@@ -116,10 +116,8 @@ def reel_kur_yorumu(usd_haftalik: pd.Series, enflasyon_12ay: float | None) -> st
 
 
 def _haftalik_seri(kod: str) -> pd.Series:
-    import borsapy as bp
-    df = bp.FX(kod).history(period="5y")
-    df.index = pd.to_datetime(df.index).tz_localize(None)
-    return df["Close"].resample("W-FRI").last().dropna()
+    from src.piyasa import fx_gecmis  # TradingView, eski günler ve yedek canlidoviz
+    return fx_gecmis(kod, "5y").resample("W-FRI").last().dropna()
 
 
 ONS_GRAM = 31.1035

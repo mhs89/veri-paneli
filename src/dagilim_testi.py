@@ -366,7 +366,8 @@ def veri_topla(bas: str = "2018-01-01", fon_kayit: bool = False, vergi_sonrasi: 
         print(f"[uyari] fon akışı: {e}", file=sys.stderr)
     for ad, kod in (("altin", "gram-altin"), ("dolar", "USD")):
         try:
-            seriler[ad] = _haftalik(bp.FX(kod).history(start=bas)["Close"])
+            from src.piyasa import fx_gecmis
+            seriler[ad] = _haftalik(fx_gecmis(kod, baslangic=str(bas)[:10]))
         except Exception as e:
             print(f"[uyari] {kod}: {e}", file=sys.stderr)
     ayar = kurallari_oku()["geri_test"].get("nakit_fon_kodu") or "otomatik"

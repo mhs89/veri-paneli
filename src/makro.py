@@ -66,12 +66,21 @@ def _seri(g: dict) -> pd.Series:
     if g["kaynak"] == "yahoo":
         import yfinance as yf
         df = yf.Ticker(g["kod"]).history(period="2y")
+    elif g["kaynak"] == "fx":
+        # Döviz/altın/petrol: TradingView, eski günler ve yedek canlidoviz (11.12.2026: canlidoviz'in
+        # takılı günlük serisi yanlış "gram altın -%3,3" alarmı verdirdi)
+        from src.piyasa import fx_gecmis
+        return fx_gecmis(g["kod"], "2y")
     else:
         import borsapy as bp
-        nesne = bp.Index(g["kod"]) if g["kaynak"] == "endeks" else bp.FX(g["kod"])
-        df = nesne.history(period="2y")
+        df = bp.Index(g["kod"]).history(period="2y")
     df.index = pd.to_datetime(df.index).tz_localize(None)
     return df["Close"]
+
+
+def _taze(seri: pd.Series) -> bool:
+    from src.piyasa import taze_mi
+    return taze_mi(seri)
 
 
 def takvim(ayar: dict) -> pd.DataFrame:
@@ -108,7 +117,11 @@ def calistir() -> tuple[str, list[str]]:
     satirlar, alarmlar = [], []
     for g in ayar["gostergeler"]:
         try:
-            s = degisim_kontrol(_seri(g), g)
+            seri = _seri(g)
+            s = degisim_kontrol(seri, g)
+            eski = g["kaynak"] == "fx" and not _taze(seri)
+            if eski:  # bugünün verisi gelmediyse eski günlerin hareketiyle alarm verilmez
+                s["alarm"] = []
         except Exception as e:
             print(f"[uyari] {g['ad']}: {type(e).__name__}: {e}", file=sys.stderr)
             satirlar.append({"Gösterge": g["ad"], "Son": "–", "Günlük": "–", "5 gün": "–",
@@ -120,7 +133,8 @@ def calistir() -> tuple[str, list[str]]:
             "Günlük": f"{s['gunluk']:+.1%}" if s.get("gunluk") is not None else "–",
             "5 gün": f"{s['haftalik']:+.1%}" if s.get("haftalik") is not None else "–",
             **{ad: (f"{s[ad]:+.0%}" if s.get(ad) is not None else "–") for ad, _ in DONEMLER},
-            "Durum": "ALARM" if s["alarm"] else "normal",
+            "Durum": (f"eski veri ({pd.Timestamp(seri.dropna().index[-1]):%d.%m}), alarm bakılmadı" if eski
+                      else "ALARM" if s["alarm"] else "normal"),
         })
     try:
         from src import beklentiler

@@ -233,7 +233,8 @@ def main() -> int:
     except Exception as e:
         print(f"[uyari] Brent: {type(e).__name__}: {e}", file=sys.stderr)
     try:
-        dolar = _gunluk(veri._standartlastir(bp.FX("USD").history(period="2y"))["Close"]).resample("W-FRI").last()
+        from src.piyasa import fx_gecmis
+        dolar = _gunluk(fx_gecmis("USD", "2y")).resample("W-FRI").last()
     except Exception as e:
         print(f"[uyari] dolar: {type(e).__name__}: {e}", file=sys.stderr)
     try:

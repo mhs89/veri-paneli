@@ -145,7 +145,6 @@ def karar(ad: str, st: pd.Series, esit: pd.Series, rastgele: np.ndarray, donem: 
 
 
 def main() -> int:
-    import borsapy as bp
 
     from src import dagilim_testi as dt
     from src import evren as ev
@@ -164,8 +163,8 @@ def main() -> int:
     idx = endeks.index
     faktor = pd.DataFrame(index=idx)
     try:
-        u = bp.FX("USD").history(start="2017-01-01")["Close"]
-        u.index = pd.to_datetime(u.index).tz_localize(None)
+        from src.piyasa import fx_gecmis
+        u = fx_gecmis("USD", baslangic="2017-01-01")
         faktor["dolar"] = u.resample("W-FRI").last().reindex(idx, method="ffill")
     except Exception as e:
         print(f"[uyari] dolar: {e}", file=sys.stderr)

@@ -386,9 +386,9 @@ def veri_hazirla(kural: dict):
     karsilastirma = {"BIST 100": endeks}
     try:
         # FX.history "10y" desteklemiyor (1 aya düşüyor); başlangıç tarihi endeksten verilir
-        altin = bp.FX("gram-altin").history(start=endeks.index[0].strftime("%Y-%m-%d"))
-        altin.index = pd.to_datetime(altin.index).tz_localize(None)
-        karsilastirma["Gram altın"] = _gunluk_kapanis_haftalik(altin["Close"])
+        from src.piyasa import fx_gecmis
+        karsilastirma["Gram altın"] = _gunluk_kapanis_haftalik(
+            fx_gecmis("gram-altin", baslangic=endeks.index[0].strftime("%Y-%m-%d")))
     except Exception as e:
         print(f"[uyari] altın: {e}", file=sys.stderr)
 

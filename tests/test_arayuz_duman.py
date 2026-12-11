@@ -99,6 +99,12 @@ def sahte_veri(monkeypatch, sahte_raporlar):
     monkeypatch.setattr(bp, "Ticker", CevrimdisiTicker)
     monkeypatch.setattr(bp, "Index", CevrimdisiTicker)
     monkeypatch.setattr(bp, "FX", CevrimdisiTicker)
+    # Döviz/altın kutuları önce TradingView'e gider; testte ağa çıkmasın, canlidoviz (sahte) yedeğe düşsün
+    from src import piyasa as _piyasa
+
+    def _tv_yok(*a, **k):
+        raise RuntimeError("çevrimdışı test")
+    monkeypatch.setattr(_piyasa, "_tv", _tv_yok)
     # TEFAS (katılım fonu getirisi) ve TÜFE de ağa çıkmasın: GitHub'da TEFAS yavaşken hisse sayfası testleri
     # 60 sn zaman aşımına düşüyordu (09.12.2026)
     monkeypatch.setattr(bp, "Fund", CevrimdisiTicker)
