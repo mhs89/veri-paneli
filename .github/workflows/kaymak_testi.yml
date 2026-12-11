@@ -1,0 +1,51 @@
+name: Kaymak oncu sinyal testi
+
+# Büyük yükselişlerin öncü sinyalleri ve kâr alma zamanı testi (src/kaymak_testi.py).
+# Elle (Actions > Kaymak oncu sinyal testi > Run workflow) veya test dosyası değişince çalışır.
+# "kilidi_ac" işaretlenirse 2026 kilitli dönemi bir kez açılır ve açılış sayılır (src/dogruluk.py).
+on:
+  workflow_dispatch:
+    inputs:
+      kilidi_ac:
+        description: "2026 kilitli dönemini aç (her açılış kayda geçer)"
+        type: boolean
+        default: false
+  push:
+    paths: ["src/kaymak_testi.py", ".github/workflows/kaymak_testi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  kaymak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Kaymak öncü sinyal testi
+        env:
+          KILIDI_AC: ${{ inputs.kilidi_ac && 'kaymak_testi' || '' }}
+        run: python -m src.kaymak_testi
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Kaymak öncü sinyal testi raporu"

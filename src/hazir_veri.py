@@ -73,6 +73,27 @@ def paket_oku(ham: bytes | None) -> dict[str, tuple[object, datetime]]:
     return paket.get("kayitlar") or {}
 
 
+# Paket üretim saatleri (hafta içi, İstanbul; .github/workflows/zamanlayici.yml ile aynı)
+URETIM_SAATLERI = [(6, 30), (18, 45)]
+KACIRMA_PAYI = 40 * 60  # zamanlama gecikebilir: saatten 40 dk sonra hâlâ çalışma yoksa kaçmış sayılır
+
+
+def kacan_saat(simdi: datetime, son_calisma: datetime | None) -> datetime | None:
+    """Payı geçmiş son üretim saati; o saatten beri hazir_veri çalışması yoksa o saat, varsa None."""
+    from datetime import timedelta
+
+    simdi = simdi.astimezone(TR)
+    for gun in range(8):
+        tarih = (simdi - timedelta(days=gun)).date()
+        if tarih.weekday() >= 5:
+            continue
+        for saat, dakika in sorted(URETIM_SAATLERI, reverse=True):
+            an = datetime(tarih.year, tarih.month, tarih.day, saat, dakika, tzinfo=TR)
+            if (simdi - an).total_seconds() >= KACIRMA_PAYI:
+                return an if son_calisma is None or son_calisma < an else None
+    return None
+
+
 def taze_mi(zaman: datetime | None, simdi: datetime | None = None, saat: float = TAZE_SAAT) -> bool:
     """Kayıt yeterince yeni mi. Hafta sonu ve pazartesi sabahı cuma akşamı verisi geçerlidir."""
     if zaman is None:
@@ -164,7 +185,9 @@ def uret(kodlar: list[str] | None = None, es_zamanli: int = 4) -> dict[str, tupl
              ("ortak_sektorler", sr.sektorler),
              # Sayfaların ilk açılışını bekleten, gün içinde değişmeyen listeler
              ("ortak_sektor_haritasi", evren.sektor_haritasi),
-             ("ortak_sirketler", sirketler)]
+             ("ortak_sirketler", sirketler),
+             # Özet'teki küresel piyasa kartı (yalnız bilgi): canlı veri alınamazsa bu kayıt gösterilir
+             ("ortak_kuresel", lambda: __import__("src.kuresel", fromlist=["topla"]).topla())]
     ortak += [(f"ortak_endeks_{e}", lambda e=e: sorted(evren.endeks_uyeleri(e))) for e in ENDEKSLER]
     with ThreadPoolExecutor(max_workers=4) as h:
         list(h.map(lambda x: koy(*x), ortak))

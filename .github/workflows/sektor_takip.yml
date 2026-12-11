@@ -3,8 +3,7 @@ name: Sektor ileri testi
 # Sektör ileri testi (src/sektor_takip.py): haftanın en güçlü sektörleri dondurulur, sonradan ölçülür.
 # Her cumartesi sabah çalışır (cuma kapanışıyla); elle de başlatılabilir. Birkaç dakika sürer.
 on:
-  schedule:
-    - cron: "30 4 * * 6"   # her cumartesi 07:30 (İstanbul)
+  # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   workflow_dispatch:
 
 permissions:

@@ -1,7 +1,8 @@
 name: Deger ve kar alma testi
 
 # Değer + tutma + kâr alma yöntemi ("Kuzey Borsa yöntemi") geçmiş testi (src/kuzey_testi.py).
-# Elle (Actions > Deger ve kar alma testi > Run workflow) veya test dosyası değişince çalışır.
+# Elle (Actions > Deger ve kar alma testi > Run workflow) veya test dosyası ya da bu dosya değişince çalışır
+# (önce tüm testler ve sayfaların duman testi koşar).
 # "kilidi_ac" işaretlenirse 2026 kilitli dönemi bir kez açılır ve açılış sayılır (src/dogruluk.py).
 on:
   workflow_dispatch:
@@ -11,7 +12,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ["src/kuzey_testi.py", ".github/workflows/kuzey_testi.yml"]
+    paths: ["src/kuzey_testi.py", "tests/test_kuzey_testi.py", ".github/workflows/kuzey_testi.yml"]
 
 permissions:
   contents: write
