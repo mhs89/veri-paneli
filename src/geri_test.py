@@ -347,6 +347,18 @@ def _gunluk_kapanis_haftalik(seri: pd.Series) -> pd.Series:
     return seri.resample("W-FRI").last().dropna()
 
 
+def tufe_endeksi(baslangic: str) -> pd.Series:
+    """Haftalık (Cuma) TÜFE endeksi; seri boş gelirse hata verir."""
+    import borsapy as bp
+
+    tufe = bp.Inflation().tufe(start=baslangic)
+    tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
+    aylik = tufe["MonthlyInflation"].sort_index() / 100
+    if aylik.dropna().empty:
+        raise ValueError("TÜFE serisi boş geldi")
+    return (1 + aylik).cumprod().resample("W-FRI").last().ffill()
+
+
 def veri_hazirla(kural: dict):
     """Evren (BIST 100 bileşenleri), haftalık fiyatlar, endeks, altın ve fon serileri."""
     import sys
@@ -404,11 +416,7 @@ def veri_hazirla(kural: dict):
             kural["_fon_kullanilan"] = f"{kod} ({fon.index[0]:%m.%Y}'den beri)"
     enflasyon = None
     try:
-        tufe = bp.Inflation().tufe(start=endeks.index[0].strftime("%Y-%m-%d"))
-        tufe.index = pd.to_datetime(tufe.index).tz_localize(None)
-        aylik = tufe["MonthlyInflation"].sort_index() / 100
-        endeks_tufe = (1 + aylik).cumprod()
-        enflasyon = endeks_tufe.resample("W-FRI").last().ffill()
+        enflasyon = tufe_endeksi(endeks.index[0].strftime("%Y-%m-%d"))
         karsilastirma["Enflasyon (TÜFE)"] = enflasyon
     except Exception as e:
         print(f"[uyari] enflasyon: {e}", file=sys.stderr)

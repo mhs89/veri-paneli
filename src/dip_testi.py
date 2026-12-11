@@ -195,10 +195,25 @@ def rapor(s: dict) -> str:
     return "\n".join(r)
 
 
+def kiyas_eksikleri(kiyas: dict) -> list[str]:
+    """İndirilemeyen (boş) kıyas serileri; katılım fonu hiç gelmediyse o da sayılır."""
+    eksik = [k for k, v in kiyas.items() if v is None or pd.to_numeric(v, errors="coerce").dropna().empty]
+    if "Katılım fonu" not in kiyas:
+        eksik.append("Katılım fonu")
+    return eksik
+
+
 def main() -> int:
     from src import dogruluk as dg
 
     bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = kz.veri_yukle(TEST_ADI)
+    eksik = kiyas_eksikleri(kiyas)
+    if "TÜFE" in eksik:   # ön kayıtlı ölçüt TÜFE'ye dayanır: uzun hesaba girmeden dur
+        print("[hata] TÜFE serisi indirilemedi; ön kayıtlı ölçüt hesaplanamaz. Daha sonra yeniden çalıştırın.",
+              file=sys.stderr)
+        return 2
+    for ad_ in eksik:
+        print(f"[uyari] {ad_} kıyas serisi indirilemedi; tabloda o sütun boş kalır.", file=sys.stderr)
     s = calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis)
     s.update(kilit=dg.kilit_md(TEST_ADI, acik))
     metin = rapor(s)

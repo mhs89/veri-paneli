@@ -72,3 +72,21 @@ def test_donus_isaretle():
                        "reel_faaliyet_onceki": [-0.2, 0.05, -0.2, -0.2], "net_ttm": [1, 1, 1, 1],
                        "net_borc_favok": [1, 1, 1, 1], "pahalilik": [0.4] * 4}, index=list("ABCD"))
     assert list(dt.donus_isaretle(df)["al"]) == [True, False, False, False]
+
+
+def test_bos_kiyas_serisi_cokertmez():
+    # 10.12.2026: bir kıyas serisi (TÜFE ya da katılım fonu) boş indi, özet ~70 dk sonra çöktü
+    gun = pd.date_range("2019-04-15", "2021-12-15", freq="MS") + pd.Timedelta(days=14)
+    d = pd.Series(np.linspace(1, 2, len(gun)), index=gun)
+    endeks = pd.Series(np.linspace(100, 150, len(gun)), index=gun)
+    o = kz.ozet(kz.Sonuc(d), {"TÜFE": pd.Series(dtype=float), "BIST 100": endeks, "Katılım fonu": kz.BOS_SERI})
+    assert o["12 ay yenme: BIST 100"] is not None
+    assert "12 ay TÜFE'yi yenme" not in o and "12 ay yenme: Katılım fonu" not in o
+    assert kz.seri_kayan(pd.Series(dtype=float), gun, 6).empty
+
+
+def test_kiyas_eksikleri():
+    gun = pd.date_range("2020-01-01", periods=5, freq="D")
+    tam = pd.Series(1.0, index=gun)
+    assert dt.kiyas_eksikleri({"TÜFE": tam, "BIST 100": tam, "Katılım fonu": tam}) == []
+    assert dt.kiyas_eksikleri({"TÜFE": kz.BOS_SERI, "BIST 100": tam}) == ["TÜFE", "Katılım fonu"]

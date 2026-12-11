@@ -40,6 +40,7 @@ DÖNEM: 2019-04-15 - 2025-12-31 (geliştirme). 2026 kilitli (KILIDI_AC=kuzey_tes
 from __future__ import annotations
 
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -371,6 +372,9 @@ def rastgele_kiyas(sonuc: Sonuc, kesit_tarihleri, havuz, gunluk, bitis, nakit=No
 
 
 # ----------------------------------------------------------------- ölçüler
+BOS_SERI = pd.Series(dtype=float, index=pd.DatetimeIndex([]))   # indirilemeyen kıyas serisi yerine
+
+
 def kayan_getiriler(deger: pd.Series, ay: int) -> pd.Series:
     """Her kontrol gününden `ay` ay sonrasına getiri (çakışan pencereler)."""
     d = deger.dropna()
@@ -385,6 +389,8 @@ def kayan_getiriler(deger: pd.Series, ay: int) -> pd.Series:
 
 def seri_kayan(seri: pd.Series, tarihler, ay: int) -> pd.Series:
     s = pd.to_numeric(seri, errors="coerce").dropna()
+    if s.empty or not isinstance(s.index, pd.DatetimeIndex):   # indirilemeyen kıyas serisi: ölçü yok, çökme yok
+        return pd.Series(dtype=float)
     out = {}
     for t in tarihler:
         a, b = s[s.index <= t], s[s.index <= t + pd.DateOffset(months=ay)]
@@ -412,6 +418,8 @@ def ozet(sonuc: Sonuc, kiyas: dict[str, pd.Series], ezme: float = 0.10) -> dict:
         k = kayan_getiriler(d, ay)
         o[f"{ay} ay ort."] = float(k.mean()) if len(k) else None
         for ad_, s in kiyas.items():
+            if s is None or not len(s):
+                continue
             ks = seri_kayan(s, k.index, ay).reindex(k.index)
             ok = ks.notna()
             if not ok.any():
@@ -583,7 +591,7 @@ def veri_yukle(test_adi: str = TEST_ADI, bitis_zorla: pd.Timestamp | None = None
     from src import dogruluk as dg
     from src import evren, tms29, veri
     from src import evren_gecmisi as eg
-    from src.geri_test import veri_hazirla
+    from src.geri_test import tufe_endeksi, veri_hazirla
     from src.temel_skor import kurallari_oku
 
     tms29.yukle()
@@ -643,8 +651,16 @@ def veri_yukle(test_adi: str = TEST_ADI, bitis_zorla: pd.Timestamp | None = None
     sektor = pd.Series(evren.sektor_haritasi())
 
     _, _, karsilastirma, _, enflasyon = veri_hazirla({**kurallar["geri_test"], "evren_endeks": "XU030"})
+    for deneme in range(2):   # TÜFE kaynağı anlık boş dönebiliyor (10.12.2026 çalıştırması): iki kez daha dene
+        if enflasyon is not None:
+            break
+        time.sleep(30)
+        try:
+            enflasyon = tufe_endeksi(endeks.index[0].strftime("%Y-%m-%d"))
+        except Exception as e:
+            print(f"[uyari] enflasyon yeniden deneme {deneme + 1}/2: {e}", file=sys.stderr)
     nakit = next((s for a, s in karsilastirma.items() if a.startswith("Katılım fonu")), None)
-    kiyas = {"TÜFE": enflasyon if enflasyon is not None else pd.Series(dtype=float), "BIST 100": endeks}
+    kiyas = {"TÜFE": enflasyon if enflasyon is not None else BOS_SERI.copy(), "BIST 100": endeks}
     for kod, ad_ in (("XU050", "BIST 50"), ("XU030", "BIST 30")):
         try:
             s = veri.endeks_gecmisi(kod, "10y")["Close"]
