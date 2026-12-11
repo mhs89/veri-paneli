@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 import threading
-from concurrent.futures import ThreadPoolExecutor
+import time
 from datetime import date
 from pathlib import Path
 
@@ -105,12 +105,17 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
         return k, m
 
     paralel = max(int(getattr(ES_ZAMANLI, "sayi", 1) or 1), 1)
+    bitti = getattr(ES_ZAMANLI, "bitti", None)  # her hisse bitince (ya da atlanınca) haber: ilerleme çubuğu
+    atlanan: list[str] = []
     if paralel > 1 and len(kodlar) > 1:
-        with ThreadPoolExecutor(max_workers=paralel, thread_name_prefix="puanla",
-                                initializer=getattr(ES_ZAMANLI, "baslatici", None)) as havuz:
-            tum = dict(havuz.map(bir, enumerate(kodlar)))  # sıra korunur
+        tum, atlanan = _paralel_puanla(bir, kodlar, paralel, bitti)
     else:
-        tum = dict(map(bir, enumerate(kodlar)))
+        tum = {}
+        for i_k in enumerate(kodlar):
+            k, m = bir(i_k)
+            tum[k] = m
+            if bitti:
+                bitti(k)
     sektor_medyanlarini_doldur(tum)
 
     # Sektör içi puanlar: evren varsa evrenle birlikte, yoksa yalnızca bu hisseler arasında
@@ -135,7 +140,68 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
         s["konsensus"] = konsensus
         s["kurumla_uyum"] = getiri.kurumla_uyum(s["skor"], konsensus)
         satirlar.append(s)
-    return pd.DataFrame(satirlar).sort_values("skor", ascending=False, na_position="last")
+    df = pd.DataFrame(satirlar).sort_values("skor", ascending=False, na_position="last")
+    df.attrs["atlanan"] = atlanan
+    return df
+
+
+HISSE_SURE_SN = 180      # arayüz taramasında bir hisse bundan uzun sürerse beklenmez, atlanır
+
+
+def _paralel_puanla(bir, kodlar: list[str], paralel: int, bitti=None,
+                    hisse_sure: float | None = None, saat=time.monotonic) -> tuple[dict, list[str]]:
+    """Hisseleri aynı anda (en çok `paralel` tanesi) puanlar; takılan hisse taramayı durdurmaz.
+
+    11.12.2026: 15 hisselik takip listesi taraması 2 dakika boyunca %0'da kaldı. İlerleme yalnızca yeni hisse
+    başlayınca artıyordu ve bir hisse için süre sınırı yoktu. Artık her biten hisse sayılır; HISSE_SURE_SN'yi aşan
+    hisse beklenmez ve yeri sıradaki hisseye verilir (onun iş parçacığı arka planda kendiliğinden biter).
+    Döndürür: (kod -> metrikler, verilen sırayla; atlanan kodlar)."""
+    import queue
+
+    hisse_sure = HISSE_SURE_SN if hisse_sure is None else hisse_sure
+    baslatici = getattr(ES_ZAMANLI, "baslatici", None)
+    kuyruk: queue.Queue = queue.Queue()
+    sira = list(enumerate(kodlar))
+    suren: dict[str, float] = {}  # kod -> başlama anı
+    sonuc: dict = {}
+    atlanan: list[str] = []
+
+    def calis(i_k):
+        try:
+            if baslatici:
+                baslatici()
+            kuyruk.put(("tamam", i_k[1], bir(i_k)))
+        except BaseException as e:  # noqa: BLE001 - hata ana akışa iletilir
+            kuyruk.put(("hata", i_k[1], e))
+
+    def bitir(k: str) -> None:
+        suren.pop(k, None)
+        if bitti:
+            bitti(k)
+
+    while sira or suren:
+        while sira and len(suren) < paralel:
+            i_k = sira.pop(0)
+            suren[i_k[1]] = saat()
+            threading.Thread(target=calis, args=(i_k,), name=f"puanla_{i_k[1]}", daemon=True).start()
+        try:
+            tur, k, deger = kuyruk.get(timeout=1.0)
+        except queue.Empty:
+            tur = None
+        if tur is not None and k in suren:
+            if tur == "tamam":
+                sonuc[k] = deger[1]
+            else:
+                atlanan.append(k)
+                print(f"[uyari] {k}: {type(deger).__name__}: {deger}, atlandı", file=sys.stderr)
+            bitir(k)
+        simdi = saat()
+        for k, t0 in list(suren.items()):
+            if simdi - t0 > hisse_sure:
+                atlanan.append(k)
+                print(f"[uyari] {k}: {hisse_sure:.0f} sn içinde bitmedi, atlandı", file=sys.stderr)
+                bitir(k)
+    return {k: sonuc[k] for k in kodlar if k in sonuc}, atlanan
 
 
 def evren_taramasi(kurallar: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame | None]:

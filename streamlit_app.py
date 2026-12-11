@@ -950,8 +950,31 @@ def _sure(sn: float) -> str:
 TARAMA_ES_ZAMANLI = 3  # arayüzde hisseler aynı anda puanlanır (GitHub taraması sırayla kalır)
 
 
-def tarama_calistir(kodlar: tuple[str, ...], bildir=None) -> pd.DataFrame:
-    """Taramayı çalıştırır. bildir(oran, metin, alt): ilerleme haberi (verilmezse ekrana çubuk çizilir)."""
+def hazir_tarama(kodlar: tuple[str, ...]) -> tuple[pd.DataFrame, datetime] | None:
+    """Hazır veri paketindeki (Actions, hafta içi 06:30 ve 18:45) şirket raporlarının puan satırları.
+
+    Takip listesinin raporları pakette hazır; puan satırı tarama.puanla'nın aynı çıktısıdır. Canlı tarama
+    sürerken bunlar hemen gösterilir. Döndürür: (satırlar, en eski kaydın zamanı) ya da hiçbiri yoksa None."""
+    satirlar, zamanlar = [], []
+    for kod in kodlar:
+        try:
+            k = hazir_kayit(f"rapor_{kod}")
+        except Exception:
+            k = None
+        skor = getattr(k[0], "skor", None) if k else None
+        if isinstance(skor, dict) and skor.get("kod"):
+            satirlar.append(skor)
+            zamanlar.append(k[1])
+    if not satirlar:
+        return None
+    df = pd.DataFrame(satirlar).sort_values("skor", ascending=False, na_position="last")
+    return df, min(zamanlar)
+
+
+def tarama_calistir(kodlar: tuple[str, ...], bildir=None, onizleme=None) -> pd.DataFrame:
+    """Taramayı çalıştırır. bildir(oran, metin, alt): ilerleme haberi (verilmezse ekrana çubuk çizilir).
+
+    onizleme(df, zaman): takip listesi taramasında hazır paketteki puanlar varsa canlı tarama başlamadan verilir."""
     from src import tarama, temel_skor
 
     _ilerleme_izleyicisini_kur()
@@ -969,24 +992,45 @@ def tarama_calistir(kodlar: tuple[str, ...], bildir=None) -> pd.DataFrame:
             cubuk.progress(oran, text=metin)
             (bilgi.caption(alt) if alt else bilgi.empty())
 
+    if onizleme is not None and not tum_bist:
+        try:
+            hazir = hazir_tarama(kodlar)
+            if hazir is not None:
+                onizleme(*hazir)
+        except Exception as e:
+            print(f"[uyari] hazır tarama: {type(e).__name__}: {e}", file=sys.stderr)
+
     baslangic = time.time()
-    durum = {"n": 0, "ilk": None}
+    durum = {"bitti": 0, "ilk": None, "suren": []}
     kilit = threading.Lock()
 
-    def dinleyici(kod: str) -> None:
-        with kilit:
-            simdi = time.time()
-            if durum["ilk"] is None:
-                durum["ilk"] = simdi
-            durum["n"] += 1
-            bitti = max(durum["n"] - TARAMA_ES_ZAMANLI, 0)  # aynı anda birkaç hisse işlenir
-        hisse_basi = (simdi - durum["ilk"]) / bitti if bitti else None
-        kalan = f" · tahmini {_sure(hisse_basi * (toplam - bitti))} kaldı" if hisse_basi else ""
+    def yaz() -> None:
+        simdi = time.time()
+        bitti = durum["bitti"]
+        hisse_basi = (simdi - durum["ilk"]) / bitti if bitti and durum["ilk"] else None
+        kalan = f" · tahmini {_sure(hisse_basi * max(toplam - bitti, 0))} kaldı" if hisse_basi else ""
         ust = "en fazla " if tum_bist else ""
         oran = min(bitti / toplam, 1.0) if toplam else 0.0
         on = "2. aşama: " if tum_bist else ""
-        bildir(oran, f"{on}{bitti}/{ust}{toplam} hisse bitti (%{oran * 100:.0f}) · şimdi: {kod}{kalan}",
+        suren = ", ".join(durum["suren"][-TARAMA_ES_ZAMANLI:])
+        bildir(oran, f"{on}{bitti}/{ust}{toplam} hisse bitti (%{oran * 100:.0f})"
+                     f"{' · şimdi: ' + suren if suren else ''}{kalan}",
                f"Geçen süre {_sure(simdi - baslangic)}.")
+
+    def dinleyici(kod: str) -> None:  # hisse başladı
+        with kilit:
+            if durum["ilk"] is None:
+                durum["ilk"] = time.time()
+            if kod not in durum["suren"]:
+                durum["suren"].append(kod)
+            yaz()
+
+    def hisse_bitti(kod: str) -> None:  # hisse bitti ya da süre aşımıyla atlandı
+        with kilit:
+            durum["bitti"] += 1
+            if kod in durum["suren"]:
+                durum["suren"].remove(kod)
+            yaz()
 
     from src import evren as ev
 
@@ -1007,6 +1051,7 @@ def tarama_calistir(kodlar: tuple[str, ...], bildir=None) -> pd.DataFrame:
         bildir(0.0, "1. aşama: tüm BIST'in oranları alınıyor…")
     _ILERLEME.dinleyici, _ILERLEME.asama, _ILERLEME.onbellek = dinleyici, asama, tum_bist
     tarama.ES_ZAMANLI.sayi, tarama.ES_ZAMANLI.baslatici = TARAMA_ES_ZAMANLI, havuz_baslat
+    tarama.ES_ZAMANLI.bitti = hisse_bitti
     try:
         if tum_bist:
             df, _ = tarama.evren_taramasi()
@@ -1015,12 +1060,14 @@ def tarama_calistir(kodlar: tuple[str, ...], bildir=None) -> pd.DataFrame:
     finally:
         _ILERLEME.dinleyici = _ILERLEME.asama = None
         _ILERLEME.onbellek = False
-        tarama.ES_ZAMANLI.sayi, tarama.ES_ZAMANLI.baslatici = 1, None
+        tarama.ES_ZAMANLI.sayi, tarama.ES_ZAMANLI.baslatici, tarama.ES_ZAMANLI.bitti = 1, None, None
+    atlanan = list(df.attrs.get("atlanan") or [])
     bildir(0.99, "Bilgi etiketleri…")
     try:
         df = tarama_etiketleri(df)
     except Exception as e:
         print(f"[uyari] tarama etiketleri: {type(e).__name__}: {e}", file=sys.stderr)
+    df.attrs["atlanan"] = atlanan
     bildir(1.0, f"Bitti · {len(df)} hisse · {_sure(time.time() - baslangic)}")
     return df
 
@@ -1041,8 +1088,16 @@ def _tarama_anahtari() -> str:
     return _eposta() or "ortak"
 
 
+TARAMA_OLU_SN = 10 * 60  # bu kadar süre hiç ilerleme haberi gelmeyen tarama durmuş sayılır
+
+
 def tarama_isi() -> dict | None:
-    return _tarama_isleri()["isler"].get(_tarama_anahtari())
+    is_ = _tarama_isleri()["isler"].get(_tarama_anahtari())
+    if is_ and is_["durum"] == "calisiyor" and time.time() - is_.get("son_haber", is_["baslangic"]) > TARAMA_OLU_SN:
+        # Takılan tarama sonsuza dek "sürüyor" görünüp yeni taramayı engellemesin
+        is_.update(durum="hata", bitis=time.time(),
+                   hata=f"{TARAMA_OLU_SN // 60} dakikadır ilerleme yok, tarama durduruldu")
+    return is_
 
 
 def tarama_baslat(kodlar: tuple[str, ...]) -> bool:
@@ -1053,15 +1108,22 @@ def tarama_baslat(kodlar: tuple[str, ...]) -> bool:
         if eski and eski["durum"] == "calisiyor":
             return False
         is_ = {"kodlar": kodlar, "durum": "calisiyor", "oran": 0.0, "metin": "Hazırlanıyor…", "alt": "",
-               "baslangic": time.time(), "bitis": None, "df": None, "hata": None}
+               "baslangic": time.time(), "son_haber": time.time(), "bitis": None, "df": None, "hata": None,
+               "onizleme": None}
         depo["isler"][anahtar] = is_
 
     def bildir(oran, metin, alt=""):
-        is_.update(oran=float(oran), metin=metin, alt=alt)
+        is_.update(oran=float(oran), metin=metin, alt=alt, son_haber=time.time())
+
+    def onizleme(df, zaman):
+        is_["onizleme"] = (df, zaman)
 
     def calis():
         try:
-            is_["df"] = tarama_calistir(kodlar, bildir)
+            df = tarama_calistir(kodlar, bildir, onizleme)
+            if is_["durum"] != "calisiyor":  # durmuş sayıldıysa (ilerleme yok) geç gelen sonuç yine de gösterilir
+                is_["hata"] = None
+            is_["df"] = df
             is_["durum"] = "bitti"
         except Exception as e:
             is_["hata"] = f"{type(e).__name__}: {e}"
@@ -2337,12 +2399,22 @@ def sekme_tarama() -> None:
                  "birkaç dakika sonra tekrar deneyin.")
     if is_ and is_["durum"] == "calisiyor":
         tarama_ilerlemesi()
-    sonuc = st.session_state.get("tarama_sonucu")
+        if is_.get("onizleme") is not None:
+            on_df, on_zaman = is_["onizleme"]
+            st.info(f"Canlı tarama bitene kadar {pd.Timestamp(on_zaman).strftime('%d.%m %H:%M')} tarihli hazır puanlar "
+                    f"gösteriliyor ({len(on_df)} hisse). Tarama bitince kendiliğinden güncellenir.")
+            tarama_kartlari(on_df)
+    sonuc = None if is_ and is_["durum"] == "calisiyor" and is_.get("onizleme") is not None \
+        else st.session_state.get("tarama_sonucu")
     if sonuc is None and is_ and is_["durum"] == "bitti":  # yeni oturum (sayfa yenilendi): son sonucu göster
         sonuc = (is_["df"], datetime.fromtimestamp(is_["bitis"], TR_SAAT).strftime("%d.%m.%Y %H:%M"))
     if sonuc:
         df, zaman = sonuc
         st.success(f"Son tarama · {zaman} · {len(df)} hisse")
+        atlanan = list(getattr(df, "attrs", {}).get("atlanan") or [])
+        if atlanan:
+            st.warning(f"Şu hisselerin verisi zamanında gelmedi, bu taramada yok: {', '.join(atlanan)}. "
+                       "Bir sonraki taramada yeniden denenir.")
         uyeler = endeks_filtresi("tarama_endeks")
         if uyeler is not None:
             df = df[df["kod"].astype(str).str.upper().isin(uyeler)]
@@ -2363,7 +2435,8 @@ def sekme_tarama() -> None:
         elif st.button("☁️ GitHub taramasını başlat", use_container_width=True):
             ok, mesaj = github_tetikle(token, ayar)
             (st.success if ok else st.error)(
-                "Başlatıldı; rapor 5–10 dakika içinde Raporlar sekmesine düşer." if ok else f"Başlatılamadı: {mesaj}")
+                "Başlatıldı. GitHub tüm BIST'i tarar ve sonucu Raporlar sekmesine kaydeder; son çalışmalar "
+                "30 dakika ile 2 saat sürdü." if ok else f"Başlatılamadı: {mesaj}")
 
 
 def _yuzde_metni(v) -> str:
