@@ -40,6 +40,7 @@ DÖNEM: 2019-04-15 - 2025-12-31 (geliştirme). 2026 kilitli (KILIDI_AC=kuzey_tes
 from __future__ import annotations
 
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -298,7 +299,8 @@ def havuzlar(kesitler: dict[pd.Timestamp, pd.DataFrame]) -> dict[pd.Timestamp, l
 
 def rastgele_yol(islemler: list[Islem], kesit_tarihleri: list[pd.Timestamp], havuz: dict, gunluk: dict,
                  bitis: pd.Timestamp, rng: np.random.Generator, nakit: pd.Series | None = None,
-                 sektor: pd.Series | None = None, f: Fiyat | None = None, temettu=None) -> pd.Series:
+                 sektor: pd.Series | None = None, f: Fiyat | None = None, temettu=None,
+                 yer_sayisi: int = MAKS_POZISYON) -> pd.Series:
     """Stratejinin her işlemi aynı giriş/çıkış günlerinde rastgele bir hisseyle değiştirilir; portföy değeri döner.
     sektor verilirse rastgele hisse, stratejinin aldığı hissenin sektöründen seçilir (yeterli aday yoksa tüm havuz)."""
     from src import evren_gecmisi as eg
@@ -308,11 +310,11 @@ def rastgele_yol(islemler: list[Islem], kesit_tarihleri: list[pd.Timestamp], hav
     girisler: dict[pd.Timestamp, list[Islem]] = {}
     for isl in islemler:
         girisler.setdefault(isl.giris, []).append(isl)
-    yer = [1.0] * MAKS_POZISYON
-    elde: list[dict | None] = [None] * MAKS_POZISYON
+    yer = [1.0] * yer_sayisi
+    elde: list[dict | None] = [None] * yer_sayisi
     degerler, onceki_t = {}, None
     for t in tarihler:
-        for i in range(MAKS_POZISYON):
+        for i in range(yer_sayisi):
             p = elde[i]
             if p is None:
                 if onceki_t is not None:
@@ -332,7 +334,7 @@ def rastgele_yol(islemler: list[Islem], kesit_tarihleri: list[pd.Timestamp], hav
                     yer[i] = p["deger0"] * a / p["giris_fiyat"] * tm
                     elde[i] = None
         for isl in girisler.get(t, []):
-            bos = [i for i in range(MAKS_POZISYON) if elde[i] is None]
+            bos = [i for i in range(yer_sayisi) if elde[i] is None]
             if not bos:
                 break
             eldekiler = {p["kod"] for p in elde if p}
@@ -387,6 +389,9 @@ def rastgele_kiyas(sonuc: Sonuc, kesit_tarihleri, havuz, gunluk, bitis, nakit=No
 
 
 # ----------------------------------------------------------------- ölçüler
+BOS_SERI = pd.Series(dtype=float, index=pd.DatetimeIndex([]))   # indirilemeyen kıyas serisi yerine
+
+
 def kayan_getiriler(deger: pd.Series, ay: int) -> pd.Series:
     """Her kontrol gününden `ay` ay sonrasına getiri (çakışan pencereler)."""
     d = deger.dropna()
@@ -401,6 +406,8 @@ def kayan_getiriler(deger: pd.Series, ay: int) -> pd.Series:
 
 def seri_kayan(seri: pd.Series, tarihler, ay: int) -> pd.Series:
     s = pd.to_numeric(seri, errors="coerce").dropna()
+    if s.empty or not isinstance(s.index, pd.DatetimeIndex):   # indirilemeyen kıyas serisi: ölçü yok, çökme yok
+        return pd.Series(dtype=float)
     out = {}
     for t in tarihler:
         a, b = s[s.index <= t], s[s.index <= t + pd.DateOffset(months=ay)]
@@ -428,6 +435,8 @@ def ozet(sonuc: Sonuc, kiyas: dict[str, pd.Series], ezme: float = 0.10) -> dict:
         k = kayan_getiriler(d, ay)
         o[f"{ay} ay ort."] = float(k.mean()) if len(k) else None
         for ad_, s in kiyas.items():
+            if s is None or not len(s):
+                continue
             ks = seri_kayan(s, k.index, ay).reindex(k.index)
             ok = ks.notna()
             if not ok.any():
@@ -558,23 +567,25 @@ def kesit_isaretli(t, gunluk, endeks, pay, mali, sektor) -> pd.DataFrame:
     df = tt.kesit(t, gunluk, endeks, pay, mali, n_likit=IZLEME_LIKIT)
     if df.empty:
         return df
-    df["likit"] = np.arange(len(df)) < ALIM_LIKIT   # kesit işlem tutarına göre sıralı
+    df["likit_sira"] = np.arange(len(df))           # kesit işlem tutarına göre sıralı (0 = en likit)
+    df["likit"] = df["likit_sira"] < ALIM_LIKIT
     yy, cc = tt.aciklanmis_son_ceyrek(t.date())
     ek = []
     for kod in df.index:
         pdg = df.at[kod, "kapanis"] * pay.get(kod, np.nan)
         v = mali.get(kod) or {}
         ek.append({"kod": kod, **ad.buyukluk_ve_gecmis(v, gunluk[kod], pay.get(kod), t, yy, cc, pdg),
-                   "reel_faaliyet": reel_buyume(v, "faaliyet", yy, cc), "reel_net": reel_buyume(v, "net", yy, cc)})
+                   "reel_faaliyet": reel_buyume(v, "faaliyet", yy, cc), "reel_net": reel_buyume(v, "net", yy, cc),
+                   "reel_faaliyet_onceki": reel_buyume(v, "faaliyet", *tt.onceki(yy, cc))})
     df = df.join(pd.DataFrame(ek).set_index("kod"))
     df = ad.adil_deger_hesapla(df, sektor)
     # 200 günlük ortalama (fiyat_ozeti'ndeki ort_ustu) zaten var
     return isaretle(df)
 
 
-def veri_yukle(bitis: pd.Timestamp) -> dict:
+def veri_yukle(bitis: pd.Timestamp, tarihler: list | None = None) -> dict:
     """Testin verisi: kontrol günleri, günlük fiyatlar (borsadan çıkanlar dahil, bitis'e kadar), BIST 100, pay
-    sayısı, mali tablolar, sektör. main ve src/adil_test.py kullanır."""
+    sayısı, mali tablolar, sektör. main, test_verisi ve src/adil_test.py kullanır."""
     from concurrent.futures import ThreadPoolExecutor
 
     import borsapy as bp
@@ -600,7 +611,7 @@ def veri_yukle(bitis: pd.Timestamp) -> dict:
     gunluk = {k: g for k, g in gunluk.items() if len(g) > 0}
     endeks = endeks[endeks.index <= bitis]
 
-    tarihler = kontrol_tarihleri(BASLANGIC, bitis)
+    tarihler = list(tarihler) if tarihler is not None else kontrol_tarihleri(BASLANGIC, bitis)
     adaylar: set[str] = set()
     for t in tarihler:
         tutar = {}
@@ -631,27 +642,24 @@ def veri_yukle(bitis: pd.Timestamp) -> dict:
             "cikan": cikan}
 
 
-def main() -> int:
-    from src import dogruluk as dg
-    from src import tms29, veri
-    from src.geri_test import veri_hazirla
+def kiyas_serileri(endeks: pd.Series, bitis: pd.Timestamp) -> tuple[dict, pd.Series | None]:
+    """Kıyas serileri (TÜFE, BIST 100/50/30, katılım fonu) ve nakit (katılım fonu) serisi, bitis'e kadar."""
+    from src import veri
+    from src.geri_test import tufe_endeksi, veri_hazirla
     from src.temel_skor import kurallari_oku
 
-    tms29.yukle()
     kurallar = kurallari_oku()
-    bugun = pd.Timestamp(date.today())
-    acik = dg.kilit_acik_mi(TEST_ADI)
-    if acik:
-        dg.kilit_acilisi_kaydet(TEST_ADI)
-    bitis = bugun if acik else min(GELISTIRME_BITIS, dg.kilit_tarihi() - pd.Timedelta(days=1))
-
-    v = veri_yukle(bitis)
-    tarihler, gunluk, endeks, pay, mali, sektor, cikan = (v[k] for k in ("tarihler", "gunluk", "endeks", "pay", "mali",
-                                                                         "sektor", "cikan"))
-
     _, _, karsilastirma, _, enflasyon = veri_hazirla({**kurallar["geri_test"], "evren_endeks": "XU030"})
+    for deneme in range(2):   # TÜFE kaynağı anlık boş dönebiliyor (10.12.2026 dip testi çalıştırması): iki kez daha dene
+        if enflasyon is not None:
+            break
+        time.sleep(30)
+        try:
+            enflasyon = tufe_endeksi(endeks.index[0].strftime("%Y-%m-%d"))
+        except Exception as e:
+            print(f"[uyari] enflasyon yeniden deneme {deneme + 1}/2: {e}", file=sys.stderr)
     nakit = next((s for a, s in karsilastirma.items() if a.startswith("Katılım fonu")), None)
-    kiyas = {"TÜFE": enflasyon if enflasyon is not None else pd.Series(dtype=float), "BIST 100": endeks}
+    kiyas = {"TÜFE": enflasyon if enflasyon is not None else BOS_SERI.copy(), "BIST 100": endeks}
     for kod, ad_ in (("XU050", "BIST 50"), ("XU030", "BIST 30")):
         try:
             s = veri.endeks_gecmisi(kod, "10y")["Close"]
@@ -661,7 +669,34 @@ def main() -> int:
     if nakit is not None:
         kiyas["Katılım fonu"] = nakit
     kiyas = {k: (v[v.index <= bitis] if len(v) else v) for k, v in kiyas.items()}
+    return kiyas, nakit
 
+
+def test_verisi(test_adi: str = TEST_ADI, bitis_zorla: pd.Timestamp | None = None, tarihler_zorla: list | None = None):
+    """Kilit + veri + kıyas (dip_testi, alfa_testi, kuzey_alimlari kullanır).
+    Dönüş: bitis, kilit_acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan."""
+    from src import dogruluk as dg
+    from src import tms29
+
+    tms29.yukle()
+    bugun = pd.Timestamp(date.today())
+    if bitis_zorla is not None:      # betimleyici incelemeler (kural sınaması değil): kilit kullanılmaz
+        acik, bitis = False, bitis_zorla
+    else:
+        acik = dg.kilit_acik_mi(test_adi)
+        if acik:
+            dg.kilit_acilisi_kaydet(test_adi)
+        bitis = bugun if acik else min(GELISTIRME_BITIS, dg.kilit_tarihi() - pd.Timedelta(days=1))
+    v = veri_yukle(bitis, tarihler_zorla)
+    kiyas, nakit = kiyas_serileri(v["endeks"], bitis)
+    return (bitis, acik, v["tarihler"], v["gunluk"], v["endeks"], v["pay"], v["mali"], v["sektor"], kiyas, nakit,
+            v["cikan"])
+
+
+def main() -> int:
+    from src import dogruluk as dg
+
+    bitis, acik, tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, cikan = test_verisi(TEST_ADI)
     s = calistir(tarihler, gunluk, endeks, pay, mali, sektor, kiyas, nakit, bitis)
     s.update(cikan=len(cikan), kilit=dg.kilit_md(TEST_ADI, acik))
     metin = rapor(s)

@@ -1,0 +1,42 @@
+name: Kuzey alimlari incelemesi
+
+# Kuzey Borsa alımlarında göstergeler ne diyordu? (src/kuzey_alimlari.py, betimleyici; kilit kullanılmaz).
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/kuzey_alimlari.py", "config/kuzey_alimlari.yaml", ".github/workflows/kuzey_alimlari.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  inceleme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Kuzey alimlari incelemesi
+        run: python -m src.kuzey_alimlari
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "Kuzey alımları incelemesi"

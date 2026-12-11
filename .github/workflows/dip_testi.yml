@@ -1,0 +1,51 @@
+name: Dip bilanco testi
+
+# "Bilanço dipteyken ucuz hisse al" kuralı geçmiş testi (src/dip_testi.py).
+# Elle (Actions > Dip bilanco testi > Run workflow) veya test dosyası değişince çalışır.
+# "kilidi_ac" işaretlenirse 2026 kilitli dönemi bir kez açılır ve açılış sayılır (src/dogruluk.py).
+on:
+  workflow_dispatch:
+    inputs:
+      kilidi_ac:
+        description: "2026 kilitli dönemini aç (her açılış kayda geçer)"
+        type: boolean
+        default: false
+  push:
+    paths: ["src/dip_testi.py", ".github/workflows/dip_testi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  dip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Dip bilanco testi
+        env:
+          KILIDI_AC: ${{ inputs.kilidi_ac && 'dip_testi' || '' }}
+        run: python -m src.dip_testi
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Dip bilanço testi raporu"
