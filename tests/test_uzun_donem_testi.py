@@ -82,3 +82,72 @@ def test_indir_zipten_okur_ve_arsivler(tmp_path):
 def test_on_kayit_var():
     d = yaml.safe_load(open(ud.KOK / "config" / "on_kayit.yaml", encoding="utf-8"))
     assert any(k["test"] == "uzun_donem_testi" for k in d["kayitlar"])
+
+
+# ----------------------------------------------------------------- yeni skor ağırlıkları (ön kayıt: yeni_skor_agirlik)
+def _gruplar(ortalamalar, n=240, tohum=5):
+    rng = np.random.default_rng(tohum)
+    tarih = pd.date_range("2006-01-31", periods=n, freq="ME")
+    return pd.DataFrame({k: rng.normal(m, 0.02, n) for k, m in ortalamalar.items()}, index=tarih)
+
+
+def test_agirlik_kurali_t_orantili_tavanli_momentum_ilimli():
+    g = _gruplar({"Temettü": 0.02, "Ucuzluk": 0.006, "Kâr yönü": 0.008, "Momentum": 0.001,
+                  "Kalite": -0.01, "Düşük borç": 0.0, "Düşük oynaklık": -0.002})
+    w, t = ud.agirliklari_bul(g)
+    assert abs(sum(w.values()) - 1) < 1e-9
+    assert w["Kalite"] == 0 and w["Düşük oynaklık"] == 0
+    assert max(v for k, v in w.items() if k != "Momentum") <= ud.TAVAN + 1e-9
+    if g.loc["2016":"2021", "Momentum"].mean() > 0:
+        assert ud.MOM_TABAN - 1e-9 <= w["Momentum"] <= ud.MOM_TAVAN + 1e-9
+    else:
+        assert w["Momentum"] == 0
+
+
+def test_momentum_negatifse_sifir():
+    g = _gruplar({"Temettü": 0.02, "Ucuzluk": 0.0, "Kâr yönü": 0.0, "Momentum": -0.02,
+                  "Kalite": 0.0, "Düşük borç": 0.0, "Düşük oynaklık": 0.0})
+    w, _ = ud.agirliklari_bul(g)
+    assert w["Momentum"] == 0 and abs(sum(w.values()) - 1) < 1e-9
+
+
+def test_ağirliklar_2022_sonrasini_kullanmaz():
+    g = _gruplar({k: 0.005 for k in ud.YENI_GRUPLAR})
+    w1, _ = ud.agirliklari_bul(g)
+    g2 = g.copy()
+    g2.loc["2022":] = -1.0
+    w2, _ = ud.agirliklari_bul(g2)
+    assert w1 == w2
+
+
+def test_bilesik_eksik_ayi_dagitir():
+    tarih = pd.date_range("2020-01-31", periods=3, freq="ME")
+    g = pd.DataFrame({"A": [0.1, np.nan, 0.1], "B": [0.0, 0.2, 0.0]}, index=tarih)
+    b = ud.bilesik(g, {"A": 0.5, "B": 0.5})
+    assert list(np.round(b, 6)) == [0.05, 0.2, 0.05]
+
+
+def test_yeni_skor_karari_ve_momentum_riski():
+    tarih = pd.date_range("2016-01-31", periods=120, freq="ME")
+    yeni = pd.Series(0.01 + 0.001 * np.sin(np.arange(120)), index=tarih)
+    bugun = pd.Series(0.0, index=tarih)
+    gecti, neden, d = ud.yeni_skor_karari(yeni, bugun)
+    assert gecti and d["oos_poz_yil"] == 4
+    gecti, neden, _ = ud.yeni_skor_karari(yeni, bugun + 0.02)
+    assert not gecti and any("bugünkü" in n for n in neden)
+    m = pd.Series(0.01, index=tarih)
+    m.iloc[50:53] = -0.2
+    r = ud.momentum_riski(m)
+    assert r["en_kotu_3ay"] < -0.45 and r["en_buyuk_dusus"] < -0.45 and r["en_kotu_ay"] == "2020-03"
+
+
+def test_yeni_skor_md_ve_pencere_tablosu():
+    f = [a for v in ud.YENI_GRUPLAR.values() for a, d in v if d == "factors"] + [a for _, _, a, d in ud.ESLEME if d == "factors"]
+    th = ["low_leverage"] + [a for _, _, a, d in ud.ESLEME if d == "themes"]
+    veri = {"factors": _jkp(sorted(set(f)), [0.004] * len(set(f))), "themes": _jkp(sorted(set(th)), [0.0] * len(set(th)), tohum=6)}
+    md = ud.yeni_skor_md(veri)
+    assert "Yeni ağırlık" in md and "Karar:" in md and "Momentumun payı" in md
+    pt = ud.pencere_tablosu(veri)
+    assert len(pt) == len(ud.ESLEME) and "2016-2025 (ana) ort" in pt
+    assert "2016-2025 (ana)" in ud.pencere_md(pt)
+    assert ud.yeni_skor_md({}).startswith("## Yeni skor")

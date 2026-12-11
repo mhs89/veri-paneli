@@ -141,6 +141,199 @@ def degerlendir(veri: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return pd.DataFrame(satirlar)
 
 
+# ----------------------------------------------------------------- pencereler (kullanıcı: son 10 yıl ana pencere)
+PENCERELER = [("1990-2025 (arka plan)", None), ("2016-2025 (ana)", "2016-01-01"), ("2022-2025 (örneklem dışı)", "2022-01-01")]
+OOS_BAS = "2022-01-01"
+AGIRLIK_BAS, AGIRLIK_BIT = "2016-01-01", "2021-12-31"
+
+
+def _seri(veri: dict, ad: str, dosya: str) -> pd.Series:
+    df = veri.get(dosya)
+    if df is None or not len(df):
+        return pd.Series(dtype=float)
+    s = df[df["name"] == ad].set_index("date")["ret"].sort_index()
+    return s[s.index <= pd.Timestamp(BIT)]
+
+
+def _pencere(s: pd.Series, bas: str | None, bit: str = BIT) -> pd.Series:
+    s = s.dropna()
+    if bas:
+        s = s[s.index >= pd.Timestamp(bas)]
+    return s[s.index <= pd.Timestamp(bit)]
+
+
+def pencere_tablosu(veri: dict) -> pd.DataFrame:
+    satirlar = []
+    for grup, olcut, ad, dosya in ESLEME:
+        s = _seri(veri, ad, dosya)
+        r = {"grup": grup, "olcut": olcut}
+        for etiket, bas in PENCERELER:
+            w = _pencere(s, bas)
+            r[f"{etiket} ort"] = w.mean() if len(w) >= 24 else np.nan
+            r[f"{etiket} t"] = newey_west_t(w.to_numpy()) if len(w) >= 24 else np.nan
+        satirlar.append(r)
+    return pd.DataFrame(satirlar)
+
+
+# ----------------------------------------------------------------- yeni skor (ön kayıt: yeni_skor_agirlik)
+YENI_GRUPLAR = {
+    "Temettü": [("div12m_me", "factors")],
+    "Ucuzluk": [("ni_me", "factors"), ("be_me", "factors"), ("ebitda_mev", "factors")],
+    "Kâr yönü": [("niq_su", "factors"), ("niq_be_chg1", "factors")],
+    "Momentum": [("ret_6_1", "factors")],
+    "Kalite": [("ni_be", "factors"), ("ebit_sale", "factors"), ("ocf_at", "factors")],
+    "Düşük borç": [("low_leverage", "themes")],
+    "Düşük oynaklık": [("rvol_21d", "factors")],
+}
+# Bugünkü canlı ağırlıklar aynı vekillerle (değerleme 0,20 temettü ve ucuzluk arasında yarı yarıya)
+BUGUNKU = {"Temettü": 0.10, "Ucuzluk": 0.10, "Kalite": 0.20, "Düşük borç": 0.15, "Momentum": 0.15,
+           "Düşük oynaklık": 0.10}
+TAVAN, MOM_TABAN, MOM_TAVAN = 0.40, 0.10, 0.25
+
+
+def grup_serileri(veri: dict) -> pd.DataFrame:
+    """Her grup: vekillerinin aylık eşit ortalaması (o ay verisi olanlar)."""
+    return pd.DataFrame({g: pd.concat([_seri(veri, a, d) for a, d in v], axis=1).mean(axis=1)
+                         for g, v in YENI_GRUPLAR.items()})
+
+
+def _tavanla(w: dict, tavan: float, sabit: set[str] = frozenset()) -> dict:
+    w = dict(w)
+    for _ in range(20):
+        fazla = sum(max(0.0, v - tavan) for k, v in w.items() if k not in sabit)
+        if fazla <= 1e-12:
+            break
+        for k in w:
+            if k not in sabit and w[k] > tavan:
+                w[k] = tavan
+        alici = {k: v for k, v in w.items() if k not in sabit and 0 < v < tavan}
+        top = sum(alici.values())
+        if not top:
+            break
+        for k, v in alici.items():
+            w[k] = v + fazla * v / top
+    return w
+
+
+def agirliklari_bul(g: pd.DataFrame, bas: str = AGIRLIK_BAS, bit: str = AGIRLIK_BIT) -> tuple[dict, dict]:
+    """Ön kayıtlı kural. Döndürür: (ağırlıklar, grup t değerleri)."""
+    tdeg = {k: newey_west_t(_pencere(g[k], bas, bit).to_numpy()) for k in g}
+    ham = {k: (t if pd.notna(t) and t >= 1.0 else 0.0) for k, t in tdeg.items() if k != "Momentum"}
+    mom = _pencere(g["Momentum"], bas, bit) if "Momentum" in g else pd.Series(dtype=float)
+    mom_w = 0.0
+    if len(mom) and mom.mean() > 0:
+        t_m = tdeg.get("Momentum")
+        mom_w = 0.0 if pd.isna(t_m) else max(0.0, t_m)
+    top = sum(ham.values()) + mom_w
+    if top <= 0:
+        return {k: 0.0 for k in g}, tdeg
+    w = {k: v / top for k, v in ham.items()}
+    if len(mom) and mom.mean() > 0:
+        m = min(max(mom_w / top, MOM_TABAN), MOM_TAVAN)
+        kalan = sum(w.values())
+        w = {k: v * (1 - m) / kalan for k, v in w.items()} if kalan else w
+        w["Momentum"] = m
+    else:
+        w["Momentum"] = 0.0
+    w = _tavanla(w, TAVAN, sabit={"Momentum"})
+    # Tavanın fazlasını alacak grup kalmadıysa (ör. yalnız iki grup) ağırlıklar yine 1'e tamamlanır; bileşik
+    # zaten ağırlık toplamına böldüğü için sonuç değişmez, yalnız tablo okunur olur.
+    diger = sum(v for k, v in w.items() if k != "Momentum")
+    if diger > 0:
+        hedef = 1 - w.get("Momentum", 0.0)
+        w = {k: (v * hedef / diger if k != "Momentum" else v) for k, v in w.items()}
+    return {k: w.get(k, 0.0) for k in g}, tdeg
+
+
+def bilesik(g: pd.DataFrame, w: dict) -> pd.Series:
+    """Ağırlıklı toplam; o ay verisi olmayan grubun ağırlığı diğerlerine orantılı dağılır."""
+    a = pd.Series({k: v for k, v in w.items() if v > 0 and k in g})
+    if a.empty:
+        return pd.Series(dtype=float)
+    x = g[a.index]
+    agir = x.notna().mul(a, axis=1)
+    return (x.fillna(0).mul(a, axis=1).sum(axis=1) / agir.sum(axis=1)).where(agir.sum(axis=1) > 0).dropna()
+
+
+def yeni_skor_karari(yeni: pd.Series, bugun: pd.Series) -> tuple[bool, list[str], dict]:
+    oos_y, oos_b = _pencere(yeni, OOS_BAS), _pencere(bugun, OOS_BAS)
+    ana = _pencere(yeni, "2016-01-01")
+    yil = (1 + oos_y).groupby(oos_y.index.year).prod() - 1
+    d = {"oos_ort": oos_y.mean(), "oos_bugun": oos_b.mean(), "oos_poz_yil": int((yil > 0).sum()),
+         "oos_yil": len(yil), "ana_t": newey_west_t(ana.to_numpy()), "ana_ort": ana.mean()}
+    neden = []
+    if not d["oos_ort"] > 0:
+        neden.append("2022-2025 ortalaması pozitif değil")
+    if not d["oos_ort"] > d["oos_bugun"]:
+        neden.append("2022-2025'te bugünkü ağırlıkları geçemedi")
+    if d["oos_poz_yil"] < 3:
+        neden.append(f"2022-2025'te yalnız {d['oos_poz_yil']} yıl pozitif (en az 3)")
+    if not (pd.notna(d["ana_t"]) and d["ana_t"] >= 2):
+        neden.append("2016-2025 t değeri 2'nin altında")
+    return not neden, neden, d
+
+
+def momentum_riski(m: pd.Series, bas: str = "2016-01-01") -> dict:
+    s = _pencere(m, bas)
+    if len(s) < 24:
+        return {}
+    kum = (1 + s).cumprod()
+    return {"en_kotu_3ay": float(((1 + s).rolling(3).apply(np.prod, raw=True) - 1).min()),
+            "en_kotu_12ay": float(((1 + s).rolling(12).apply(np.prod, raw=True) - 1).min()),
+            "en_buyuk_dusus": float((kum / kum.cummax() - 1).min()),
+            "en_kotu_ay": s.idxmin().strftime("%Y-%m")}
+
+
+def yeni_skor_md(veri: dict) -> str:
+    g = grup_serileri(veri)
+    if g.dropna(how="all").empty:
+        return "## Yeni skor ağırlıkları\n\nVeri yok.\n"
+    w, tdeg = agirliklari_bul(g)
+    yeni, bugun = bilesik(g, w), bilesik(g, BUGUNKU)
+    gecti, neden, d = yeni_skor_karari(yeni, bugun)
+    p = ["## Yeni skor ağırlıkları (ön kayıt: yeni_skor_agirlik)", "",
+         "Ağırlıklar yalnız 2016-2021 verisiyle, önceden yazılmış kuralla bulundu; 2022-2025 hiç kullanılmadı ve "
+         "örneklem dışı kontrol olarak ayrıldı.", "",
+         "| Grup | 2016-2021 t | Yeni ağırlık | Bugünkü ağırlık |", "|---|---|---|---|"]
+    for k in g:
+        p.append(f"| {k} | {'–' if pd.isna(tdeg[k]) else f'{tdeg[k]:.2f}'} | %{w[k]*100:.0f} | "
+                 f"%{BUGUNKU.get(k, 0)*100:.0f} |")
+    p += ["", "| Bileşik | 2016-2025 aylık ort. | 2016-2025 t | 2022-2025 aylık ort. | 1990-2025 aylık ort. (arka plan) |",
+          "|---|---|---|---|---|"]
+    for ad, s in (("Yeni ağırlıklar", yeni), ("Bugünkü ağırlıklar", bugun)):
+        a = _pencere(s, "2016-01-01")
+        p.append(f"| {ad} | {_y(a.mean())} | {newey_west_t(a.to_numpy()):.2f} | {_y(_pencere(s, OOS_BAS).mean())} | "
+                 f"{_y(s.mean())} |")
+    p += ["", f"2022-2025'te pozitif yıl: {d['oos_poz_yil']}/{d['oos_yil']}.", "",
+          f"**Karar: {'GEÇTİ' if gecti else 'GEÇMEDİ'}.** " +
+          ("Ağırlıklar hisse düzeyinde sınanmaya aday; canlıya ancak o test ve kullanıcı onayıyla girer." if gecti
+           else "Gerekçe: " + "; ".join(neden) + ".")]
+    mr = momentum_riski(g["Momentum"])
+    if mr:
+        katki = (w["Momentum"] * _pencere(g["Momentum"], "2016-01-01").mean()) / _pencere(yeni, "2016-01-01").mean() \
+            if _pencere(yeni, "2016-01-01").mean() else np.nan
+        p += ["", "### Momentumun payı ve riski (2016-2025)", "",
+              f"- Yeni bileşiğin getirisine katkısı: {'–' if pd.isna(katki) else f'%{katki*100:.0f}'} (ağırlık %{w['Momentum']*100:.0f}).",
+              f"- En kötü 3 ay: {_y(mr['en_kotu_3ay'], 1)}; en kötü 12 ay: {_y(mr['en_kotu_12ay'], 1)}; "
+              f"en büyük tepe-dip düşüş: {_y(mr['en_buyuk_dusus'], 1)}; en kötü ay {mr['en_kotu_ay']}.",
+              "- Bunlar uzun-kısa portföyün kayıpları: piyasa sert dönünce (düşenler hızla yükselince) momentum böyle kaybettirir."]
+    return "\n".join(p) + "\n"
+
+
+def pencere_md(t: pd.DataFrame) -> str:
+    bas = ["Grup", "Ölçüt"] + [e for e, _ in PENCERELER]
+    p = ["## Her ölçüt üç pencerede (aylık ortalama, parantezde t)", "",
+         "Kullanıcı kararı: son 10 yıl (2016-2025) ana pencere; 35 yıl arka plan; 2022-2025 örneklem dışı kontrol.", "",
+         "| " + " | ".join(bas) + " |", "|" + "---|" * len(bas)]
+    for _, r in t.iterrows():
+        h = [r["grup"], r["olcut"]]
+        for e, _ in PENCERELER:
+            o, tt = r[f"{e} ort"], r[f"{e} t"]
+            h.append("–" if pd.isna(o) else f"{_y(o)} ({tt:.1f})")
+        p.append("| " + " | ".join(h) + " |")
+    return "\n".join(p) + "\n"
+
+
 def _y(v, ondalik=2) -> str:
     return "–" if v is None or pd.isna(v) else f"%{v*100:+.{ondalik}f}"
 
@@ -183,7 +376,7 @@ def main() -> int:
         except Exception as e:  # ağ yoksa rapor eksik veriyle yazılır
             print(f"[uyari] JKP {secici}: {e}", file=sys.stderr)
     t = degerlendir(veri)
-    metin = rapor(t)
+    metin = rapor(t) + "\n" + pencere_md(pencere_tablosu(veri)) + "\n" + yeni_skor_md(veri)
     yol = KOK / "raporlar" / f"uzun_donem_testi_{date.today().isoformat()}.md"
     yol.parent.mkdir(exist_ok=True)
     yol.write_text(metin, encoding="utf-8")
