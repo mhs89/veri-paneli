@@ -3146,8 +3146,30 @@ def karar_karti(pv: dict | None = None) -> None:
             st.caption(s)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _bist30_kodlari() -> frozenset:
+    try:
+        from src import evren as ev
+        return frozenset(ev.endeks_uyeleri("XU030") or ())
+    except Exception:
+        return frozenset()
+
+
+def _sepet_satirlari(hisseler: list[dict], ondalik: int, diger: str) -> str:
+    satirlar = []
+    for x in sorted(hisseler, key=lambda x: -(x.get("puan") or 0)):
+        puan = x.get("puan")
+        puan_metni = (_sayi_tr(float(puan), ondalik) if isinstance(puan, (int, float)) and not pd.isna(puan)
+                      else "–")
+        satirlar.append(f"<div class='hs'><div><b>{x.get('kod', '')}</b><span class='grup'>"
+                        f"{'BIST 30' if x.get('bist30') else diger}</span></div>"
+                        f"<div class='puan'>{puan_metni}<small>puan</small></div></div>")
+    return "<div class='sepet'>" + "".join(satirlar) + "</div>"
+
+
 def sepet_bolumu() -> None:
-    """Birleşik stratejinin hisse sepeti; puanın ne demek olduğu düz sözle."""
+    """Hisse sepeti takip listesinden, canlı skorla (12.12.2026, "Sepeti listeye bağla"). Eski faktör puanıyla
+    öne çıkan hisseler ayrı bölümde bilgi olarak durur; sepete dahil değildir."""
     from src import birlesik_strateji as bs
 
     try:
@@ -3157,24 +3179,38 @@ def sepet_bolumu() -> None:
     if not h or not h.get("dagilim"):
         return
     st.markdown("##### Hisse sepeti")
-    if h.get("mod") == "sabit" or not h.get("hisseler"):
+    if h.get("mod") == "sabit":
         st.caption("Hisse payı BIST 100 endeksinde (endeks fonu ile) tutuluyor; tek tek hisse seçilmiyor.")
         return
-    hisseler = h["hisseler"]
-    pay = (h["dagilim"].get("hisse", 0) or 0) / max(len(hisseler), 1)
-    st.caption(f"{len(hisseler)} hisse, eşit ağırlık (her biri portföyün {_oran_tr(pay, 1)}'i). Sonraki "
-               "dengelemeye kadar değişmez.")
-    satirlar = []
-    for x in sorted(hisseler, key=lambda x: -(x.get("puan") or 0)):
-        puan = x.get("puan")
-        puan_metni = _sayi_tr(float(puan), 2) if isinstance(puan, (int, float)) and not pd.isna(puan) else "–"
-        satirlar.append(f"<div class='hs'><div><b>{x.get('kod', '')}</b><span class='grup'>"
-                        f"{'BIST 30' if x.get('bist30') else 'BIST 100'}</span></div>"
-                        f"<div class='puan'>{puan_metni}<small>puan</small></div></div>")
-    st.markdown("<div class='sepet'>" + "".join(satirlar) + "</div>", unsafe_allow_html=True)
-    st.caption("Puan 0 ile 1 arası. Hisse adaylar arasında üç ölçütte sıralanır: son 6 ayda endeksten iyi gitmesi, "
-               "temettü verimi ve kârının esas faaliyetten gelen payı. Puan bu sıraların ortalamasıdır; 1'e yaklaştıkça "
-               "daha önde. Kurallardan çıkar, yatırım tavsiyesi değildir.")
+    if h.get("kaynak") == "takip":
+        hisseler, faktor = h.get("hisseler") or [], h.get("faktor_adaylari") or []
+        degisim = "Sonraki dengelemeye kadar değişmez."
+    else:   # kural değişmeden önceki kayıt: sepet bugünkü takip listesinden, kayıttaki hisseler faktör bölümüne
+        tarih, uyanlar = kriter_listesi()
+        takip = pd.DataFrame([u for u in uyanlar if not u.get("cikarildi")], columns=["kod", "skor"])
+        b30 = set(_bist30_kodlari())
+        secim, skor = bs.sepet_sec(takip, b30)
+        hisseler = [{"kod": k, "puan": float(skor[k]), "bist30": k in b30} for k in secim]
+        faktor = h.get("hisseler") or []
+        degisim = (f"Takip listesinden ({tarih or 'liste yok'} taraması). Getiri kaydı bir sonraki dengelemede "
+                   "bu hisselere geçer.")
+    if hisseler:
+        pay = (h["dagilim"].get("hisse", 0) or 0) / len(hisseler)
+        st.caption(f"{len(hisseler)} hisse, eşit ağırlık (her biri portföyün {_oran_tr(pay, 1)}'i). {degisim}")
+        st.markdown(_sepet_satirlari(hisseler, 1, "Diğer"), unsafe_allow_html=True)
+        st.caption("Hisseler takip listesinden gelir: son haftalık taramada canlı skoru (1-5) eşiği geçen, düşen "
+                   "bıçak olmayan hisseler. Canlı skora göre en iyi 6 BIST 30 ve 4 diğer hisse alınır; listede daha "
+                   "az hisse varsa sepet o kadar hisse tutar. Kurallardan çıkar, yatırım tavsiyesi değildir.")
+    else:
+        st.caption("Takip listesinde şu an hisse yok, bu yüzden sepet boş.")
+    sepettekiler = {x.get("kod") for x in hisseler}
+    faktor = [x for x in faktor if x.get("kod") not in sepettekiler]
+    if faktor:
+        st.markdown("##### Faktör puanı yüksek, sepette olmayanlar")
+        st.markdown(_sepet_satirlari(faktor, 2, "BIST 100"), unsafe_allow_html=True)
+        st.caption("Sepete dahil değil, bilgi için. Bu hisseler eski sepet puanında öne çıkıyor ama canlı skorla "
+                   "sepete girmedi. Eski puan 0 ile 1 arası: son 6 ayda endeksten iyi gitmesi, temettü verimi ve "
+                   "kârının esas faaliyetten gelen payı sıralarının ortalaması. Testte canlı skor bu puandan iyi çıktı.")
 
 
 def _veri_saati_metni(pv: dict | None) -> str:

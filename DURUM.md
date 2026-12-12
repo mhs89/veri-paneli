@@ -14,6 +14,8 @@
 - **Düşen bıçak filtresi canlıda (12.12.2026):** takip listesi (skor ≥3,5) düşen bıçakları almaz; çıkanlar Tarama sekmesinde "Çıkarıldı (düşen bıçak)" satırında görünür, haftalık taramalarda da uygulanır. 8 Aralık listesinden çıkanlar: ISMEN, MAVI, AEFES, MGROS, ISGSY (15'ten 10 kaldı). Kontrol: `python -m src.canli_takip --bicak`.
 - **#41** (12f055b): Her hisseye tek ad: Potansiyelli, Sabır isteyen, Düşen bıçak, İzlemede (bilgi; skoru ve listeyi değiştirmez). Düşen bıçak geçmiş testi kodu da bununla geldi.
 
+- **Sepet takip listesine bağlandı (12.12.2026, PR bekliyor, kullanıcı: "Sepeti listeye bağla"):** hisse sepeti artık takip listesinden (canlı skor ≥3,5, düşen bıçak hariç) canlı skora göre seçilir: 6 BIST 30 + 4 diğer, eşit ağırlık; listede 10'dan az hisse varsa o kadar hisse. Eski faktör puanının (momentum, temettü verimi, esas faaliyet kârı payı sıralarının ortalaması) ilk 10'u ayrı bölümde bilgi olarak durur ("Faktör puanı yüksek, sepette olmayanlar"). Getiri kaydı (data/birlesik) bir sonraki dengelemede (Ocak) yeni kurala geçer; o zamana kadar 8 Aralık kaydındaki eski 10 hisseyle sayılır. 8 Aralık listesine göre sepet: CCOLA, TAVHL, TUPRS, MPARK, THYAO, KCHOL, ALARK, ANHYT, TABGD, RYGYO. Testler artık her PR'da `Testler` iş akışında koşar.
+
 ## Önemli bulgular
 - **Dip kuralları (D1-D4):** önceden yazılan ölçütleri geçmedi, hepsi BIST 100'ün gerisinde. Hacimle kurtarma denenmedi.
 - **Adil yeniden test (2010-2025, temettülü):** temettü verimi ve birleşik puan geçti; düşük oynaklık, sabit karışım ve reel faiz rejimi geçmedi; geniş sepet ve Kuzey hedefe uygun ama beceri kanıtı yok.
