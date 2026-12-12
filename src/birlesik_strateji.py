@@ -185,11 +185,13 @@ def sektor_siniri() -> int | None:
 
 
 def sektor_haritasi_guvenli() -> dict[str, str]:
-    """Resmi sektör haritası (src/evren.sektor_haritasi); alınamazsa boş (sınır uygulanmaz)."""
+    """Asıl işe göre sektör haritası: resmi sektör (src/evren.sektor_haritasi) üstüne config/alt_sektor.yaml
+    (12.12.2026, FROTO Otomotiv sayılır, "Metal eşya, makine" değil); alınamazsa boş (sınır uygulanmaz)."""
     try:
         from src import sektor_eslesme
+        from src.adil_aralik import is_sektoru_haritasi
         from src.evren import sektor_haritasi
-        return sektor_eslesme.tamamla(sektor_haritasi() or {})
+        return is_sektoru_haritasi(sektor_eslesme.tamamla(sektor_haritasi() or {}))
     except Exception as e:
         print(f"[uyari] sektör haritası: {type(e).__name__}", file=sys.stderr)
         return {}

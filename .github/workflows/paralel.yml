@@ -1,0 +1,114 @@
+name: Paralel test (ortak)
+
+# Büyük geçmiş testlerini parçalara böler (src/paralel.py). Başka bir iş akışından çağrılır:
+#   jobs:
+#     test:
+#       uses: ./.github/workflows/paralel.yml
+#       with: {modul: dagilim_testi, kayit_mesaji: "Dağılım testi"}
+#       secrets: inherit
+# 1) hazirlik: pytest -q bir kez (kırmızıysa test başlamaz), 2) parca: N makinede aynı anda,
+# 3) birlestir: parçaları toplar, ~10 satırlık özeti yazar, gizli repoya kaydeder, ara dosyaları siler.
+on:
+  workflow_call:
+    inputs:
+      modul:
+        description: "src altındaki test modülü (ör. dagilim_testi)"
+        type: string
+        required: true
+      parca_sayisi:
+        type: number
+        default: 10
+      kayit_mesaji:
+        type: string
+        required: true
+      zaman_siniri:
+        description: "Her parçanın dakika sınırı"
+        type: number
+        default: 340
+
+permissions:
+  contents: write
+  actions: write
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  hazirlik:
+    runs-on: ubuntu-latest
+    outputs:
+      parcalar: ${{ steps.liste.outputs.parcalar }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - id: liste
+        shell: bash
+        run: echo "parcalar=$(python3 -c 'import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))' ${{ inputs.parca_sayisi }})" >> "$GITHUB_OUTPUT"
+
+  parca:
+    needs: hazirlik
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.zaman_siniri }}
+    strategy:
+      fail-fast: true
+      matrix:
+        parca: ${{ fromJSON(needs.hazirlik.outputs.parcalar) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Parça
+        run: python -m src.${{ inputs.modul }} --parca ${{ matrix.parca }} --parca-sayisi ${{ inputs.parca_sayisi }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parca-${{ github.run_id }}-${{ matrix.parca }}
+          path: parcalar/
+          retention-days: 1
+
+  birlestir:
+    needs: parca
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: parca-${{ github.run_id }}-*
+          path: parcalar/
+          merge-multiple: true
+      - name: Birleştir ve özet yaz
+        run: python -m src.${{ inputs.modul }} --birlestir --parca-sayisi ${{ inputs.parca_sayisi }}
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: ${{ inputs.kayit_mesaji }}
+      - name: Ara parça dosyalarını sil (repo açık; sonuçlar yalnız gizli repoda kalsın)
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" || true
+          done

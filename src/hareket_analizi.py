@@ -278,8 +278,53 @@ def analiz(hisse: pd.DataFrame, endeks: pd.DataFrame | None, emsaller: dict[str,
     baglam = zirve_baglami(k, toplam)
     return {"toplam": toplam, "parcalar": parcalar, "dis": dis, "hacim": hacim, "olaylar": olaylar,
             "onemli": onemli_olaylar(olaylar), "baglam": baglam, "emtia": emtia_sonuc,
-            "ozet": ozet_cumlesi(toplam, parcalar, dis, hacim, olaylar, gun, baglam, r_m, enflasyon),
+            "ozet": ozet_cumlesi(toplam, parcalar, dis, hacim, olaylar, gun, baglam, r_m, enflasyon)
+            + (f" {makro}" if (makro := makro_duyarlilik(k, endeks["Close"] if endeks is not None and not endeks.empty
+                                                          else None, dis_etkenler)) else ""),
             "reel": reel_getiri(toplam, enflasyon, gun)}
+
+
+# Makro duyarlılık cümlesi: (etken, varsayılan şok, cümledeki ifade). Türkiye faizi için haftalık geçmiş seri yok,
+# bu yüzden şimdilik eklenmedi (12.12.2026).
+MAKRO_SOK = (("Brent petrol", -0.10, "Brent %10 düşünce"), ("Dolar/TL", 0.10, "dolar %10 artınca"))
+MAKRO_MIN_HAFTA = 40
+
+
+def makro_duyarlilik(kapanis: pd.Series, endeks: pd.Series | None, dis_etkenler: dict[str, pd.Series] | None
+                     ) -> str | None:
+    """Tek cümle, yalnız bilgi: haftalık getirilerle (piyasa etkisi ayrılarak) hisse Brent ve dolar hareketine
+    geçmişte ortalama ne kadar tepki verdi. Yalnız |t| >= 2 olan etken yazılır; hiçbiri değilse None."""
+    from src import faktor_ayristirma as fa
+    if not dis_etkenler or kapanis is None or kapanis.dropna().empty:
+        return None
+    try:
+        y = fa.haftalik(kapanis).pct_change()
+        m = fa.haftalik(endeks).pct_change() if endeks is not None and not endeks.dropna().empty else None
+    except Exception:
+        return None
+    parcalar = []
+    for ad, sok, ifade in MAKRO_SOK:
+        seri = dis_etkenler.get(ad)
+        if seri is None or seri.dropna().empty:
+            continue
+        try:
+            f = fa.haftalik(seri).pct_change()
+        except Exception:
+            continue
+        df = pd.concat([y, f] + ([m] if m is not None else []), axis=1, join="inner").dropna()
+        df = df[~df.isin([float("inf"), float("-inf")]).any(axis=1)]
+        if len(df) < MAKRO_MIN_HAFTA:
+            continue
+        sonuc = fa._ols(df.iloc[:, 0].to_numpy(), df.iloc[:, 1:].to_numpy())
+        b, t = float(sonuc["beta"][0]), float(sonuc["t"][0])
+        if math.isnan(t) or abs(t) < fa.T_ESIK:
+            continue
+        parcalar.append(f"{ifade} ortalama {_yuzde(b * sok)}")
+    if not parcalar:
+        return None
+    ayrim = ", piyasa etkisi ayrılınca" if m is not None else ""
+    return (f"Makro duyarlılık: son 1 yılın haftalık hareketlerine göre{ayrim} hisse " + " ve ".join(parcalar)
+            + " hareket etti (geçmiş ilişki, yalnız bilgi).")
 
 
 def zirve_baglami(kapanis: pd.Series, toplam: float | None, gun: int = 126) -> str | None:

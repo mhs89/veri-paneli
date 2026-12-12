@@ -99,3 +99,11 @@ def test_sepet_sektor_siniri():
     assert bs.sepet_sec(takip, b30, harita, None)[0] == bs.sepet_sec(takip, b30)[0]   # sınır yoksa eski kural
     assert bs.sepet_sec(takip, b30, {}, 2)[0] == bs.sepet_sec(takip, b30)[0]          # harita yoksa eski kural
     assert bs.sektor_siniri() == 2
+
+
+def test_sepet_sektoru_asil_ise_gore(monkeypatch):
+    """FROTO resmi olarak 'Metal eşya, makine'de olsa da sepette Otomotiv üreticileri sayılır (12.12.2026)."""
+    from src import adil_aralik as aa
+    harita = aa.is_sektoru_haritasi({"FROTO": "Metal eşya, makine", "ASTOR": "Metal eşya, makine", "AKBNK": "Banka"})
+    assert harita["FROTO"] == "Otomotiv üreticileri" and harita["AKBNK"] == "Banka"
+    assert harita["FROTO"] != harita["ASTOR"]

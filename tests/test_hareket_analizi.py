@@ -201,3 +201,23 @@ def test_uzun_donemde_reel_getiri_ve_yerinde_ifadesi_yok():
     assert "yerinde" not in c and "yalnızca +%15,0 değişti" in c
     assert "Enflasyondan arındırınca yaklaşık -%11,5" in c
     assert ha.reel_getiri(0.15, 0.30, 21) is None
+
+
+def test_makro_duyarlilik_tek_cumle():
+    """Hisse haftalık olarak Brent'in tersine hareket ediyorsa: 'Brent %10 düşünce ... +%' cümlesi; ilişki yoksa None."""
+    rng = np.random.default_rng(1)
+    gun = pd.bdate_range("2025-12-01", periods=260)
+    brent_g = rng.normal(0, 0.02, len(gun))
+    endeks_g = rng.normal(0, 0.01, len(gun))
+    brent = pd.Series(80 * np.cumprod(1 + brent_g), index=gun)
+    endeks = pd.Series(10000 * np.cumprod(1 + endeks_g), index=gun)
+    hisse = pd.Series(100 * np.cumprod(1 + endeks_g - 0.5 * brent_g + rng.normal(0, 0.003, len(gun))), index=gun)
+    cumle = ha.makro_duyarlilik(hisse, endeks, {"Brent petrol": brent})
+    assert cumle and "Brent %10 düşünce ortalama +%" in cumle and "dolar" not in cumle and cumle.count(".") <= 3
+    ilgisiz = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.02, len(gun))), index=gun)
+    assert ha.makro_duyarlilik(ilgisiz, endeks, {"Brent petrol": brent}) is None
+    assert ha.makro_duyarlilik(hisse.tail(60), endeks, {"Brent petrol": brent}) is None  # 40 haftadan az
+    # analiz özetine tek cümle olarak eklenir
+    s = ha.analiz(pd.DataFrame({"Close": hisse}), pd.DataFrame({"Close": endeks}),
+                  dis_etkenler={"Brent petrol": brent}, gun=21)
+    assert "Makro duyarlılık:" in s["ozet"]

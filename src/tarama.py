@@ -266,6 +266,12 @@ def okunur_tablo(df: pd.DataFrame) -> pd.DataFrame:
     for k in BASLIKLAR:
         if k not in t:
             t[k] = None
+    try:  # ekranda asıl işe göre sektör (12.12.2026); puan BIST sektörünü kullanmaya devam eder
+        from src.adil_aralik import alt_sektor_haritasi
+        alt = alt_sektor_haritasi()
+        t["sektor"] = [alt.get(str(k).upper(), s) for k, s in zip(t["kod"], t["sektor"])]
+    except Exception:
+        pass
     t["veri_kapsami"] = t["veri_kapsami"].map(lambda v: f"%{v*100:.0f}" if pd.notna(v) else "–")
     t["hedef_potansiyel"] = t["hedef_potansiyel"].map(lambda v: f"{v:+.0%}" if pd.notna(v) else "–")
     t["elenme_nedeni"] = t.apply(lambda r: r["elenme_nedeni"] or ("" if r["on_filtre"] else "Elendi"), axis=1)
