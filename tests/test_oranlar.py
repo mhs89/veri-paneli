@@ -243,3 +243,28 @@ def test_rapor_uretilir():
     df = _hesap().assign(fk_isy=[2.96, 5.0], fark_fk_isy=[0.0, 0.1], bist100=[False, True], sektor=[None, "Gıda, içecek"])
     metin = oranlar.markdown(df)
     assert "Kaynaklar arası oran farkları" in metin and "KTLEV" in metin and "TANIMLAR" in metin
+
+
+def test_serbest_nakit_esas_faaliyet_ve_finansman_satirlari():
+    """FCF = işletme nakit akışı − |yatırım harcaması| (son 12 ay); finansman + parasal etki işaretli toplanır."""
+    df = _sanayi(**{
+        "  Sabit Sermaye Yatırımları": [-90, -60, -30, -100, -75, -50, -25, -80, -60],
+        "Serbest Nakit Akım": [999] * 9,   # kendi hesabımız varken kullanılmaz
+        "(Esas Faaliyet Dışı) Finansal Gelirler": [30, 20, 10, 40, 30, 20, 10, 30, 20],
+        "(Esas Faaliyet Dışı) Finansal Giderler (-)": [-60, -40, -20, -80, -60, -40, -20, -60, -40],
+        "Vergi Öncesi Diğer Gelir ve Giderler": [5, 5, 5, 5, 5, 5, 5, 5, 5],
+    })
+    h = oranlar.hesapla(oranlar.kalemleri_ayikla(df, "sanayi"), "sanayi", 1000.0, "Gıda, içecek")
+    cfo, capex = 150 + 160 - 120, 90 + 100 - 75
+    assert h["fcf_soy"] == pytest.approx(cfo - capex)
+    esas = (270 + 300 - 225) - (45 + 50 - 38) - (45 + 50 - 37)
+    assert h["esas_soy"] == pytest.approx(esas)
+    fin = (30 + 40 - 30) + (-60 - 80 + 60)
+    assert h["fin_parasal_soy"] == pytest.approx(fin + 5)
+    favok = esas + (60 + 80 - 60)
+    assert h["favok_fin_karsilama"] == pytest.approx(favok / -fin, abs=0.01)
+    # Yatırım harcaması satırı yoksa İş Yatırım'ın serbest nakit akımı kullanılır
+    df2 = _sanayi(**{"Serbest Nakit Akım": [10, 5, 2, 20, 10, 5, 2, 10, 5]})
+    h2 = oranlar.hesapla(oranlar.kalemleri_ayikla(df2, "sanayi"), "sanayi", 1000.0, "Gıda, içecek")
+    assert h2["fcf_soy"] == pytest.approx(10 + 20 - 10)
+    assert h2["favok_fin_karsilama"] is None

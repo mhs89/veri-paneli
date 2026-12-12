@@ -189,10 +189,12 @@ TAVAN_GRUPLARI = ("degerleme", "kalite", "bilanco")
 
 
 def toplam_skor(puanlar: dict[str, float | None], agirliklar: dict[str, float],
-                min_kapsam: float = 0.6, tavan: float = 3.0) -> tuple[float | None, float]:
+                min_kapsam: float = 0.6, tavan: float = 3.0, eksik: str = "notr") -> tuple[float | None, float]:
     """Ağırlıklı ortalama.
 
-    - Eksik grup nötr (3) sayılır; eksik veri hisseyi öne geçiremez.
+    - eksik="notr" (canlı): eksik grup nötr (3) sayılır; eksik veri hisseyi öne geçiremez.
+      eksik="paydadan_cikar": eksik grup hem paydan hem paydadan çıkar (TTKOM analizi, 12.12.2026; etkisi
+      src/payda_etkisi.py ile ölçülür, onaysız canlıya alınmaz).
     - Veri kapsamı `min_kapsam`ın altındaysa skor verilmez (None).
     - Ana gruplardan (değerleme, kalite, bilanço) birinde 1,5 veya altı puan varsa toplam skor en fazla `tavan` olur.
     Döndürür: (skor, veri_kapsami).
@@ -201,7 +203,12 @@ def toplam_skor(puanlar: dict[str, float | None], agirliklar: dict[str, float],
     kapsam = sum(a for g, a in agirliklar.items() if puanlar.get(g) is not None) / toplam_agirlik
     if kapsam < min_kapsam:
         return None, round(kapsam, 2)
-    skor = sum((puanlar.get(g) if puanlar.get(g) is not None else 3.0) * a for g, a in agirliklar.items()) / toplam_agirlik
+    if eksik == "paydadan_cikar":
+        var = {g: a for g, a in agirliklar.items() if puanlar.get(g) is not None}
+        skor = sum(puanlar[g] * a for g, a in var.items()) / sum(var.values())
+    else:
+        skor = sum((puanlar.get(g) if puanlar.get(g) is not None else 3.0) * a
+                   for g, a in agirliklar.items()) / toplam_agirlik
     if any(puanlar.get(g) is not None and puanlar[g] <= 1.5 for g in TAVAN_GRUPLARI):
         skor = min(skor, tavan)
     return round(skor, 2), round(kapsam, 2)
@@ -248,7 +255,8 @@ def degerlendir(kod: str, m: dict, kurallar: dict | None = None, gp: dict | None
     puanlar = grup_puanlari(m, gp)
     skor_ayar = kurallar.get("skor", {})
     tavan = skor_ayar.get("tavan", 3.0)
-    skor, kapsam = toplam_skor(puanlar, kurallar["agirliklar"], skor_ayar.get("min_veri_kapsami", 0.6), tavan)
+    skor, kapsam = toplam_skor(puanlar, kurallar["agirliklar"], skor_ayar.get("min_veri_kapsami", 0.6), tavan,
+                               skor_ayar.get("eksik_grup", "notr"))
     if veto and skor is not None:
         skor = min(skor, tavan)
     nedenler = list(filtre.nedenler)

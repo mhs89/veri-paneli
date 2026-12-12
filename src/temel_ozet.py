@@ -310,7 +310,7 @@ def sektor_sirasi(kod: str, evren_df: pd.DataFrame | None) -> dict:
         s = pd.to_numeric(grup[sutun], errors="coerce").dropna()
         if dusuk_iyi:
             s = s[s > 0]
-        if kod not in s.index or len(s) < 3:
+        if kod not in s.index or len(s) < 5:   # 5'ten az şirkette sıra yanıltıcı (TTKOM analizi, 12.12.2026)
             continue
         sira = int(s.rank(ascending=dusuk_iyi, method="min")[kod])
         olcular.append({"ad": ad, "sira": sira, "toplam": int(len(s)), "deger": float(s[kod])})

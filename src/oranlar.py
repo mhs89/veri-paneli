@@ -63,7 +63,9 @@ VERGI = {"sanayi": 0.25, "finans": 0.30, "gyo": 0.0}
 ORAN_SUTUNLARI = ["fk", "pddd", "fd_favok", "roe", "favok_marji", "net_marj"]
 EK_SUTUNLAR = ["duz_fk", "net_borc_favok", "nakit_donusumu", "cari_oran", "satis_buyume_reel", "net_kar_buyume_reel",
                "tek_seferlik_pay", "finans_turu", "son_ceyrek", "tablo_formati", "oran_notu",
-               "favok_soy", "net_borc", "azinlik"]   # adil aralık FD/FAVÖK modeli aynı tanımı kullansın
+               "favok_soy", "net_borc", "azinlik",
+               "fcf_soy", "esas_soy", "fin_parasal_soy", "favok_fin_karsilama"]   # rapor satırları (TTKOM analizi, 12.12.2026)
+FAIZ_KARSILAMA_TAVAN = 99.0   # net finansman gideri yoksa FAVÖK/finansman gideri bu değerle yazılır   # adil aralık FD/FAVÖK modeli aynı tanımı kullansın
 KARSILASTIRMA = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "roe": "ROE"}
 # Yahoo bu şirketlerde döviz raporlama nedeniyle oranları yanlış birimle verir (capraz_kontrol.py ile aynı liste)
 DOVIZ_RAPORLAYAN = {"THYAO", "PGSUS", "ENKAI", "TAVHL", "CLEBI"}
@@ -102,6 +104,13 @@ KALEMLER = {
         "donen": ["dönen varlıklar"],
         "kvy": ["kısa vadeli yükümlülükler"],
         "cfo": ["işletme faaliyetlerinden kaynaklanan net nakit"],
+        "capex": ["sabit sermaye yatırımları"],
+        "fcf_isy": ["serbest nakit akım"],
+        # İş Yatırım TMS 29 net parasal kazancı/kaybını ayrı satır vermiyor; finansal gelir/gider ve "vergi öncesi
+        # diğer" satırlarının içinde (kalem listesi TTKOM/BIMAS, 12.12.2026). Bu üçü birlikte "finansman ve parasal etki".
+        "fin_gelir": ["(esas faaliyet dışı) finansal gelirler"],
+        "fin_gider": ["(esas faaliyet dışı) finansal giderler"],
+        "vo_diger": ["vergi öncesi diğer gelir ve giderler"],
     },
     "finansman": {   # XI_29K: finansman, kiralama, faktoring, tasarruf finansman
         "ana_net": ["net dönem karı (zararı)"],
@@ -128,7 +137,7 @@ KALEMLER = {
 }
 TOPLA = {"fin_borc"}
 AKIS = {"satis", "brut", "finans_brut", "pazarlama", "genel_yonetim", "arge", "amortisman", "yat_gelir", "yat_gider", "vergi_oncesi",
-        "donem_kari", "ana_net", "cfo", "spk_kar", "deger_dusus", "turev_zarar", "esas_gelir"}
+        "donem_kari", "ana_net", "cfo", "capex", "fcf_isy", "fin_gelir", "fin_gider", "vo_diger", "spk_kar", "deger_dusus", "turev_zarar", "esas_gelir"}
 
 
 def tablo_turu(df: pd.DataFrame, grup: str | None) -> str:
@@ -316,7 +325,17 @@ def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str |
         azinlik = max((d("ozkaynak") or 0) - (oz or 0), 0.0) if d("ozkaynak") is not None and oz is not None else 0.0
         fd = pdg + net_borc + azinlik if pdg and net_borc is not None else None
         cfo = s("cfo")
+        capex = s("capex")
+        # Serbest nakit akışı = işletme nakit akışı − |yatırım harcaması|; kalem yoksa İş Yatırım'ın kendi satırı
+        fcf = cfo - abs(capex) if cfo is not None and capex is not None else s("fcf_isy")
+        fg, fgd, vod = s("fin_gelir"), s("fin_gider"), s("vo_diger")
+        fin_net = fg + fgd if fg is not None and fgd is not None else None   # işaretli: + kazanç, − gider
         sonuc.update({
+            "fcf_soy": _r(fcf, 0), "esas_soy": _r(esas, 0),
+            "fin_parasal_soy": _r(fin_net + (vod or 0.0), 0) if fin_net is not None else None,
+            # FAVÖK / net finansman gideri; finansman tarafı net kazançsa (gider yok) karşılama sınırsız sayılır
+            "favok_fin_karsilama": (_r(_bol(favok, -fin_net), 2) if fin_net is not None and fin_net < 0 and favok
+                                    else (FAIZ_KARSILAMA_TAVAN if fin_net is not None and favok and favok > 0 else None)),
             "satis_soy": _r(satis, 0), "favok_soy": _r(favok, 0), "net_borc": _r(net_borc, 0), "azinlik": _r(azinlik, 0),
             "fd_favok": _r(_bol(fd, favok), 2) if fd and favok else None,
             "net_borc_favok": _r(_bol(net_borc, favok), 2) if favok and favok > 0 and net_borc is not None else None,
@@ -332,7 +351,7 @@ def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str |
         # (mevduat) ise finansal borçlarda değildir: FD/FAVÖK ve net borç/FAVÖK tanımsız sayılır.
         fb = s("finans_brut")
         if fb and brut and abs(fb) > FINANS_KOLU_PAYI * abs(brut):
-            for k in ("fd_favok", "net_borc_favok", "favok_marji"):
+            for k in ("fd_favok", "net_borc_favok", "favok_marji", "favok_fin_karsilama"):
                 sonuc[k] = None
             notlar.append("finans kolu var: FD/FAVÖK, net borç/FAVÖK ve FAVÖK marjı tanımsız")
     if pdg is None:

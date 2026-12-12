@@ -32,6 +32,8 @@ skor:
   min_veri_kapsami: 0.6      # altında skor verilmez ("veri yetersiz")
   tavan: 3.0                 # değerleme, kalite veya bilançoda 1,5 ve altı puan varsa toplam skor en fazla 3
   sektor_ici_min_hisse: 5    # sektörde bundan az hisse varsa tüm evrene göre sıralanır
+  eksik_grup: notr           # notr: verisi olmayan başlık 3 sayılır (canlı) | paydadan_cikar: hesaba katılmaz
+                             # (etkisi src/payda_etkisi.py; onaysız değiştirilmez)
 
 # Veri güvenilirliği (src/veri_guvenilirligi.py). V2-V3 (negatif özkaynak/FAVÖK) her zaman uygulanır.
 veri_guvenilirligi:

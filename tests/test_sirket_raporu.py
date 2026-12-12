@@ -99,9 +99,27 @@ def test_deger_sutunu():
 
 
 def test_sektor_siralamasi():
-    t = pd.DataFrame({"fk": [5, 8, 3, -1], "roe": [10, 30, 20, 5]}, index=["A", "B", "C", "D"])
+    t = pd.DataFrame({"fk": [5, 8, 3, -1, 6, 9], "roe": [10, 30, 20, 5, 1, 2]}, index=list("ABCDEF"))
     s = sr.sektor_siralamasi("A", t)
-    assert s["fk"] == (2, 3) and s["roe"] == (3, 4)
+    assert s["fk"] == (2, 5) and s["roe"] == (3, 6)
+    # 5'ten az şirketlik grupta sıra yazılmaz (TTKOM analizi)
+    assert sr.sektor_siralamasi("A", t.loc[list("ABCD")]) == {}
+
+
+def test_az_sirketli_grupta_kendi_gecmisiyle_kiyas():
+    m = sr.kendi_gecmisi_yorumu("fk", 6.0, 10.0, 0.15, 2)
+    assert m.durum == "iyi" and "kendi geçmişine göre" in m.metin and "sektöre göre" not in m.metin.lower()
+    assert sr.kendi_gecmisi_yorumu("pddd", 1.2, None, 0.15, 2).durum == "bilinmiyor"
+
+
+def test_nakit_ve_faaliyet_maddeleri():
+    ms = sr.nakit_ve_faaliyet_maddeleri({"esas_soy": 50e9, "fin_parasal_soy": -12e9, "fcf_soy": -39e9,
+                                         "nakit_donusumu": 0.6, "favok_fin_karsilama": 3.0})
+    d = {m.baslik: m for m in ms}
+    assert d["Serbest nakit akışı"].durum == "zayif"
+    assert d["Kâr kalitesi"].durum == "zayif" and "0,80" in d["Kâr kalitesi"].metin
+    assert d["FAVÖK / finansman gideri"].durum == "orta"
+    assert sr.nakit_ve_faaliyet_maddeleri({}) == []
 
 
 @pytest.mark.parametrize("sonuc,beklenen", [
@@ -271,3 +289,13 @@ def test_veri_yok_yaniti_hata_olarak_hatirlanmaz():
     sr._grup_hatasi_kaydet("ZZZZ", "UFRS", APIError("Failed to fetch"))
     assert sr._grup_hatali_mi("ZZZZ", "UFRS") == "APIError"
     sr._GRUP_HATA.clear()
+
+
+def test_tek_kaynak_tarama_ile_ayni_oran():
+    """Rapordaki F/K ve ROE taramadaki (evren) değerle aynı hattan gelir; evrende boşsa İş Yatırım kalır."""
+    isy = pd.DataFrame({"fk": [8.0, 12.0], "roe": [20.0, 10.0], "piyasa_degeri": [1.0, 2.0]}, index=["AAA", "BBB"])
+    ev = pd.DataFrame({"fk": [5.0, None], "roe": [0.30, None]}, index=["AAA", "BBB"])
+    o = sr.tek_kaynak(isy, ev)
+    assert o.at["AAA", "fk"] == 5.0 and o.at["AAA", "roe"] == pytest.approx(30.0)
+    assert o.at["BBB", "fk"] == 12.0 and o.at["BBB", "roe"] == 10.0
+    assert sr.tek_kaynak(isy, None) is isy
