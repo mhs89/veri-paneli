@@ -146,6 +146,9 @@ def kesit_skor(t, evren: list[str], mali: dict, pay: dict, kapanis: pd.DataFrame
     out["bicak"] = ((gg < 0) & (ort == 0) & (kar < 0)).fillna(False)
     out["spek"] = ((gg > 1.0) & ((out["skor"] < 3) | out["deger_tuzagi"].astype(bool))).fillna(False)
     out["gg26"] = gg
+    for c in ("fk", "pddd", "roe"):
+        out[c] = pd.to_numeric(df[c], errors="coerce") if c in df else np.nan
+    out["sektor"] = [harita.get(k) for k in out.index] if "sektor" not in out else out["sektor"]
     return out
 
 
@@ -158,18 +161,95 @@ def ayar_skoru(k: pd.DataFrame, w: tuple) -> pd.Series:
 
 
 # ----------------------------------------------------------------- seçim kuralları
-def sepet(k: pd.DataFrame, skor: pd.Series, esik: float, kalip: tuple[int, int], likit30: list[str],
-          bicak_haric: bool = True) -> dict[str, float]:
+def sektor_siniri(sirali: list[str], sektor: pd.Series, en_cok: int | None, mevcut: list[str] | None = None) -> list[str]:
+    """Sıralı listeden aynı sektörden en çok en_cok hisse (sektörü bilinmeyen serbest); mevcut sayıma katılır."""
+    if not en_cok:
+        return list(sirali)
+    say: dict = {}
+    for x in mevcut or []:
+        sk = sektor.get(x)
+        if sk:
+            say[sk] = say.get(sk, 0) + 1
+    out = []
+    for x in sirali:
+        sk = sektor.get(x)
+        if sk:
+            if say.get(sk, 0) >= en_cok:
+                continue
+            say[sk] = say.get(sk, 0) + 1
+        out.append(x)
+    return out
+
+
+def uygun_liste(k: pd.DataFrame, skor: pd.Series, esik: float, bicak_haric: bool = True) -> pd.Series:
     skor = skor.reindex(k.index)
     uygun = skor[(skor >= esik) & ~k["spek"].astype(bool)]
     if bicak_haric:
         uygun = uygun[~k.loc[uygun.index, "bicak"].astype(bool)]
-    uygun = uygun.sort_values(ascending=False, kind="mergesort")
+    return uygun.dropna().sort_values(ascending=False, kind="mergesort")
+
+
+def sepet(k: pd.DataFrame, skor: pd.Series, esik: float, kalip: tuple[int, int], likit30: list[str],
+          bicak_haric: bool = True, sinir: int | None = None) -> dict[str, float]:
+    uygun = uygun_liste(k, skor, esik, bicak_haric)
+    if sinir and "sektor" in k:
+        uygun = uygun.loc[sektor_siniri(list(uygun.index), k["sektor"], sinir)]
     l30 = set(likit30)
     a = [x for x in uygun.index if x in l30][:kalip[0]]
     b = [x for x in uygun.index if x not in l30][:kalip[1]]
     n = sum(kalip)
     return {x: 1.0 / n for x in a + b}
+
+
+def adil_ust(k: pd.DataFrame, fiyat: pd.Series) -> pd.Series:
+    """Adil değer üst sınırı vekili (ön kayıt model_testi_adil_cikis): sektör F/K %75 ve PD/DD-ROE %75 modelleri."""
+    df = k[["sektor", "fk", "pddd", "roe"]].copy()
+    df["fiyat"] = fiyat.reindex(df.index)
+    fk_ok = df[df["fk"] > 0]
+    q_fk = fk_ok.groupby("sektor")["fk"].agg(lambda v: v.quantile(0.75) if len(v) >= SEKTOR_MIN_UYE else np.nan)
+    pr = df[(df["pddd"] > 0) & (df["roe"] > 0)].copy()
+    pr["oran"] = pr["pddd"] / pr["roe"]
+    q_pr = pr.groupby("sektor")["oran"].agg(lambda v: v.quantile(0.75) if len(v) >= SEKTOR_MIN_UYE else np.nan)
+    out = {}
+    for x, r in df.iterrows():
+        m = []
+        if pd.notna(r["fiyat"]) and r["fk"] > 0 and pd.notna(q_fk.get(r["sektor"], np.nan)):
+            m.append(r["fiyat"] * q_fk[r["sektor"]] / r["fk"])
+        if pd.notna(r["fiyat"]) and r["pddd"] > 0 and r["roe"] > 0 and pd.notna(q_pr.get(r["sektor"], np.nan)):
+            m.append(r["fiyat"] * q_pr[r["sektor"]] * r["roe"] / r["pddd"])
+        out[x] = float(np.median(m)) if m else np.nan
+    return pd.Series(out, dtype=float)
+
+
+def adil_cikisli(tarihler, idx, K: dict, ev100: dict, kapanis: pd.DataFrame, kalip: tuple[int, int],
+                 sinir: int | None, mod: str, bit=BIT) -> dict:
+    """G: canlı skor sepeti; 4 haftada bir adil üst sınıra ulaşan satılır. mod 'yeni': sıradaki en iyi uygun
+    hisse alınır; 'fon': para çeyrek sonuna kadar fonda (ağırlığı boş kalır)."""
+    pos = {t: i for i, t in enumerate(idx)}
+    secim = {}
+    n = sum(kalip)
+    for i, t in enumerate(tarihler):
+        df = K[t].loc[[x for x in ev100[t] if x in K[t].index]]
+        tut = list(sepet(df, df["skor"], ESIK_CANLI, kalip, ev100[t][:LIKIT30], sinir=sinir))
+        secim[t] = {x: 1.0 / n for x in tut}
+        ust = adil_ust(K[t], kapanis.loc[t])
+        sira = list(uygun_liste(df, df["skor"], ESIK_CANLI).index)
+        satilan = set()
+        son = pos[tarihler[i + 1]] if i + 1 < len(tarihler) else min(len(idx) - 1, idx.searchsorted(bit, "right") - 1)
+        for c in range(pos[t] + CIKIS_KONTROL, son, CIKIS_KONTROL):
+            fy = kapanis.iloc[c]
+            cik = [x for x in tut if pd.notna(ust.get(x)) and pd.notna(fy.get(x)) and fy[x] >= ust[x]]
+            if not cik:
+                continue
+            satilan |= set(cik)
+            tut = [x for x in tut if x not in cik]
+            if mod == "yeni":
+                aday = [x for x in sira if x not in tut and x not in satilan
+                        and not (pd.notna(ust.get(x)) and pd.notna(fy.get(x)) and fy[x] >= ust[x])]
+                aday = sektor_siniri(aday, df["sektor"], sinir, tut)
+                tut += aday[:n - len(tut)]
+            secim[idx[c]] = {x: 1.0 / n for x in tut}
+    return secim
 
 
 def sektor_puani(t, evren: list[str], getiri26: pd.DataFrame, harita: dict) -> pd.Series:
@@ -225,7 +305,7 @@ def rotasyon(tarihler, idx, K: dict, sekt: dict, toplam: pd.DataFrame, tufe: pd.
     return secim
 
 
-YOGUN_K, YOGUN_SIRA = (3, 4), ("GG", "AK")
+YOGUN_K, YOGUN_SIRA = (3, 4, 5), ("GG", "AK")
 
 
 def akis_puani(t, evren: list[str], tutar13: pd.DataFrame, tutar52: pd.DataFrame, harita: dict) -> pd.Series:
@@ -576,8 +656,30 @@ def main() -> int:
                                     ev100[t][:LIKIT30]) for t in s_tar}
                     y_s = at.yillik(calis(sec), t0, SECIM_BIT)
                     c_tab.append({"aday": f"{wad}, eşik {esik}, {n} hisse", "secim": sec, "y": y_s})
+        # G: 5 ve 10 hisse, sektör sınırı ve adil değerde çıkış (ön kayıt model_testi_adil_cikis)
+        for n in (5, 10):
+            g_ad = [(2, None, "sektör sınırlı, çıkışsız")] + [(sn, md, f"{'sektör sınırlı' if sn else 'sınırsız'}, adil değerde sat, "
+                                                              + ("yerine sıradaki" if md == "yeni" else "parayı fona"))
+                                                             for sn in (None, 2) for md in ("yeni", "fon")]
+            for sn, md, ad in g_ad:
+                if md is None:
+                    sec = {t: sepet(K[t].loc[[k for k in ev100[t] if k in K[t].index]], K[t]["skor"], ESIK_CANLI, SEPETLER[n],
+                                    ev100[t][:LIKIT30], sinir=sn) for t in s_tar}
+                else:
+                    sec = adil_cikisli(s_tar, idx, K, ev100, kapanis, SEPETLER[n], sn, md)
+                c_tab.append({"aday": f"canlı skor, {n} hisse, {ad}", "secim": sec, "y": at.yillik(calis(sec), t0, SECIM_BIT),
+                              "tur": "G" if md else "C"})
         c_tab.sort(key=lambda r: -(r["y"] if r["y"] is not None else -9))
-        c_kaz = sinav(c_tab[0]["aday"], c_tab[0]["secim"], {t: ev100[t] for t in s_tar})
+        ck0 = c_tab[0]
+        ev_c = {t: ev100[t] for t in s_tar}
+        c_kaz = sinav(ck0["aday"], ck0["secim"], ev_c,
+                      (lambda: [calis(rastgele_yogun(ck0["secim"], s_tar, ev_c, rng)) for _ in range(at.RASTGELE_ADET)])
+                      if ck0.get("tur") == "G" else None)
+        ref = {n: at.yillik(calis({t: sepet(K[t].loc[[k for k in ev100[t] if k in K[t].index]], K[t]["skor"], ESIK_CANLI,
+                                             SEPETLER[n], ev100[t][:LIKIT30]) for t in s_tar}), t0, SECIM_BIT) for n in (5, 10)}
+        g_satir = (f"G seçim dönemi yıllık (kıyas: canlı skor sınırsız çıkışsız 5 hisse {_y(ref[5])}, 10 hisse {_y(ref[10])}): "
+                   + "; ".join(f"{r['aday'].replace('canlı skor, ', '')} {_y(r['y'])}" for r in c_tab
+                               if r["aday"].startswith("canlı skor")))
         # D: sektör rotasyonu
         g26 = fo["getiri26"]
         kontrol = sorted({idx[i] for i in range(len(idx)) if idx[i] >= t0})
@@ -622,6 +724,9 @@ def main() -> int:
                         f"yıllık {_y(kz['o']['yillik'])} vs canlı kural {_y(a_sinav)}, rastgele yüzdelik "
                         f"{_y(kz['bec']['yuzdelik'], False) if kz['bec'] else '–'} (eşik %99), hedef {'evet' if kz['hk'][0] else 'hayır'}")
         ozet.append(yogun_satir)
+        ozet.append(g_satir)
+        ozet.append(f"Aday sayısı: C+G {len(c_tab)}, D+F {len(d_tab)}, toplam {len(c_tab) + len(d_tab)}; eşik %99 değişmedi "
+                    "(çok aday şansla geçme ihtimalini artırır).")
     else:
         ozet.append(f"C ve D: seçim yapılamadı (skor kapsamı %70'i 2010-07 ile 2017 arasında geçmedi; ilk: "
                     f"{s_tar[0].date() if s_tar else 'yok'})")

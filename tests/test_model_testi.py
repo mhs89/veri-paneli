@@ -83,3 +83,27 @@ def test_yogun_rotasyon_sektor_basina_bir_ve_degisim():
     assert len(ak) and ak.is_monotonic_decreasing
     d, o = mt.risk((1 + toplam.iloc[:, 0]).cumprod(), idx[0], idx[-1])
     assert d <= 0 and o >= 0
+
+
+def test_adil_ust_ve_adil_cikis():
+    idx, kap, endeks, mali, harita = _veri()
+    kodlar = list(kap.columns)
+    t = idx[100]
+    df = pd.DataFrame({"skor": np.linspace(5.0, 3.6, len(kodlar)), "bicak": False, "spek": False,
+                       "fk": np.linspace(5, 20, len(kodlar)), "pddd": 1.0, "roe": 0.2}, index=kodlar)
+    df["sektor"] = [harita[k] for k in kodlar]
+    ust = mt.adil_ust(df, kap.loc[t])
+    assert ust.notna().any() and (ust[df["fk"] == df["fk"].min()] >= kap.loc[t, df["fk"].idxmin()]).all()
+    tarihler = [idx[100], idx[113]]
+    K = {tt: df for tt in tarihler}
+    ev = {tt: kodlar for tt in tarihler}
+    kap2 = kap.copy()
+    kap2.iloc[104:] = kap2.iloc[104:] * 10                 # herkes adil değeri aşar
+    yeni = mt.adil_cikisli(tarihler, idx, K, ev, kap2, (3, 2), None, "yeni", bit=idx[125])
+    fon = mt.adil_cikisli(tarihler, idx, K, ev, kap2, (3, 2), 2, "fon", bit=idx[125])
+    assert len(fon) > 2 and any(len(v) < 5 for v in fon.values())
+    assert all(len(v) <= 5 for v in yeni.values())
+    for v in fon.values():
+        sek = [harita[x] for x in v]
+        assert max(sek.count(s) for s in set(sek)) <= 2 if sek else True
+    assert mt.sektor_siniri(["A", "B", "C"], pd.Series({"A": "x", "B": "x", "C": "x"}), 2) == ["A", "B"]
