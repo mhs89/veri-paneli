@@ -1,0 +1,61 @@
+name: Altin dip testi
+
+# Gram altın dip/alım bölgesi kurallarının geri testi (src/altin_dip_testi.py).
+# Elle ya da bu dosyalar değişince çalışır; rapor, çalıştığı dala raporlar/ altına kaydedilir.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    # Yalnızca testin kendi kodu değişince (her dal ve her test değişikliğinde çalışması Actions süresini yiyordu)
+    paths: ["src/altin_dip_testi.py"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  altin-dip-testi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Altın dip testi
+        run: python -m src.altin_dip_testi
+      - uses: actions/upload-artifact@v4
+        if: env.KISISEL_REPO == ''
+        with:
+          name: altin-dip-testi-raporu
+          path: raporlar/altin_dip_testi_*.md
+      - name: Raporu kaydet
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/altin_dip_testi_*.md
+          git diff --cached --quiet || git commit -m "Altın dip testi raporu $(date +%F)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            echo "push reddedildi, $i. tekrar"; sleep $((i * 10))
+          done
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/altin_dip_testi_*.md"
+          mesaj: "Altın dip testi raporu"
