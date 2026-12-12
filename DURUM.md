@@ -2,6 +2,8 @@
 
 **İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 12.12.2026
 
+**Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
+
 ## Biten işler
 - **#33** (6a9a2fc): Dip bilanço testi boş kıyas serisinde çökmüyor, TÜFE yoksa erken duruyor.
 - **#34** (ea90b52): Uygulama yedeği oranları ve denetimi de sırayla başlatıyor.
@@ -18,6 +20,7 @@
 
 - **#44** (cdd76d6): **Arama listesinden işlem görmeyenler çıktı (12.12.2026, canlıda, kullanıcı: "İşlem görmeyen şirketleri çıkar", "Canlıya al"):** KAP listesi yalnız tahvil ihraç eden ya da payları borsada işlem görmeyen şirketleri de içeriyordu (ör. ADBNK Anadolubank; seçilince TradingView "invalid symbol"). Hisse/Özet/KAP arama kutuları artık yalnız İş Yatırım tarama ekranında (ortak_evren) ya da endeks üyeliğinde (XU030, XU100, XYLDZ, XUTUM) olan kodları gösterir. 12.12 verisi: 804 şirketten 177'si çıktı, 627 kaldı; BIST Tüm üyelerinden hiçbiri çıkmadı. Evren yoksa ya da işlem gören küme 300'den küçükse süzme yapılmaz. Taramalar, takip listesi ve sepet etkilenmez (onlar `hazir_veri.hisse_listesi` ve evren kullanır). Hazır pakete `ortak_endeks_XUTUM` eklendi.
 - **#45** (fe9bec8): **Asıl işe göre sektör kıyası (12.12.2026, canlıda; kullanıcı: "Bunu yap", "Canlıya al"):** hisse raporundaki oran kıyası, sektör tablosu ve sektör içi sıra artık `config/alt_sektor.yaml` alt grubuyla yapılır (22 grup, 90 hisse; grupta oranı olan emsal yoksa BIST sektörü; tek emsalde uyarı). ASTOR emsalleri: BETAE, EUPWR, GEREL, SARAE, ALVES. TABGD (BIST: Turizm) yeni "Restoran zincirleri" grubunda BIGCH ile. Başlıkta kısa alt grup adı, özet cümlede BIST sınıfı da görünür. Veri kaynaklarında (İş Yatırım, BIST endeksleri) alt sektör alanı yok; mevcut elle tutulan dosya kullanıldı. Puan, tarama, takip listesi ve sepet BIST sektörünü kullanmaya devam eder; değişmedi.
+- **#48** (73dfd03): **Eski rapor uyumu (12.12.2026, canlıda, kullanıcı: "Canlıya al"):** #45 canlıya çıkınca Hisse sayfası AttributeError verdi (KTLEV'de görüldü, hisseye özgü değil). Neden: bellekteki hazır veri paketi (30 dk) eski Rapor sınıfının nesnelerini tutuyor, yeni `alt_sektor` alanı onlarda yok. `sirket_raporu.rapor_guncelle` eski nesneyi yeni sınıfa taşır. Kural: Rapor'a alan eklerken okuyan kod eski nesneyle de çalışmalı.
 
 ## Önemli bulgular
 - **Dip kuralları (D1-D4):** önceden yazılan ölçütleri geçmedi, hepsi BIST 100'ün gerisinde. Hacimle kurtarma denenmedi.
@@ -31,7 +34,6 @@
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
 
 ## Bekleyenler
-- **Eski rapor uyumu (12.12.2026, dal `claude/eski-rapor-uyumu`, PR açık, birleştirme onayı bekliyor):** #45 canlıya çıkınca Hisse sayfası AttributeError verdi (KTLEV'de görüldü, hisseye özgü değil). Neden: bellekteki hazır veri paketi (30 dk) eski Rapor sınıfının nesnelerini tutuyor, yeni `alt_sektor` alanı onlarda yok. `sirket_raporu.rapor_guncelle` eski nesneyi yeni sınıfa taşır. Kural: Rapor'a alan eklerken okuyan kod eski nesneyle de çalışmalı.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
 
