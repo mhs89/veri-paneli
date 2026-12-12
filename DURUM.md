@@ -20,6 +20,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - **M2** (kâr yönü 0,7849 + momentum 0,2151; `agirlik_testi`): rastgele yüzdelik %92 (2019-2025). Kural değişmez; 10.12.2026 sonrası sonucu Aralık 2027'de mevcut skorla karşılaştırılır. İleri izleme hesabı henüz kurulmadı.
 
 ## Bekleyenler
+- **Dağılım testi (sıradaki büyük iş, model doğrulaması bitince ayrı oturumda):** varlıklar hisse (borsa), gram altın, gümüş, katılım fonu (Mustafa, 12.12.2026; dolar yok). Hedef ve kurallar önceki gibi: 6 ve 12 ayda enflasyonu açık farkla yenmek (12 ayda reel %10+), ön kayıt, son 10 yıl ana sonuç, üç sınıf karar.
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
