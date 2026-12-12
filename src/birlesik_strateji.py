@@ -120,9 +120,11 @@ def kapiya_gore_dagilim(dagilim: dict, rejim_kapi: str | None, bagli: bool | Non
     if bagli:
         return ({"hisse": 0.0, "altin": d["altin"], "fon": d["fon"] + d["hisse"]},
                 f"Kapı kapalı: dağılımın %{d['hisse']*100:.0f} hisse payı kapı açılana kadar katılım fonunda bekler.")
-    return d, (f"Kapı kapalı, ama bu dağılım kapıdan bağımsız bir kuralla belirlendi (2020-2025 testi kapısız). "
-               f"%{d['hisse']*100:.0f} hisse payı yalnız dengeleme günü (sonraki: Ocak/Temmuz) uygulanır; "
-               "arada kapı kapalıyken yeni hisse alımı ve ekleme yapılmaz.")
+    # 12.12.2026 testi (2010-2025, seç 2010-20 / sına 2021-25): dağılımı kapıya bağlamak getiriyi ve düşüşü
+    # iyileştirmedi (rastgele kapıların %36'sından iyi). Özet'te tek talimat dağılım hedefidir; kapı yalnız bilgi.
+    return d, (f"BIST 100 40 haftalık ortalamanın altında; bu yalnız bilgi, talimatı değiştirmez. Dağılım kapıdan "
+               f"bağımsız kuralla belirlendi: 2010-2025 testinde dağılımı kapıya bağlamak getiriyi ve düşüşü "
+               f"iyileştirmedi. %{d['hisse']*100:.0f} hisse payına dengeleme günü (sonraki: Ocak/Temmuz) gidilir.")
 
 
 # ----------------------------------------------------------------- canlı veri

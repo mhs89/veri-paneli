@@ -3313,18 +3313,15 @@ def karar_karti(pv: dict | None = None) -> None:
     try:
         fark = kapi.get("fark")
         if kapi.get("rejim") == "yukselis":
-            kutu_kapi = (f"<div><small>Piyasa kapısı</small><b>Açık</b><small>BIST 100, 40 haftalık ortalamanın "
-                         f"%{fark * 100:.0f} üstünde</small></div>")
+            kutu_kapi = (f"<div><small>Piyasa işareti (bilgi)</small><b>Güçlü</b><small>BIST 100, 40 haftalık "
+                         f"ortalamanın %{fark * 100:.0f} üstünde</small></div>")
         elif kapi.get("rejim") == "dusus":
-            kutu_kapi = (f"<div><small>Piyasa kapısı</small><b>Kapalı</b><small>BIST 100, 40 haftalık ortalamanın "
-                         f"%{abs(fark) * 100:.0f} altında</small></div>")
+            kutu_kapi = (f"<div><small>Piyasa işareti (bilgi)</small><b>Zayıf</b><small>BIST 100, 40 haftalık "
+                         f"ortalamanın %{abs(fark) * 100:.0f} altında</small></div>")
     except Exception:
         pass
     parca.append(f"<div class='ikili'><div><small>Sonraki dengeleme</small><b>{_sonraki_dengeleme(bugun)}</b></div>"
                  f"{kutu_kapi}</div>")
-    if kapi.get("rejim") == "dusus":
-        parca.append("<div class='aciklama'>Kapı kapalıyken yeni hisse alımı ve ekleme yapılmaz, mevcutlar "
-                     "tutulur.</div>")
     if h and h.get("dagilim"):
         parca.append(f"<div class='aciklama'>{_reel_faiz_nedeni(h)}</div>")
     if kapi_notu:
