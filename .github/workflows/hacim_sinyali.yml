@@ -1,0 +1,54 @@
+name: Hacim sinyali testi
+
+# BIST 100 hacim + 200 günlük ortalama giriş sinyalini ön kayıtlı ölçütle sınar (src/hacim_sinyali.py).
+# Kısa özet raporlar/hacim_sinyali_ozet_<tarih>.txt olarak yazılır.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/hacim_sinyali.py", ".github/workflows/hacim_sinyali.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  hacim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Hacim sinyali testi
+        run: python -m src.hacim_sinyali
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/hacim_sinyali_ozet_*.txt"
+          mesaj: "Hacim sinyali testi"
+      - name: Raporu kaydet
+        if: env.KISISEL_REPO == ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add raporlar/hacim_sinyali_ozet_*.txt
+          git diff --cached --quiet || git commit -m "Hacim sinyali testi özeti $(date +%F)"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep $((i * 10))
+          done
