@@ -1445,7 +1445,7 @@ def sirket_ciftleri() -> list[tuple[str, str]]:
 
 
 def islem_goren_kodlar() -> set[str]:
-    """Borsada işlem gören kodlar: tüm BIST tarama ekranı (evren) + endeks üyeleri. Alınamazsa boş küme."""
+    """Borsada işlem gören kodlar: tüm BIST tarama ekranı (evren) + endeks üyeleri (BIST Tüm dahil). Alınamazsa boş küme."""
     try:
         ev = evren()
         kodlar = {str(k).upper() for k in ev.index} if ev is not None else set()

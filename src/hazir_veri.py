@@ -212,7 +212,7 @@ def islem_gorenleri_suz(ciftler: list[tuple[str, str]], islem_goren: set[str] | 
 
 # ---------------------------------------------------------------- üretim (Actions)
 
-ENDEKSLER = ("XU030", "XU100", "XYLDZ")
+ENDEKSLER = ("XU030", "XU100", "XYLDZ", "XUTUM")  # XUTUM: arama listesindeki işlem görenler için
 
 
 def uret(kodlar: list[str] | None = None, es_zamanli: int = 4) -> dict[str, tuple[object, datetime]]:
