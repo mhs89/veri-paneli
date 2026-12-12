@@ -16,6 +16,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 
 ## Bekleyenler
+- **Hacim sinyali testi (12.12.2026):** S1 = BIST 100 200g ortalama üstünde VE hacim 50g ortalama üstünde; S0 = yalnız 200g; al-tut; 2015-2025. Ölçüt (`config/on_kayit.yaml`, `hacim_sinyali`): S1 rastgele zamanlamaların %95'ini ve S0'ı geçmeli; geçmezse hacim yalnız bilgi satırı, kurtarma yok. Dal `claude/hacim-sinyali-testi`, Actions'ta koşuyor.
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
