@@ -38,6 +38,7 @@
 - Not dosyaları ve yalnız test dalları sormadan yüklenebilir; main'e birleştirme ve canlıya alma için kullanıcıya sor.
 - Ağır iş (hesap, test) GitHub Actions'ta koşar; her test yaklaşık 10 satırlık bir özet dosyası yazar, uzun kayıtlar okunmaz.
 - Birkaç iş tek mesajda gelirse sırayla tek oturumda yapılır; bir iş, önce DURUM.md'yi okuyan yeni bir oturumla başlar.
+- Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir (kullanıcı onayı 12.12.2026).
 - Kapsam dar tutulur: projenin tamamı değil, işin gerektirdiği dosyalar okunur.
 - Birleştirmeden önce bütün testler ve sayfa duman testi geçmeli.
 - Ölçütler sonuçlara bakmadan önce `config/on_kayit.yaml`'a yazılır; sonradan değiştirilmez.
