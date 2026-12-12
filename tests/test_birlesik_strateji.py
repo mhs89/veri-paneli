@@ -70,3 +70,21 @@ def test_fon_kodu_ayikla():
     from src import birlesik_strateji as bs
     assert bs.fon_kodu_ayikla("Katılım fonu (PPK)") == "PPK"
     assert bs.fon_kodu_ayikla(None) is None and bs.fon_kodu_ayikla("Katılım fonu") is None
+
+
+def test_sepet_takip_listesinden_canli_skorla():
+    takip = pd.DataFrame({"kod": [f"H{i}" for i in range(12)], "skor": [4.9 - i * 0.1 for i in range(12)]})
+    b30 = {"H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7"}
+    secim, skor = bs.sepet_sec(takip, b30)
+    assert secim == ["H0", "H1", "H2", "H3", "H4", "H5", "H8", "H9", "H10", "H11"]   # 6 BIST 30 + 4 diğer
+    assert skor["H0"] == 4.9
+    # listede 10'dan az hisse varsa sepet o kadar hisse tutar, boşsa boş
+    assert bs.sepet_sec(takip.head(3), b30)[0] == ["H0", "H1", "H2"]
+    assert bs.sepet_sec(takip.head(0), b30)[0] == []
+
+
+def test_rapor_takip_kaynakli_kayit_fiyatsiz_hisse():
+    k = {**_kayit("2026-12-08"), "reel_faiz": 0.06, "kaynak": "takip",
+         "hisseler": [{"kod": "A", "fiyat": None, "puan": 4.2, "bist30": False}]}
+    m = bs.rapor(k, {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0}, date(2026, 12, 12), "")
+    assert "| A | Diğer |" in m and "4.20" in m

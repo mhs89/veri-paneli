@@ -3,8 +3,12 @@
 Kurallar `src/birlesik_test.py` ile aynıdır (test edilen hâli değiştirilmeden):
   - Dağılım reel faize göre: eksi -> %70 hisse / %15 altın / %15 katılım fonu; 0-5 puan -> %60/%20/%20;
     5 puan ve üstü -> %40/%20/%40.
-  - Hisse tarafı: bugünkü BIST 100, spekülatifler hariç; puan = momentum + temettü verimi + esas faaliyet kârı payı
-    sıralarının ortalaması; 6 hisse BIST 30'dan, 4 hisse diğerlerinden, eşit ağırlık.
+  - Hisse tarafı (12.12.2026, kullanıcı kararı "Sepeti listeye bağla"): sepet takip listesinden seçilir. Takip
+    listesi = son haftalık taramada canlı skoru eşiği geçen, düşen bıçak olmayan hisseler (canli_takip.takip_secimi).
+    Canlı skora göre en iyi 6 BIST 30 + 4 diğer, eşit ağırlık; listede 10'dan az hisse varsa sepet o kadar hisse
+    tutar. Gerekçe: M1 kıyasında canlı skor faktör karışımından iyi çıktı (DURUM.md).
+    Eski faktör puanı (momentum + temettü verimi + esas faaliyet kârı payı sıralarının ortalaması, BIST 100,
+    spekülatifler hariç) hesaplanmaya devam eder; en iyi 10'u bilgi olarak "faktor_adaylari" alanına yazılır.
   - Yılda iki dengeleme: Ocak ve Temmuz'un ilk haftalık çalışmasında. Arada hedef değişmez.
 Çıkış kuralı (kullanıcı onayı, 8 Ara 2026): Temmuz dengelemesinde strateji, başlangıcından beri basit %60/%20/%20'nin
 gerisindeyse basit dağılıma dönülür (hisse payı BIST 100 endeksi). Basit dağılım her zaman karşılaştırma için izlenir.
@@ -170,7 +174,18 @@ def veri_topla():
     return kapanis, endeks, bist30, altin, fon, fon_ad, temettu
 
 
-def hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun: date) -> tuple[list[str], pd.Series, dict]:
+def sepet_sec(takip: pd.DataFrame, bist30: set[str]) -> tuple[list[str], pd.Series]:
+    """Takip listesinden (kod, skor) canlı skora göre sepet: 6 BIST 30 + 4 diğer; az hisse varsa o kadar."""
+    if takip is None or takip.empty:
+        return [], pd.Series(dtype=float)
+    skor = pd.Series(pd.to_numeric(takip["skor"], errors="coerce").values,
+                     index=takip["kod"].astype(str).str.upper()).dropna()
+    skor = skor[~skor.index.duplicated()]
+    return hisse_sec(skor, bist30), skor
+
+
+def faktor_puani(kapanis, endeks, temettu, bugun: date) -> pd.Series:
+    """Eski sepet puanı (0-1): momentum, temettü verimi, esas faaliyet kârı payı sıralarının ortalaması."""
     from src import temel_test as tt
     from src.teknik_filtreler import spekulatif
 
@@ -192,9 +207,28 @@ def hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun: date) -> tuple[
             print(f"[uyari] {k} bilanço: {e}", file=sys.stderr)
     tem = {k: (temettu[k][temettu[k].index > t - pd.Timedelta(days=365)].sum() / kapanis.at[t, k])
            for k in uygun if k in temettu}
-    puan = puanla(uygun, momentum, pd.Series(tem, dtype=float), pd.Series(esas, dtype=float))
-    secim = hisse_sec(puan, bist30)
-    return secim, puan, DAGILIM[rejim(reel)]
+    return puanla(uygun, momentum, pd.Series(tem, dtype=float), pd.Series(esas, dtype=float))
+
+
+def _son_fiyat(kod: str) -> float | None:
+    try:
+        from src import veri
+        s = veri.fiyat_gecmisi(kod, "1mo")["Close"].dropna()
+        return float(s.iloc[-1]) if len(s) else None
+    except Exception as e:
+        print(f"[uyari] {kod} fiyat: {e}", file=sys.stderr)
+        return None
+
+
+def hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun: date, takip: pd.DataFrame | None = None):
+    """Dönüş: (sepet, canlı skorlar, dağılım, faktör ilk 10, faktör puanları). takip verilmezse takip listesi okunur."""
+    if takip is None:
+        from src import canli_takip
+        bul, _ = canli_takip.etiket_bulucu()
+        _, takip, _ = canli_takip.takip_secimi(bul)
+    secim, skor = sepet_sec(takip, bist30)
+    fpuan = faktor_puani(kapanis, endeks, temettu, bugun)
+    return secim, skor, DAGILIM[rejim(reel)], hisse_sec(fpuan, bist30), fpuan
 
 
 # ----------------------------------------------------------------- rapor
@@ -204,8 +238,11 @@ def rapor(son: dict, deger: dict, bugun: date, not_: str) -> str:
         hisse_md = f"- BIST 100 endeksi (endeks fonu ile), %{d['hisse']*100:.0f}"
     else:
         pay = d["hisse"] / max(len(son["hisseler"]), 1)
-        hisse_md = "\n".join(f"| {h['kod']} | {'BIST 30' if h.get('bist30') else 'BIST 100'} | %{pay*100:.0f} | "
-                             f"{h['fiyat']:.2f} | {h.get('puan', 0):.2f} |" for h in son["hisseler"])
+        def _f(x):
+            return f"{x:.2f}" if isinstance(x, (int, float)) and not pd.isna(x) else "–"
+        grup = "BIST 100" if son.get("kaynak") != "takip" else "Diğer"
+        hisse_md = "\n".join(f"| {h['kod']} | {'BIST 30' if h.get('bist30') else grup} | %{pay*100:.0f} | "
+                             f"{_f(h.get('fiyat'))} | {_f(h.get('puan'))} |" for h in son["hisseler"])
         hisse_md = "| Hisse | Grup | Pay | Dengeleme fiyatı | Puan |\n|---|---|---|---|---|\n" + hisse_md
     yy = yarim_yil(bugun)
     sonraki = date(yy[0], 7, 1) if yy[1] == 1 else date(yy[0] + 1, 1, 1)
@@ -250,6 +287,11 @@ def main() -> int:
     son = onceki[-1] if onceki else None
     kapanis, endeks, bist30, altin, fon, fon_ad, temettu = veri_topla()
     fiyat = {k: float(v) for k, v in kapanis.iloc[-1].dropna().items()}
+    for h in (son or {}).get("hisseler", []):   # sepetteki BIST 100 dışı hisseler
+        if h.get("kod") and h["kod"] not in fiyat:
+            f = _son_fiyat(h["kod"])
+            if f:
+                fiyat[h["kod"]] = f
     fiyat["BIST100"] = float(endeks.dropna().iloc[-1])
     if altin is not None and len(altin.dropna()):
         fiyat["altin"] = float(altin.dropna().iloc[-1])
@@ -272,7 +314,12 @@ def main() -> int:
             (KLASOR / f"dengeleme_{son['tarih']}.json").write_text(json.dumps(son, ensure_ascii=False, indent=1), encoding="utf-8")
         mod, not_ = mod_sec(bugun, onceki, deger)
         reel = _reel_faiz()
-        secim, puan, dag = hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun)
+        secim, puan, dag, faktor, fpuan = hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun)
+        for k in secim:                      # takip listesinde BIST 100 dışı hisse olabilir: fiyatı ayrıca al
+            if k not in fiyat:
+                f = _son_fiyat(k)
+                if f:
+                    fiyat[k] = f
         if mod == "sabit":
             dag, secim = dict(SABIT), []
         else:
@@ -283,6 +330,9 @@ def main() -> int:
         yeni = {"tarih": bugun.isoformat(), "mod": mod, "reel_faiz": reel, "rejim": rejim(reel), "dagilim": dag,
                 "hisseler": [{"kod": k, "fiyat": fiyat.get(k), "puan": round(float(puan.get(k, np.nan)), 3),
                               "bist30": k in bist30} for k in secim],
+                "kaynak": "takip",
+                "faktor_adaylari": [{"kod": k, "puan": round(float(fpuan.get(k, np.nan)), 3), "bist30": k in bist30}
+                                    for k in faktor],
                 "fiyatlar": {k: fiyat.get(k) for k in ("BIST100", "altin", "fon")}, "fon_kodu": fon_ad, "not": not_}
         KLASOR.mkdir(parents=True, exist_ok=True)
         (KLASOR / f"dengeleme_{bugun.isoformat()}.json").write_text(json.dumps(yeni, ensure_ascii=False, indent=1),

@@ -149,28 +149,49 @@ def main() -> int:
     return 0
 
 
-def bicak_kontrol() -> int:
-    """Son dondurulmuş listede skor eşiğini geçenlerden hangilerinin düşen bıçak olarak çıkacağını yazar
-    (raporlar/bicak_kontrol_<tarih>.txt). Uygulamadaki takip listesiyle aynı kural."""
-    from src import etiketler, metrikler, sirket_raporu as sr
+def etiket_bulucu():
+    """Kod -> etiket ana adı (yoksa None) ve görülen adlar sözlüğü. Uygulamadaki takip listesiyle aynı etiketler."""
+    from src import etiketler, metrikler
     from src import evren as ev
 
-    ls = listeler()
-    if not ls:
-        print("liste yok")
-        return 0
-    t = max(ls)
-    df = ls[t]
-    df = df[pd.to_numeric(df["skor"], errors="coerce") >= sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]]
     sira = etiketler.piyasa_degeri_sirasi(metrikler._guvenli(ev.evren_verisi, etiket="evren"))
-    adlar = {}
+    adlar: dict[str, str] = {}
 
     def bul(kod):
         et = etiketler.hisse_etiketleri(kod, sira.get(kod))
         adlar[kod] = et[0]["etiket"] if et else "veri yok"
         return adlar[kod] if et else None
-    kalan, cikan = bicak_ayir(df, bul)
-    metin = (f"Liste {t}: eşiği geçen {len(df)}, kalan {len(kalan)}, çıkarılan {len(cikan)}\n"
+    return bul, adlar
+
+
+def takip_secimi(etiket_bul=None, klasor: Path = KLASOR) -> tuple[date | None, pd.DataFrame, pd.DataFrame]:
+    """Takip listesi: son dondurulmuş haftalık liste, canlı skoru eşiği (config/arayuz.yaml uygun_skor) geçenler,
+    düşen bıçaklar ayrı. Hisse sepeti de buradan seçilir (12.12.2026). Dönüş: (liste tarihi, kalan, çıkarılan),
+    kalan canlı skora göre büyükten küçüğe sıralı."""
+    from src import sirket_raporu as sr
+
+    ls = listeler(klasor)
+    if not ls:
+        bos = pd.DataFrame(columns=["kod", "skor"])
+        return None, bos, bos
+    t = max(ls)
+    df = ls[t].copy()
+    df["skor"] = pd.to_numeric(df["skor"], errors="coerce")
+    df = df[df["skor"] >= sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]].sort_values("skor", ascending=False)
+    df["kod"] = df["kod"].astype(str).str.upper()
+    kalan, cikan = bicak_ayir(df, etiket_bul)
+    return t, kalan, cikan
+
+
+def bicak_kontrol() -> int:
+    """Son dondurulmuş listede skor eşiğini geçenlerden hangilerinin düşen bıçak olarak çıkacağını yazar
+    (raporlar/bicak_kontrol_<tarih>.txt). Uygulamadaki takip listesiyle aynı kural."""
+    bul, adlar = etiket_bulucu()
+    t, kalan, cikan = takip_secimi(bul)
+    if t is None:
+        print("liste yok")
+        return 0
+    metin = (f"Liste {t}: eşiği geçen {len(kalan) + len(cikan)}, kalan {len(kalan)}, çıkarılan {len(cikan)}\n"
              f"Çıkarılan (düşen bıçak): {', '.join(cikan['kod'])}\n"
              f"Kalan: {', '.join(f'{k} ({adlar.get(k, "?")})' for k in kalan['kod'])}\n")
     yol = KOK / "raporlar" / f"bicak_kontrol_{date.today().isoformat()}.txt"

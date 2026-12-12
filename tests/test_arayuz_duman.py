@@ -1514,13 +1514,16 @@ def test_surum_satiri_git_kodunu_ve_istanbul_saatini_yazar(monkeypatch):
 
 
 def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
-    """Açılış ekranı: birleşik stratejinin hisse sepeti, Türkçe biçimli puan ve puanın düz sözle açıklaması."""
+    """Açılış ekranı: sepet takip listesinden canlı skorla; eski faktör ilk 10'u ayrı bölümde, sepete dahil değil."""
     from src import birlesik_strateji
     from streamlit.testing.v1 import AppTest
 
     monkeypatch.setattr(birlesik_strateji, "hedef", lambda *a, **k: {
         "tarih": "2026-12-08", "reel_faiz": 0.02, "dagilim": {"hisse": 0.6, "altin": 0.2, "fon": 0.2},
-        "hisseler": [{"kod": "AAAAA", "puan": 0.712, "bist30": True}, {"kod": "BBBBB", "puan": 0.845, "bist30": False}]})
+        "kaynak": "takip",
+        "hisseler": [{"kod": "AAAAA", "puan": 4.2, "bist30": True}, {"kod": "BBBBB", "puan": 4.6, "bist30": False}],
+        "faktor_adaylari": [{"kod": "CCCCC", "puan": 0.845, "bist30": True},
+                            {"kod": "AAAAA", "puan": 0.712, "bist30": True}]})
     import streamlit as st
     st.cache_data.clear()
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
@@ -1528,8 +1531,11 @@ def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
     assert "Hisse sepeti" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
-    assert metin.index("BBBBB") < metin.index("AAAAA")          # puanı yüksek olan üstte
-    assert "0,84" in metin and "0,71" in metin and "0.84" not in metin
+    assert metin.index("BBBBB") < metin.index("AAAAA")          # canlı skoru yüksek olan üstte
+    assert "4,6" in metin and "4.6" not in metin and "takip listesinden" in metin.lower()
+    assert "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
+    assert metin.index("Faktör puanı yüksek") < metin.index("CCCCC") and "0,84" in metin
+    assert metin.count("AAAAA") == 1                            # sepetteki hisse faktör bölümünde tekrar etmez
     assert "son 6 ayda endeksten iyi gitmesi" in metin
     assert "%0 ile %5 arasındaysa hisseye %60" in metin
 

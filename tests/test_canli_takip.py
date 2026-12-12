@@ -54,3 +54,18 @@ def test_m1_kiyas_karar_ve_pencere():
     assert not ok
     ok, _ = mk.karar({"yillik": 0.5, "dusus": -0.30}, {"yillik": 0.4, "dusus": -0.35}, 0.59)
     assert not ok
+
+
+def test_takip_secimi_esik_bicak_ve_sira(tmp_path, monkeypatch):
+    from src import sirket_raporu as sr
+    monkeypatch.setattr(sr, "ayarlari_oku", lambda: {"kriter_karari": {"uygun_skor": 3.5}})
+    pd.DataFrame({"kod": ["eski"], "skor": [5.0]}).to_csv(tmp_path / "liste_2026-12-01.csv", index=False)
+    pd.DataFrame({"kod": ["aaa", "bbb", "ccc", "ddd"], "skor": [3.6, 4.4, 3.0, 4.0],
+                  "etiket": ["Potansiyelli", "İzlemede", "Potansiyelli", "Düşen bıçak"]}
+                 ).to_csv(tmp_path / "liste_2026-12-08.csv", index=False)
+    t, kalan, cikan = ct.takip_secimi(klasor=tmp_path)
+    assert t == date(2026, 12, 8)
+    assert list(kalan["kod"]) == ["BBB", "AAA"]          # eşik altı CCC yok, skora göre sıralı
+    assert list(cikan["kod"]) == ["DDD"]
+    t, kalan, cikan = ct.takip_secimi(klasor=tmp_path / "yok")
+    assert t is None and kalan.empty
