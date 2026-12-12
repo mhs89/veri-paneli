@@ -28,6 +28,7 @@ def test_gercek_dosyada_astor_elektrik_ekipmaninda():
     alt = aa.alt_sektor_haritasi()
     assert alt["ASTOR"] == alt["EUPWR"]
     assert sr.kisa_alt_sektor(alt["ASTOR"]) == "Elektrik ekipmanı"
+    assert alt["TABGD"] == alt["BIGCH"] == "Restoran zincirleri"   # BIST'te Turizm
 
 
 def test_ozet_cumle_resmi_sektoru_de_gosterir():

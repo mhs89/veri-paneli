@@ -644,7 +644,7 @@ def sektor_tablosu(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame, adet: 
     return ust
 
 
-ALT_SEKTOR_MIN_EMSAL = 2  # hisse dışında oranı olan en az 2 şirket yoksa BIST sektörüyle kıyaslanır
+ALT_SEKTOR_MIN_EMSAL = 1  # hisse dışında oranı olan en az 1 şirket yoksa BIST sektörüyle kıyaslanır
 
 
 def kisa_alt_sektor(ad: str | None) -> str | None:
@@ -779,7 +779,8 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
                                               etiket=f"{kod} alt sektör")
     if r.alt_sektor:
         r.sektor_kaynak = (f"Emsaller şirketin asıl işine göre: {r.alt_sektor} "
-                           f"({', '.join(uyeler['symbol'])}). BIST sınıfı: {r.sektor or '–'}.")
+                           f"({', '.join(uyeler['symbol'])}). BIST sınıfı: {r.sektor or '–'}."
+                           + (" Grupta tek emsal var; kıyas yalnızca yön gösterir." if len(uyeler) == 2 else ""))
     if not oranlar.empty:
         r.oranlar = {k: (_sayi(oranlar.at[kod, k]) if kod in oranlar.index and k in oranlar else None) for k in ORAN_KRITERLERI}
     if not uyeler.empty and not oranlar.empty:

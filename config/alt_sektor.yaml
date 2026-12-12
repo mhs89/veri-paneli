@@ -43,6 +43,8 @@ gruplar:
     uyeler: [AKCNS, CIMSA, OYAKC, NUHCM, BTCIM, AFYON, GOLTS, BSOKE, KONYA, BUCIM]
   Elektrik üretimi:
     uyeler: [AKSEN, ZOREN, ODAS, AYDEM, GWIND, NATEN, MAGEN, BIOEN, CANTE, ESEN]
+  Restoran zincirleri:       # BIST'te Turizm'de; TAB Gıda (Burger King, Popeyes) ve BigChefs restoran işletir. 12.12.2026
+    uyeler: [TABGD, BIGCH]
   İçecek:
     uyeler: [AEFES, CCOLA]
   Cam:                      # Şişecam BIST'te Holding endeksinde ama faaliyeti cam üretimi
