@@ -19,10 +19,11 @@
 - **Mevcut skor:** rastgele portföylerden ayırt edilemiyor; kârın yönüne bakmıyor (MAVI örneği).
 - **Uzun dönem faktör testi (JKP Türkiye, 1990-2025):** son 10 yılda en güçlü ölçüt kârın yönü. Kalite, borç, oynaklık ve FD/FAVÖK için kanıt yok. Temettü 2016-2021'de güçlü, 2022-2025'te eksi.
 - **Ağırlık karışımı:** 2016-2021 verisiyle bulunan karışım (temettü %41, kârın yönü %41, momentum %19) 2022-2025 kontrolünü geçti. Son 10 yılın tamamıyla bulunsa kârın yönü %78, momentum %22, temettü %0 olur (kontrol dönemi kalmaz). Momentumun en kötü 12 ayı -%54.
+- **Ağırlık testi (M1/M2), bizim BIST verimiz 2019-2025 (12.12.2026, dal `claude/project-thread-ruyox5`, rapor gizli depoda):** ikisi de hedefi geçti (enflasyon, BIST 100, karışık sepet), ikisi de beceri eşiğini geçemedi: M1 rastgelelerin %88'inden, M2 %92'sinden iyi, eşik %95. Yıllık M1 %55,7, M2 %58,4, BIST 100 toplam %46,1. Karar: bir karışım kullanılacaksa M1 (2022-2025 bağımsız dönemde geçti, en büyük düşüş %35'e karşı %42); M2'nin üstünlüğü büyük olasılıkla ağırlıklarının aynı dönemde bulunmasından. Hiçbiri geçmediği için canlı skor ve takip listesi değişmedi.
+- **Şu ana kadar ölçütü geçen tek kural düşen bıçak.** Takip listesi yeniden kurulursa yalnız bu kullanılır.
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
 
 ## Bekleyenler
-- **Ağırlık testi (M1/M2) bizim BIST verimizle:** diğer projede yazıldı, orada yükleme onayı bekliyor. Hisse verisi 2019-2025'i kapsıyor.
 - **Takip listesini testi geçen kurala göre yeniden kurma:** durduruldu, istenirse başlar.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
