@@ -2094,7 +2094,8 @@ def _canli_guncelle(kod: str) -> None:
 
 
 ETIKET_ISARET = {"Kaymağı yenmiş": "🍰", "Dinlenmiş büyük": "😴", "Spekülatif / sert hareketli": "🎢",
-                 "Değer tuzağı": "🪤", "Bilanço sürprizi": "📈"}
+                 "Değer tuzağı": "🪤", "Bilanço sürprizi": "📈",
+                 "Düşen bıçak": "🔪", "Potansiyelli": "🚀", "Sabır isteyen": "🌱", "İzlemede": "👀"}
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)

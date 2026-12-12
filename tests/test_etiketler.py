@@ -62,3 +62,51 @@ def test_temel_etiketler_ve_sira():
     assert s == {"B": 1, "C": 2, "A": 3}
     assert et.piyasa_degeri_sirasi(None) == {}
 
+
+
+def test_dusen_bicak_etiketi():
+    endeks = _seri([(400, 0.0)])
+    k = _seri([(250, 0.0), (150, -0.002)])   # son 6 ayda endeksin gerisinde ve 200 günlük ortalamanın altında
+    o = et.fiyat_olcumleri(k, endeks)
+    assert o["gg6"] < 0 and o["ort200_ustu"] is False
+    assert et.dusen_bicak({**o, "reel_kar": -0.27}) is True
+    assert et.dusen_bicak({**o, "reel_kar": 0.05}) is False           # kâr artıyorsa bıçak değil
+    assert et.dusen_bicak({**o, "reel_kar": None}) is None            # kâr bilinmiyorsa etiket yok
+    yukselen = et.fiyat_olcumleri(_seri([(250, 0.0), (150, 0.002)]), endeks)
+    assert et.dusen_bicak({**yukselen, "reel_kar": -0.27}) is False   # fiyat güçlüyse bıçak değil
+    assert et.ana_etiket({**o, "reel_kar": -0.27}) == "Düşen bıçak"
+    assert "%-27" in et.aciklama("Düşen bıçak", {**o, "reel_kar": -0.27})
+    assert "Düşen bıçak" in et.ETIKETLER
+
+
+def test_reel_kar_degisim_tufe_yoksa_yok(monkeypatch):
+    from src import tms29
+    monkeypatch.setattr(tms29, "carpan", lambda *a, **k: None)
+    monkeypatch.setattr(tms29, "yukle", lambda *a, **k: False)
+    assert et.reel_kar_degisim({"net": {"2025Q1": 10}}, 2025, 1) is None
+
+
+def test_ana_etiket_her_hisseye_tek_ad():
+    guclu = {"gg6": 0.2, "ort200_ustu": True}
+    zayif = {"gg6": -0.2, "ort200_ustu": False}
+    karisik = {"gg6": 0.2, "ort200_ustu": False}
+    assert et.ana_etiket({**guclu, "reel_kar": 0.3}) == "Potansiyelli"
+    assert et.ana_etiket({**karisik, "reel_kar": 0.3}) == "Sabır isteyen"
+    assert et.ana_etiket({**zayif, "reel_kar": 0.3}) == "Sabır isteyen"
+    assert et.ana_etiket({**zayif, "reel_kar": -0.3}) == "Düşen bıçak"
+    assert et.ana_etiket({**karisik, "reel_kar": -0.3}) == "İzlemede"
+    assert et.ana_etiket({**guclu, "reel_kar": -0.3}) == "İzlemede"
+    assert et.ana_etiket({**guclu, "reel_kar": None}) == "İzlemede"
+    assert et.ana_etiket({"reel_kar": 0.3}) == "İzlemede"                       # fiyat verisi yok
+    assert et.ana_etiket({**zayif, "reel_kar": -0.3}, ["Spekülatif / sert hareketli"]) == "Spekülatif / sert hareketli"
+    for ad in ("Potansiyelli", "Sabır isteyen", "İzlemede", "Düşen bıçak"):
+        assert ad in et.ETIKETLER and et.aciklama(ad, {**zayif, "reel_kar": -0.3})
+
+
+def test_tum_etiketler_cakisma_yok():
+    o = {"gg6": -0.2, "ort200_ustu": False, "reel_kar": -0.3}
+    t = et.tum_etiketler(o, None, True, None)
+    assert t == ["Düşen bıçak"]                                   # iki uyarı yan yana çıkmaz
+    assert "değer tuzağı" in et.aciklama("Düşen bıçak", o)
+    o2 = {"gg6": 0.2, "ort200_ustu": True, "reel_kar": 0.3}
+    assert et.tum_etiketler(o2, None, True, None) == ["Potansiyelli", "Değer tuzağı"]

@@ -1,4 +1,4 @@
-"""Bilgi etiketleri: "Dinlenmiş büyük", "Kaymağı yenmiş", "Spekülatif / sert hareketli".
+"""Bilgi etiketleri: "Dinlenmiş büyük", "Kaymağı yenmiş", "Spekülatif / sert hareketli", "Düşen bıçak" ve diğerleri.
 
 Yalnızca bilgi içindir; skora, sıralamaya ve al/sat kurallarına GİRMEZ.
 Kaynak: raporlar/kazanan_analizi_*.md (2020-2025'te BIST'i yenen hisselerin hareket öncesi özellikleri).
@@ -17,6 +17,16 @@ Tanımlar (hepsi yalnızca o gün bilinen fiyatlarla; "endekse göre" = BIST 100
 - Değer tuzağı: ucuz görünüyor (F/K, PD/DD) ama kârlılık ya da kalite zayıf. Canlıda skor kartının değer tuzağı
   kuralı kullanılır; geçmiş testte aynı fikrin geçmiş verili sürümü (src/temel_test.py deger_tuzagi:
   değerleme en iyi %40 ve ROE ya da Piotroski en kötü %30).
+- Düşen bıçak (11.12.2026, MAVI örneği): fiyat son 6 ayda (126 işlem günü) BIST 100'ün gerisinde VE 200 günlük
+  ortalamasının altında VE son 12 ay net kâr, bir yıl önceki son 12 aya göre enflasyondan arındırılmış olarak düşük.
+  Tanım src/temel_test.py dusen_bicak ile aynıdır; geçmiş sonucu raporlar/temel_test_*.md "Düşen bıçak filtresi"
+  bölümünde. TÜFE yüklenemezse (enflasyon düzeltmesi yapılamazsa) etiket verilmez. Skora girmez.
+- Ana ad (12.12.2026, kullanıcı isteği "Her hisseye bir isim verelim"): her hisse tam bir ana ad alır, çakışma yok.
+  Fiyat güçlü = 6 ayda endeksin önünde VE 200 günlük ortalamanın üstünde; zayıf = ikisinin de tersi; diğeri karışık.
+  Sıra: Spekülatif (yukarıdaki kural) > Düşen bıçak (kâr düşüyor, fiyat zayıf) > Potansiyelli (kâr artıyor, fiyat
+  güçlü) > Sabır isteyen (kâr artıyor, fiyat güçlü değil) > İzlemede (kâr düşüyor ama fiyat zayıf değil, ya da veri
+  yok). Yalnız Düşen bıçak geçmiş testten geçti (raporlar/temel_test_2026-12-11.md); Potansiyelli ve Sabır isteyen
+  henüz ayrıca sınanmadı. Bilgi içindir, skora girmez.
 - Bilanço sürprizi: son açıklanan çeyreğin tek çeyrek net kârı pozitif; geçen yılın aynı çeyreğinin en az 1.5 katı
   (geçen yıl zarar idiyse kâra geçmesi yeter) ve önceki 4 çeyreğin ortalamasının en az 1.3 katı.
 """
@@ -37,6 +47,11 @@ ETIKETLER = {
     "Spekülatif / sert hareketli": "Küçük şirket; çok oynak, kısa sürede aşırı yükselmiş ya da sık tavan/taban "
                                    "hareketi var. Fiyat hızlı ve sert dönebilir.",
     "Değer tuzağı": "Ucuz görünüyor ama kârlılık ya da kalite zayıf; ucuzluğun bir nedeni olabilir.",
+    "Düşen bıçak": "Fiyat hem endeksin hem kendi ortalamasının altında, kâr da enflasyondan arındırılınca geriliyor. "
+                   "Değerleme ucuz görünse de ucuzluğun nedeni kârın düşmesi olabilir; düşüş sürebilir.",
+    "Potansiyelli": "Kâr enflasyondan arındırılınca artıyor, fiyat da hem endeksin hem kendi ortalamasının üstünde.",
+    "Sabır isteyen": "Kâr enflasyondan arındırılınca artıyor ama fiyat henüz toparlanmadı.",
+    "İzlemede": "İşaretler karışık ya da veri eksik: kâr geriliyor ama fiyat çökmüyor, ya da kâr bilgisi yok.",
     "Bilanço sürprizi": "Son çeyrek kârı hem geçen yılın aynı çeyreğinin hem de son dönem ortalamasının belirgin üstünde.",
 }
 
@@ -66,6 +81,28 @@ def bilanco_surprizi(v: dict, y: int, c: int) -> tuple[bool | None, str]:
                                     f"önceki 4 çeyrek ortalamasının {oran(son, ort)}.")
 
 
+def reel_kar_degisim(v: dict, y: int, c: int) -> float | None:
+    """Son 12 ay net kârın bir yıl önceki son 12 aya göre reel değişimi. TÜFE yoksa None (nominal kıyas yanıltır)."""
+    from src import temel_test as tt
+    from src import tms29
+
+    once = tt.onceki(y, c, 4)
+    k = tms29.carpan((y, c), once)
+    if k is None and tms29.yukle():
+        k = tms29.carpan((y, c), once)
+    if k is None:
+        return None
+    return tt.reel_kar_degisim(tt.ttm(v, "net", y, c), tt.ttm(v, "net", *once), (y, c), once)
+
+
+def dusen_bicak(o: dict) -> bool | None:
+    """o: fiyat_olcumleri + 'reel_kar'. Üç koşul birden; biri hesaplanamazsa None."""
+    gg6, ort, kar = _v(o, "gg6"), o.get("ort200_ustu"), _v(o, "reel_kar")
+    if gg6 is None or ort is None or kar is None:
+        return None
+    return bool(gg6 < 0 and not ort and kar < 0)
+
+
 def _goreceli(k: pd.Series, e: pd.Series, gun: int, bitis: int = 0) -> float | None:
     """[-1-bitis-gun, -1-bitis] aralığında hisse / endeks - 1 (işlem günü sayısıyla)."""
     if len(k) <= gun + bitis or len(e) <= gun + bitis:
@@ -89,6 +126,7 @@ def fiyat_olcumleri(kapanis: pd.Series, endeks: pd.Series) -> dict:
         "gg36": _goreceli(k, ee, 756), "gg_once": _goreceli(k, ee, 504, bitis=504),
         "oynaklik": float(k.pct_change().tail(252).std() * np.sqrt(252)) if len(k) > 60 else None,
         "sinir_gun63": int((r.abs() >= SINIR_HAREKET).sum()) if len(r) >= 40 else None,
+        "ort200_ustu": bool(k.iloc[-1] > k.tail(200).mean()) if len(k) >= 200 else None,
     }
 
 
@@ -118,7 +156,45 @@ def etiketle(o: dict, sira: float | None) -> list[str]:
 
 
 def etiketle_temel(deger_tuzagi: bool | None, surpriz: bool | None) -> list[str]:
-    return ([("Değer tuzağı")] if deger_tuzagi is True else []) + (["Bilanço sürprizi"] if surpriz is True else [])
+    return (["Değer tuzağı"] if deger_tuzagi is True else []) + (["Bilanço sürprizi"] if surpriz is True else [])
+
+
+def fiyat_durumu(o: dict) -> str | None:
+    """'güçlü': 6 ayda endeksin önünde VE 200 günlük ortalamanın üstünde; 'zayıf': ikisinin de tersi;
+    'karışık': biri öyle biri böyle. Veri yoksa None."""
+    gg6, ort = _v(o, "gg6"), o.get("ort200_ustu")
+    if gg6 is None or ort is None:
+        return None
+    if gg6 > 0 and ort:
+        return "güçlü"
+    if gg6 < 0 and not ort:
+        return "zayıf"
+    return "karışık"
+
+
+def ana_etiket(o: dict, yan: list[str] | None = None) -> str:
+    """Her hisseye tek bir ana ad (12.12.2026, kullanıcı isteği). Sıra önemlidir, ikisi birden verilmez:
+    1. Spekülatif / sert hareketli (yan etiketlerde varsa), 2. Düşen bıçak, 3. Potansiyelli, 4. Sabır isteyen,
+    5. İzlemede (geri kalan her şey, veri eksik olanlar dahil)."""
+    if yan and "Spekülatif / sert hareketli" in yan:
+        return "Spekülatif / sert hareketli"
+    fd, kar = fiyat_durumu(o), _v(o, "reel_kar")
+    if fd is None or kar is None or kar == 0:
+        return "İzlemede"
+    if kar < 0:
+        return "Düşen bıçak" if fd == "zayıf" else "İzlemede"
+    return "Potansiyelli" if fd == "güçlü" else "Sabır isteyen"
+
+
+def tum_etiketler(o: dict, sira, deger_tuzagi: bool | None, surpriz: bool | None) -> list[str]:
+    """Önce ana ad, sonra (onunla çakışmayan) bilgi etiketleri."""
+    yan = etiketle(o, sira) + etiketle_temel(deger_tuzagi, surpriz)
+    ana = ana_etiket(o, yan)
+    if ana == "Düşen bıçak" and "Değer tuzağı" in yan:
+        # Kartta iki uyarı yan yana durmasın: değer tuzağı bilgisi düşen bıçağın açıklamasına eklenir
+        o["deger_tuzagi_da"] = True
+        yan = [t for t in yan if t != "Değer tuzağı"]
+    return [ana] + [t for t in yan if t != ana]
 
 
 def aciklama(etiket: str, o: dict) -> str:
@@ -145,6 +221,22 @@ def aciklama(etiket: str, o: dict) -> str:
         return ", ".join(p).capitalize() + "."
     if etiket == "Bilanço sürprizi":
         return o.get("surpriz_aciklama", "")
+    if etiket in ("Potansiyelli", "Sabır isteyen", "İzlemede"):
+        kar, gg6, ort = _v(o, "reel_kar"), _v(o, "gg6"), o.get("ort200_ustu")
+        p = []
+        if kar is not None:
+            p.append(f"son 12 ay reel net kâr {y(kar)}")
+        if gg6 is not None:
+            p.append(f"6 ayda endekse göre {y(gg6)}")
+        if ort is not None:
+            p.append("fiyat 200 günlük ortalamanın " + ("üstünde" if ort else "altında"))
+        if kar is None:
+            p.append("reel kâr değişimi hesaplanamadı")
+        return (", ".join(p) + ".").capitalize() if p else ""
+    if etiket == "Düşen bıçak":
+        return (f"Son 6 ayda endekse göre {y(_v(o, 'gg6'))}, fiyat 200 günlük ortalamanın altında; son 12 ay net kâr "
+                f"enflasyondan arındırılınca bir yıl öncesine göre {y(_v(o, 'reel_kar'))}."
+                + (" Skor kartına göre ayrıca kârlılık ya da kalite zayıf (değer tuzağı)." if o.get("deger_tuzagi_da") else ""))
     if etiket == "Değer tuzağı":
         return "Değerleme ucuz, kârlılık ya da kalite zayıf (skor kartındaki değer tuzağı kuralı)."
     return ""
@@ -170,13 +262,13 @@ def hisse_etiketleri(kod: str, sira: int | None, endeks: pd.Series | None = None
     except Exception:
         return []
     o = fiyat_olcumleri(g["Close"], e)
-    sp, o["surpriz_aciklama"] = surpriz_canli(kod) if surpriz else (None, "")
+    sp, o["surpriz_aciklama"], o["reel_kar"] = temel_canli(kod, surpriz)
     return [{"etiket": t, "aciklama": aciklama(t, o), "ne_demek": ETIKETLER[t]}
-            for t in etiketle(o, sira) + etiketle_temel(deger_tuzagi, sp)]
+            for t in tum_etiketler(o, sira, deger_tuzagi, sp)]
 
 
-def surpriz_canli(kod: str) -> tuple[bool | None, str]:
-    """Bugün için bilanço sürprizi (İş Yatırım mali tabloları; temel_test arşivini kullanır)."""
+def temel_canli(kod: str, surpriz: bool = True) -> tuple[bool | None, str, float | None]:
+    """Bugün için (bilanço sürprizi, açıklaması, reel kâr değişimi); İş Yatırım mali tabloları, temel_test arşivi."""
     from datetime import date
 
     from src import temel_test as tt
@@ -184,9 +276,21 @@ def surpriz_canli(kod: str) -> tuple[bool | None, str]:
     y, c = tt.aciklanmis_son_ceyrek(date.today())
     ceyrekler = [tt.onceki(y, c, k) for k in range(8, -1, -1)]
     try:
-        return bilanco_surprizi(tt.mali_veri(kod, ceyrekler), y, c)
+        v = tt.mali_veri(kod, ceyrekler)
     except Exception:
-        return None, ""
+        return None, "", None
+    sp, ac = bilanco_surprizi(v, y, c) if surpriz else (None, "")
+    try:
+        kar = reel_kar_degisim(v, y, c)
+    except Exception:
+        kar = None
+    return sp, ac, kar
+
+
+def surpriz_canli(kod: str) -> tuple[bool | None, str]:
+    """Bugün için bilanço sürprizi (İş Yatırım mali tabloları; temel_test arşivini kullanır)."""
+    sp, ac, _ = temel_canli(kod)
+    return sp, ac
 
 
 def ekle(df: pd.DataFrame, sira: dict[str, int], surpriz: bool = True) -> pd.DataFrame:
@@ -206,8 +310,8 @@ def ekle(df: pd.DataFrame, sira: dict[str, int], surpriz: bool = True) -> pd.Dat
         except Exception:
             continue
         dt = bool(df.at[i, "deger_tuzagi"]) if "deger_tuzagi" in df and pd.notna(df.at[i, "deger_tuzagi"]) else None
-        sp, o["surpriz_aciklama"] = surpriz_canli(kod) if surpriz else (None, "")
-        et = etiketle(o, sira.get(kod)) + etiketle_temel(dt, sp)
+        sp, o["surpriz_aciklama"], o["reel_kar"] = temel_canli(kod, surpriz)
+        et = tum_etiketler(o, sira.get(kod), dt, sp)
         df.at[i, "etiket"] = ", ".join(et)
         df.at[i, "etiket_aciklama"] = " ".join(aciklama(t, o) for t in et)
     return df

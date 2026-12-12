@@ -140,3 +140,68 @@ def test_uctan_uca_kesit_skor_ve_rapor():
     m = tt.rapor(g, g, d[pd.to_datetime(d["Tarih"]) <= tt.REFERANS[1]],
                  d[pd.to_datetime(d["Tarih"]) > tt.REFERANS[1]], list(kiyas), {"oran": 1.0, "hisse": 40, "donem": 20})
     assert "Her 6 ayda bir" in m and "Piotroski" in m and "2026 kontrolü" in m and "dönemin" in m
+
+
+# ----------------------------------------------------------------- düşen bıçak filtresi (ön kayıt 11.12.2026)
+def test_reel_kar_degisim(monkeypatch):
+    from src import tms29
+    monkeypatch.setattr(tms29, "carpan", lambda h, k, endeks=None: None)
+    assert abs(tt.reel_kar_degisim(120.0, 100.0, (2025, 4), (2024, 4)) - 0.2) < 1e-9   # TÜFE yoksa nominal
+    monkeypatch.setattr(tms29, "carpan", lambda h, k, endeks=None: 1.3)
+    assert abs(tt.reel_kar_degisim(120.0, 100.0, (2025, 4), (2024, 4)) - (120 / 130 - 1)) < 1e-9
+    assert tt.reel_kar_degisim(-5.0, 100.0, (2025, 4), (2024, 4)) == -1.0
+    assert tt.reel_kar_degisim(50.0, -10.0, (2025, 4), (2024, 4)) is None
+    assert tt.reel_kar_degisim(None, 100.0, (2025, 4), (2024, 4)) is None
+
+
+def _bicak_df():
+    return pd.DataFrame({
+        "gg26": [-0.2, -0.2, 0.1, -0.2, -0.2],
+        "ort_ustu": [False, False, False, True, False],
+        "reel_kar_degisim": [-0.3, 0.1, -0.3, -0.3, np.nan],
+        "skor_a": [4.5, 4.4, 4.3, 4.2, 4.1], "deger_tuzagi": [False] * 5,
+    }, index=["MAVI", "KARI_ARTAN", "FIYATI_GUCLU", "ORT_USTU", "VERI_YOK"])
+
+
+def test_dusen_bicak_uc_kosul_birden():
+    b = tt.dusen_bicak(_bicak_df())
+    assert list(b[b].index) == ["MAVI"]
+
+
+def test_skor_c_bicagi_secmez_a_secer():
+    df = _bicak_df()
+    df["skor_c"] = df["skor_a"]
+    df["dusen_bicak"] = tt.dusen_bicak(df)
+    assert "MAVI" in tt.secilenler(df, "skor_a", 5)
+    assert "MAVI" not in tt.secilenler(df, "skor_c", 5) and len(tt.secilenler(df, "skor_c", 5)) == 4
+
+
+def test_bicak_karari():
+    a, c = "A. Mevcut skor", "C. Mevcut skor, düşen bıçak hariç"
+    donem = pd.DataFrame({f"{a} 6 ay": [0.1, 0.2], f"{c} 6 ay": [0.12, 0.2],
+                          f"{a} 12 ay": [0.3, 0.4], f"{c} 12 ay": [0.3, 0.45]})
+    iyi = {"donem": 10, "bicak": 0.1, "diger": 0.3, "fark": -0.2, "geride_pay": 0.7, "ort_adet": 6}
+    gecti, neden = tt.bicak_karari(iyi, {**iyi, "geride_pay": 0.6}, donem)
+    assert gecti and not neden
+    gecti, neden = tt.bicak_karari({**iyi, "geride_pay": 0.5}, iyi, donem)
+    assert not gecti and any("%50" in n for n in neden)
+    gecti, _ = tt.bicak_karari({"donem": 5}, iyi, donem)
+    assert not gecti
+    kotu = donem.assign(**{f"{c} 12 ay": [0.2, 0.3]})
+    gecti, neden = tt.bicak_karari(iyi, iyi, kotu)
+    assert not gecti and any("12 ay" in n for n in neden)
+    md = tt.bicak_md(iyi, iyi, donem)
+    assert "GEÇTİ" in md and "Düşen bıçak" in md
+
+
+def test_bicak_testi_kesitte():
+    t = pd.Timestamp("2022-06-15")
+    gun = pd.bdate_range("2021-01-01", "2023-12-31")
+    gunluk, idx = {}, [f"H{i}" for i in range(30)]
+    for i, k in enumerate(idx):
+        egim = -0.0005 if i < 5 else 0.0005
+        fiyat = 100 * np.exp(egim * np.arange(len(gun)))
+        gunluk[k] = pd.DataFrame({"Open": fiyat, "Close": fiyat, "Volume": 1.0}, index=gun)
+    df = pd.DataFrame({"dusen_bicak": [i < 5 for i in range(30)]}, index=idx)
+    b = tt.bicak_testi({t: df}, gunluk, 365)
+    assert b["donem"] == 1 and b["fark"] < 0 and b["geride_pay"] == 1.0 and b["ort_adet"] == 5

@@ -80,6 +80,7 @@ GOSTERGELER = {
     "brut_marj_degisim": ("Brüt marj eğilimi (1 yıllık değişim)", True),
     "favok_marj_degisim": ("FAVÖK marjı eğilimi (1 yıllık değişim)", True),
     "piotroski": ("Piotroski F-skor (0-8)", True),
+    "reel_kar_degisim": ("Reel net kâr değişimi (son 12 ay, bir yıl öncesine göre)", True),
     "gg26": ("6 aylık göreceli güç (momentum)", True),
     "oynaklik": ("Oynaklık (düşük iyi)", False),
 }
@@ -227,6 +228,22 @@ def _bol(a, b):
     return a / b if a is not None and b not in (None, 0) and not pd.isna(a) and not pd.isna(b) else None
 
 
+def reel_kar_degisim(net, net0, simdi: tuple[int, int], once: tuple[int, int]) -> float | None:
+    """Son 12 ay net kârın bir yıl önceki son 12 aya göre reel değişimi.
+
+    Bir yıl önceki rakam TÜFE ile bugünün TL'sine çevrilir (TÜFE yüklü değilse nominal kıyas).
+    Önceki yıl zarardaysa değişim tanımsızdır (None). Kâr zarara döndüyse -1.
+    """
+    from src import tms29
+
+    if net is None or net0 is None or pd.isna(net) or pd.isna(net0) or net0 <= 0:
+        return None
+    if net <= 0:
+        return -1.0
+    k = tms29.carpan(simdi, once) or 1.0
+    return float(net / (net0 * k) - 1)
+
+
 def gostergeler(v: dict, y: int, c: int, piyasa_degeri: float | None) -> dict:
     """O çeyreğin (açıklanmış) bilançosu ve o günkü piyasa değeriyle göstergeler. Eksik veri None."""
     y0, c0 = onceki(y, c, 4)
@@ -269,6 +286,7 @@ def gostergeler(v: dict, y: int, c: int, piyasa_degeri: float | None) -> dict:
                               if None not in (_bol(brut, satis), _bol(brut0, satis0)) else None),
         "favok_marj_degisim": (_bol(favok, satis) - _bol(favok0, satis0)
                                if None not in (_bol(favok, satis), _bol(favok0, satis0)) else None),
+        "reel_kar_degisim": reel_kar_degisim(net, net0, (y, c), (y0, c0)),
         "net_kar_ttm": net, "zarar": net is not None and net <= 0,
         "tms29": (y, c) >= TMS29_BASLANGIC,
     }
@@ -408,23 +426,37 @@ def deger_tuzagi(df: pd.DataFrame) -> pd.Series:
     return ucuz & kalitesiz.fillna(False)
 
 
+def dusen_bicak(df: pd.DataFrame) -> pd.Series:
+    """Düşen bıçak (ön kayıt 11.12.2026): fiyat 6 ayda endeksin gerisinde VE 200 günlük ortalamanın altında
+    VE son 12 ay reel net kâr bir yıl öncesinden düşük. Üçü birden: ucuz göründüğü için seçilip düşmeye devam eden
+    hisse (MAVI, 11.12.2026). Veri eksikse bıçak sayılmaz."""
+    zayif_fiyat = (pd.to_numeric(df["gg26"], errors="coerce") < 0) & ~df["ort_ustu"].fillna(True).astype(bool)
+    kar = pd.to_numeric(df["reel_kar_degisim"], errors="coerce") if "reel_kar_degisim" in df else pd.Series(np.nan, index=df.index)
+    return zayif_fiyat & (kar < 0)
+
+
 def spekulatif(df: pd.DataFrame, skor: pd.Series) -> pd.Series:
     return (df["gg26"] > 1.0) & (skor < 3)
 
 
-SKORLAR = {"A. Mevcut skor": "skor_a", "B. Güçlü finans": "skor_b"}
+SKORLAR = {"A. Mevcut skor": "skor_a", "B. Güçlü finans": "skor_b", "C. Mevcut skor, düşen bıçak hariç": "skor_c"}
+BICAK_HARIC = {"skor_c"}   # bu skorlarda düşen bıçaklar seçilmez
 
 
 def skorla(df: pd.DataFrame, agirlik: dict) -> pd.DataFrame:
     df = df.copy()
     df["skor_a"] = skor_mevcut(df, agirlik)
     df["skor_b"] = skor_guclu_finans(df)
+    df["skor_c"] = df["skor_a"]
     df["deger_tuzagi"] = deger_tuzagi(df)
+    df["dusen_bicak"] = dusen_bicak(df)
     return df
 
 
 def secilenler(df: pd.DataFrame, sutun: str, n: int = 10) -> list[str]:
     uygun = df[~spekulatif(df, df[sutun]) & ~df["deger_tuzagi"]]
+    if sutun in BICAK_HARIC and "dusen_bicak" in uygun:
+        uygun = uygun[~uygun["dusen_bicak"].astype(bool)]
     return list(uygun[sutun].sort_values(ascending=False).head(n).index)
 
 
@@ -497,6 +529,70 @@ def donem_tablosu(kesitler: dict[pd.Timestamp, pd.DataFrame], gunluk: dict, kiya
     return pd.DataFrame(satirlar)
 
 
+BICAK_MIN_DONEM = 8       # ön kayıt 11.12.2026: en az 3 bıçağın olduğu en az 8 dönem
+BICAK_TUTARLILIK = 0.60   # bıçakların evrenin gerisinde kaldığı dönem payı
+
+
+def bicak_testi(kesitler: dict[pd.Timestamp, pd.DataFrame], gunluk: dict, gun: int) -> dict:
+    """Her tarihte likit evrende düşen bıçakların ileri getirisi ile diğerlerininki (aynı tarih, aynı evren)."""
+    kayit = []
+    for t, df in kesitler.items():
+        if "dusen_bicak" not in df:
+            continue
+        ileri = pd.Series({k: ileri_getiri(gunluk[k], t, gun) for k in df.index if k in gunluk}, dtype=float).dropna()
+        b = df["dusen_bicak"].reindex(ileri.index).fillna(False).astype(bool)
+        if b.sum() < 3 or (~b).sum() < 20:
+            continue
+        kayit.append({"t": t, "bicak": ileri[b].mean(), "diger": ileri[~b].mean(), "adet": int(b.sum())})
+    if not kayit:
+        return {"donem": 0}
+    k = pd.DataFrame(kayit)
+    fark = k["bicak"] - k["diger"]
+    return {"donem": len(k), "bicak": k["bicak"].mean(), "diger": k["diger"].mean(), "fark": fark.mean(),
+            "geride_pay": float((fark < 0).mean()), "ort_adet": float(k["adet"].mean())}
+
+
+def bicak_karari(b12: dict, b6: dict, donem: pd.DataFrame) -> tuple[bool, list[str]]:
+    """Ön kayıtlı karar (config/on_kayit.yaml, 11.12.2026). Döndürür: (geçti mi, gerekçeler)."""
+    neden = []
+    if b12.get("donem", 0) < BICAK_MIN_DONEM:
+        neden.append(f"yeterli dönem yok ({b12.get('donem', 0)} < {BICAK_MIN_DONEM})")
+    else:
+        if not b12["fark"] < 0:
+            neden.append("12 ayda bıçaklar evrenin gerisinde değil")
+        if b12["geride_pay"] < BICAK_TUTARLILIK:
+            neden.append(f"12 ayda dönemlerin yalnız %{b12['geride_pay']*100:.0f}'inde geride (en az %60 gerekli)")
+        if not (b6.get("donem", 0) and b6["fark"] < 0):
+            neden.append("6 ayda bıçaklar evrenin gerisinde değil")
+    a, c = "A. Mevcut skor", "C. Mevcut skor, düşen bıçak hariç"
+    for ufuk in ("6 ay", "12 ay"):
+        k = donem[[f"{a} {ufuk}", f"{c} {ufuk}"]].dropna() if f"{c} {ufuk}" in donem else pd.DataFrame()
+        if k.empty:
+            neden.append(f"{ufuk}: A ve C kıyaslanamadı")
+        elif k[f"{c} {ufuk}"].mean() < k[f"{a} {ufuk}"].mean():
+            neden.append(f"{ufuk}: filtreli skor (C) mevcut skorun (A) gerisinde")
+    return not neden, neden
+
+
+def bicak_md(b12: dict, b6: dict, donem: pd.DataFrame) -> str:
+    gecti, neden = bicak_karari(b12, b6, donem)
+    p = ["## Düşen bıçak filtresi (ön kayıt 11.12.2026)", "",
+         "Düşen bıçak: fiyat 6 ayda BIST 100'ün gerisinde, 200 günlük ortalamanın altında ve son 12 ay reel net kâr "
+         "bir yıl öncesinden düşük. Her 3 ayda bir likit 100 içinde bıçaklar ile diğerlerinin sonraki getirisi kıyaslandı.", "",
+         "| Ufuk | Dönem | Ort. bıçak sayısı | Bıçaklar | Diğerleri | Fark | Bıçakların geride kaldığı dönem |",
+         "|---|---|---|---|---|---|---|"]
+    for ad, b in (("6 ay", b6), ("12 ay", b12)):
+        if b.get("donem"):
+            p.append(f"| {ad} | {b['donem']} | {b['ort_adet']:.1f} | {_y(b['bicak'])} | {_y(b['diger'])} | "
+                     f"{_y(b['fark'])} | {_o(b['geride_pay'])} |")
+        else:
+            p.append(f"| {ad} | 0 | – | – | – | – | – |")
+    p += ["", f"**Karar: {'GEÇTİ' if gecti else 'GEÇMEDİ'}.** " +
+          ("Filtre canlı skora eklenebilir (kullanıcı onayıyla)." if gecti else
+           "Filtre canlı skoru değiştirmez; yalnız uyarı olarak gösterilebilir. Gerekçe: " + "; ".join(neden) + ".")]
+    return "\n".join(p)
+
+
 # ----------------------------------------------------------------- dürüstlük kontrolleri
 def durustluk(kesitler: dict[pd.Timestamp, pd.DataFrame], donem: pd.DataFrame, gunluk: dict,
               test: str = "temel_test", tufe: str = "TÜFE", n: int = 10, kaydet: bool = True) -> str:
@@ -552,7 +648,7 @@ def gosterge_md(g: pd.DataFrame) -> str:
 
 def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.DataFrame, oos: pd.DataFrame,
           kiyas: list[str], kapsama: dict, tufe: str = "TÜFE", bist: str = "BIST 100",
-          durustluk_md: str = "", kilit_md: str = "") -> str:
+          durustluk_md: str = "", kilit_md: str = "", bicak: str = "") -> str:
     from src import evren_gecmisi, tms29
 
     p = [f"# Temel skor ve finansal göstergelerin geçmiş testi ({date.today():%d.%m.%Y})", "",
@@ -562,8 +658,8 @@ def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.Data
          f"({kapsama.get('hisse', 0)} hisse, {kapsama.get('donem', 0)} test tarihi).", "",
          "## 1. Her 6 ayda bir: o gün sistem ne seçerdi, ne kazandırırdı?", "",
          "A = mevcut skor (canlıdaki değerleme, kalite, bilanço, trend, risk). B = güçlü finans (değerleme + ROIC, "
-         "serbest nakit akışı, Piotroski, kâr kalitesi, borç, marj eğilimi). İkisi de spekülatif ve değer tuzağı "
-         "elenerek ilk 10 hisse, eşit ağırlık.", "",
+         "serbest nakit akışı, Piotroski, kâr kalitesi, borç, marj eğilimi). C = A, ayrıca düşen bıçaklar hariç "
+         "(aşağıda). Hepsi spekülatif ve değer tuzağı elenerek ilk 10 hisse, eşit ağırlık.", "",
          "### 6 ay sonra", "", donem_md(donem, "6 ay", kiyas), "",
          "### 12 ay sonra", "", donem_md(donem, "12 ay", kiyas), "",
          "### Özet (2020-2025)", ""]
@@ -573,6 +669,8 @@ def rapor(gosterge_ref: pd.DataFrame, gosterge_6ay: pd.DataFrame, donem: pd.Data
             p.append(ozet_satiri(ref, ad, ufuk, tufe, bist))
     if durustluk_md:
         p += ["", durustluk_md]
+    if bicak:
+        p += ["", bicak]
     p += ["", "### Seçilen hisseler", "", "| Tarih | Bilanço | " + " | ".join(SKORLAR) + " |",
           "|---|---|" + "---|" * len(SKORLAR)]
     for _, r in donem.iterrows():
@@ -693,8 +791,9 @@ def main() -> int:
     oos_t = [t for t in kesitler if t >= dg.kilit_tarihi()] if acik else []
     oos = donem_tablosu({t: kesitler[t] for t in oos_t}, gunluk, kiyas) if oos_t else None
     donem = ref_donem   # kilitli dönem 1. bölümde de gösterilmez
+    b_md = bicak_md(bicak_testi(ref, gunluk, 365), bicak_testi(ref, gunluk, 182), ref_donem)
     metin = rapor(g12, g6, donem, oos, [k for k in kiyas], kapsama, durustluk_md=d_md,
-                  kilit_md=dg.kilit_md("temel_test", acik))
+                  kilit_md=dg.kilit_md("temel_test", acik), bicak=b_md)
     yol = KOK / "raporlar" / f"temel_test_{date.today().isoformat()}.md"
     yol.write_text(metin, encoding="utf-8")
     print(metin)
