@@ -34,3 +34,19 @@ def test_degerlendir_ve_rapor():
     assert s[2]["bugüne kadar"]["getiri"] is None               # boş liste
     metin, ozet = ik.rapor(s)
     assert ozet[-1] == "Yatırım tavsiyesi değildir." and len(ozet) <= 10 and "| 2026-12-10 |" in metin
+
+
+def test_izleme_listesi_kendi_haftasindan_ve_ozet():
+    kap, endeks, tufe = _veri()
+    l2 = ik.LISTELER[3]
+    kayit = {"tarih": "2026-12-10", "hafta": "2026-12-04", "evren": list(kap.columns),
+             "listeler": {ik.LISTELER[0]: ["L", "K"], ik.LISTELER[2]: ["A"], l2: ["L"]},
+             "liste_hafta": {l2: "2026-12-11"}}
+    s = ik.degerlendir(kayit, kap, endeks, tufe, np.random.default_rng(0))
+    assert [x["liste"] for x in s] == [ik.LISTELER[0], ik.LISTELER[2], l2]   # kayıtta olmayan liste atlanır
+    oz = {o["kural"]: o for o in ik.izleme_ozeti(s, [kayit], kap, date(2027, 2, 15))}
+    assert set(oz) == set(ik.IZLEME)
+    assert oz[l2]["kalan_ay"] == 10 and oz[l2]["getiri"] > 0
+    a, b = pd.Timestamp("2026-12-11"), kap.index[-1]
+    assert abs(oz[l2]["canli_skor"] - ik.getiri(kap, ["L", "K"], a, b)) < 1e-12
+    assert oz[ik.LISTELER[4]]["getiri"] is None and oz[ik.LISTELER[4]]["kalan_ay"] == 12

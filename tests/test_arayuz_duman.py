@@ -1672,3 +1672,13 @@ def test_rapor_ayristir_ozet_ustte_bolumler_ayri():
     assert "tavsiyesi" in p["not"] and "tavsiyesi" not in p["bolumler"][1][1]
     # başlıksız düz rapor: metin özet olarak kalır
     assert app.rapor_ayristir("# X\n\nRisk sakin.\n")["ozet"] == "Risk sakin."
+
+
+def test_izleme_tablosu():
+    import streamlit_app as app
+
+    t = app.izleme_tablosu({"tarih": "2027-01-04", "kurallar": [
+        {"kural": "M2 ilk 10", "baslangic": "2026-12-10", "kalan_ay": 11, "getiri": 0.052, "bist": 0.03,
+         "canli_skor": None}]})
+    assert list(t.columns) == ["Kural", "Başlangıç", "Getiri", "Canlı skor", "BIST 100", "Kalan ay"]
+    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "%+5.2" and t.iloc[0]["Canlı skor"] == "–"
