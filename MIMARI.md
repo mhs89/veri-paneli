@@ -5,7 +5,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 ## Arayüz: `streamlit_app.py` (~4800 satır, tek dosya)
 - Açılışta `src_modullerini_tazele()` (satır ~30-70): kod güncellenince `src` modüllerini yeniden yükler.
 - `main()` (sonda): sayfa seçimi -> `sekme_ozet`, `sekme_hisse`, `sekme_tarama`, `sekme_sektorler`, `sekme_haberler`, `sekme_raporlar`.
-- Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`).
+- Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`, düğmelerin altında `fiyat_grafigi_bolumu`: son 1 yıl fiyat + 200 günlük ortalama, veri `fiyat_gecmisi_2y`).
 - Özet sayfası: `sekme_ozet`, karar kartı ve `sepet_bolumu` (hisse sepeti).
 - Önbellek: `hazir_paket()` / `hazir_kayit()` hazır veri paketini `st.cache_resource` ile **30 dk** tutar. Bellekteki rapor nesneleri eski sınıftan kalabilir: Rapor'a alan eklenirse okuyan kod `sr.rapor_guncelle` ya da `getattr` ile eski nesneye dayanıklı olmalı.
 
