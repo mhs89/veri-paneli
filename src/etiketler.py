@@ -190,6 +190,10 @@ def tum_etiketler(o: dict, sira, deger_tuzagi: bool | None, surpriz: bool | None
     """Önce ana ad, sonra (onunla çakışmayan) bilgi etiketleri."""
     yan = etiketle(o, sira) + etiketle_temel(deger_tuzagi, surpriz)
     ana = ana_etiket(o, yan)
+    if ana == "Düşen bıçak" and "Değer tuzağı" in yan:
+        # Kartta iki uyarı yan yana durmasın: değer tuzağı bilgisi düşen bıçağın açıklamasına eklenir
+        o["deger_tuzagi_da"] = True
+        yan = [t for t in yan if t != "Değer tuzağı"]
     return [ana] + [t for t in yan if t != ana]
 
 
@@ -231,7 +235,8 @@ def aciklama(etiket: str, o: dict) -> str:
         return (", ".join(p) + ".").capitalize() if p else ""
     if etiket == "Düşen bıçak":
         return (f"Son 6 ayda endekse göre {y(_v(o, 'gg6'))}, fiyat 200 günlük ortalamanın altında; son 12 ay net kâr "
-                f"enflasyondan arındırılınca bir yıl öncesine göre {y(_v(o, 'reel_kar'))}.")
+                f"enflasyondan arındırılınca bir yıl öncesine göre {y(_v(o, 'reel_kar'))}."
+                + (" Skor kartına göre ayrıca kârlılık ya da kalite zayıf (değer tuzağı)." if o.get("deger_tuzagi_da") else ""))
     if etiket == "Değer tuzağı":
         return "Değerleme ucuz, kârlılık ya da kalite zayıf (skor kartındaki değer tuzağı kuralı)."
     return ""

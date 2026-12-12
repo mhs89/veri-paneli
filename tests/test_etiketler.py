@@ -106,4 +106,7 @@ def test_ana_etiket_her_hisseye_tek_ad():
 def test_tum_etiketler_cakisma_yok():
     o = {"gg6": -0.2, "ort200_ustu": False, "reel_kar": -0.3}
     t = et.tum_etiketler(o, None, True, None)
-    assert t[0] == "Düşen bıçak" and t.count("Düşen bıçak") == 1 and "Değer tuzağı" in t
+    assert t == ["Düşen bıçak"]                                   # iki uyarı yan yana çıkmaz
+    assert "değer tuzağı" in et.aciklama("Düşen bıçak", o)
+    o2 = {"gg6": 0.2, "ort200_ustu": True, "reel_kar": 0.3}
+    assert et.tum_etiketler(o2, None, True, None) == ["Potansiyelli", "Değer tuzağı"]
