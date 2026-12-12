@@ -1444,12 +1444,36 @@ def sirket_ciftleri() -> list[tuple[str, str]]:
     return [(str(r["ticker"]).strip().upper(), str(r.get("name") or "").strip()) for _, r in df.iterrows()]
 
 
+def islem_goren_kodlar() -> set[str]:
+    """Borsada işlem gören kodlar: tüm BIST tarama ekranı (evren) + endeks üyeleri. Alınamazsa boş küme."""
+    try:
+        ev = evren()
+        kodlar = {str(k).upper() for k in ev.index} if ev is not None else set()
+    except Exception:
+        kodlar = set()
+    if not kodlar:  # evren yoksa endeks üyeleri tek başına eksik kalır: hiç süzme yapılmasın
+        return set()
+    from src import hazir_veri as hv
+
+    for e in hv.ENDEKSLER:
+        k = hazir_kayit(f"ortak_endeks_{e}")
+        if k is not None and k[0]:
+            kodlar |= {str(x).upper() for x in k[0]}
+    return kodlar
+
+
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
 def hisse_listesi() -> list[str]:
-    """Tüm BIST şirketleri, 'KOD · Şirket Adı' biçiminde (KAP listesi). Alınamazsa takip listesi."""
+    """Borsada işlem gören BIST şirketleri, 'KOD · Şirket Adı' biçiminde (KAP listesi). Alınamazsa takip listesi.
+
+    KAP listesindeki işlem görmeyen şirketler (ör. yalnız tahvil ihraç edenler) aramada çıkmaz: fiyat ve
+    teknik veri olmadığı için sayfaları hata veriyordu."""
     try:
+        from src import hazir_veri as hv
+
+        ciftler, _ = hv.islem_gorenleri_suz(sirket_ciftleri(), islem_goren_kodlar())
         etiketler = []
-        for kod, ad in sirket_ciftleri():
+        for kod, ad in ciftler:
             # KAP adları büyük harf ve çoğunlukla Türkçe karaktersiz; hem Türkçe hem sade yazımla bulunsun
             sade = sr.normalize_metin(ad)
             etiket = f"{kod} · {ad.title()}"
