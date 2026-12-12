@@ -1151,6 +1151,12 @@ def tarama_baslat(kodlar: tuple[str, ...]) -> bool:
     def calis():
         try:
             df = tarama_calistir(kodlar, bildir, onizleme)
+            if kodlar == TUM_BIST:  # her tüm BIST taraması canlı listeyi de yeniler (dondurulmuş listeye dokunmaz)
+                bildir(0.99, "Canlı liste hazırlanıyor (tedbir ve düşen bıçak kontrolü)…")
+                try:
+                    canli_liste_guncelle(df)
+                except Exception as e:
+                    print(f"[uyari] canlı liste: {type(e).__name__}: {e}", file=sys.stderr)
             if is_["durum"] != "calisiyor":  # durmuş sayıldıysa (ilerleme yok) geç gelen sonuç yine de gösterilir
                 is_["hata"] = None
             is_["df"] = df
@@ -1166,6 +1172,66 @@ def tarama_baslat(kodlar: tuple[str, ...]) -> bool:
     else:
         threading.Thread(target=calis, name=f"tarama_{anahtar}", daemon=True).start()
     return True
+
+
+TUM_BIST = ("__TUM_BIST__",)
+
+
+@st.cache_resource(show_spinner=False)
+def _canli_liste() -> dict:
+    """Tüm oturumların paylaştığı son canlı liste; uygulama yeniden başlarsa diskteki kayıttan okunur."""
+    from src import canli_takip
+
+    return {"veri": canli_takip.canli_oku()}
+
+
+def canli_liste_guncelle(df: pd.DataFrame) -> dict:
+    """Tüm BIST taramasının sonucundan canlı listeyi kurar ve saklar (haftalık taramayla aynı kurallar)."""
+    from src import canli_takip
+
+    bul, _ = canli_takip.etiket_bulucu()
+    kalan, cikan = canli_takip.canli_secim(df, bul)
+    veri = canli_takip.canli_kaydet(kalan, cikan, datetime.now(TR_SAAT))
+    _canli_liste()["veri"] = veri
+    return veri
+
+
+@st.fragment(run_every=10)
+def canli_liste_bolumu() -> None:
+    """Özet: canlı liste ("Şimdi yenile" ile bugünkü skorlar). Bilgi içindir; getiri kayıtlı sepetle ölçülür."""
+    st.markdown("##### Canlı liste")
+    veri = _canli_liste()["veri"]
+    esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
+    if veri:
+        zaman = datetime.fromisoformat(veri["zaman"]).astimezone(TR_SAAT)
+        kalan, cikan = veri.get("kalan") or [], veri.get("cikan") or []
+        st.caption(f"Canlı · {zaman:%d.%m.%Y %H:%M} itibarıyla · {len(kalan)} hisse. Skoru {_sayi_tr(esik, 1)} "
+                   "ve üstü, düşen bıçak olmayanlar; haftalık taramayla aynı kurallar.")
+        if kalan:
+            st.markdown("".join(f"<span class='etiket'><b>{u['kod']}</b> {_sayi_tr(u['skor'], 2)}</span>"
+                                for u in kalan), unsafe_allow_html=True)
+        else:
+            st.caption("Bu yenilemede eşiği geçen hisse çıkmadı.")
+        if cikan:
+            st.caption("Çıkarıldı (düşen bıçak): " + ", ".join(u["kod"] for u in cikan))
+    else:
+        tarih, _ = kriter_listesi()
+        st.caption("Henüz yenilenmedi. Şimdilik geçerli liste haftalık taramanınki"
+                   + (f" ({tarih})" if tarih else "") + ".")
+    is_ = tarama_isi()
+    suruyor = bool(is_ and is_["durum"] == "calisiyor")
+    if suruyor and is_.get("kodlar") == TUM_BIST:
+        st.progress(min(max(is_["oran"], 0.0), 1.0), text=is_["metin"])
+        st.caption(f"Yenileniyor, geçen süre {_sure(time.time() - is_['baslangic'])}. Sunucuda sürer; sayfadan "
+                   "çıkabilirsiniz.")
+    elif suruyor:
+        st.caption("Tarama sekmesinde süren bir tarama var; bitince yenileyebilirsiniz.")
+    if st.button("🔄 Şimdi yenile (tüm BIST, 5–15 dk)", key="canli_yenile", use_container_width=True,
+                 disabled=suruyor, help="Tüm BIST'i bugünkü verilerle tarar ve canlı listeyi kurar. "
+                                        "Kayıtlı sepeti ve getiri kaydını değiştirmez."):
+        tarama_baslat(TUM_BIST)
+        st.rerun(scope="fragment")
+    st.caption("Canlı liste bilgi içindir. Sepetin getirisi aşağıdaki kayıtlı sepetle ölçülür.")
 
 
 @st.fragment(run_every=2)
@@ -2517,9 +2583,10 @@ def sekme_tarama() -> None:
     cikanlar = [u for u in hepsi if u.get("cikarildi")]
     if hepsi:
         esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
-        st.markdown(f"**Takip listesi:** {tarih} tarihli tüm BIST taramasında kriterlerimize uyan "
-                    f"(skor {_sayi_tr(esik, 1)} ve üstü), düşen bıçak olmayan {len(uyanlar)} hisse. "
-                    "Her hafta yeni taramayla kendiliğinden güncellenir.")
+        st.markdown(f"**Haftalık takip listesi (dondurulmuş, {tarih}):** o günkü tüm BIST taramasında "
+                    f"kriterlerimize uyan (skor {_sayi_tr(esik, 1)} ve üstü), düşen bıçak olmayan {len(uyanlar)} "
+                    "hisse; skorlar o günün. Her hafta yeni taramayla güncellenir. Bugünkü skorlarla canlı liste "
+                    "Özet'te (Şimdi yenile); tüm BIST taraması onu da yeniler.")
         st.markdown("".join(f"<span class='etiket'><b>{u['kod']}</b> {_sayi_tr(u['skor'], 2)}</span>" for u in uyanlar),
                     unsafe_allow_html=True)
         if cikanlar:
@@ -2538,7 +2605,7 @@ def sekme_tarama() -> None:
                  disabled=not kodlar or suruyor):
         calistir = kodlar
     if st.button("🌐 Tüm BIST'i tara (5–15 dakika sürer)", use_container_width=True, disabled=suruyor):
-        calistir = ("__TUM_BIST__",)
+        calistir = TUM_BIST
     if calistir:
         tarama_baslat(calistir)
     is_ = tarama_isi()
@@ -3287,7 +3354,14 @@ def sepet_bolumu() -> None:
         h = None
     if not h or not h.get("dagilim"):
         return
-    st.markdown("##### Hisse sepeti")
+    son = h.get("tarih")
+    try:
+        son = f"{datetime.fromisoformat(str(son)):%d.%m.%Y}"
+    except Exception:
+        son = None
+    st.markdown("##### Kayıtlı sepet")
+    st.caption("Dengeleme gününde dondurulur, getiri bununla ölçülür"
+               + (f" · son dengeleme {son}" if son else "") + ".")
     if h.get("mod") == "sabit":
         st.caption("Hisse payı BIST 100 endeksinde (endeks fonu ile) tutuluyor; tek tek hisse seçilmiyor.")
         return
@@ -3362,6 +3436,7 @@ def makro_bolumu() -> None:
 
 def sekme_ozet() -> None:
     canli_ozet()
+    canli_liste_bolumu()
     sepet_bolumu()
     st.markdown("##### Ayrıntılar")
     with st.expander("⭐ Favoriler ve hisse arama"):

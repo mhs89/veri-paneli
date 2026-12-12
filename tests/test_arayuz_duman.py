@@ -1530,7 +1530,7 @@ def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert "Hisse sepeti" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
+    assert "Kayıtlı sepet" in metin and "getiri bununla ölçülür" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
     assert metin.index("BBBBB") < metin.index("AAAAA")          # canlı skoru yüksek olan üstte
     assert "4,6" in metin and "4.6" not in metin and "takip listesinden" in metin.lower()
     assert "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
@@ -1625,3 +1625,32 @@ def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     assert "fiyat geçmişi şu an alınamadı" in _sayfa_metni(at)
+
+
+def test_canli_liste_simdi_yenile(sahte_veri, kriter_listesi_sahte, tmp_path, monkeypatch):
+    """Özet: canlı liste 'Şimdi yenile' ile tüm BIST taramasından kurulur; kayıtlı sepet ayrı etiketli kalır."""
+    from streamlit.testing.v1 import AppTest
+
+    import streamlit as st
+    from src import canli_takip, tarama
+
+    tarama_df = pd.DataFrame({"kod": ["THYAO", "ASELS", "BIMAS"], "bolum": ["BIST 100"] * 3,
+                              "skor": [4.2, 3.9, 3.1], "kapanis": [300.0, 150.0, 500.0],
+                              "deger_tuzagi": [False] * 3})
+    monkeypatch.setattr(tarama, "evren_taramasi", lambda *a, **k: (tarama_df.copy(), None))
+    monkeypatch.setattr(tarama, "kap_ekle", lambda df: df.assign(tedbir=False))
+    monkeypatch.setattr(canli_takip, "etiket_bulucu", lambda: (lambda k: "Düşen bıçak" if k == "ASELS" else None, {}))
+    monkeypatch.setattr(canli_takip, "CANLI", tmp_path / "canli.json")
+    st.cache_resource.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
+    at.session_state["sayfa"] = "🏠 Özet"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any(m.value == "##### Canlı liste" for m in at.markdown)
+    assert any("Henüz yenilenmedi" in c.value for c in at.caption)
+    at.button(key="canli_yenile").click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    v = canli_takip.canli_oku()
+    assert [u["kod"] for u in v["kalan"]] == ["THYAO"] and [u["kod"] for u in v["cikan"]] == ["ASELS"]
+    assert any(c.value.startswith("Canlı · ") for c in at.caption)
+    st.cache_resource.clear()

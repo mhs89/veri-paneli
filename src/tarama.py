@@ -418,6 +418,15 @@ def kap_ekle(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def haftalik_secim(df: pd.DataFrame, ayar: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Haftalık taramanın dondurduğu seçim: puanı olan, tedbirsiz, spekülatif olmayan hisselerden skora göre
+    BIST 100 ilk `rapor_ilk` ve BIST 100 dışı ilk `disi_rapor_ilk`. Canlı liste de aynı kuralı kullanır."""
+    df = df.sort_values("skor", ascending=False, na_position="last", kind="mergesort")
+    puanli = df[df["skor"].notna() & ~df["tedbir"].astype(bool) & ~df["spekulatif"].astype(bool)]
+    return (puanli[puanli["bolum"] == "BIST 100"].head(ayar.get("rapor_ilk", 15)),
+            puanli[puanli["bolum"] == "BIST 100 dışı"].head(ayar.get("disi_rapor_ilk", 10)))
+
+
 def main(argv: list[str]) -> int:
     from src import tms29
 
@@ -443,10 +452,8 @@ def main(argv: list[str]) -> int:
     if evren_df is not None:
         from src import skor_gecmisi
         skor_gecmisi.kaydet(df)
-    puanli = df[df["skor"].notna() & ~df["tedbir"] & ~df["spekulatif"]]
     spekler = df[df["spekulatif"]]
-    en_iyi = puanli[puanli["bolum"] == "BIST 100"].head(ayar.get("rapor_ilk", 15))
-    disi_en_iyi = puanli[puanli["bolum"] == "BIST 100 dışı"].head(ayar.get("disi_rapor_ilk", 10))
+    en_iyi, disi_en_iyi = haftalik_secim(df, ayar)
     tedbirli = df[df["tedbir"]]
     if evren_df is not None:
         from src import canli_takip

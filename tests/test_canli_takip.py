@@ -69,3 +69,31 @@ def test_takip_secimi_esik_bicak_ve_sira(tmp_path, monkeypatch):
     assert list(cikan["kod"]) == ["DDD"]
     t, kalan, cikan = ct.takip_secimi(klasor=tmp_path / "yok")
     assert t is None and kalan.empty
+
+
+def test_canli_secim_haftalik_kurallarla():
+    # BIST 100'den ilk 2, dışından ilk 1; tedbirli ve spekülatif elenir; eşik altı ve düşen bıçak ayrılır
+    df = pd.DataFrame({
+        "kod": ["a", "b", "c", "d", "e", "f", "g"],
+        "bolum": ["BIST 100"] * 4 + ["BIST 100 dışı"] * 3,
+        "skor": [4.5, 4.2, 3.9, 3.0, 3.8, 3.6, 3.4],
+        "kapanis": [1.0] * 7,
+        "tedbir": [False, True, False, False, False, False, False],
+        "spekulatif": [False, False, False, False, True, False, False],
+        "etiket": ["Spekülatif / sert hareketli"] + [""] * 6,
+    })
+    kalan, cikan = ct.canli_secim(df, lambda k: "Düşen bıçak" if k == "C" else "İzlemede", esik=3.5,
+                                  ayar={"rapor_ilk": 2, "disi_rapor_ilk": 1})
+    assert list(kalan["kod"]) == ["A", "F"]       # B tedbirli, E spekülatif, D ilk 2'de değil
+    assert list(cikan["kod"]) == ["C"]
+
+
+def test_canli_kaydet_ve_oku(tmp_path):
+    from datetime import datetime, timezone
+
+    yol = tmp_path / "canli.json"
+    assert ct.canli_oku(yol) is None
+    kalan = pd.DataFrame({"kod": ["A"], "skor": [4.0], "bolum": ["BIST 100"]})
+    ct.canli_kaydet(kalan, kalan.iloc[0:0], datetime(2026, 12, 12, 15, 0, tzinfo=timezone.utc), yol)
+    v = ct.canli_oku(yol)
+    assert v["kalan"][0]["kod"] == "A" and v["cikan"] == [] and v["zaman"].startswith("2026-12-12T15:00")
