@@ -36,7 +36,11 @@ def test_gecmis_degisiklik(tmp_path, monkeypatch):
     assert "değişmiş" in bilanco.gecmis_degisiklik("X", g2)
 
 
-def test_tek_ceyrek():
+def test_tek_ceyrek(monkeypatch):
+    # Enflasyon düzeltmesiz aritmetik: başka testin ya da ağın yüklediği TÜFE endeksi sızmasın
+    from src import tms29
+    monkeypatch.setattr(tms29, "_ENDEKS", None)
+    monkeypatch.setattr(tms29, "yukle", lambda *a, **k: False)
     s = pd.Series({"2025Q4": 400.0, "2026Q1": 100.0, "2026Q2": 250.0, "2026Q3": 300.0})
     t = bilanco.tek_ceyrek(s)
     assert t["2026Q1"] == 100 and t["2026Q2"] == 150 and t["2026Q3"] == 50
