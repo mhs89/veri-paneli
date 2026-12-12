@@ -135,6 +135,7 @@ def kesit_skor(t, evren: list[str], mali: dict, pay: dict, kapanis: pd.DataFrame
     for k in evren:
         r = ts.degerlendir(k, dict(ms[k]), kurallar, gp.loc[k].to_dict())
         satir.append({"kod": k, "skor": r["skor"], "deger_tuzagi": r["deger_tuzagi"],
+                      "veri_yok": bool(r["on_filtre"]) and r["skor"] is None,
                       **{g: r.get(f"p_{g}") for g in GRUPLAR}})
     out = pd.DataFrame(satir).set_index("kod")
     agirlik = kurallar["agirliklar"]
@@ -698,13 +699,16 @@ def main() -> int:
         print(f"[uyari] sektör haritası: {e}", file=sys.stderr)
         harita = {}
 
-    K, kapsam = {}, {}
+    K, kapsam, elenen = {}, {}, {}
     for t in tarihler:
         df = kesit_skor(t, ev250[t], mali, pay, kapanis_tam, fo, verim_tam, harita, kurallar)
         df["sektor"] = [harita.get(k) for k in df.index]
         K[t] = df
         e = [k for k in ev100[t] if k in df.index]
-        kapsam[t] = float(df.loc[e, "skor"].notna().mean()) if e else 0.0
+        # Kapsam = verisi yetecek hisseler: skoru hesaplanan + ön filtrede elenen (canlıda da elenir, eksik veri değil).
+        # 12.12.2026 düzeltmesi (on_kayit model_testi_duzeltme): ilk koşu elenenleri eksik veri saymıştı.
+        kapsam[t] = float(1.0 - df.loc[e, "veri_yok"].mean()) if e else 0.0
+        elenen[t] = float((df.loc[e, "skor"].isna() & ~df.loc[e, "veri_yok"]).mean()) if e else 0.0
     yeterli = [t for t in tarihler if kapsam[t] >= KAPSAM_ESIK]
     print(f"[bilgi] skor kapsamı >= %70 olan ilk karar günü: {yeterli[0].date() if yeterli else 'yok'}", file=sys.stderr)
     rng = np.random.default_rng(at.TOHUM)
@@ -984,7 +988,8 @@ def main() -> int:
     ozet.append(f"Banka/sigorta verisi: likit 250'deki {len(finans)} finans hissesinin {len(tam)}'ünde son 8 çeyrek net kâr ve "
                 f"özkaynak var ({_y(banka_pay, False) if banka_pay is not None else '–'}; eşik %80) -> "
                 f"{'finanslar etiketlere girer' if banka_pay is not None and banka_pay >= 0.8 else 'etiketlerden ayırma önerilir'}")
-    ozet.append("Skor kapsamı yıllara göre: " + ", ".join(f"{y} %{v*100:.0f}" for y, v in yil_kapsam.items()))
+    ozet.append("Veri kapsamı yıllara göre (ön filtrede elenen payı): " + ", ".join(
+        f"{y} %{v*100:.0f} ({pd.Series(elenen).groupby(lambda t: t.year).mean().get(y, 0)*100:.0f})" for y, v in yil_kapsam.items()))
     ozet.append(f"Veri: {len(fiyatlar)} hisse fiyatı ({bilgi if isinstance(bilgi, str) else 'borsapy'}), mali tablo İş Yatırım "
                 f"{MALI_BAS[0]}Q{MALI_BAS[1]}'den, fon {fon_kod or 'yok (politika faizi %85)'}; 2026 kullanılmadı.")
     ozet.append("Geçmişte olmayan gruplar (kurum, fon/yabancı, makro sektör) nötr 3 sayıldı; canlıdakinden 3'e yakın skor demek.")
