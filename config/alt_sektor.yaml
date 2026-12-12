@@ -1,7 +1,9 @@
 # İş modeline göre alt sektörler: adil değer aralığında "benzer şirket" grubu.
 # BIST sektör endeksleri geniştir (ör. Ulaştırma: havayolu, havalimanı, lojistik bir arada). Burada listelenen
 # hisseler kendi alt grubuyla, listede olmayanlar BIST sektörüyle karşılaştırılır.
-# Yalnızca bilgi ekranı (adil değer); puan ve kararı etkilemez.
+# Kullanıldığı yerler: adil değer aralığı ve (12.12.2026'dan beri) hisse raporundaki oran kıyası, sektör tablosu ve
+# sektör içi sıra (src/sirket_raporu.alt_sektor_emsalleri). Puan, tarama, takip listesi ve sepet BIST sektörünü kullanır;
+# bu dosya onları etkilemez.
 gruplar:
   Havayolu:
     uyeler: [THYAO, PGSUS]
@@ -41,6 +43,8 @@ gruplar:
     uyeler: [AKCNS, CIMSA, OYAKC, NUHCM, BTCIM, AFYON, GOLTS, BSOKE, KONYA, BUCIM]
   Elektrik üretimi:
     uyeler: [AKSEN, ZOREN, ODAS, AYDEM, GWIND, NATEN, MAGEN, BIOEN, CANTE, ESEN]
+  Restoran zincirleri:       # BIST'te Turizm'de; TAB Gıda (Burger King, Popeyes) ve BigChefs restoran işletir. 12.12.2026
+    uyeler: [TABGD, BIGCH]
   İçecek:
     uyeler: [AEFES, CCOLA]
   Cam:                      # Şişecam BIST'te Holding endeksinde ama faaliyeti cam üretimi
