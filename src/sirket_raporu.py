@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 import pandas as pd
@@ -644,6 +644,20 @@ def sektor_tablosu(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame, adet: 
     return ust
 
 
+def rapor_guncelle(r):
+    """Önbellekteki eski rapor nesnesini bugünkü Rapor sınıfına taşır; yeni alanlar varsayılanla dolar.
+
+    Hazır veri paketi bellekte 30 dk tutulur. Kod güncellenince modül yeniden yüklenir ama bellekteki raporlar eski
+    sınıfın nesnesi kalır ve yeni alan (ör. alt_sektor) okununca AttributeError verir (12.12.2026, KTLEV)."""
+    if isinstance(r, Rapor):
+        return r
+    try:
+        alanlar = {f.name for f in fields(Rapor)}
+        return Rapor(**{k: v for k, v in vars(r).items() if k in alanlar})
+    except Exception:
+        return r
+
+
 ALT_SEKTOR_MIN_EMSAL = 1  # hisse dışında oranı olan en az 1 şirket yoksa BIST sektörüyle kıyaslanır
 
 
@@ -819,8 +833,9 @@ def ozet_cumle(r: Rapor) -> str:
 
     iyi = [ad(m) for m in r.oran_maddeleri + r.bilanco_maddeleri if m.durum == "iyi"]
     zayif = [ad(m) for m in r.oran_maddeleri + r.bilanco_maddeleri if m.durum == "zayif"]
-    if r.alt_sektor:
-        parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, asıl işine göre {r.alt_sektor} grubunda "
+    alt_sektor = getattr(r, "alt_sektor", None)
+    if alt_sektor:
+        parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, asıl işine göre {alt_sektor} grubunda "
                  f"(BIST sınıfı: {r.sektor or '–'}); oranları bu grupla kıyaslandı."]
     else:
         parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, {r.sektor or 'sektörü bilinmeyen'} sektöründe."]

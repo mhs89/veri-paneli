@@ -35,3 +35,26 @@ def test_ozet_cumle_resmi_sektoru_de_gosterir():
     r = sr.Rapor(kod="ASTOR", sektor="Metal eşya, makine", alt_sektor="Elektrik ekipmanı (trafo, şalt, pano, kablo)")
     c = sr.ozet_cumle(r)
     assert "Elektrik ekipmanı" in c and "BIST sınıfı: Metal eşya, makine" in c
+
+
+def test_eski_surum_rapor_nesnesi_hata_vermez():
+    """Önbellekteki eski sınıf nesnesi (alt_sektor alanı yok) güncellenince sayfa çökmeden çizilir (KTLEV, 12.12.2026)."""
+    from dataclasses import dataclass, field
+
+    @dataclass
+    class EskiRapor:
+        kod: str
+        ad: str | None = None
+        sektor: str | None = None
+        oran_maddeleri: list = field(default_factory=list)
+        bilanco_maddeleri: list = field(default_factory=list)
+        skor: dict = field(default_factory=dict)
+
+    eski = EskiRapor(kod="KTLEV", sektor="Finansal kiralama/faktoring")
+    assert not hasattr(eski, "alt_sektor")
+    r = sr.rapor_guncelle(eski)
+    assert isinstance(r, sr.Rapor) and r.alt_sektor is None and r.kod == "KTLEV"
+    assert "Finansal kiralama/faktoring sektöründe" in sr.ozet_cumle(r)
+    assert sr.ozet_cumle(eski).startswith("KTLEV")
+    yeni = sr.Rapor(kod="ASTOR")
+    assert sr.rapor_guncelle(yeni) is yeni

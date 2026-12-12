@@ -31,6 +31,7 @@
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
 
 ## Bekleyenler
+- **Eski rapor uyumu (12.12.2026, dal `claude/eski-rapor-uyumu`, PR açık, birleştirme onayı bekliyor):** #45 canlıya çıkınca Hisse sayfası AttributeError verdi (KTLEV'de görüldü, hisseye özgü değil). Neden: bellekteki hazır veri paketi (30 dk) eski Rapor sınıfının nesnelerini tutuyor, yeni `alt_sektor` alanı onlarda yok. `sirket_raporu.rapor_guncelle` eski nesneyi yeni sınıfa taşır. Kural: Rapor'a alan eklerken okuyan kod eski nesneyle de çalışmalı.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
 

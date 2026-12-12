@@ -2205,6 +2205,7 @@ def _rapor_verilerini_baslat(kod: str, r) -> None:
 
 def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     """Hisse raporunun gövdesi (hazır ya da canlı veriyle aynı görünüm)."""
+    r = sr.rapor_guncelle(r)  # önbellekteki eski sürüm raporlarda yeni alanlar eksik olabilir
     _rapor_verilerini_baslat(kod, r)
     rozet = ""
     try:
