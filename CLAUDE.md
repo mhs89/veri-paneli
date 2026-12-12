@@ -15,6 +15,8 @@ BIST hisse takip uygulaması (Streamlit). Kullanıcı: Mustafa. Yazışma Türk�
 - main'e birleştirme ve canlıya alma için Mustafa'nın onayı gerekir. Not dosyaları (DURUM.md, MIMARI.md, CLAUDE.md) ve yalnız test dalları sormadan yüklenebilir.
 - Ölçütler sonuçlara bakmadan önce `config/on_kayit.yaml`'a yazılır, sonradan değiştirilmez.
 - Geçmeyen kural ek göstergeyle kurtarılmaz.
+- Sonuç üç sınıf (Mustafa, 12.12.2026): rastgele yüzdelik >= %95 (ve diğer ölçütler) canlıya aday; %90-95 "izlemede": kural dondurulur, 10.12.2026 sonrası gerçek sonucu 12 ay izlenir, tutarsa aday olur; %90 altı elenir. Aynı testte birden çok aday yarışıyorsa eşik yükselir (ör. %99).
+- Az ve büyük test: yılda birkaç önceden planlanmış test, mümkün olan en uzun veriyle; küçük gösterge denemeleri yapılmaz.
 - Hatalı veriyle çalışılmaz (Mustafa, 12.12.2026): veriyle ilgili bir test ya da veri adımı (indirme, eksik/eski veri, veri hesabını sınayan test) kırmızıyken model testi başlatılmaz; başlamışsa sonucu kullanılmaz. Her test özeti veri kaynağını ve kapsamasını yazar.
 - Son 10 yıl ana sonuçtur; uzun geçmiş arka plan bilgisidir.
 - Canlı skor, takip listesi ve sepet ancak ön kayıtlı test ve onayla değişir.
