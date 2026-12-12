@@ -18,11 +18,8 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 
-## Aday (%95+, canlıya Mustafa'nın onayıyla)
-- **P kâr sürprizi, 13 hafta tut** (`model_testi`, ön kayıt `model_testi_ek`): sınav 2021-2025 yıllık %103 (canlı kural %55,9), rastgele yüzdelik %100 (eşik %99), 12 ayda reel %10+ dönemlerin %62'si, en büyük düşüş -%25,6. Seçim döneminde (2010-2020) canlı kuraldan zayıftı (%20,8 vs %23,7); canlıya almadan önce açıklama tarihi sızıntısı kontrolü önerildi.
-
 ## İzlemede (%90-95, kural donduruldu)
-- **L2** canlı skor + düşük oynaklık bileşeni: sınav %94. **Q** istikrarlı kâr + düşen borç: sınav %92, ama ortalama 1,7 hisse ve 12 ayda reel %10+ hedefini tutmuyor.
+- **L2** canlı skor + düşük oynaklık bileşeni: sınav %94. **Q** istikrarlı kâr + düşen borç: sınav %92, ama ortalama 1,7 hisse ve 12 ayda reel %10+ hedefini tutmuyor. L2 ve Q 12.12.2026'dan aylık ileri kayıtta; Raporlar sayfasında "İzlemedeki kurallar" tablosu.
 - **M2** (kâr yönü 0,7849 + momentum 0,2151; `agirlik_testi`): rastgele yüzdelik %92 (2019-2025). Kural değişmez; 10.12.2026 sonrası sonucu Aralık 2027'de mevcut skorla karşılaştırılır. İleri izleme hesabı henüz kurulmadı.
 
 ## Bekleyenler
