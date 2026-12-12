@@ -225,6 +225,108 @@ def rotasyon(tarihler, idx, K: dict, sekt: dict, toplam: pd.DataFrame, tufe: pd.
     return secim
 
 
+YOGUN_K, YOGUN_SIRA = (3, 4), ("GG", "AK")
+
+
+def akis_puani(t, evren: list[str], tutar13: pd.DataFrame, tutar52: pd.DataFrame, harita: dict) -> pd.Series:
+    """Para akışı vekili: sektörün 13 haftalık işlem tutarı payı / 52 haftalık payı (en az 3 üye)."""
+    a = pd.Series({k: _f(tutar13, t, k) for k in evren}, dtype=float)
+    b = pd.Series({k: _f(tutar52, t, k) for k in evren}, dtype=float)
+    ok = a.notna() & b.notna() & (b > 0)
+    a, b = a[ok], b[ok]
+    if a.sum() <= 0 or b.sum() <= 0:
+        return pd.Series(dtype=float)
+    sek = a.index.map(lambda k: harita.get(k))
+    pa, pb = a.groupby(sek).sum() / a.sum(), b.groupby(sek).sum() / b.sum()
+    n = a.groupby(sek).size()
+    out = (pa / pb)[n >= SEKTOR_MIN_UYE]
+    return out.drop(labels=[x for x in out.index if not x], errors="ignore").sort_values(ascending=False, kind="mergesort")
+
+
+def _en_iyi(df: pd.DataFrame, sektor) -> str | None:
+    uy = df[(df["sektor"] == sektor) & (df["skor"] >= SEKTOR_SKOR_MIN) & ~df["bicak"].astype(bool) & ~df["spek"].astype(bool)]
+    uy = uy["skor"].dropna()
+    return uy.sort_values(ascending=False, kind="mergesort").index[0] if len(uy) else None
+
+
+def yogun_rotasyon(tarihler, idx, K: dict, sira: dict, toplam: pd.DataFrame, tufe: pd.Series, bist: pd.Series,
+                   k_sek: int, bit=BIT) -> dict:
+    """F: K sektörden birer hisse; çeyrekte yeniden kurulur; 4 haftada bir hedefe ulaşan satılır ve yerine
+    o günkü sıralamada portföyde olmayan en üst sektörün en iyi hissesi alınır (eşit ağırlığa dönülür)."""
+    pos = {t: i for i, t in enumerate(idx)}
+    secim = {}
+    w = 1.0 / k_sek
+    for i, t in enumerate(tarihler):
+        df = K[t]
+
+        def doldur(tut: dict, gun) -> None:
+            sp = sira.get(gun)
+            if sp is None:
+                return
+            dolu = {df.at[x, "sektor"] for x in tut if x in df.index}
+            for sk in sp.index:
+                if len(tut) >= k_sek:
+                    break
+                if sk in dolu:
+                    continue
+                x = _en_iyi(df, sk)
+                if x and x not in tut:
+                    tut[x] = pos[gun] + 1
+                    dolu.add(sk)
+
+        tut: dict[str, int] = {}
+        doldur(tut, t)
+        secim[t] = {x: w for x in tut}
+        son = pos[tarihler[i + 1]] if i + 1 < len(tarihler) else min(len(idx) - 1, idx.searchsorted(bit, "right") - 1)
+        for c in range(pos[t] + CIKIS_KONTROL, son, CIKIS_KONTROL):
+            ct = idx[c]
+            cik = []
+            for x, g in tut.items():
+                if c <= g:
+                    continue
+                r = _birikim(toplam, idx, g, c, x)
+                tu = tufe.iloc[c] / tufe.iloc[g] - 1 if pd.notna(tufe.iloc[g]) and tufe.iloc[g] else None
+                bi = bist.iloc[c] / bist.iloc[g] - 1 if pd.notna(bist.iloc[g]) and bist.iloc[g] else None
+                if tu is not None and bi is not None and r >= tu + HEDEF_FARK and r >= bi + HEDEF_FARK:
+                    cik.append(x)
+            if cik:
+                for x in cik:
+                    del tut[x]
+                eski = set(tut)
+                doldur(tut, ct)
+                tut = {x: (g if x in eski else c + 1) for x, g in tut.items()}
+                secim[ct] = {x: w for x in tut}
+    return secim
+
+
+def rastgele_yogun(secim: dict, tarihler: list, evrenler: dict, rng: np.random.Generator) -> dict:
+    """Aynı günlerde aynı sayıda rastgele hisse; değişim günlerinde aynı sayıda rastgele değiştirme."""
+    out, tut, onceki, ev, cey = {}, [], [], [], set(tarihler)
+    for t in sorted(secim):
+        s = list(secim[t])
+        if t in cey:
+            ev = evrenler.get(t) or []
+            tut = list(rng.choice(ev, size=min(len(s), len(ev)), replace=False)) if s and ev else []
+        else:
+            degis = len(set(onceki) - set(s))
+            kalan = list(rng.choice(tut, size=max(0, len(tut) - degis), replace=False)) if tut else []
+            aday = [x for x in ev if x not in kalan]
+            yeni = list(rng.choice(aday, size=min(len(s) - len(kalan), len(aday)), replace=False)) if aday and len(s) > len(kalan) else []
+            tut = kalan + yeni
+        onceki = s
+        w = next(iter(secim[t].values())) if secim[t] else 0.0
+        out[t] = {x: w for x in tut}
+    return out
+
+
+def risk(seri: pd.Series, bas, bit) -> tuple[float | None, float | None]:
+    """En büyük düşüş ve yıllık oynaklık (haftalık)."""
+    s = seri[(seri.index >= bas) & (seri.index <= bit)].dropna()
+    if len(s) < 10:
+        return None, None
+    return float((s / s.cummax() - 1).min()), float(s.pct_change().dropna().std() * np.sqrt(52))
+
+
 def rastgele_rotasyon(secim: dict, tarihler: list, evrenler: dict, rng: np.random.Generator) -> dict:
     """Aynı tarihlerde aynı sayıda rastgele hisse; çıkış günlerinde aynı sayıda rastgele hisse satılır."""
     out, tut, cey = {}, [], set(tarihler)
@@ -488,15 +590,38 @@ def main() -> int:
                     sec = rotasyon(s_tar, idx, K, sekt, toplam, tufe, bist_tr, k_s, n_h, ck)
                     y_s = at.yillik(calis(sec), t0, SECIM_BIT)
                     d_tab.append({"aday": f"{k_s} sektör x {n_h} hisse, {'hedefte sat' if ck == 'E1' else 'sektör ilk 3ten düşünce sat'}",
-                                  "secim": sec, "y": y_s})
+                                  "secim": sec, "y": y_s, "tur": "D"})
+        # F: yoğun rotasyon (ön kayıt model_testi_yogun), D ile tek aile
+        t13 = tutar_tam.rolling(13, min_periods=8).mean().reindex(idx)
+        t52 = tutar_tam.rolling(52, min_periods=26).mean().reindex(idx)
+        akis = {t: akis_puani(t, at.likit_evren(tutar_ort, kapanis, t, GENIS), t13, t52, harita) for t in kontrol}
+        siralar = {"GG": sekt, "AK": akis}
+        sira_ad = {"GG": "göreli güç", "AK": "para akışı"}
+        for k_s in YOGUN_K:
+            for sa in YOGUN_SIRA:
+                sec = yogun_rotasyon(s_tar, idx, K, siralar[sa], toplam, tufe, bist_tr, k_s)
+                d_tab.append({"aday": f"yoğun {k_s} hisse, {sira_ad[sa]}, hedefte sat ve sıradakine geç",
+                              "secim": sec, "y": at.yillik(calis(sec), t0, SECIM_BIT), "tur": "F", "sira": sa, "k": k_s})
         d_tab.sort(key=lambda r: -(r["y"] if r["y"] is not None else -9))
         dk = d_tab[0]
+        rfn = rastgele_yogun if dk["tur"] == "F" else rastgele_rotasyon
         d_kaz = sinav(dk["aday"], dk["secim"], ev_d,
-                      lambda: [calis(rastgele_rotasyon(dk["secim"], s_tar, ev_d, rng)) for _ in range(at.RASTGELE_ADET)])
-        for harf, kz, tab in (("C ayarlar", c_kaz, c_tab), ("D sektör rotasyonu", d_kaz, d_tab)):
+                      lambda: [calis(rfn(dk["secim"], s_tar, ev_d, rng)) for _ in range(at.RASTGELE_ADET)])
+        fk = next(r for r in d_tab if r["tur"] == "F")
+        f_seri = calis(fk["secim"])
+        on = calis(yogun_rotasyon(s_tar, idx, K, siralar[fk["sira"]], toplam, tufe, bist_tr, 10))
+        dus_s, oyn_s = risk(f_seri, t0, SECIM_BIT)
+        dus_t, oyn_t = risk(f_seri, SINAV_BAS, BIT)
+        a_dus, a_oyn = risk(a_sonuc["seri"], SINAV_BAS, BIT) if a_sonuc else (None, None)
+        yogun_satir = (f"F yoğun: en iyi '{fk['aday']}' seçim {_y(fk['y'])}, sınav {_y(at.yillik(f_seri, SINAV_BAS, BIT))}/yıl "
+                       f"(10 hisseli hali {_y(at.yillik(on, t0, SECIM_BIT))} / {_y(at.yillik(on, SINAV_BAS, BIT))}, canlı sepet "
+                       f"{_y(a_sinav)}); en büyük düşüş seçim {_y(dus_s)}, sınav {_y(dus_t)} (canlı {_y(a_dus)}); "
+                       f"oynaklık {_y(oyn_s, False)} / {_y(oyn_t, False)} (canlı {_y(a_oyn, False)})")
+        for harf, kz, tab in (("C ayarlar", c_kaz, c_tab), ("D+F sektör rotasyonu (12 aday)", d_kaz, d_tab)):
             ozet.append(f"{harf}: seçilen '{kz['ad']}' (seçim dönemi {_y(tab[0]['y'])}); sınav 2021-25 {'GEÇTİ' if kz['gecti'] else 'geçmedi'}: "
                         f"yıllık {_y(kz['o']['yillik'])} vs canlı kural {_y(a_sinav)}, rastgele yüzdelik "
                         f"{_y(kz['bec']['yuzdelik'], False) if kz['bec'] else '–'} (eşik %99), hedef {'evet' if kz['hk'][0] else 'hayır'}")
+        ozet.append(yogun_satir)
     else:
         ozet.append(f"C ve D: seçim yapılamadı (skor kapsamı %70'i 2010-07 ile 2017 arasında geçmedi; ilk: "
                     f"{s_tar[0].date() if s_tar else 'yok'})")

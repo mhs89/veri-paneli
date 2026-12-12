@@ -58,3 +58,28 @@ def test_bicak_holdout_yetersiz():
     K = {t: pd.DataFrame({"bicak": [True] * 3 + [False] * 7}, index=list(kap.columns[:10]))}
     b = mt.bicak_holdout([t], idx, K, {t: list(kap.columns[:10])}, kap.pct_change())
     assert b["yeterli"] is False
+
+
+def test_yogun_rotasyon_sektor_basina_bir_ve_degisim():
+    idx, kap, endeks, mali, harita = _veri()
+    fo = mt.fiyat_olculeri(kap, endeks)
+    tarihler = [idx[100], idx[113]]
+    K = {}
+    for t in tarihler:
+        df = pd.DataFrame({"skor": np.linspace(3.0, 5.0, len(kap.columns)), "bicak": False, "spek": False}, index=kap.columns)
+        df["sektor"] = [harita[k] for k in df.index]
+        K[t] = df
+    sekt = {t: mt.sektor_puani(t, list(kap.columns), fo["getiri26"], harita) for t in idx}
+    toplam = kap.pct_change().fillna(0) + 0.05          # hedef kısa sürede tutar: değişim olmalı
+    tufe = pd.Series(1.0, index=idx)
+    sec = mt.yogun_rotasyon(tarihler, idx, K, sekt, toplam, tufe, pd.Series(1.0, index=idx), 3, bit=idx[125])
+    for v in sec.values():
+        assert len(v) <= 3 and len({harita[x] for x in v}) == len(v)
+    assert len(sec) > len(tarihler)
+    r = mt.rastgele_yogun(sec, tarihler, {t: list(kap.columns) for t in tarihler}, np.random.default_rng(1))
+    assert {t: len(v) for t, v in r.items()} == {t: len(v) for t, v in sec.items()}
+    tut = kap * 1000
+    ak = mt.akis_puani(idx[100], list(kap.columns), tut.rolling(13).mean(), tut.rolling(52).mean(), harita)
+    assert len(ak) and ak.is_monotonic_decreasing
+    d, o = mt.risk((1 + toplam.iloc[:, 0]).cumprod(), idx[0], idx[-1])
+    assert d <= 0 and o >= 0
