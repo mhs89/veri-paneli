@@ -40,7 +40,11 @@ def test_spekulatif_kucuk():
     assert et.aciklama("Spekülatif / sert hareketli", o)
 
 
-def test_bilanco_surprizi():
+def test_bilanco_surprizi(monkeypatch):
+    # Enflasyon düzeltmesiz aritmetik: ağdan TÜFE yüklenmesin, başka testten endeks sızmasın
+    from src import tms29
+    monkeypatch.setattr(tms29, "_ENDEKS", None)
+    monkeypatch.setattr(tms29, "yukle", lambda *a, **k: False)
     # Birikimli net kâr: 2023 her çeyrek 10, 2024 her çeyrek 10, 2025Q1 30
     v = {"net": {"2023Q1": 10, "2023Q2": 20, "2023Q3": 30, "2023Q4": 40,
                  "2024Q1": 10, "2024Q2": 20, "2024Q3": 30, "2024Q4": 40, "2025Q1": 30}}
