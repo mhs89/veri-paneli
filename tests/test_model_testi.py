@@ -107,3 +107,23 @@ def test_adil_ust_ve_adil_cikis():
         sek = [harita[x] for x in v]
         assert max(sek.count(s) for s in set(sek)) <= 2 if sek else True
     assert mt.sektor_siniri(["A", "B", "C"], pd.Series({"A": "x", "B": "x", "C": "x"}), 2) == ["A", "B"]
+
+
+def test_ek_adaylar_dagilim_ve_pead():
+    idx = pd.date_range("2008-01-04", "2025-12-26", freq="W-FRI")
+    rng = np.random.default_rng(1)
+    r = pd.Series(rng.normal(0.003, 0.04, len(idx)), index=idx)
+    m = mt.oynaklik_carpani(r); assert (m <= 1).all() and (m > 0).all() and m.iloc[:50].eq(1).all()
+    taban = {t: {"hisse": .6, "altin": .2, "fon": .2} for t in idx if t.month in (1, 7) and t.day <= 7}
+    h = mt.dag_hedefleri(idx, taban, carpan=m)
+    assert all(abs(sum(v.values()) - 1) < 1e-9 for v in h.values())
+    reel = pd.Series(np.linspace(0.1, -0.05, len(idx)), index=idx)
+    kar = [t for t in idx if t.month in (1, 4, 7, 10) and 15 <= t.day <= 21]
+    fk = pd.Series(np.linspace(15, 5, len(kar)), index=kar)
+    k, ac, s = mt.boga_kademesi(idx, reel, fk, kar)
+    assert k.max() == 2 and ac >= 1
+    h2 = mt.dag_hedefleri(idx, taban, kademe=k)
+    assert all(abs(sum(v.values()) - 1) < 1e-9 and v["hisse"] <= 0.9 + 1e-9 for v in h2.values())
+    p = mt.pead_tarihleri(idx, pd.Timestamp("2010-07-01"), pd.Timestamp("2012-12-31")); assert 8 <= len(p) <= 12, p
+    sec = mt.pead_secim(p, idx, {t: ["A", "B"] for t in p}, {}, 8)
+    assert all(v == [] for v in sec.values())

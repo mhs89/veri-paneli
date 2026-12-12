@@ -4,6 +4,7 @@ A) Canlı 1-5 skorun kendisi (src/temel_skor, değiştirilmeden) o gün bilinen 
 B) Düşen bıçak kuralı kuralın kurulmadığı yıllarda (2020 öncesi).
 C) Skor ayarları (ağırlık x eşik x sepet = 100 aday): seçim 2021 öncesi, sınav 2021-2025, eşik %99.
 D) Sektör rotasyonu (K sektör x N hisse x iki çıkış = 8 aday): aynı bölünme.
+H, P (model_testi_ek): çekirdek-uydu ve kâr sürprizi. V, B (dagilim_ek): oynaklığa göre ve erken boğa dağılımı.
 
 Çıktı: raporlar/model_testi_ozet_<tarih>.txt (kısa) ve raporlar/model_testi_<tarih>.md.
 Bilgi amaçlıdır, yatırım tavsiyesi değildir.
@@ -422,6 +423,136 @@ def rastgele_rotasyon(secim: dict, tarihler: list, evrenler: dict, rng: np.rando
     return out
 
 
+# ---------------- ön kayıt model_testi_ek ve dagilim_ek (12.12.2026)
+CEKIRDEK_X = (0.70, 0.80)
+UYDU_KALIP = (3, 2)
+PEAD_TUT = (8, 13)
+PEAD_UST = 0.20
+DAG_KONTROL = 4            # hafta
+DAG_MIN_KAYMA = 26
+BOGA_ADIM, BOGA_KADEME, BOGA_TAVAN = 0.25, 2, 0.90
+FK_UCUZ, FK_MIN_GECMIS = 0.30, 12
+
+
+def cekirdek_uydu(tarihler, K: dict, ev100: dict, tutar_ort: pd.DataFrame, x: float) -> tuple[dict, dict, dict]:
+    """(seçimler, çekirdek ağırlıkları, uydu listeleri). Çekirdek: likit 30, işlem tutarı ağırlıklı, payı x."""
+    sec, cek, uydu = {}, {}, {}
+    n_u = sum(UYDU_KALIP)
+    for t in tarihler:
+        e30 = ev100[t][:LIKIT30]
+        v = tutar_ort.loc[t, e30].fillna(0.0) if e30 else pd.Series(dtype=float)
+        c = ({k: x * float(v[k] / v.sum()) for k in e30} if len(v) and v.sum() > 0
+             else {k: x / len(e30) for k in e30})
+        k_df = K[t].loc[[k for k in ev100[t] if k in K[t].index]]
+        u = list(sepet(k_df, K[t]["skor"], ESIK_CANLI, UYDU_KALIP, e30))
+        cek[t], uydu[t] = c, u
+        sec[t] = birlestir(c, u, (1 - x) / n_u)
+    return sec, cek, uydu
+
+
+def birlestir(cek: dict, uydu: list, pay: float) -> dict:
+    w = dict(cek)
+    for k in uydu:
+        w[k] = w.get(k, 0.0) + pay
+    return w
+
+
+def pead_orani(v: dict, q: tuple[int, int]) -> float | None:
+    """Son açıklanan çeyreğin net kârı / bir yıl önceki aynı çeyrek - 1 (ikisi de q sonu TL'si); önceki <= 0 ise None."""
+    from src import tms29
+
+    if not v:
+        return None
+    a = ag._tek_ceyrek_hedefte(v, "net", q, q)
+    b = ag._tek_ceyrek_hedefte(v, "net", tms29.onceki(*q, 4), q)
+    if a is None or b is None or b <= 0:
+        return None
+    return float(a / b - 1)
+
+
+def pead_tarihleri(idx, bas, bit) -> list:
+    out, onceki_q = [], None
+    for t in idx[(idx >= bas - pd.Timedelta(days=120)) & (idx <= bit)]:
+        q = tt.aciklanmis_son_ceyrek(t.date())
+        if onceki_q is not None and q != onceki_q and t >= bas:
+            out.append(t)
+        onceki_q = q
+    return out
+
+
+def pead_secim(tarihler: list, idx, evrenler: dict, mali: dict, tut: int) -> dict:
+    """Karar günü: en üst %20 (değişim > 0) eşit pay; tut hafta sonra fona (sonraki karar daha önce değilse)."""
+    pos = {t: i for i, t in enumerate(idx)}
+    sec = {}
+    for j, t in enumerate(tarihler):
+        q = tt.aciklanmis_son_ceyrek(t.date())
+        oran = pd.Series({k: pead_orani(mali.get(k) or {}, q) for k in evrenler[t]}, dtype=float).dropna()
+        n = math.ceil(len(oran) * PEAD_UST) if len(oran) else 0
+        ust = oran.sort_values(ascending=False, kind="mergesort").iloc[:n]
+        sec[t] = [k for k in ust.index if ust[k] > 0]
+        cik = pos[t] + tut
+        sonraki = pos[tarihler[j + 1]] if j + 1 < len(tarihler) else len(idx)
+        if cik < sonraki and cik < len(idx):
+            sec[idx[cik]] = []
+    return sec
+
+
+def dag_hedefleri(idx, taban: dict, carpan: pd.Series | None = None, kademe: pd.Series | None = None,
+                  bas=None, bit=None) -> dict:
+    """Taban dağılımı (Ocak/Temmuz kararları) + 4 haftalık kontrollerde çarpan (V) ya da kademe (B).
+    Hedef yalnız en az 1 puan değişince yazılır."""
+    tar_t = sorted(taban)
+    out, son = {}, None
+    secili = idx[(idx >= tar_t[0]) & (idx <= (bit or idx[-1]))]
+    for i, t in enumerate(secili):
+        if t not in taban and i % DAG_KONTROL:
+            continue
+        b = taban[[x for x in tar_t if x <= t][-1]]
+        h = dict(b)
+        if carpan is not None:
+            m = float(carpan.get(t, 1.0))
+            h = {"hisse": b["hisse"] * m, "altin": b["altin"], "fon": b["fon"] + b["hisse"] * (1 - m)}
+        if kademe is not None:
+            hs = min(BOGA_TAVAN, b["hisse"] + BOGA_ADIM * float(kademe.get(t, 0)))
+            ek = hs - b["hisse"]
+            dis = b["altin"] + b["fon"]
+            h = {"hisse": hs, "altin": b["altin"] - ek * b["altin"] / dis if dis else 0.0,
+                 "fon": b["fon"] - ek * b["fon"] / dis if dis else 0.0}
+        if t in taban or son is None or max(abs(h[k] - son[k]) for k in h) >= 0.01:
+            out[t], son = h, h
+    return out
+
+
+def oynaklik_carpani(hisse_r: pd.Series) -> pd.Series:
+    vol = hisse_r.rolling(4, min_periods=4).std() * np.sqrt(52)
+    uzun = vol.expanding(min_periods=52).mean()
+    m = (uzun / vol).where(vol > uzun, 1.0)
+    return m.where(uzun.notna() & vol.notna(), 1.0).clip(upper=1.0)
+
+
+def boga_kademesi(idx, reel: pd.Series, fk_ort: pd.Series, karar: list) -> tuple[pd.Series, int, pd.Series]:
+    """(haftalık kademe, sinyal açılma sayısı, sinyal). (a) reel faiz 13 haftada düştü; (c) piyasa F/K'sı
+    o güne kadarki çeyreklik ortancaların en ucuz %30'unda (en az 12 çeyrek geçmiş). (b) veri yok, atlandı."""
+    a = (reel - reel.shift(13)) < 0
+    sinyal, kad, k, acilma, onceki = {}, {}, 0, 0, False
+    for t in karar:
+        gecmis = fk_ort[fk_ort.index <= t].dropna()
+        c = False
+        if len(gecmis) > FK_MIN_GECMIS:
+            c = bool((gecmis.iloc[:-1] < gecmis.iloc[-1]).mean() <= FK_UCUZ)
+        s = bool(a.get(t, False)) and c
+        k = min(k + 1, BOGA_KADEME) if s else 0
+        acilma += int(s and not onceki)
+        onceki = s
+        sinyal[t], kad[t] = s, k
+    ks = pd.Series(kad).reindex(idx).ffill().fillna(0.0)
+    return ks, acilma, pd.Series(sinyal)
+
+
+def kaydir_seri(s: pd.Series, k: int) -> pd.Series:
+    return pd.Series(np.roll(s.to_numpy(), k), index=s.index)
+
+
 def ileri(toplam: pd.DataFrame, i: int, hafta: int, k: str) -> float | None:
     if i + 1 + hafta >= len(toplam):
         return None
@@ -731,6 +862,117 @@ def main() -> int:
         ozet.append(f"C ve D: seçim yapılamadı (skor kapsamı %70'i 2010-07 ile 2017 arasında geçmedi; ilk: "
                     f"{s_tar[0].date() if s_tar else 'yok'})")
 
+    # ---------------- H, P (ön kayıt model_testi_ek) ve V, B (dagilim_ek)
+    olcu_tab = []
+
+    def olcu_satiri(ad, seri, bas_s):
+        s_o = at.olc(seri, tufe, SINAV_BAS, BIT)
+        olcu_tab.append({"Aday": ad, "Seçim yıllık": _y(at.yillik(seri, bas_s, SECIM_BIT)), "Sınav yıllık": _y(s_o["yillik"]),
+                         "Sınav 12 ayda reel %10+": _y(s_o["acik_fark"], False), "Sınav en büyük düşüş": _y(s_o["dusus"])})
+
+    def aile_satiri(harf, kz, tab_y):
+        return (f"{harf}: seçilen '{kz['ad']}' (seçim dönemi {_y(tab_y)}); sınav 2021-25 {'GEÇTİ' if kz['gecti'] else 'geçmedi'}: "
+                f"yıllık {_y(kz['o']['yillik'])} vs canlı kural {_y(a_sinav)}, rastgele yüzdelik "
+                f"{_y(kz['bec']['yuzdelik'], False) if kz['bec'] else '–'} (eşik %99), hedef {'evet' if kz['hk'][0] else 'hayır'}; "
+                f"12 ayda reel %10+ {_y(kz['o']['acik_fark'], False)}, en büyük düşüş {_y(kz['o']['dusus'])}")
+
+    ek_aday = 0
+    if a_sonuc:
+        olcu_satiri("A canlı sepet", a_sonuc["seri"], a_sonuc["seri"].dropna().index[0])
+    if secim_ok:
+        t0 = s_tar[0]
+        for r in c_tab + d_tab:
+            olcu_satiri(r["aday"], calis(r["secim"]), t0)
+        h_tab = []
+        for x in CEKIRDEK_X:
+            sec, cek, uydu = cekirdek_uydu(s_tar, K, ev100, tutar_ort, x)
+            h_tab.append({"aday": f"çekirdek-uydu %{x*100:.0f}/%{100-x*100:.0f}", "secim": sec, "cek": cek, "uydu": uydu,
+                          "x": x, "y": at.yillik(calis(sec), t0, SECIM_BIT)})
+            olcu_satiri(h_tab[-1]["aday"], calis(sec), t0)
+        h_tab.sort(key=lambda r: -(r["y"] if r["y"] is not None else -9))
+        hk0 = h_tab[0]
+        ev_h = {t: ev100[t] for t in s_tar}
+        pay_u = (1 - hk0["x"]) / sum(UYDU_KALIP)
+
+        def h_rastgele():
+            out = []
+            for _ in range(at.RASTGELE_ADET):
+                ru = at.rastgele_secimler(ev_h, hk0["uydu"], rng)
+                out.append(calis({t: birlestir(hk0["cek"][t], list(ru.get(t) or []), pay_u) for t in s_tar}))
+            return out
+        h_kaz = sinav(hk0["aday"], hk0["secim"], ev_h, h_rastgele)
+        ozet.append(aile_satiri("H çekirdek-uydu (2 aday)", h_kaz, hk0["y"]))
+        ek_aday += len(h_tab)
+
+    p_tar = pead_tarihleri(idx, SECIM_BAS, BIT)
+    if len(p_tar) >= 8:
+        ev_p = {t: [k for k in at.likit_evren(tutar_ort, kapanis, t, LIKIT) if not bool(spek_fiyat.at[t, k])] for t in p_tar}
+        p0 = p_tar[0]
+        p_tab = []
+        for tut in PEAD_TUT:
+            sec = pead_secim(p_tar, idx, ev_p, mali, tut)
+            p_tab.append({"aday": f"kâr sürprizi, {tut} hafta tut", "secim": sec, "y": at.yillik(calis(sec), p0, SECIM_BIT)})
+            olcu_satiri(p_tab[-1]["aday"], calis(sec), p0)
+        p_tab.sort(key=lambda r: -(r["y"] if r["y"] is not None else -9))
+        pk0 = p_tab[0]
+        ev_pr = {t: ev_p.get(t) or ev_p[max(x for x in p_tar if x <= t)] for t in pk0["secim"]}
+        p_kaz = sinav(pk0["aday"], pk0["secim"], ev_pr)
+        dolu = np.mean([len(v) for t, v in pk0["secim"].items() if t in ev_p])
+        ozet.append(aile_satiri(f"P kâr sürprizi (2 aday, {len(p_tar)} açıklama dönemi, ort. {dolu:.1f} hisse)", p_kaz, pk0["y"]))
+        ek_aday += len(p_tab)
+    else:
+        ozet.append(f"P kâr sürprizi: yetersiz veri ({len(p_tar)} açıklama dönemi)")
+
+    if "altin" in vg:
+        from src.birlesik_test import DAGILIM, reel_faiz, rejim
+        try:
+            t_ay = bp.Inflation().tufe(start=VERI_BAS)
+            t_ay.index = pd.to_datetime(t_ay.index).tz_localize(None)
+            reel = reel_faiz(faiz, pd.to_numeric(t_ay.sort_index()["YearlyInflation"], errors="coerce") / 100, idx)
+        except Exception as e:
+            print(f"[uyari] reel faiz: {e}", file=sys.stderr)
+            reel = pd.Series(np.nan, index=idx)
+        vgd = vg[["hisse", "altin", "fon"]]
+        taban = {t: DAGILIM[rejim(reel.get(t))] for t in at.dengeleme_tarihleri(idx, SECIM_BAS, BIT)}
+        carpan = oynaklik_carpani(vgd["hisse"])
+        fk_ort = pd.Series({t: K[t].loc[[k for k in ev100[t] if k in K[t].index], "fk"].where(lambda s: s > 0).median()
+                            for t in tarihler if "fk" in K[t]})
+        kademe, acilma, sinyal = boga_kademesi(idx, reel, fk_ort, tarihler)
+
+        def dag(kw):
+            return at.varlik_dagilimi(vgd, dag_hedefleri(idx, taban, **kw))
+        s_taban = dag({})
+        olcu_satiri("dağılım tabanı (canlı kural)", s_taban, SECIM_BAS)
+        kb_d, kk_d, kf_d = kiyas(SINAV_BAS, BIT)
+        for ad, kw, ser in (("V1 oynaklığa göre hisse payı", "carpan", carpan), ("B1 erken boğa (faiz yönü + ucuz F/K)", "kademe", kademe)):
+            s = dag({kw: ser})
+            olcu_satiri(ad, s, SECIM_BAS)
+            ys, yt = at.yillik(s, SECIM_BAS, SECIM_BIT), at.yillik(s, SINAV_BAS, BIT)
+            bs_, bt_ = at.yillik(s_taban, SECIM_BAS, SECIM_BIT), at.yillik(s_taban, SINAV_BAS, BIT)
+            o = at.olc(s, tufe, SINAV_BAS, BIT)
+            hk = at.hedef_karari(o, kb_d, kk_d, kf_d, None)
+            n = len(ser)
+            yr = [at.yillik(dag({kw: kaydir_seri(ser, int(k))}), SINAV_BAS, BIT)
+                  for k in rng.integers(DAG_MIN_KAYMA, n - DAG_MIN_KAYMA, at.RASTGELE_ADET)]
+            yr = np.array([v for v in yr if v is not None])
+            yzd = float((yr < yt).mean()) if len(yr) and yt is not None else None
+            kos = [ys is not None and bs_ is not None and ys > bs_, yt is not None and bt_ is not None and yt > bt_,
+                   yzd is not None and yzd >= BECERI_CD, hk[0]]
+            dus_s, dus_t = at.olc(s, tufe, SECIM_BAS, SECIM_BIT)["dusus"], o["dusus"]
+            tb_s, tb_t = at.olc(s_taban, tufe, SECIM_BAS, SECIM_BIT), at.olc(s_taban, tufe, SINAV_BAS, BIT)
+            ek = f"; sinyal {acilma} kez açıldı, geçse de yalnız 'izlemede'" if kw == "kademe" else ""
+            ozet.append(f"{ad}: {'GEÇTİ' if all(kos) else 'geçmedi'} ({'/'.join('✓' if k else '✗' for k in kos)}); seçim "
+                        f"{_y(ys)} vs taban {_y(bs_)}, sınav {_y(yt)} vs {_y(bt_)}, rastgele {_y(yzd, False)}; en büyük düşüş "
+                        f"seçim {_y(dus_s)} (taban {_y(tb_s['dusus'])}), sınav {_y(dus_t)} ({_y(tb_t['dusus'])}); 12 ayda reel %10+ "
+                        f"sınav {_y(o['acik_fark'], False)} (taban {_y(tb_t['acik_fark'], False)}){ek}")
+            ek_aday += 1
+        ozet.append("B1'de CDS ve yabancı akışı koşulu veri olmadığı için atlandı (ücretsiz CDS geçmişi yok, EVDS anahtarı yok); "
+                    "kural kalan iki koşulun ikisi birden olarak sınandı. Piyasa F/K'sı likit 100 ortancası (vekil).")
+    else:
+        ozet.append("V1 ve B1: gram altın verisi alınamadı, sınanamadı")
+    if secim_ok:
+        ozet.append(f"Yeni adaylar: {ek_aday}; tüm testte toplam {len(c_tab) + len(d_tab) + ek_aday} aday, eşik %99 değişmedi.")
+
     # ---------------- veri ve banka kapsamı
     yil_kapsam = pd.Series(kapsam).groupby(lambda t: t.year).mean()
     finans = [k for k in (ev250[tarihler[-1]] if tarihler else []) if ts.finans_grubu_mu(harita.get(k))]
@@ -754,6 +996,8 @@ def main() -> int:
     metin = (f"# Model doğrulama testi ({date.today().isoformat()})\n\nÖn kayıt: config/on_kayit.yaml, model_testi (12.12.2026).\n\n"
              "## Özet\n\n" + "\n".join(f"- {s}" for s in ozet) + "\n\n" + "\n\n".join(rapor)
              + "\n\n## C: seçim dönemi en iyi 10 aday\n\n" + tablo_c + "\n\n## D: sektör rotasyonu adayları\n\n" + tablo_d
+             + "\n\n## Her aday: seçim/sınav getirisi, 12 ayda reel %10+ payı, en büyük düşüş (bilgi)\n\n"
+             + (at.tablo(olcu_tab) if olcu_tab else "–")
              + "\n\n## B: bıçak dönemleri (bıçak eksi diğerleri, ileri getiri)\n\n"
              + (at.tablo([{"Tarih": str(r.tarih.date()), "Bıçak": r.bicak, "12 ay": _y(r["12 ay"]), "6 ay": _y(r["6 ay"])}
                           for _, r in bt.iterrows()]) if bt is not None and not bt.empty else "–")
