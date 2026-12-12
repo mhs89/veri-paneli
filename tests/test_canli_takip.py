@@ -25,3 +25,32 @@ def test_degerlendir_ve_rapor():
     assert yeni["6 ay"] is None
     m = ct.rapor([s, yeni], date(2026, 3, 1))
     assert "bekleniyor" in m and "enflasyonu yendi" in m
+
+
+def test_bicak_ayir_etiket_sutunu_ve_yedek():
+    import pandas as pd
+    from src import canli_takip as ct
+
+    df = pd.DataFrame({"kod": ["MAVI", "ASELS", "BIMAS"], "skor": [3.7, 3.9, 3.6],
+                       "etiket": ["Düşen bıçak, Değer tuzağı", "Potansiyelli", None]})
+    kalan, cikan = ct.bicak_ayir(df, lambda k: "Düşen bıçak" if k == "BIMAS" else "İzlemede")
+    assert list(cikan["kod"]) == ["MAVI", "BIMAS"]
+    assert list(kalan["kod"]) == ["ASELS"]
+    # etiket bulunamazsa hisse listede kalır
+    kalan, cikan = ct.bicak_ayir(df.drop(columns="etiket"), lambda k: 1 / 0)
+    assert len(kalan) == 3 and cikan.empty
+
+
+def test_m1_kiyas_karar_ve_pencere():
+    import pandas as pd
+    from src import m1_kiyas as mk
+
+    a = pd.Series([0.1, 0.2, 0.3, 0.4, 0.5])
+    b = pd.Series([0.2, 0.1, 0.2, 0.3, 0.6])
+    assert mk.pencere_payi(a, b) == 0.6
+    ok, m = mk.karar({"yillik": 0.5, "dusus": -0.30}, {"yillik": 0.4, "dusus": -0.35}, 0.6)
+    assert ok and len(m) == 3
+    ok, _ = mk.karar({"yillik": 0.5, "dusus": -0.40}, {"yillik": 0.4, "dusus": -0.35}, 0.9)
+    assert not ok
+    ok, _ = mk.karar({"yillik": 0.5, "dusus": -0.30}, {"yillik": 0.4, "dusus": -0.35}, 0.59)
+    assert not ok

@@ -1,0 +1,46 @@
+name: M1 kiyas testi
+
+# M1 ağırlık karışımını bugünkü birleşik puanla (C) ön kayıtlı ölçütle yan yana sınar (src/m1_kiyas.py)
+# ve takip listesinden düşen bıçak olarak çıkacak hisseleri yazar. Kısa özetler raporlar/ altına yazılır.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/m1_kiyas.py", ".github/workflows/m1_kiyas.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  kiyas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Takip listesi duşen bicak kontrolu
+        continue-on-error: true
+        run: python -m src.canli_takip --bicak
+      - name: M1 kiyas testi
+        run: python -m src.m1_kiyas
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "M1 kıyas testi ve düşen bıçak kontrolü"

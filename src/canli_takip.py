@@ -31,10 +31,38 @@ def dondur(df: pd.DataFrame, tarih: date | None = None, klasor: Path = KLASOR) -
         t = date.fromisoformat(y.stem[6:])
         if t.isocalendar()[:2] == (yil, hafta):
             return None
-    sut = [c for c in ("kod", "bolum", "skor", "kapanis") if c in df]
+    sut = [c for c in ("kod", "bolum", "skor", "kapanis", "etiket") if c in df]
     yol = klasor / f"liste_{tarih.isoformat()}.csv"
     df[sut].to_csv(yol, index=False)
     return yol
+
+
+BICAK = "Düşen bıçak"
+
+
+def ana_ad(etiket) -> str | None:
+    """'Düşen bıçak, Değer tuzağı' gibi etiket metninden ana adı (ilk parça) döndürür."""
+    if not isinstance(etiket, str) or not etiket.strip():
+        return None
+    return etiket.split(",")[0].strip()
+
+
+def bicak_ayir(df: pd.DataFrame, etiket_bul=None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Takip listesinden düşen bıçakları ayırır (12.12.2026; testi geçen tek kural, DURUM.md).
+    Ana ad listede 'etiket' sütunundan, yoksa etiket_bul(kod) ile bulunur. Dönüş: (kalan, çıkarılan)."""
+    if df is None or df.empty:
+        return df, df
+    adlar = []
+    for _, r in df.iterrows():
+        ad = ana_ad(r.get("etiket"))
+        if ad is None and etiket_bul is not None:
+            try:
+                ad = etiket_bul(str(r["kod"]).upper())
+            except Exception:
+                ad = None
+        adlar.append(ad)
+    maske = pd.Series([a == BICAK for a in adlar], index=df.index)
+    return df[~maske], df[maske]
 
 
 def listeler(klasor: Path = KLASOR) -> dict[date, pd.DataFrame]:
@@ -121,5 +149,36 @@ def main() -> int:
     return 0
 
 
+def bicak_kontrol() -> int:
+    """Son dondurulmuş listede skor eşiğini geçenlerden hangilerinin düşen bıçak olarak çıkacağını yazar
+    (raporlar/bicak_kontrol_<tarih>.txt). Uygulamadaki takip listesiyle aynı kural."""
+    from src import etiketler, metrikler, sirket_raporu as sr
+    from src import evren as ev
+
+    ls = listeler()
+    if not ls:
+        print("liste yok")
+        return 0
+    t = max(ls)
+    df = ls[t]
+    df = df[pd.to_numeric(df["skor"], errors="coerce") >= sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]]
+    sira = etiketler.piyasa_degeri_sirasi(metrikler._guvenli(ev.evren_verisi, etiket="evren"))
+    adlar = {}
+
+    def bul(kod):
+        et = etiketler.hisse_etiketleri(kod, sira.get(kod))
+        adlar[kod] = et[0]["etiket"] if et else "veri yok"
+        return adlar[kod] if et else None
+    kalan, cikan = bicak_ayir(df, bul)
+    metin = (f"Liste {t}: eşiği geçen {len(df)}, kalan {len(kalan)}, çıkarılan {len(cikan)}\n"
+             f"Çıkarılan (düşen bıçak): {', '.join(cikan['kod'])}\n"
+             f"Kalan: {', '.join(f'{k} ({adlar.get(k, "?")})' for k in kalan['kod'])}\n")
+    yol = KOK / "raporlar" / f"bicak_kontrol_{date.today().isoformat()}.txt"
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(metin, encoding="utf-8")
+    print(metin)
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(bicak_kontrol() if "--bicak" in sys.argv else main())

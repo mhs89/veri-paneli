@@ -1231,14 +1231,22 @@ def kriter_listesi() -> tuple[str | None, list[dict]]:
     df = listeler[tarih]
     esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
     df = df[pd.to_numeric(df["skor"], errors="coerce") >= esik].sort_values("skor", ascending=False)
-    return tarih.strftime("%d.%m.%Y"), [{"kod": str(r["kod"]).upper(), "skor": float(r["skor"]),
-                                         "bolum": r.get("bolum")} for _, r in df.iterrows()]
+    # Düşen bıçaklar listeden çıkarılır ama gizlenmez (12.12.2026, testi geçen tek kural)
+    def _ana(kod):
+        et = hisse_etiketleri(kod, None)
+        return et[0].get("etiket") if et else None
+    kalan, cikan = canli_takip.bicak_ayir(df, _ana)
+    sonuc = [{"kod": str(r["kod"]).upper(), "skor": float(r["skor"]), "bolum": r.get("bolum")}
+             for _, r in kalan.iterrows()]
+    sonuc += [{"kod": str(r["kod"]).upper(), "skor": float(r["skor"]), "bolum": r.get("bolum"),
+               "cikarildi": "düşen bıçak"} for _, r in cikan.iterrows()]
+    return tarih.strftime("%d.%m.%Y"), sonuc
 
 
 def takip_listesi() -> list[str]:
-    """Takip listesi: son tüm BIST taramasında kriterlere uyan hisseler (tarama kaydı yoksa boş)."""
+    """Takip listesi: son tüm BIST taramasında kriterlere uyan, düşen bıçak olmayan hisseler (kayıt yoksa boş)."""
     _, uyanlar = kriter_listesi()
-    return [u["kod"] for u in uyanlar]
+    return [u["kod"] for u in uyanlar if not u.get("cikarildi")]
 
 
 # ---------------------------------------------------------------- görünüm parçaları
@@ -2395,13 +2403,18 @@ def tarama_kartlari(df: pd.DataFrame) -> None:
 def sekme_tarama() -> None:
     st.subheader("Tarama")
     st.caption("Takip listesindeki hisseleri bizim skor kartıyla puanlar. İstediğiniz zaman buradan çalıştırabilirsiniz.")
-    tarih, uyanlar = kriter_listesi()
-    if uyanlar:
+    tarih, hepsi = kriter_listesi()
+    uyanlar = [u for u in hepsi if not u.get("cikarildi")]
+    cikanlar = [u for u in hepsi if u.get("cikarildi")]
+    if hepsi:
         esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
         st.markdown(f"**Takip listesi:** {tarih} tarihli tüm BIST taramasında kriterlerimize uyan "
-                    f"(skor {_sayi_tr(esik, 1)} ve üstü) {len(uyanlar)} hisse. Her hafta yeni taramayla kendiliğinden güncellenir.")
+                    f"(skor {_sayi_tr(esik, 1)} ve üstü), düşen bıçak olmayan {len(uyanlar)} hisse. "
+                    "Her hafta yeni taramayla kendiliğinden güncellenir.")
         st.markdown("".join(f"<span class='etiket'><b>{u['kod']}</b> {_sayi_tr(u['skor'], 2)}</span>" for u in uyanlar),
                     unsafe_allow_html=True)
+        if cikanlar:
+            st.caption("Çıkarıldı (düşen bıçak): " + ", ".join(u["kod"] for u in cikanlar))
         liste = [u["kod"] for u in uyanlar]
     else:
         st.info("Henüz kayıtlı tüm BIST taraması yok. Aşağıdan tüm BIST'i tarayabilir ya da kendi kodlarınızı yazabilirsiniz.")
