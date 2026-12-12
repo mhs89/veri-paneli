@@ -19,6 +19,13 @@ BIST hisse takip uygulaması (Streamlit). Kullanıcı: Mustafa. Yazışma Türk�
 - Canlı skor, takip listesi ve sepet ancak ön kayıtlı test ve onayla değişir.
 - Her sonuç notunun sonunda: "Yatırım tavsiyesi değildir."
 
+## Token tasarrufu
+- `data/` altındaki CSV'leri ve rapor dosyalarını açma; gerekirse yalnız ilk 5 satırına bak.
+- Dosyayı bütün okuma: önce fonksiyonu ya da bölümü ara (grep), yalnız o kısmı oku.
+- Test koşularında yalnız geçti/kaldı özetine bak, tam log okuma.
+- Arayüzle ilgili küçük istekleri biriktir, tek seferde yap ve tek test turunda birleştir.
+- Biten işleri `DURUM_ARSIV.md`'ye taşı; `DURUM.md` kısa kalsın.
+
 ## Teknik notlar
 - Bellekteki hazır rapor paketi 30 dk tutulur: `Rapor`'a alan eklerken eski nesnelerle de çalışan kod yaz (`sirket_raporu.rapor_guncelle`).
 - PR açıklaması Türkçe: önce "Before:", sonra "After:", sonra kısa "How".
