@@ -50,3 +50,20 @@ def test_izleme_listesi_kendi_haftasindan_ve_ozet():
     a, b = pd.Timestamp("2026-12-11"), kap.index[-1]
     assert abs(oz[l2]["canli_skor"] - ik.getiri(kap, ["L", "K"], a, b)) < 1e-12
     assert oz[ik.LISTELER[4]]["getiri"] is None and oz[ik.LISTELER[4]]["kalan_ay"] == 12
+
+
+def test_canli_kesit_bicak_yalniz_yuksek_skorda(monkeypatch):
+    from src import canli_takip as ct
+    from src import tarama
+
+    monkeypatch.setattr(tarama, "puanla", lambda ev: pd.DataFrame({"kod": ev, "skor": [4.0, 3.0, 3.8]}))
+    monkeypatch.setattr(tarama, "spekulatif_mi", lambda df: pd.Series([False, False, True], index=df.index))
+    sorulan = []
+
+    def bul(kod):
+        sorulan.append(kod)
+        return ct.BICAK if kod == "A" else None
+    monkeypatch.setattr(ct, "etiket_bulucu", lambda: (bul, {}))
+    k = ik.canli_kesit(["A", "B", "C"])
+    assert k["bicak"].tolist() == [True, False, False] and k["spek"].tolist() == [False, False, True]
+    assert sorted(sorulan) == ["A", "C"] and tarama.ES_ZAMANLI.sayi == 1

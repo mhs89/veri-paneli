@@ -32,6 +32,8 @@ LISTELER = ("Takip listesi (mevcut skor)", "Sepet", "M2 ilk 10", "L2 düşük oy
 IZLEME = {"M2 ilk 10": date(2026, 12, 10), "L2 düşük oynaklık bileşeni": date(2026, 12, 12),
           "Q istikrarlı kâr + düşen borç": date(2026, 12, 12)}
 IZLEME_AY = 12
+PARALEL = 6
+BICAK_SKOR = 3.2
 
 
 def kayitlar(klasor: Path = KLASOR) -> list[dict]:
@@ -118,12 +120,19 @@ def canli_kesit(evren: list[str]) -> pd.DataFrame:
     from src import canli_takip as ct
     from src import tarama
 
-    df = tarama.puanla(evren)
+    tarama.ES_ZAMANLI.sayi = PARALEL  # 100 hisse sırayla puanlanınca koşu 25 dakikayı aşıyordu
+    try:
+        df = tarama.puanla(evren)
+    finally:
+        tarama.ES_ZAMANLI.sayi = 1
     df["kod"] = df["kod"].astype(str).str.upper()
     df["skor"] = pd.to_numeric(df["skor"], errors="coerce")
     spek = tarama.spekulatif_mi(df).astype(bool).values
-    _, cikan = ct.bicak_ayir(df[["kod", "skor"]].copy(), ct.etiket_bulucu())
     k = pd.DataFrame({"skor": df["skor"].values, "spek": spek}, index=df["kod"])
+    # Bıçak etiketi yalnız L2 eşiğine yetişebilecek hisseler için (skor >= 3,2): 0,85 × 3,2 + 0,15 × 5 = 3,47 < 3,5
+    aday = df[df["skor"] >= BICAK_SKOR][["kod", "skor"]].copy()
+    bul, _ = ct.etiket_bulucu()
+    _, cikan = ct.bicak_ayir(aday, bul)
     k["bicak"] = k.index.isin(set(cikan["kod"].astype(str).str.upper()))
     return k
 
@@ -156,13 +165,16 @@ def q_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun: 
     while (y, c) <= son:
         ceyrekler.append((y, c))
         y, c = (y, c + 1) if c < 4 else (y + 1, 1)
-    gec = []
-    for k in ev:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def bir(k):
         try:
-            if mt.istikrarli_mi(tt.mali_veri(k, ceyrekler), son):
-                gec.append(k)
+            return k if mt.istikrarli_mi(tt.mali_veri(k, ceyrekler), son) else None
         except Exception as e:
             print(f"[uyari] {k} mali veri: {type(e).__name__}", file=sys.stderr)
+            return None
+    with ThreadPoolExecutor(max_workers=PARALEL) as h:
+        gec = [k for k in h.map(bir, ev) if k]
     return list(kd.loc[gec, "skor"].dropna().sort_values(ascending=False, kind="mergesort").index[:mt.Q_HISSE])
 
 
