@@ -1333,6 +1333,11 @@ def sektor_tablosu_goster(r: sr.Rapor) -> None:
         st.info("Sektör tablosu alınamadı.")
         return
     t = r.sektor_tablosu.copy()
+    if "name" in t and t["name"].isna().any():  # alt gruptaki başka BIST sektörlerinden şirketlerin adı
+        try:
+            t["name"] = t["name"].fillna(t.index.to_series().map(sirket_adlari()))
+        except Exception:
+            pass
     t.index.name = "Hisse"
     t = t.rename(columns={"name": "Şirket", "fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK",
                           "roe": "ROE %", "piyasa_degeri": "Piy. değ. (mn TL)", "temettu": "Temettü %"})
@@ -2118,7 +2123,13 @@ def on_gorunum(kod: str) -> None:
         ad = sirket_adlari().get(kod)
     except Exception:
         ad = None
-    hisse_basligi(kod, ad.title() if isinstance(ad, str) else None, fiyat, degisim, hisse_sektoru(kod),
+    try:
+        from src import adil_aralik as aa
+
+        alt = sr.kisa_alt_sektor(aa.alt_sektor_haritasi().get(kod.upper()))
+    except Exception:
+        alt = None
+    hisse_basligi(kod, ad.title() if isinstance(ad, str) else None, fiyat, degisim, alt or hisse_sektoru(kod),
                   anahtar="hisse_serit_on")
 
 
@@ -2211,7 +2222,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
         puan = puan_rozeti(r.skor, r.karar)
     except Exception:
         pass
-    hisse_basligi(kod, r.ad, fiyat, degisim, r.sektor, rozet, puan=puan)
+    hisse_basligi(kod, r.ad, fiyat, degisim, sr.kisa_alt_sektor(r.alt_sektor) or r.sektor, rozet, puan=puan)
     try:
         favoriler = favorileri_yukle()
     except Exception:
@@ -2287,10 +2298,11 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
             st.caption(r.sektor_kaynak)
         oran_metrikleri(r)
         maddeler(r.oran_maddeleri)
+        yer = f"{sr.kisa_alt_sektor(r.alt_sektor)} grubundaki" if r.alt_sektor else "sektördeki"
         for ad, (s, n) in r.sektor_sira.items():
-            st.caption(f"{sr.ORAN_ADLARI[ad]}: sektördeki {n} şirket içinde {s}. sırada "
+            st.caption(f"{sr.ORAN_ADLARI[ad]}: {yer} {n} şirket içinde {s}. sırada "
                        f"({'1 = en kârlı' if ad == 'roe' else '1 = en ucuz'})")
-        st.markdown("**Sektördeki büyük şirketler**")
+        st.markdown("**Benzer işteki şirketler**" if r.alt_sektor else "**Sektördeki büyük şirketler**")
         sektor_tablosu_goster(r)
     with t3:
         maddeler(r.bilanco_maddeleri)
