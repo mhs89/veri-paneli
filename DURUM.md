@@ -1,0 +1,36 @@
+# Proje durumu
+
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 12.12.2026
+
+## Biten işler
+- **#33** (6a9a2fc): Dip bilanço testi boş kıyas serisinde çökmüyor, TÜFE yoksa erken duruyor.
+- **#34** (ea90b52): Uygulama yedeği oranları ve denetimi de sırayla başlatıyor.
+- **#35** (a989e83): Özet kendiliğinden tazeleniyor, tarama arka planda sürüyor.
+- **#36** (32d4d34): Özette altın, döviz, Brent canlı kaynaktan; sayfa altında sürüm satırı.
+- **#37** (973d14c): Adil yeniden test: temettü dahil getiri, ortak ön kayıtlı ölçüt, iki katman.
+- **#38** (362028a): Raporlar ve testler de canlı kaynaktan; makro eski veriyle alarm vermiyor.
+- **#39** (f090cf9): Tarama takılmıyor: hisse başına süre sınırı, gerçek ilerleme.
+- **#40** (44f9436): Açılış ekranı: tek karar kartı, sade renkler, hisse sepeti.
+- **#41** (12f055b): Her hisseye tek ad: Potansiyelli, Sabır isteyen, Düşen bıçak, İzlemede (bilgi; skoru ve listeyi değiştirmez). Düşen bıçak geçmiş testi kodu da bununla geldi.
+
+## Önemli bulgular
+- **Dip kuralları (D1-D4):** önceden yazılan ölçütleri geçmedi, hepsi BIST 100'ün gerisinde. Hacimle kurtarma denenmedi.
+- **Adil yeniden test (2010-2025, temettülü):** temettü verimi ve birleşik puan geçti; düşük oynaklık, sabit karışım ve reel faiz rejimi geçmedi; geniş sepet ve Kuzey hedefe uygun ama beceri kanıtı yok.
+- **Mevcut skor:** rastgele portföylerden ayırt edilemiyor; kârın yönüne bakmıyor (MAVI örneği).
+- **Uzun dönem faktör testi (JKP Türkiye, 1990-2025):** son 10 yılda en güçlü ölçüt kârın yönü. Kalite, borç, oynaklık ve FD/FAVÖK için kanıt yok. Temettü 2016-2021'de güçlü, 2022-2025'te eksi.
+- **Ağırlık karışımı:** 2016-2021 verisiyle bulunan karışım (temettü %41, kârın yönü %41, momentum %19) 2022-2025 kontrolünü geçti. Son 10 yılın tamamıyla bulunsa kârın yönü %78, momentum %22, temettü %0 olur (kontrol dönemi kalmaz). Momentumun en kötü 12 ayı -%54.
+- **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
+
+## Bekleyenler
+- **Ağırlık testi (M1/M2) bizim BIST verimizle:** diğer projede yazıldı, orada yükleme onayı bekliyor. Hisse verisi 2019-2025'i kapsıyor.
+- **Takip listesini testi geçen kurala göre yeniden kurma:** durduruldu, istenirse başlar.
+- **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
+- **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
+
+## Kararlar ve kurallar
+- Her GitHub yüklemesinden önce kullanıcıya sor.
+- Birleştirmeden önce bütün testler ve sayfa duman testi geçmeli.
+- Ölçütler sonuçlara bakmadan önce `config/on_kayit.yaml`'a yazılır; sonradan değiştirilmez.
+- Geçmeyen kural ek göstergeyle kurtarılmaz.
+- Son 10 yıl ana sonuçtur; uzun geçmiş arka plan bilgisidir.
+- Her sonuç notunda: "Yatırım tavsiyesi değildir."
