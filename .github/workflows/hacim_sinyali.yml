@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: pytest -q
+      - run: pytest -q tests/test_hacim_sinyali.py   # yalnız bu testin birimleri; tam takım PR’da koşar
       - name: Hacim sinyali testi
         run: python -m src.hacim_sinyali
       - name: Çıktıları gizli repoya kaydet
