@@ -28,6 +28,7 @@
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
 
 ## Bekleyenler
+- **Asıl işe göre sektör kıyası (12.12.2026, dal `claude/alt-sektor-kiyas`, PR açık, birleştirme için kullanıcı onayı bekliyor; kullanıcı: "Bunu yap"):** hisse raporundaki oran kıyası, sektör tablosu ve sektör içi sıra artık `config/alt_sektor.yaml` alt grubuyla yapılır (21 grup, 88 hisse; grupta oranı olan en az 2 emsal yoksa BIST sektörü). ASTOR emsalleri: BETAE, EUPWR, GEREL, SARAE, ALVES. Başlıkta kısa alt grup adı, özet cümlede BIST sınıfı da görünür. Veri kaynaklarında (İş Yatırım, BIST endeksleri) alt sektör alanı yok; mevcut elle tutulan dosya kullanıldı. Puan, tarama, takip listesi ve sepet BIST sektörünü kullanmaya devam eder; değişmedi.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
 

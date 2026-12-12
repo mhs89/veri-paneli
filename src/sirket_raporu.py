@@ -596,6 +596,7 @@ class Rapor:
     metrik: dict = field(default_factory=dict)
     uyarilar: list[str] = field(default_factory=list)
     sektor_kaynak: str = ""
+    alt_sektor: str | None = None   # asıl işe göre alt grup (config/alt_sektor.yaml); kıyas bu grupla yapılır
     medyan_kaynak: str = ""   # sektör ortalamasının hangi emsallerden hesaplandığı
 
 
@@ -641,6 +642,35 @@ def sektor_tablosu(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame, adet: 
     if kod in t.index and kod not in ust.index:
         ust = pd.concat([ust, t.loc[[kod]]])
     return ust
+
+
+ALT_SEKTOR_MIN_EMSAL = 2  # hisse dışında oranı olan en az 2 şirket yoksa BIST sektörüyle kıyaslanır
+
+
+def kisa_alt_sektor(ad: str | None) -> str | None:
+    """'Elektrik ekipmanı (trafo, şalt, pano, kablo)' -> 'Elektrik ekipmanı' (başlık şeridi için)."""
+    return ad.split(" (")[0].strip() if isinstance(ad, str) else None
+
+
+def alt_sektor_emsalleri(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame,
+                         alt: dict[str, str] | None = None) -> tuple[pd.DataFrame, str | None]:
+    """Şirketin asıl işine göre emsalleri (config/alt_sektor.yaml). BIST sektörü geniş olabilir: ASTOR (trafo, şalt)
+    resmi sınıfta "Metal eşya, makine"dedir; burada trafo ve elektrik ekipmanı üreticileriyle kıyaslanır.
+    Hisse alt grupta değilse ya da grupta oranı olan yeterli şirket yoksa BIST sektör üyeleri aynen döner.
+    Yalnızca rapordaki oran kıyası içindir; skor ve tarama BIST sektörünü kullanmaya devam eder."""
+    if alt is None:
+        from src import adil_aralik as aa
+
+        alt = aa.alt_sektor_haritasi()
+    grup = alt.get(kod)
+    if not grup or oranlar is None or oranlar.empty:
+        return uyeler, None
+    digerleri = [k for k, g in alt.items() if g == grup and k != kod and k in oranlar.index]
+    if len(digerleri) < ALT_SEKTOR_MIN_EMSAL:
+        return uyeler, None
+    adlar = dict(zip(uyeler["symbol"], uyeler["name"])) if not uyeler.empty and "name" in uyeler else {}
+    kodlar = [kod] + digerleri
+    return pd.DataFrame({"symbol": kodlar, "name": [adlar.get(k) for k in kodlar]}), grup
 
 
 EMSAL_BUYUKLUK_KAT = 10.0
@@ -745,6 +775,11 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
         else:
             r.uyarilar.append("Hissenin sektörü bulunamadı; sektör kıyası yapılamadı.")
 
+    uyeler, r.alt_sektor = metrikler._guvenli(lambda: alt_sektor_emsalleri(kod, uyeler, oranlar), (uyeler, None),
+                                              etiket=f"{kod} alt sektör")
+    if r.alt_sektor:
+        r.sektor_kaynak = (f"Emsaller şirketin asıl işine göre: {r.alt_sektor} "
+                           f"({', '.join(uyeler['symbol'])}). BIST sınıfı: {r.sektor or '–'}.")
     if not oranlar.empty:
         r.oranlar = {k: (_sayi(oranlar.at[kod, k]) if kod in oranlar.index and k in oranlar else None) for k in ORAN_KRITERLERI}
     if not uyeler.empty and not oranlar.empty:
@@ -783,7 +818,11 @@ def ozet_cumle(r: Rapor) -> str:
 
     iyi = [ad(m) for m in r.oran_maddeleri + r.bilanco_maddeleri if m.durum == "iyi"]
     zayif = [ad(m) for m in r.oran_maddeleri + r.bilanco_maddeleri if m.durum == "zayif"]
-    parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, {r.sektor or 'sektörü bilinmeyen'} sektöründe."]
+    if r.alt_sektor:
+        parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, asıl işine göre {r.alt_sektor} grubunda "
+                 f"(BIST sınıfı: {r.sektor or '–'}); oranları bu grupla kıyaslandı."]
+    else:
+        parca = [f"{r.kod}{' (' + r.ad + ')' if r.ad else ''}, {r.sektor or 'sektörü bilinmeyen'} sektöründe."]
     if iyi:
         parca.append("Güçlü yanları: " + ", ".join(iyi) + ".")
     if zayif:
