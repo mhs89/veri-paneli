@@ -33,3 +33,4 @@ DURUM.md'den taşınan biten işler ve ayrıntılı bulgular. Yeni biten işler 
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
 - 12.12.2026: Canlı liste ve kayıtlı sepet ayrı etiketli canlıda (#46, 9eb7220).
 - 12.12.2026 Hacim sinyali testi (`hacim_sinyali`, dal `claude/hacim-sinyali-testi`, 2015-2025): GEÇMEDİ. Yıllık S1 %11,9, S0 (yalnız 200g) %17,7, al-tut %26,5, nakit %12,8; S1 rastgele yüzdelik %83,6 (eşik %95). Düşüş S1 -%32, S0 -%39, al-tut -%32. S1 yılda 43 geçiş yapıyor. Nakit politika faizi vekiliyle (fon serisi gelmedi), sonucu değiştirmez. Kurtarma yok. Yatırım tavsiyesi değildir.
+- 12.12.2026 İki eski test (test_tek_ceyrek, test_bilanco_surprizi) TMS 29 endeks sızıntısı yüzünden Actions'ta kırılıyordu; PR #50 ile düzeltildi (4f6b72e).

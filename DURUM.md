@@ -17,7 +17,6 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 
 ## Bekleyenler
-- **İki eski test (TMS 29 sızıntısı):** `test_tek_ceyrek` ve `test_bilanco_surprizi` Actions'ta TÜFE yüklenince kırılıyor, Haftalık tarama ve Geçmiş veri testi iş akışlarını durduruyordu. Düzeltme PR #50, birleştirme Mustafa'nın onayını bekliyor.
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
