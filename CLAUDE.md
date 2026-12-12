@@ -1,0 +1,24 @@
+# Borsa Takip (veri-paneli): oturum kuralları
+
+BIST hisse takip uygulaması (Streamlit). Kullanıcı: Mustafa. Yazışma Türkçe.
+
+## Her oturumda
+1. Önce `DURUM.md`'yi oku: biten işler, bulgular, bekleyenler, kararlar.
+2. Değişiklikten önce `MIMARI.md`'ye bak; yalnızca işin ilgili dosyalarını aç, tüm repoyu okuma.
+3. İş bitince `DURUM.md`'yi güncelle; mimari değiştiyse `MIMARI.md`'yi de güncelle.
+
+## Mustafa'nın çalışma kuralları
+- Token kullanımını düşük tut, kapsamı dar tut.
+- Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
+- Ağır hesap ve testler GitHub Actions'ta koşar; her test ~10 satırlık özet yazar, yalnızca özet okunur, uzun kayıt ve tablolar okunmaz.
+- Birleştirmeden önce bütün testler (`pytest -q`) ve sayfa duman testi (`tests/test_arayuz_duman.py`) geçmeli.
+- main'e birleştirme ve canlıya alma için Mustafa'nın onayı gerekir. Not dosyaları (DURUM.md, MIMARI.md, CLAUDE.md) ve yalnız test dalları sormadan yüklenebilir.
+- Ölçütler sonuçlara bakmadan önce `config/on_kayit.yaml`'a yazılır, sonradan değiştirilmez.
+- Geçmeyen kural ek göstergeyle kurtarılmaz.
+- Son 10 yıl ana sonuçtur; uzun geçmiş arka plan bilgisidir.
+- Canlı skor, takip listesi ve sepet ancak ön kayıtlı test ve onayla değişir.
+- Her sonuç notunun sonunda: "Yatırım tavsiyesi değildir."
+
+## Teknik notlar
+- Bellekteki hazır rapor paketi 30 dk tutulur: `Rapor`'a alan eklerken eski nesnelerle de çalışan kod yaz (`sirket_raporu.rapor_guncelle`).
+- PR açıklaması Türkçe: önce "Before:", sonra "After:", sonra kısa "How".

@@ -2,7 +2,7 @@
 
 **İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 12.12.2026
 
-**Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
+**Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
 ## Biten işler
 - **#33** (6a9a2fc): Dip bilanço testi boş kıyas serisinde çökmüyor, TÜFE yoksa erken duruyor.
