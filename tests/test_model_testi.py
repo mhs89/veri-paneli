@@ -146,3 +146,18 @@ def test_esikli_dengeleme_ve_dusuk_oynaklik():
     kd = pd.DataFrame({"spek": False, "bicak": False}, index=list("ABC"))
     sec, puan = mt.dusuk_oynaklik(idx[-1], list("ABC"), oyn, kd)
     assert sec == ["A"] and puan["A"] > puan["C"]
+
+
+def test_gecikme_ekle_tek_aday_ve_gecikme():
+    from src import model_testi as mt
+    from src import temel_test as tt
+
+    eski = dict(tt.GECIKME)
+    try:
+        assert mt.gecikme_ekle(0) == mt.PEAD_TUT
+        assert tt.GECIKME == eski
+        assert mt.gecikme_ekle(30) == (13,)
+        assert tt.GECIKME[1] == eski[1] + 30 and tt.GECIKME[4] == eski[4] + 30
+    finally:
+        tt.GECIKME.clear()
+        tt.GECIKME.update(eski)

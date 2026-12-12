@@ -3,7 +3,11 @@ name: Model dogrulama testi
 # Ön kayıt: config/on_kayit.yaml, model_testi ve banka_verisi (src/model_testi.py).
 # Kısa özet raporlar/model_testi_ozet_<tarih>.txt; mali arşiv (2009'dan, banka/sigorta dahil) data/ altında.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      gecikme_ek:
+        description: "Yayın gecikmesine ek gün (ön kayıt model_testi_gecikme); 0 = normal test"
+        default: "0"
   push:
     paths: ["src/model_testi.py", ".github/workflows/model_testi.yml"]
 
@@ -35,6 +39,8 @@ jobs:
       - run: pytest -q
       - name: Model dogrulama testi
         run: python -m src.model_testi
+        env:
+          GECIKME_EK: ${{ github.event.inputs.gecikme_ek || '0' }}
       - name: Çıktıları gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet

@@ -13,6 +13,7 @@ Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 from __future__ import annotations
 
 import math
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -690,6 +691,15 @@ def _y(v, isaret=True):
     return at._y(v, isaret)
 
 
+def gecikme_ekle(ek: int) -> tuple[int, ...]:
+    """Ön kayıt model_testi_gecikme: yayın gecikmesine ek gün ekler; kâr sürprizi yalnız 13 hafta adayıyla sınanır."""
+    if ek:
+        for c in tt.GECIKME:
+            tt.GECIKME[c] += ek
+        return (13,)
+    return PEAD_TUT
+
+
 def main() -> int:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -820,7 +830,11 @@ def main() -> int:
     def rastgele(kalip, evrenler, n=at.RASTGELE_ADET):
         return [calis(at.rastgele_secimler(evrenler, kalip, rng)) for _ in range(n)]
 
+    gecikme_ek = int(os.environ.get("GECIKME_EK") or 0)
+    pead_tut = gecikme_ekle(gecikme_ek)
     rapor, ozet = [], []
+    if gecikme_ek:
+        ozet.append(f"GECİKME KONTROLÜ: yayın gecikmesi +{gecikme_ek} gün (çeyrek {tt.GECIKME[1]}, yıl sonu {tt.GECIKME[4]} gün); karar yalnız P satırından")
     # ---------------- A: canlı skor, canlı zincir
     a_tar = [t for t in yeterli if t >= A_BAS]
     a_secim = {t: sepet(K[t].loc[[k for k in ev100[t] if k in K[t].index]], K[t]["skor"], ESIK_CANLI, SEPET_CANLI,
@@ -1033,7 +1047,7 @@ def main() -> int:
         ev_p = {t: [k for k in at.likit_evren(tutar_ort, kapanis, t, LIKIT) if not bool(spek_fiyat.at[t, k])] for t in p_tar}
         p0 = p_tar[0]
         p_tab = []
-        for tut in PEAD_TUT:
+        for tut in pead_tut:
             sec = pead_secim(p_tar, idx, ev_p, mali, tut)
             p_tab.append({"aday": f"kâr sürprizi, {tut} hafta tut", "secim": sec, "y": at.yillik(calis(sec), p0, SECIM_BIT)})
             olcu_satiri(p_tab[-1]["aday"], calis(sec), p0)
@@ -1042,7 +1056,7 @@ def main() -> int:
         ev_pr = {t: ev_p.get(t) or ev_p[max(x for x in p_tar if x <= t)] for t in pk0["secim"]}
         p_kaz = sinav(pk0["aday"], pk0["secim"], ev_pr)
         dolu = np.mean([len(v) for t, v in pk0["secim"].items() if t in ev_p])
-        ozet.append(aile_satiri(f"P kâr sürprizi (2 aday, {len(p_tar)} açıklama dönemi, ort. {dolu:.1f} hisse)", p_kaz, pk0["y"]))
+        ozet.append(aile_satiri(f"P kâr sürprizi ({len(p_tab)} aday, {len(p_tar)} açıklama dönemi, ort. {dolu:.1f} hisse)", p_kaz, pk0["y"]))
         ek_aday += len(p_tab)
         ev_q = {t: [k for k in ev_p[t] if not ts.finans_grubu_mu(harita.get(k))] for t in p_tar}
         q_sec = q_secim(p_tar, idx, ev_q, mali, K, tarihler)
@@ -1166,8 +1180,9 @@ def main() -> int:
              "- Sektörler bugünkü BIST sektör endekslerinden. Sektör rotasyonunda çıkış kontrolü 4 haftada bir; kalan hisseler eşit paya dengelenir.\n\n"
              "Bilgi amaçlıdır, yatırım tavsiyesi değildir.\n")
     (KOK / "raporlar").mkdir(exist_ok=True)
-    (KOK / "raporlar" / f"model_testi_{date.today().isoformat()}.md").write_text(metin, encoding="utf-8")
-    (KOK / "raporlar" / f"model_testi_ozet_{date.today().isoformat()}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
+    ek_ad = f"_gecikme{gecikme_ek}" if gecikme_ek else ""
+    (KOK / "raporlar" / f"model_testi{ek_ad}_{date.today().isoformat()}.md").write_text(metin, encoding="utf-8")
+    (KOK / "raporlar" / f"model_testi{ek_ad}_ozet_{date.today().isoformat()}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))
     return 0
 
