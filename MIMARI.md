@@ -45,7 +45,8 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 
 ## Geçmiş testleri (Actions'ta koşar, ~10 satırlık özet yazar)
 - Ön kayıt: `config/on_kayit.yaml` (sonuçtan önce yazılır). Ortak araç: `src/dogruluk.py`, `endeks_kiyasi.py`, `toplam_getiri.py`, `vergi.py`.
-- Test modülleri: `*_testi.py`, `geri_test.py`, `adil_test.py`, `temel_test.py`, `m1_kiyas.py`, `agirlik_testi.py`, `zaman_yolculugu.py`, `kazanan_analizi.py`. Her biri `.github/workflows/<ad>.yml` ile.
+- Test modülleri: `*_testi.py`, `geri_test.py`, `adil_test.py`, `temel_test.py`, `m1_kiyas.py`, `agirlik_testi.py`, `dagilim_kapi_testi.py` (dağılım kapılı ve kapısız), `model_testi.py` (canlı skor geçmişte, bıçak, ayar seçimi, sektör rotasyonu; mali arşiv 2009+, banka kalemleri `temel_test.FINANS_KALEMLER`), `zaman_yolculugu.py`, `kazanan_analizi.py`. Her biri `.github/workflows/<ad>.yml` ile.
+- İleri kayıt: `ileri_kayit.py` her ay (zamanlayıcı, ayın 4ü) takip listesi, sepet ve izlemedeki kurallar (M2 ilk 10; L2 ve Q 12.12.2026'dan, `liste_hafta` kendi giriş haftası) `data/ileri_kayit/kayit_<tarih>.json` olarak dondurur; ilk kayıt 10.12.2026. Özet `raporlar/ileri_kayit_ozet.txt`; Raporlar sayfasındaki "İzlemedeki kurallar" tablosu `raporlar/izleme.json`'dan (`izleme_bolumu`); altında aday kuralların son kayıttaki hisseleri, rapor düğmesiyle (`aday_hisseleri_bolumu`; elenen kâr sürprizi de yalnız inceleme için).
 
 ## Testler ve iş akışları
 - `tests/`: modül başına `test_<modul>.py`; sayfa duman testi `tests/test_arayuz_duman.py`. `Testler` iş akışı (`testler.yml`) her PR'da `pytest -q`.

@@ -1,0 +1,364 @@
+"""Aylık ileri kayıt: canlı listeleri her ay dondurur, sonraki getirilerini izler (12.12.2026, model doğrulama 5. madde).
+
+Her ay bir kayıt (data/ileri_kayit/kayit_<tarih>.json), giriş fiyatı o haftanın kapanışı:
+- Takip listesi (mevcut skor): data/takip'teki en son haftalık liste
+- Sepet: src/birlesik_strateji son dengeleme hisseleri
+- M2 ilk 10: kâr yönü 0,7849 + momentum 0,2151 (src/agirlik_testi, değiştirilmeden); izlemede, Aralık 2027'de
+  mevcut skorla kıyaslanır. İlk kayıt 10.12.2026 (temiz ileri test başlangıcı) için geriye dönük kurulur.
+- Evren: o günün en likit 100 hissesi (rastgele kıyas için)
+
+Her kayıt için bugüne kadar, 6 ay ve 12 ay: eşit ağırlıklı fiyat getirisi, BIST 100, TÜFE ve aynı evrenden
+rastgele 500 portföye göre yüzdelik. Çıktı: raporlar/ileri_kayit.md ve raporlar/ileri_kayit_ozet.txt.
+Bilgi amaçlıdır, yatırım tavsiyesi değildir.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+KOK = Path(__file__).resolve().parent.parent
+KLASOR = KOK / "data" / "ileri_kayit"
+ILK_KAYIT = date(2026, 12, 10)
+UFUKLAR = {"6 ay": 26, "12 ay": 52}
+RASTGELE = 500
+LISTELER = ("Takip listesi (mevcut skor)", "Sepet", "M2 ilk 10", "L2 düşük oynaklık bileşeni",
+            "Q istikrarlı kâr + düşen borç", "P kâr sürprizi (elendi)")
+# İzlemedeki kurallar (%90-95, model_testi): izlemenin başladığı gün; 12 ay dolunca canlı skorla karşılaştırılır
+IZLEME = {"M2 ilk 10": date(2026, 12, 10), "L2 düşük oynaklık bileşeni": date(2026, 12, 12),
+          "Q istikrarlı kâr + düşen borç": date(2026, 12, 12)}
+IZLEME_AY = 12
+# Elenen ama hisseleri incelemek için gösterilen kural (Mustafa 12.12.2026): canlı sepete girmez, izlemede sayılmaz
+BASLANGIC = {**IZLEME, "P kâr sürprizi (elendi)": date(2026, 12, 12)}
+P_GECIKME_EK = 30
+PARALEL = 6
+BICAK_SKOR = 3.2
+
+
+def kayitlar(klasor: Path = KLASOR) -> list[dict]:
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(klasor.glob("kayit_*.json"))] if klasor.exists() else []
+
+
+def ay_kayitli(kayitlar_: list[dict], gun: date) -> bool:
+    return any(str(k["tarih"])[:7] == gun.isoformat()[:7] for k in kayitlar_)
+
+
+def hafta(idx: pd.DatetimeIndex, gun: date) -> pd.Timestamp | None:
+    t = idx[idx <= pd.Timestamp(gun)]
+    return t[-1] if len(t) else None
+
+
+def getiri(kapanis: pd.DataFrame, kodlar: list[str], a: pd.Timestamp, b: pd.Timestamp) -> float | None:
+    """Eşit ağırlıklı fiyat getirisi; fiyatı olmayan hisse dışarıda."""
+    k = [x for x in kodlar if x in kapanis]
+    if not k or a not in kapanis.index or b not in kapanis.index:
+        return None
+    r = (kapanis.loc[b, k] / kapanis.loc[a, k] - 1).dropna()
+    return float(r.mean()) if len(r) else None
+
+
+def yuzdelik(kapanis: pd.DataFrame, evren: list[str], n: int, a, b, deger: float | None,
+             rng: np.random.Generator) -> float | None:
+    ev = [x for x in evren if x in kapanis and pd.notna(kapanis.at[a, x]) and pd.notna(kapanis.at[b, x])]
+    if deger is None or len(ev) < n or n == 0:
+        return None
+    r = (kapanis.loc[b, ev] / kapanis.loc[a, ev] - 1).to_numpy()
+    rs = np.array([r[rng.choice(len(ev), n, replace=False)].mean() for _ in range(RASTGELE)])
+    return float((rs < deger).mean())
+
+
+def degerlendir(kayit: dict, kapanis: pd.DataFrame, endeks: pd.Series, tufe: pd.Series, rng) -> list[dict]:
+    son = kapanis.index[-1]
+    out = []
+    for ad in LISTELER:
+        if ad not in kayit.get("listeler", {}):
+            continue
+        a = pd.Timestamp((kayit.get("liste_hafta") or {}).get(ad, kayit["hafta"]))
+        kodlar = kayit.get("listeler", {}).get(ad) or []
+        satir = {"kayit": kayit["tarih"], "liste": ad, "hisse": len(kodlar)}
+        ufuklar = {"bugüne kadar": son, **{u: a + pd.Timedelta(weeks=w) for u, w in UFUKLAR.items()}}
+        for u, b in ufuklar.items():
+            if b > son or a not in kapanis.index:
+                satir[u] = None
+                continue
+            b = kapanis.index[kapanis.index <= b][-1]
+            g = getiri(kapanis, kodlar, a, b)
+            satir[u] = {"getiri": g, "bist": float(endeks.loc[b] / endeks.loc[a] - 1),
+                        "tufe": float(tufe.loc[b] / tufe.loc[a] - 1) if pd.notna(tufe.loc[a]) else None,
+                        "yuzdelik": yuzdelik(kapanis, kayit.get("evren") or [], len(kodlar), a, b, g, rng)}
+        out.append(satir)
+    return out
+
+
+def m2_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun: date) -> list[str]:
+    """M2 ilk 10, agirlik_testi'nin kural ve fonksiyonlarıyla (t günü bilinen veri)."""
+    from src import adil_test as at
+    from src import agirlik_testi as ag
+    from src import temel_test as tt
+    from src.teknik_filtreler import spekulatif
+
+    m2 = next(v for k, v in ag.KARISIMLAR.items() if k.startswith("M2"))
+    ev = ag.uygun_evren(at.likit_evren(tutar_ort, kapanis, t, ag.LIKIT), spekulatif(kapanis).fillna(False).loc[t])
+    son = tt.aciklanmis_son_ceyrek(gun)
+    ceyrekler, (y, c) = [], tt.onceki(*son, 12)
+    while (y, c) <= son:
+        ceyrekler.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+    mali = {}
+    for k in ev:
+        try:
+            mali[k] = tt.mali_veri(k, ceyrekler)
+        except Exception as e:
+            print(f"[uyari] {k} mali veri: {type(e).__name__}", file=sys.stderr)
+    olc = {"kar_yonu": ag.kar_yonu_serisi(mali, [t]).loc[t], "momentum": ag.momentum_6_1(kapanis).loc[t]}
+    return ag.sec(ag.puanla(olc, m2, ev), ag.N_HISSE)
+
+
+def canli_kesit(evren: list[str]) -> pd.DataFrame:
+    """Likit evrenin canlı skoru (tarama.puanla), spekülatif ve düşen bıçak işaretleri; index hisse kodu."""
+    from src import canli_takip as ct
+    from src import tarama
+
+    tarama.ES_ZAMANLI.sayi = PARALEL  # 100 hisse sırayla puanlanınca koşu 25 dakikayı aşıyordu
+    try:
+        df = tarama.puanla(evren)
+    finally:
+        tarama.ES_ZAMANLI.sayi = 1
+    df["kod"] = df["kod"].astype(str).str.upper()
+    df["skor"] = pd.to_numeric(df["skor"], errors="coerce")
+    spek = tarama.spekulatif_mi(df).astype(bool).values
+    k = pd.DataFrame({"skor": df["skor"].values, "spek": spek}, index=df["kod"])
+    # Bıçak etiketi yalnız L2 eşiğine yetişebilecek hisseler için (skor >= 3,2): 0,85 × 3,2 + 0,15 × 5 = 3,47 < 3,5
+    aday = df[df["skor"] >= BICAK_SKOR][["kod", "skor"]].copy()
+    bul, _ = ct.etiket_bulucu()
+    _, cikan = ct.bicak_ayir(aday, bul)
+    k["bicak"] = k.index.isin(set(cikan["kod"].astype(str).str.upper()))
+    return k
+
+
+def l2_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, kd: pd.DataFrame) -> list[str]:
+    """L2 (ön kayıt model_testi_ek2): 0,85 × canlı skor + 0,15 × düşük oynaklık puanı, canlı sepet zinciri."""
+    from src import adil_test as at
+    from src import model_testi as mt
+
+    ev = [k for k in at.likit_evren(tutar_ort, kapanis, t, 100) if k in kd.index]
+    oyn = kapanis.pct_change(fill_method=None).rolling(52, min_periods=40).std() * np.sqrt(52)
+    _, puan = mt.dusuk_oynaklik(t, ev, oyn, kd.loc[ev])
+    sk = (1 - mt.L_AGIRLIK) * kd.loc[ev, "skor"] + mt.L_AGIRLIK * puan.reindex(ev).fillna(3.0)
+    return list(mt.sepet(kd.loc[ev], sk, mt.ESIK_CANLI, mt.SEPET_CANLI, at.likit_evren(tutar_ort, kapanis, t, 30)))
+
+
+def q_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun: date, kd: pd.DataFrame) -> list[str]:
+    """Q (ön kayıt model_testi_ek2): son 3 çeyrek kâr yıllık artıyor ve net borç 3 çeyrek düşüyor; canlı skoru en yüksek 5."""
+    from src import adil_test as at
+    from src import model_testi as mt
+    from src import temel_skor as ts
+    from src import temel_test as tt
+    from src.evren import sektor_haritasi
+
+    harita = sektor_haritasi()
+    ev = [k for k in at.likit_evren(tutar_ort, kapanis, t, 100)
+          if k in kd.index and not kd.at[k, "spek"] and not ts.finans_grubu_mu(harita.get(k))]
+    son = tt.aciklanmis_son_ceyrek(gun)
+    ceyrekler, (y, c) = [], tt.onceki(*son, 7)
+    while (y, c) <= son:
+        ceyrekler.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def bir(k):
+        try:
+            return k if mt.istikrarli_mi(tt.mali_veri(k, ceyrekler), son) else None
+        except Exception as e:
+            print(f"[uyari] {k} mali veri: {type(e).__name__}", file=sys.stderr)
+            return None
+    with ThreadPoolExecutor(max_workers=PARALEL) as h:
+        gec = [k for k in h.map(bir, ev) if k]
+    return list(kd.loc[gec, "skor"].dropna().sort_values(ascending=False, kind="mergesort").index[:mt.Q_HISSE])
+
+
+def _ceyrekler(son: tuple[int, int], geri: int) -> list[tuple[int, int]]:
+    from src import temel_test as tt
+
+    out, (y, c) = [], tt.onceki(*son, geri)
+    while (y, c) <= son:
+        out.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+    return out
+
+
+def p_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun: date, kd: pd.DataFrame) -> list[str]:
+    """Kâr sürprizi, 30 gün gecikmeli (ön kayıt model_testi_gecikme; elendi, yalnız inceleme): son bilinen çeyreğin
+    net kârı / geçen yılın aynı çeyreği - 1, likit 100'ün en üst %20'si (artış > 0)."""
+    import math
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import timedelta
+
+    from src import adil_test as at
+    from src import model_testi as mt
+    from src import temel_test as tt
+
+    ev = [k for k in at.likit_evren(tutar_ort, kapanis, t, 100) if k in kd.index and not kd.at[k, "spek"]]
+    q = tt.aciklanmis_son_ceyrek(gun - timedelta(days=P_GECIKME_EK))
+    ceyrekler = _ceyrekler(q, 4)
+
+    def bir(k):
+        try:
+            return k, mt.pead_orani(tt.mali_veri(k, ceyrekler), q)
+        except Exception as e:
+            print(f"[uyari] {k} mali veri: {type(e).__name__}", file=sys.stderr)
+            return k, None
+    with ThreadPoolExecutor(max_workers=PARALEL) as h:
+        oran = pd.Series(dict(h.map(bir, ev)), dtype=float).dropna()
+    ust = oran.sort_values(ascending=False, kind="mergesort").iloc[:math.ceil(len(oran) * mt.PEAD_UST)]
+    return [k for k in ust.index if ust[k] > 0]
+
+
+def izlemeyi_ekle(kayit: dict, gun: date, kapanis, tutar_ort) -> bool:
+    """Kayıtta olmayan izleme listelerini (L2, Q) bu haftanın kapanışıyla ekler; izleme o hafta başlar."""
+    eksik = [ad for ad in LISTELER[3:] if ad not in kayit.get("listeler", {}) and BASLANGIC[ad] <= gun]
+    t = hafta(kapanis.index, gun)
+    if not eksik or t is None:
+        return False
+    from src import adil_test as at
+
+    kd = canli_kesit(at.likit_evren(tutar_ort, kapanis, t, 100))
+    sec = {"L2": l2_sec, "Q ": lambda *a: q_sec(*a[:3], gun, a[3]), "P ": lambda *a: p_sec(*a[:3], gun, a[3])}
+    for ad in eksik:
+        kayit.setdefault("listeler", {})[ad] = sec[ad[:2]](kapanis, tutar_ort, t, kd)
+        kayit.setdefault("liste_hafta", {})[ad] = t.date().isoformat()
+    # Raporlar sayfası için o günün canlı skorları (listedeki hisseler)
+    tum = {k for v in kayit["listeler"].values() for k in v}
+    kayit["skorlar"] = {k: round(float(kd.at[k, "skor"]), 2) for k in sorted(tum)
+                        if k in kd.index and pd.notna(kd.at[k, "skor"])}
+    return True
+
+
+def aday_hisseleri(kayit: dict) -> list[dict]:
+    """Raporlar sayfası: izlemedeki ve elenen aday kuralların son kayıttaki hisseleri (en çok 10), canlı skoruyla."""
+    skor = kayit.get("skorlar") or {}
+    out = []
+    for ad in [a for a in LISTELER[2:] if a in kayit.get("listeler", {})]:
+        kodlar = kayit["listeler"][ad]
+        out.append({"kural": ad, "durum": "İzlemede" if ad in IZLEME else "Elendi, yalnız inceleme",
+                    "tarih": (kayit.get("liste_hafta") or {}).get(ad, kayit["hafta"]),
+                    "hisseler": [{"kod": k, "skor": skor.get(k)} for k in
+                                 sorted(kodlar, key=lambda k: -(skor.get(k) or 0))[:10]]})
+    return out
+
+
+def izleme_ozeti(satirlar: list[dict], ks: list[dict], kapanis: pd.DataFrame, bugun: date) -> list[dict]:
+    """Raporlar sayfası için: her izleme kuralının başlangıçtan beri getirisi, aynı dönemde canlı skor ve BIST 100."""
+    out = []
+    for ad, bas in IZLEME.items():
+        ilk = next((s for s in satirlar if s["liste"] == ad), None)
+        k = next((k for k in ks if ad in k.get("listeler", {})), None)
+        if ilk is None or k is None:
+            out.append({"kural": ad, "baslangic": bas.isoformat(), "kalan_ay": IZLEME_AY, "getiri": None})
+            continue
+        a = pd.Timestamp((k.get("liste_hafta") or {}).get(ad, k["hafta"]))
+        b = ilk.get("bugüne kadar") or {}
+        canli = getiri(kapanis, k["listeler"].get(LISTELER[0]) or [], a, kapanis.index[-1]) if a in kapanis.index else None
+        gecen = (bugun.year - bas.year) * 12 + bugun.month - bas.month - (bugun.day < bas.day)
+        out.append({"kural": ad, "baslangic": bas.isoformat(), "kalan_ay": max(IZLEME_AY - gecen, 0),
+                    "getiri": b.get("getiri"), "bist": b.get("bist"), "canli_skor": canli})
+    return out
+
+
+def takip_son(gun: date) -> list[str]:
+    from src import canli_takip as ct
+
+    ls = {t: df for t, df in ct.listeler().items() if t <= gun}
+    return [] if not ls else [str(k).upper() for k in ls[max(ls)]["kod"]]
+
+
+def sepet_son(gun: date) -> list[str]:
+    from src import birlesik_strateji as bs
+
+    ks = [k for k in bs.kayitlar() if str(k.get("tarih")) <= gun.isoformat()]
+    return [h["kod"] for h in ks[-1].get("hisseler", [])] if ks else []
+
+
+def kayit_kur(gun: date, kapanis, tutar_ort) -> dict | None:
+    from src import adil_test as at
+
+    t = hafta(kapanis.index, gun)
+    if t is None:
+        return None
+    return {"tarih": gun.isoformat(), "hafta": t.date().isoformat(),
+            "listeler": {LISTELER[0]: takip_son(gun), LISTELER[1]: sepet_son(gun), LISTELER[2]: m2_sec(kapanis, tutar_ort, t, gun)},
+            "evren": at.likit_evren(tutar_ort, kapanis, t, 100)}
+
+
+def _y(v):
+    return "–" if v is None else f"%{v*100:+.1f}"
+
+
+def rapor(satirlar: list[dict]) -> tuple[str, list[str]]:
+    bas = "| Kayıt | Liste | Hisse | Bugüne kadar | BIST 100 | Rastgele yüzdelik | 6 ay | 12 ay |\n|---|---|---|---|---|---|---|---|"
+    tab = []
+    for s in satirlar:
+        b = s.get("bugüne kadar") or {}
+        tab.append(f"| {s['kayit']} | {s['liste']} | {s['hisse']} | {_y(b.get('getiri'))} | {_y(b.get('bist'))} | "
+                   f"{'–' if b.get('yuzdelik') is None else f'%{b['yuzdelik']*100:.0f}'} | "
+                   f"{_y((s.get('6 ay') or {}).get('getiri'))} | {_y((s.get('12 ay') or {}).get('getiri'))} |")
+    ozet = [f"Aylık ileri kayıt ({date.today().isoformat()}): {len({s['kayit'] for s in satirlar})} kayıt."]
+    ilk = [s for s in satirlar if s["kayit"] == ILK_KAYIT.isoformat()]
+    for s in ilk:
+        b = s.get("bugüne kadar") or {}
+        ozet.append(f"10.12.2026'dan beri {s['liste']}: {_y(b.get('getiri'))} (BIST 100 {_y(b.get('bist'))}, "
+                    f"rastgele yüzdelik {'–' if b.get('yuzdelik') is None else f'%{b['yuzdelik']*100:.0f}'})")
+    ozet.append("M2 izlemede: Aralık 2027'de 12 aylık sonucu mevcut skorla (takip listesi) karşılaştırılır.")
+    ozet.append("Veri: borsapy haftalık kapanış (fiyat getirisi, temettü hariç); borsadan çıkan hisse dışarıda.")
+    ozet.append("Yatırım tavsiyesi değildir.")
+    metin = "# Aylık ileri kayıt\n\n" + "\n".join(f"- {o}" for o in ozet) + "\n\n" + bas + "\n" + "\n".join(tab) + "\n"
+    return metin, ozet
+
+
+def main() -> int:
+    import borsapy as bp
+
+    from src import temel_skor
+    from src import toplam_getiri as tg
+
+    bugun = date.today()
+    evren_tum = [c["symbol"] for c in bp.Index(temel_skor.kurallari_oku()["geri_test"].get("evren_endeks", "XUTUM")).components]
+    fiyatlar, endeks, enflasyon, _, _ = tg.uzun_veri_toplam(evren_tum, "2024-01-01")
+    fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
+    kapanis = pd.DataFrame({k: v["Close"] for k, v in fiyatlar.items()}).reindex(endeks.index)
+    tutar = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in fiyatlar.items() if "Volume" in v}).reindex(
+        index=endeks.index, columns=kapanis.columns)
+    tutar_ort = tutar.rolling(26, min_periods=13).mean()
+    tufe = enflasyon.reindex(endeks.index, method="ffill")
+
+    KLASOR.mkdir(parents=True, exist_ok=True)
+    ks = kayitlar()
+    for gun in ([ILK_KAYIT] if not ks else []) + [bugun]:
+        if ay_kayitli(ks, gun):
+            continue
+        k = kayit_kur(gun, kapanis, tutar_ort)
+        if k:
+            (KLASOR / f"kayit_{gun.isoformat()}.json").write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")
+            ks.append(k)
+    if ks and izlemeyi_ekle(ks[-1], bugun, kapanis, tutar_ort):
+        (KLASOR / f"kayit_{ks[-1]['tarih']}.json").write_text(json.dumps(ks[-1], ensure_ascii=False, indent=1), encoding="utf-8")
+    rng = np.random.default_rng(2026)
+    satirlar = [s for k in ks for s in degerlendir(k, kapanis, endeks, tufe, rng)]
+    metin, ozet = rapor(satirlar)
+    (KOK / "raporlar").mkdir(exist_ok=True)
+    (KOK / "raporlar" / "ileri_kayit.md").write_text(metin, encoding="utf-8")
+    (KOK / "raporlar" / "izleme.json").write_text(
+        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun),
+                    "hisseler": aday_hisseleri(ks[-1]) if ks else []},
+                   ensure_ascii=False, indent=1), encoding="utf-8")
+    (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
+    print("\n".join(ozet))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

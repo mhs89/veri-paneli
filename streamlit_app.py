@@ -232,7 +232,17 @@ st.markdown(
         button[data-baseweb="tab"] {padding-left: 2px; padding-right: 2px;}
         .kart h3 {font-size: 1.05rem !important;}
         .kart p, .madde {font-size: .92rem;}
+        /* Telefonda yapışkan fiyat kartı tek satır: kod, puan, fiyat (12.12.2026; grafiği kapatıyordu).
+           Ad ve sektör kartın altında, kaydırınca giden ayrı satırda. */
+        [class*="st-key-hisse_serit"] {padding: 2px 0 3px 0;}
+        .hisse-baslik {padding: 5px 10px; border-radius: 12px;}
+        .hisse-baslik .alt, .hisse-baslik .deg {display: none;}
+        .hisse-baslik .kod {font-size: 1.1rem;}
+        .hisse-baslik .fiyat {font-size: 1.05rem;}
+        .hisse-baslik .kod-satir {flex-wrap: nowrap;}
+        .hisse-alt-mobil {display: block !important; font-size: .78rem; opacity: .75; margin: -4px 2px 6px 2px;}
     }
+    .hisse-alt-mobil {display: none;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -1364,6 +1374,10 @@ def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, 
                     f'<div class="kod-satir"><div class="kod">{kod}</div>{puan}</div>'
                     f'<div class="alt">{alt}</div></div><div class="sag">{fiyat_html}</div></div></div>',
                     unsafe_allow_html=True)
+    # Telefonda kart tek satıra iner; ad, sektör ve günlük değişim kartın altında kaydırınca giden satırda
+    deg_alt = _degisim(degisim) if fiyat and degisim is not None else ""
+    st.markdown(f'<div class="hisse-alt-mobil">{" · ".join(x for x in [alt, deg_alt] if x)}</div>',
+                unsafe_allow_html=True)
 
 
 def maddeler(liste: list[sr.Madde]) -> None:
@@ -1810,12 +1824,16 @@ def fiyat_grafigi_bolumu(kod: str) -> None:
         strokeDash=alt.condition(alt.datum.seri == "Fiyat", alt.value([1, 0]), alt.value([5, 4])))
     # Dokununca / üzerine gelince en yakın gün: dikey çizgi, nokta ve tarih-fiyat kutusu (12.12.2026)
     fiyat = seri[["tarih", "fiyat", "ort200"]].dropna(subset=["fiyat"]).copy()
-    secim = alt.selection_point(nearest=True, on="pointerover", fields=["tarih"], empty=False, clear="pointerout")
+    # Baloncuk yerine grafiğin içinde yazı (12.12.2026): telefonda dokunma bitince baloncuk ekranda kalıyordu;
+    # seçim parmak kalkınca ya da grafikten çıkınca temizlenir
+    secim = alt.selection_point(nearest=True, on="pointerover, pointermove, pointerdown", fields=["tarih"], empty=False,
+                                clear="pointerout, pointerup, pointercancel, touchend")
     taban = alt.Chart(fiyat).encode(x=x)
-    yakala = taban.mark_rule(opacity=0).encode(
-        tooltip=[alt.Tooltip("tarih:T", title="Tarih", format="%d.%m.%Y"),
-                 alt.Tooltip("fiyat:Q", title="Fiyat (TL)", format=",.2f"),
-                 alt.Tooltip("ort200:Q", title="200 günlük ort. (TL)", format=",.2f")]).add_params(secim)
+    yakala = taban.mark_rule(opacity=0).add_params(secim)
+    fiyat["etiket"] = [f"{t:%d.%m.%Y} · {_fmt(f)} TL" + (f" (200g ort. {_fmt(o)})" if pd.notna(o) else "")
+                       for t, f, o in zip(pd.to_datetime(fiyat["tarih"]), fiyat["fiyat"], fiyat["ort200"])]
+    secim_yazi = alt.Chart(fiyat).mark_text(align="left", baseline="top", fontSize=12, fontWeight="bold",
+                                            color="#334155", x=4, y=2).encode(text="etiket:N").transform_filter(secim)
     dikey = taban.mark_rule(color="#94a3b8").transform_filter(secim)
     nokta = taban.mark_point(filled=True, size=50, color="#3b82f6").encode(
         y=alt.Y("fiyat:Q", scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False))).transform_filter(secim)
@@ -1829,7 +1847,7 @@ def fiyat_grafigi_bolumu(kod: str) -> None:
     uc_yazi = [alt.Chart(uc.loc[[i]]).mark_text(fontSize=11, color="#334155", dy=-10 if r["ad"] == "En yüksek" else 12,
                                                  align="right" if r["tarih"] > orta else "left")
                .encode(x=x, y=uc_y, text="yazi:N") for i, r in uc.iterrows()]
-    grafik = alt.layer(cizgi, uc_nokta, *uc_yazi, yakala, dikey, nokta)
+    grafik = alt.layer(cizgi, uc_nokta, *uc_yazi, yakala, dikey, nokta, secim_yazi)
     st.altair_chart(grafik.properties(height=260), use_container_width=True)
     son = seri.iloc[-1]
     if pd.notna(son["ort200"]):
@@ -4582,6 +4600,7 @@ def sekme_raporlar() -> None:
         st.warning(f"Sert hareket: {risk_alarmi_satiri() or 'günlük makro kontrolde alarm var'}.")
         with st.expander("Alarm raporunun tamamı"):
             st.markdown(alarm.read_text(encoding="utf-8"))
+    izleme_bolumu()
     dosyalar = sorted(RAPORLAR.glob("*.md"), key=lambda p: (p.stem.split("_")[-1], p.stem), reverse=True)
     dosyalar = [d for d in dosyalar if d.name != "ALARM.md"]
     # Portföy uygulamadan kaldırıldı (10.12.2026): portföy raporları da gösterilmez
@@ -4590,6 +4609,69 @@ def sekme_raporlar() -> None:
         st.info("Henüz kayıtlı rapor yok.")
         return
     rapor_secici(dosyalar)
+
+
+def _yuzde(v) -> str:
+    return "–" if v is None else f"%{v * 100:+.1f}"
+
+
+def izleme_tablosu(veri: dict) -> pd.DataFrame:
+    """İzlemedeki kurallar (%90-95, 12 ay ileri izleme): src/ileri_kayit raporlar/izleme.json'dan."""
+    satir = []
+    for k in veri.get("kurallar", []):
+        satir.append({"Kural": k["kural"], "Başlangıç": pd.Timestamp(k["baslangic"]).strftime("%d.%m.%Y"),
+                      "Getiri": _yuzde(k.get("getiri")), "Canlı skor": _yuzde(k.get("canli_skor")),
+                      "BIST 100": _yuzde(k.get("bist")), "Kalan ay": k.get("kalan_ay")})
+    return pd.DataFrame(satir)
+
+
+def izleme_bolumu() -> None:
+    dosya = RAPORLAR / "izleme.json"
+    if not dosya.exists():
+        return
+    try:
+        veri = json.loads(dosya.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    tablo = izleme_tablosu(veri)
+    if tablo.empty:
+        return
+    with st.expander("İzlemedeki kurallar", expanded=True):
+        st.caption("Testte rastgele seçimlerin %90-95'ini geçen kurallar canlıya alınmadan 12 ay izlenir. "
+                   "Getiriler izleme başladığından beri; canlı skor aynı dönemde takip listesi. "
+                   f"Son hesap: {pd.Timestamp(veri.get('tarih')).strftime('%d.%m.%Y')}. Yatırım tavsiyesi değildir.")
+        st.dataframe(tablo, hide_index=True, use_container_width=True)
+    aday_hisseleri_bolumu(veri.get("hisseler") or [])
+
+
+def kural_sayilari(kurallar: list[dict]) -> dict[str, int]:
+    """Hisse -> kaç aday kuralda çıktığı."""
+    say: dict[str, int] = {}
+    for k in kurallar:
+        for h in k.get("hisseler", []):
+            say[h["kod"]] = say.get(h["kod"], 0) + 1
+    return say
+
+
+def aday_hisseleri_bolumu(kurallar: list[dict]) -> None:
+    """Aday kuralların son ileri kayıttaki hisseleri (hesap ileri kayıtta; burada yalnız gösterim)."""
+    if not any(k.get("hisseler") for k in kurallar):
+        return
+    say = kural_sayilari(kurallar)
+    with st.expander("Aday kuralların hisseleri", expanded=False):
+        st.info("İzlemede: test çıtasını geçmedi, canlı sepete girmez. Hisseleri ayrıca incelemek için.")
+        for k in kurallar:
+            st.markdown(f"**{k['kural']}** · {k['durum']} · liste "
+                        f"{pd.Timestamp(k['tarih']).strftime('%d.%m.%Y')}")
+            if not k.get("hisseler"):
+                st.caption("Bu tarihte kurala uyan hisse yok.")
+            for h in k.get("hisseler", []):
+                sol, sag = st.columns([3, 2])
+                ek = f" · {say[h['kod']]} kuralda" if say.get(h["kod"], 0) > 1 else ""
+                skor = "skor –" if h.get("skor") is None else f"skor {_fmt(h['skor'], 1)}"
+                sol.markdown(f"{h['kod']} · {skor}{ek}")
+                with sag:
+                    rapor_dugmesi(h["kod"], f"aday_{k['kural'][:3]}_{h['kod']}")
 
 
 # önek -> (kategori, okunur ad); sıra ekrandaki sırayı belirler

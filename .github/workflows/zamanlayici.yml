@@ -17,6 +17,7 @@ on:
     - cron: "0 3 1 * *"      # her ayın 1'i 06:00: temel skor testi
     - cron: "0 5 2 * *"      # her ayın 2'si 08:00: fikir testi
     - cron: "0 6 3 * *"      # her ayın 3'ü 09:00: sektör testi
+    - cron: "0 4 4 * *"      # her ayın 4'ü 07:00: aylık ileri kayıt (takip listesi, sepet, M2)
   workflow_dispatch:
     inputs:
       saat:
@@ -49,6 +50,7 @@ jobs:
             "0 3 1 * *")     isler="temel_test.yml" ;;
             "0 5 2 * *")     isler="fikir.yml" ;;
             "0 6 3 * *")     isler="sektor.yml" ;;
+            "0 4 4 * *")     isler="ileri_kayit.yml" ;;
             *) echo "Bilinmeyen saat: '$SAAT'"; exit 1 ;;
           esac
           hata=0
