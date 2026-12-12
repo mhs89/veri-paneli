@@ -8,6 +8,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`, düğmelerin altında `fiyat_grafigi_bolumu`: son 1 yıl fiyat + 200 günlük ortalama, veri `fiyat_gecmisi_2y`).
 - Raporlar sayfası: `sekme_raporlar` -> `rapor_secici` -> `rapor_goster` (`rapor_ayristir`: özet, `**Ad:** değer` kutuları, `## ` bölümleri katlanır, yasal not).
 - Özet sayfası: `sekme_ozet`, karar kartı ve `sepet_bolumu` (hisse sepeti).
+- Grafikler (altair): dokununca seçim yazısı ortak `dokun_katmanlari` (veride `etiket` sütunu), yazı rengi `_grafik_yazi_rengi` (tema). Yeni grafik eklerken bunu kullan, tooltip kullanma (telefonda takılı kalıyor).
 - Önbellek: `hazir_paket()` / `hazir_kayit()` hazır veri paketini `st.cache_resource` ile **30 dk** tutar. Bellekteki rapor nesneleri eski sınıftan kalabilir: Rapor'a alan eklenirse okuyan kod `sr.rapor_guncelle` ya da `getattr` ile eski nesneye dayanıklı olmalı.
 
 ## Puan, tarama, takip listesi, sepet (canlı karar zinciri; değişiklik test ve onay ister)
