@@ -88,3 +88,14 @@ def test_rapor_takip_kaynakli_kayit_fiyatsiz_hisse():
          "hisseler": [{"kod": "A", "fiyat": None, "puan": 4.2, "bist30": False}]}
     m = bs.rapor(k, {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0}, date(2026, 12, 12), "")
     assert "| A | Diğer |" in m and "4.20" in m
+
+
+def test_sepet_sektor_siniri():
+    takip = pd.DataFrame({"kod": [f"H{i}" for i in range(12)], "skor": [4.9 - i * 0.1 for i in range(12)]})
+    b30 = {"H0", "H1", "H2", "H3", "H4", "H5", "H6", "H7"}
+    harita = {"H0": "Banka", "H1": "Banka", "H2": "Banka", "H3": "Banka", "H8": "Gıda"}
+    secim, _ = bs.sepet_sec(takip, b30, harita, 2)
+    assert secim == ["H0", "H1", "H4", "H5", "H6", "H7", "H8", "H9", "H10", "H11"]   # H2, H3 üçüncü ve dördüncü banka
+    assert bs.sepet_sec(takip, b30, harita, None)[0] == bs.sepet_sec(takip, b30)[0]   # sınır yoksa eski kural
+    assert bs.sepet_sec(takip, b30, {}, 2)[0] == bs.sepet_sec(takip, b30)[0]          # harita yoksa eski kural
+    assert bs.sektor_siniri() == 2

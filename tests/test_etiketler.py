@@ -98,12 +98,12 @@ def test_ana_etiket_her_hisseye_tek_ad():
     assert et.ana_etiket({**karisik, "reel_kar": 0.3}) == "Sabır isteyen"
     assert et.ana_etiket({**zayif, "reel_kar": 0.3}) == "Sabır isteyen"
     assert et.ana_etiket({**zayif, "reel_kar": -0.3}) == "Düşen bıçak"
-    assert et.ana_etiket({**karisik, "reel_kar": -0.3}) == "İzlemede"
-    assert et.ana_etiket({**guclu, "reel_kar": -0.3}) == "İzlemede"
-    assert et.ana_etiket({**guclu, "reel_kar": None}) == "İzlemede"
-    assert et.ana_etiket({"reel_kar": 0.3}) == "İzlemede"                       # fiyat verisi yok
+    assert et.ana_etiket({**karisik, "reel_kar": -0.3}) == "Fiyat kârın önünde"
+    assert et.ana_etiket({**guclu, "reel_kar": -0.3}) == "Fiyat kârın önünde"
+    assert et.ana_etiket({**guclu, "reel_kar": None}) == "Veri eksik"
+    assert et.ana_etiket({"reel_kar": 0.3}) == "Veri eksik"                       # fiyat verisi yok
     assert et.ana_etiket({**zayif, "reel_kar": -0.3}, ["Spekülatif / sert hareketli"]) == "Spekülatif / sert hareketli"
-    for ad in ("Potansiyelli", "Sabır isteyen", "İzlemede", "Düşen bıçak"):
+    for ad in ("Potansiyelli", "Sabır isteyen", "Fiyat kârın önünde", "Veri eksik", "Düşen bıçak"):
         assert ad in et.ETIKETLER and et.aciklama(ad, {**zayif, "reel_kar": -0.3})
 
 
