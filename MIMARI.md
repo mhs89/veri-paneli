@@ -14,7 +14,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - `src/metrikler.py`: borsapy'den skor metrikleri. `src/veri_guvenilirligi.py`: veto bantları.
 - `src/tarama.py`: `puanla` (tek skor kaynağı), tüm BIST taraması, takip listesi (`config/takip_listesi.yaml`, skor >= 3,5).
 - `src/etiketler.py`: Potansiyelli / Sabır isteyen / Düşen bıçak / İzlemede (bilgi). Düşen bıçak filtresi takip listesinde uygulanır.
-- `src/canli_takip.py`: haftalık listeyi dondurur, sonucu izler (`--bicak` kontrolü).
+- `src/canli_takip.py`: haftalık listeyi dondurur, sonucu izler (`--bicak` kontrolü); ayrıca Özet'teki canlı listeyi kurar ve saklar (`canli_secim`, `canli_kaydet`, `canli_oku`).
 - `src/birlesik_strateji.py`: `sepet_sec` (takip listesinden 6 BIST 30 + 4 diğer), dengeleme, getiri kaydı.
 - `src/skor_gecmisi.py`: skor geçmişi CSV.
 

@@ -12,10 +12,10 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Sepet: takip listesinden canlı skora göre 6 BIST 30 + 4 diğer, eşit ağırlık; getiri kaydı Ocak dengelemesinde yeni kurala geçer.
 - Hisse raporunda sektör kıyası asıl işe göre (`config/alt_sektor.yaml`); puan BIST sektörünü kullanır.
 - Dip kuralları (D1-D4) geçmedi, kullanılmıyor.
+- Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 
 ## Bekleyenler
-- **Canlı liste (#46):** main üzerine taşındı, bütün testler + duman testi geçti (674). Birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
 

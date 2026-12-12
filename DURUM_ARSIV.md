@@ -31,3 +31,4 @@ DURUM.md'den taşınan biten işler ve ayrıntılı bulgular. Yeni biten işler 
 - **M1 ile mevcut skor yan yana (12.12.2026, ön kayıt m1_kiyas, `src/m1_kiyas.py`, 2019-2025):** M1 üç maddenin üçünde de geride: yıllık %53,4'e karşı %60,0, en büyük düşüş %-35,1'e karşı %-31,9, 12 aylık pencerelerin yalnız %51'inde önde. Bilgi: mevcut skor bu düzende rastgelelerin %97'sinden iyi (eşik %95), M1 %78. Uyarı: sınanan C, canlı 1-5 skorun geçmişte kurulabilen karşılığı (adil_test.sec_birlesik), birebir aynısı değil. Karar: mevcut skor kalır, M1'e geçilmez.
 - **Şu ana kadar ölçütü geçen tek kural düşen bıçak.** Takip listesi yeniden kurulursa yalnız bu kullanılır.
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
+- 12.12.2026: Canlı liste ve kayıtlı sepet ayrı etiketli canlıda (#46, 9eb7220).
