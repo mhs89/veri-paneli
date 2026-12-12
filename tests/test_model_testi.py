@@ -127,3 +127,22 @@ def test_ek_adaylar_dagilim_ve_pead():
     p = mt.pead_tarihleri(idx, pd.Timestamp("2010-07-01"), pd.Timestamp("2012-12-31")); assert 8 <= len(p) <= 12, p
     sec = mt.pead_secim(p, idx, {t: ["A", "B"] for t in p}, {}, 8)
     assert all(v == [] for v in sec.values())
+
+
+def test_esikli_dengeleme_ve_dusuk_oynaklik():
+    idx = pd.date_range("2010-01-01", "2014-12-26", freq="W-FRI")
+    rng = np.random.default_rng(3)
+    vg = pd.DataFrame({"hisse": rng.normal(0.004, 0.05, len(idx)), "altin": rng.normal(0.003, 0.03, len(idx)),
+                       "fon": 0.002}, index=idx)
+    taban = {t: {"hisse": .6, "altin": .2, "fon": .2} for t in idx if t.month in (1, 7) and t.day <= 7}
+    s0, n0 = mt.esikli_simule(vg, taban, None, idx[0], idx[-1])
+    s1, n1 = mt.esikli_simule(vg, taban, 0.05, idx[0], idx[-1])
+    assert len(n0) == len(taban) - 1 and len(n1) > 0 and len(s0) == len(s1)
+    z = set(idx[[20, 40]])
+    _, n2 = mt.esikli_simule(vg, taban, None, idx[0], idx[-1], zorla=z)
+    assert len(n2) == 2
+    kap = pd.DataFrame(np.cumprod(1 + rng.normal(0, [0.01, 0.05, 0.1], (len(idx), 3)), axis=0), index=idx, columns=list("ABC"))
+    oyn = kap.pct_change().rolling(52, min_periods=26).std()
+    kd = pd.DataFrame({"spek": False, "bicak": False}, index=list("ABC"))
+    sec, puan = mt.dusuk_oynaklik(idx[-1], list("ABC"), oyn, kd)
+    assert sec == ["A"] and puan["A"] > puan["C"]

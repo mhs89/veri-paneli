@@ -4,7 +4,8 @@ A) Canlı 1-5 skorun kendisi (src/temel_skor, değiştirilmeden) o gün bilinen 
 B) Düşen bıçak kuralı kuralın kurulmadığı yıllarda (2020 öncesi).
 C) Skor ayarları (ağırlık x eşik x sepet = 100 aday): seçim 2021 öncesi, sınav 2021-2025, eşik %99.
 D) Sektör rotasyonu (K sektör x N hisse x iki çıkış = 8 aday): aynı bölünme.
-H, P (model_testi_ek): çekirdek-uydu ve kâr sürprizi. V, B (dagilim_ek): oynaklığa göre ve erken boğa dağılımı.
+H, P (model_testi_ek): çekirdek-uydu ve kâr sürprizi. Q, R, L (model_testi_ek2): istikrarlı kâr + düşen borç,
+eşikli dengeleme, düşük oynaklık. V, B (dagilim_ek): oynaklığa göre ve erken boğa dağılımı.
 
 Çıktı: raporlar/model_testi_ozet_<tarih>.txt (kısa) ve raporlar/model_testi_<tarih>.md.
 Bilgi amaçlıdır, yatırım tavsiyesi değildir.
@@ -554,6 +555,106 @@ def kaydir_seri(s: pd.Series, k: int) -> pd.Series:
     return pd.Series(np.roll(s.to_numpy(), k), index=s.index)
 
 
+# ---------------- ön kayıt model_testi_ek2 (12.12.2026)
+Q_HISSE, Q_TUT = 5, 13
+R_ESIK = 0.05
+L_ALT, L_AGIRLIK = 0.30, 0.15
+
+
+def _net_borc(v: dict, q: tuple[int, int], hedef: tuple[int, int]) -> float | None:
+    from src import tms29
+
+    b, n = tt._deger(v, "fin_borc", *q), tt._deger(v, "nakit", *q)
+    if b is None or n is None or pd.isna(b) or pd.isna(n):
+        return None
+    k = tms29.carpan(hedef, q) if q != hedef else 1.0
+    return float((b - n) * (k if k else 1.0))
+
+
+def istikrarli_mi(v: dict, q: tuple[int, int]) -> bool:
+    """Son 3 çeyreğin her birinde net kâr bir yıl öncekinden yüksek ve net borç q-3'ten q'ya her çeyrek düşüyor."""
+    from src import tms29
+
+    if not v:
+        return False
+    qq = q
+    for _ in range(3):
+        a = ag._tek_ceyrek_hedefte(v, "net", qq, q)
+        b = ag._tek_ceyrek_hedefte(v, "net", tms29.onceki(*qq, 4), q)
+        if a is None or b is None or not a > b:
+            return False
+        qq = tms29.onceki(*qq, 1)
+    nb = [_net_borc(v, tms29.onceki(*q, i), q) for i in (3, 2, 1, 0)]
+    return None not in nb and all(nb[i + 1] < nb[i] for i in range(3))
+
+
+def q_secim(tarihler: list, idx, evrenler: dict, mali: dict, K: dict, karar: list) -> dict:
+    pos = {t: i for i, t in enumerate(idx)}
+    sec = {}
+    for j, t in enumerate(tarihler):
+        q = tt.aciklanmis_son_ceyrek(t.date())
+        gec = [k for k in evrenler[t] if istikrarli_mi(mali.get(k) or {}, q)]
+        onceki_k = [x for x in karar if x <= t]
+        skor = K[onceki_k[-1]]["skor"] if onceki_k else pd.Series(dtype=float)
+        sirali = pd.Series({k: skor.get(k, np.nan) for k in gec}, dtype=float).dropna()
+        sirali = sirali.sort_values(ascending=False, kind="mergesort")
+        sec[t] = {k: 1.0 / Q_HISSE for k in sirali.index[:Q_HISSE]}
+        cik = pos[t] + Q_TUT
+        sonraki = pos[tarihler[j + 1]] if j + 1 < len(tarihler) else len(idx)
+        if cik < sonraki and cik < len(idx):
+            sec[idx[cik]] = {}
+    return sec
+
+
+def esikli_simule(vg: pd.DataFrame, taban: dict, esik: float | None, bas, bit, maliyet: float = 0.004,
+                  zorla: set | None = None) -> tuple[pd.Series, list]:
+    """Haftalık dağılım. esik None: yalnız taban (Ocak/Temmuz) günlerinde; esik: bir varlık hedeften esik kadar
+    sapınca ertesi hafta; zorla: verilen haftalarda (rastgele kıyas). Döndürür (değer serisi, dengeleme sayısı)."""
+    idx = vg.index[(vg.index >= bas - pd.Timedelta(days=7)) & (vg.index <= bit)]
+    tar = sorted(t for t in taban if t in idx)
+    if not tar:
+        return pd.Series(dtype=float), []
+    w, h, V, n, bekle = None, None, 1.0, [], False
+    deger = {}
+    for t in idx[idx >= tar[0]]:
+        if w is not None:
+            r = vg.loc[t].fillna(0.0)
+            buyu = {k: w[k] * (1 + r.get(k, 0.0)) for k in w}
+            top = sum(buyu.values())
+            V *= top
+            w = {k: x / top for k, x in buyu.items()} if top else w
+        dengele = False
+        if t in taban:
+            h = taban[t]
+            dengele = w is None or (zorla is None and esik is None)
+        if zorla is not None:
+            dengele = dengele or t in zorla
+        elif esik is not None and bekle:
+            dengele = True
+        if dengele and h is not None:
+            if w is not None:
+                V *= 1 - maliyet * 0.5 * sum(abs(h[k] - w.get(k, 0.0)) for k in h)
+                n.append(t)
+            w, bekle = dict(h), False
+        elif esik is not None and zorla is None and h is not None and w is not None:
+            bekle = max(abs(w[k] - h[k]) for k in h) >= esik - 1e-12
+        deger[t] = V
+    return pd.Series(deger), n
+
+
+def dusuk_oynaklik(t, ev: list[str], oyn: pd.DataFrame, k_df: pd.DataFrame) -> tuple[list[str], pd.Series]:
+    """(L1 sepeti, likit evrendeki oynaklık puanı 1-5; düşük oynaklık 5)."""
+    o = pd.Series({k: _f(oyn, t, k) for k in ev}, dtype=float).dropna()
+    haric = set(k_df.index[k_df["spek"].astype(bool) | k_df["bicak"].astype(bool)]) if len(k_df) else set()
+    o = o[[k for k in o.index if k not in haric]]
+    if o.empty:
+        return [], pd.Series(dtype=float)
+    pct = o.rank(pct=True)
+    puan = 1 + 4 * (1 - pct)
+    n = math.ceil(len(o) * L_ALT)
+    return list(o.sort_values(kind="mergesort").index[:n]), puan
+
+
 def ileri(toplam: pd.DataFrame, i: int, hafta: int, k: str) -> float | None:
     if i + 1 + hafta >= len(toplam):
         return None
@@ -907,6 +1008,25 @@ def main() -> int:
         h_kaz = sinav(hk0["aday"], hk0["secim"], ev_h, h_rastgele)
         ozet.append(aile_satiri("H çekirdek-uydu (2 aday)", h_kaz, hk0["y"]))
         ek_aday += len(h_tab)
+        lv = {}
+        for t in s_tar:
+            kd = K[t].loc[[k for k in ev100[t] if k in K[t].index]]
+            lv[t] = dusuk_oynaklik(t, ev100[t], fo["oynaklik"], kd)
+
+        def l2(t):
+            kd = K[t].loc[[k for k in ev100[t] if k in K[t].index]]
+            sk = (1 - L_AGIRLIK) * pd.to_numeric(kd["skor"], errors="coerce") + L_AGIRLIK * lv[t][1].reindex(kd.index).fillna(3.0)
+            return sepet(kd, sk, ESIK_CANLI, SEPET_CANLI, ev100[t][:LIKIT30])
+        l_tab = []
+        for ad, sec in (("L1 düşük oynaklık %30", {t: lv[t][0] for t in s_tar}),
+                        ("L2 canlı skor + düşük oynaklık bileşeni", {t: l2(t) for t in s_tar})):
+            ser = calis(sec)
+            l_tab.append({"aday": ad, "secim": sec, "y": at.yillik(ser, t0, SECIM_BIT)})
+            olcu_satiri(ad, ser, t0)
+        l_tab.sort(key=lambda r: -(r["y"] if r["y"] is not None else -9))
+        l_kaz = sinav(l_tab[0]["aday"], l_tab[0]["secim"], ev_h)
+        ozet.append(aile_satiri("L düşük oynaklık (2 aday)", l_kaz, l_tab[0]["y"]))
+        ek_aday += len(l_tab)
 
     p_tar = pead_tarihleri(idx, SECIM_BAS, BIT)
     if len(p_tar) >= 8:
@@ -924,6 +1044,16 @@ def main() -> int:
         dolu = np.mean([len(v) for t, v in pk0["secim"].items() if t in ev_p])
         ozet.append(aile_satiri(f"P kâr sürprizi (2 aday, {len(p_tar)} açıklama dönemi, ort. {dolu:.1f} hisse)", p_kaz, pk0["y"]))
         ek_aday += len(p_tab)
+        ev_q = {t: [k for k in ev_p[t] if not ts.finans_grubu_mu(harita.get(k))] for t in p_tar}
+        q_sec = q_secim(p_tar, idx, ev_q, mali, K, tarihler)
+        ev_qr = {t: ev_q.get(t) or ev_q[max(x for x in p_tar if x <= t)] for t in q_sec}
+        q_ser = calis(q_sec)
+        olcu_satiri("istikrarlı kâr + düşen borç, 5 hisse", q_ser, p0)
+        q_kaz = sinav("istikrarlı kâr + düşen borç, 5 hisse, 13 hafta", q_sec, ev_qr)
+        dolu_q = np.mean([len(v) for t, v in q_sec.items() if t in ev_q])
+        ozet.append(aile_satiri(f"Q istikrarlı kâr + düşen borç (1 aday, finansallar hariç, ort. {dolu_q:.1f} hisse)", q_kaz,
+                                at.yillik(q_ser, p0, SECIM_BIT)))
+        ek_aday += 1
     else:
         ozet.append(f"P kâr sürprizi: yetersiz veri ({len(p_tar)} açıklama dönemi)")
 
@@ -970,6 +1100,31 @@ def main() -> int:
                         f"seçim {_y(dus_s)} (taban {_y(tb_s['dusus'])}), sınav {_y(dus_t)} ({_y(tb_t['dusus'])}); 12 ayda reel %10+ "
                         f"sınav {_y(o['acik_fark'], False)} (taban {_y(tb_t['acik_fark'], False)}){ek}")
             ek_aday += 1
+        r_tam, r_tar = esikli_simule(vgd, taban, R_ESIK, SECIM_BAS, BIT)
+        r_tab0, _ = esikli_simule(vgd, taban, None, SECIM_BAS, BIT)
+        olcu_satiri("R eşikli dengeleme (5 puan)", r_tam, SECIM_BAS)
+        olcu_satiri("R kıyası: takvimli dengeleme (aynı döngü)", r_tab0, SECIM_BAS)
+        r_t, r_t_tar = esikli_simule(vgd, taban, R_ESIK, SINAV_BAS, BIT)
+        r_t0, _ = esikli_simule(vgd, taban, None, SINAV_BAS, BIT)
+        ys_r, ys_0 = at.yillik(r_tam, SECIM_BAS, SECIM_BIT), at.yillik(r_tab0, SECIM_BAS, SECIM_BIT)
+        yt_r, yt_0 = at.yillik(r_t, SINAV_BAS, BIT), at.yillik(r_t0, SINAV_BAS, BIT)
+        hft = r_t.index[1:]
+        yr = []
+        for _ in range(at.RASTGELE_ADET):
+            z = set(hft[rng.choice(len(hft), size=min(len(r_t_tar), len(hft)), replace=False)])
+            yr.append(at.yillik(esikli_simule(vgd, taban, None, SINAV_BAS, BIT, zorla=z)[0], SINAV_BAS, BIT))
+        yr = np.array([v for v in yr if v is not None])
+        yzd_r = float((yr < yt_r).mean()) if len(yr) and yt_r is not None else None
+        o_r = at.olc(r_t, tufe, SINAV_BAS, BIT)
+        hk_r = at.hedef_karari(o_r, kb_d, kk_d, kf_d, None)
+        kos_r = [ys_r is not None and ys_0 is not None and ys_r > ys_0, yt_r is not None and yt_0 is not None and yt_r > yt_0,
+                 yzd_r is not None and yzd_r >= BECERI_CD, hk_r[0]]
+        n_s = sum(1 for t in r_tar if t <= SECIM_BIT)
+        ozet.append(f"R eşikli dengeleme (5 puan): {'GEÇTİ' if all(kos_r) else 'geçmedi'} ({'/'.join('✓' if k else '✗' for k in kos_r)}); "
+                    f"seçim {_y(ys_r)} vs takvimli {_y(ys_0)} ({n_s} dengeleme), sınav {_y(yt_r)} vs {_y(yt_0)} "
+                    f"({len(r_t_tar)} dengeleme), rastgele {_y(yzd_r, False)}; sınav en büyük düşüş {_y(o_r['dusus'])}, "
+                    f"12 ayda reel %10+ {_y(o_r['acik_fark'], False)}")
+        ek_aday += 1
         ozet.append("B1'de CDS ve yabancı akışı koşulu veri olmadığı için atlandı (ücretsiz CDS geçmişi yok, EVDS anahtarı yok); "
                     "kural kalan iki koşulun ikisi birden olarak sınandı. Piyasa F/K'sı likit 100 ortancası (vekil).")
     else:
