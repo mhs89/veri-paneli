@@ -1,0 +1,43 @@
+name: Aylik ileri kayit
+
+# Aylık ileri kayıt (src/ileri_kayit.py): takip listesi, sepet ve M2 her ay dondurulur, getirileri izlenir.
+# Kısa özet raporlar/ileri_kayit_ozet.txt; kayıtlar data/ileri_kayit/ altında. Zamanlayıcı ayın 4ünde başlatır.
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["src/ileri_kayit.py", ".github/workflows/ileri_kayit.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  ileri-kayit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Aylik ileri kayit
+        run: python -m src.ileri_kayit
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Aylık ileri kayıt"
