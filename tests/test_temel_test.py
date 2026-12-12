@@ -205,3 +205,23 @@ def test_bicak_testi_kesitte():
     df = pd.DataFrame({"dusen_bicak": [i < 5 for i in range(30)]}, index=idx)
     b = tt.bicak_testi({t: df}, gunluk, 365)
     assert b["donem"] == 1 and b["fark"] < 0 and b["geride_pay"] == 1.0 and b["ort_adet"] == 5
+
+
+def test_banka_ve_sigorta_kalemleri():
+    banka = pd.DataFrame({"2025Q4": [100.0, 900.0, 5000.0], "2025Q3": [80.0, 850.0, 4900.0]},
+                         index=["XXIII. NET DÖNEM KARI/ZARARI", "XVI. ÖZKAYNAKLAR", "TOPLAM VARLIKLAR"])
+    k = tt.kalemleri_ayikla(banka)
+    assert k["net"]["2025Q4"] == 100.0 and k["ozkaynak"]["2025Q3"] == 850.0
+    sigorta = pd.DataFrame({"2025Q4": [7.0, 70.0]}, index=["N- Dönem Net Karı veya Zararı", "Özsermaye Toplamı"])
+    k = tt.kalemleri_ayikla(sigorta)
+    assert k["net"]["2025Q4"] == 7.0 and k["ozkaynak"]["2025Q4"] == 70.0
+
+
+def test_mali_veri_kalemsiz_arsivi_yeniden_ister(tmp_path):
+    import json
+    q = [(2025, 1), (2025, 2), (2025, 3), (2025, 4)]
+    (tmp_path / "B.json").write_text(json.dumps({"_surum": 2, "_ceyrekler": ["2025Q1", "2025Q2", "2025Q3", "2025Q4"]}),
+                                     encoding="utf-8")
+    cagri = []
+    v = tt.mali_veri("B", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
+    assert cagri and v.get("satis")

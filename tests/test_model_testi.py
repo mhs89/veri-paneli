@@ -1,0 +1,60 @@
+import numpy as np
+import pandas as pd
+
+from src import model_testi as mt
+from src import temel_skor as ts
+from src import temel_test as tt
+
+
+def _veri(n=40, seed=3):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2016-01-08", "2021-12-31", freq="W-FRI")
+    kap = pd.DataFrame({f"H{i}": 10 * np.exp(np.cumsum(rng.normal(0.004, 0.04, len(idx)))) for i in range(n)}, index=idx)
+    endeks = kap.mean(axis=1)
+    mali = {f"H{i}": {k: {f"{y}Q{q}": (100 + 5 * i + 10 * y - 20160) * (q / 4 if k in tt.AKIS else 1)
+                          for y in range(2015, 2022) for q in (1, 2, 3, 4)}
+                      for k in ("satis", "brut", "faaliyet", "amortisman", "vergi_oncesi", "net", "cfo", "varlik",
+                                "donen", "kvy", "nakit", "fin_borc", "ozkaynak")} for i in range(n)}
+    harita = {f"H{i}": ["Banka", "Metal", "Gıda", "Enerji"][i % 4] for i in range(n)}
+    return idx, kap, endeks, mali, harita
+
+
+def test_kesit_skor_ve_sepet():
+    idx, kap, endeks, mali, harita = _veri()
+    fo = mt.fiyat_olculeri(kap, endeks)
+    verim = pd.DataFrame(0.03, index=idx, columns=kap.columns)
+    t = idx[-60]
+    pay = {k: 1e9 for k in kap.columns}
+    k = mt.kesit_skor(t, list(kap.columns), mali, pay, kap, fo, verim, harita, ts.kurallari_oku())
+    assert k["skor"].notna().mean() > 0.5 and set(mt.GRUPLAR) <= set(k.columns)
+    s = mt.sepet(k, k["skor"], 0.0, (3, 2), list(kap.columns[:10]))
+    assert len(s) == 5 and abs(sum(s.values()) - 1) < 1e-9
+    assert len([x for x in s if x in set(kap.columns[:10])]) <= 3
+    a = mt.ayar_skoru(k, (0.2, 0.2, 0.2, 0.2, 0.2))
+    assert a.dropna().between(1, 5).all()
+
+
+def test_rotasyon_cikis_ve_rastgele():
+    idx, kap, endeks, mali, harita = _veri()
+    fo = mt.fiyat_olculeri(kap, endeks)
+    tarihler = [idx[100], idx[113]]
+    K = {}
+    for t in tarihler:
+        df = pd.DataFrame({"skor": 4.0, "bicak": False, "spek": False}, index=kap.columns)
+        df["sektor"] = [harita[k] for k in df.index]
+        K[t] = df
+    sekt = {t: mt.sektor_puani(t, list(kap.columns), fo["getiri26"], harita) for t in idx}
+    toplam = kap.pct_change().fillna(0)
+    tufe = pd.Series(np.linspace(1, 2, len(idx)), index=idx)
+    sec = mt.rotasyon(tarihler, idx, K, sekt, toplam, tufe, endeks, 2, 2, "E2", bit=idx[125])
+    assert all(len(v) <= 4 for v in sec.values()) and len(sec[tarihler[0]]) == 4
+    r = mt.rastgele_rotasyon(sec, tarihler, {t: list(kap.columns) for t in tarihler}, np.random.default_rng(1))
+    assert {t: len(v) for t, v in r.items()} == {t: len(v) for t, v in sec.items()}
+
+
+def test_bicak_holdout_yetersiz():
+    idx, kap, endeks, mali, harita = _veri()
+    t = idx[60]
+    K = {t: pd.DataFrame({"bicak": [True] * 3 + [False] * 7}, index=list(kap.columns[:10]))}
+    b = mt.bicak_holdout([t], idx, K, {t: list(kap.columns[:10])}, kap.pct_change())
+    assert b["yeterli"] is False
