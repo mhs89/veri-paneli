@@ -1681,6 +1681,70 @@ def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 
+@st.cache_data(ttl=900, show_spinner=False)
+def fiyat_gecmisi_2y(kod: str) -> pd.DataFrame | None:
+    """Fiyat grafiği için 2 yıl: son 1 yılın her gününde 200 günlük ortalama hesaplanabilsin."""
+    from src import veri
+    df = veri.fiyat_gecmisi(kod, "2y")
+    return df if isinstance(df, pd.DataFrame) and not df.empty else None
+
+
+ORT200_GUN = 200
+
+
+def yillik_fiyat_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Son 1 yılın kapanışı ve 200 günlük ortalaması (tarih, fiyat, ort200). Veri yoksa None;
+    ortalama için yeterli geçmiş olmayan günlerde ort200 boş kalır."""
+    if not isinstance(df, pd.DataFrame) or "Close" not in df:
+        return None
+    kapanis = pd.to_numeric(df["Close"], errors="coerce").dropna()
+    if len(kapanis) < 2:
+        return None
+    tarih = pd.to_datetime(kapanis.index)
+    if getattr(tarih, "tz", None) is not None:
+        tarih = tarih.tz_localize(None)
+    seri = pd.DataFrame({"tarih": tarih, "fiyat": kapanis.values}).sort_values("tarih")
+    seri["ort200"] = seri["fiyat"].rolling(ORT200_GUN, min_periods=ORT200_GUN).mean()
+    seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(years=1)]
+    return seri.reset_index(drop=True) if len(seri) >= 2 else None
+
+
+def fiyat_grafigi_bolumu(kod: str) -> None:
+    """Hisse sayfasında son 1 yıl fiyat ve 200 günlük ortalama (düşen bıçak kuralının ölçtüğü çizgi)."""
+    st.markdown("##### 📈 Son 1 yıl fiyat")
+    try:
+        seri = yillik_fiyat_serisi(fiyat_gecmisi_2y(kod))
+    except Exception as e:  # veri alınamazsa sayfanın geri kalanı etkilenmesin
+        print(f"[uyari] fiyat_grafigi {kod}: {type(e).__name__}: {e}", file=sys.stderr)
+        seri = None
+    if seri is None:
+        st.caption("Bu hissenin fiyat geçmişi şu an alınamadı; grafik gösterilemiyor.")
+        return
+    import altair as alt
+
+    uzun = seri.melt(id_vars="tarih", value_vars=["fiyat", "ort200"], var_name="seri", value_name="deger").dropna()
+    uzun["seri"] = uzun["seri"].map({"fiyat": "Fiyat", "ort200": "200 günlük ort."})
+    alt_s, ust_s = float(uzun["deger"].min()), float(uzun["deger"].max())
+    pay = (ust_s - alt_s) * 0.06 or 1
+    renk = alt.Color("seri:N", title=None, legend=alt.Legend(orient="bottom"),
+                     scale=alt.Scale(domain=["Fiyat", "200 günlük ort."], range=["#3b82f6", "#f59e0b"]))
+    grafik = alt.Chart(uzun).mark_line().encode(
+        x=alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=6)),
+        y=alt.Y("deger:Q", title=None, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False)),
+        color=renk,
+        strokeDash=alt.condition(alt.datum.seri == "Fiyat", alt.value([1, 0]), alt.value([5, 4])),
+        tooltip=[alt.Tooltip("tarih:T", title="Tarih", format="%d.%m.%Y"), alt.Tooltip("seri:N", title=" "),
+                 alt.Tooltip("deger:Q", title="TL", format=",.2f")])
+    st.altair_chart(grafik.properties(height=240), use_container_width=True)
+    son = seri.iloc[-1]
+    if pd.notna(son["ort200"]):
+        konum = "üstünde" if son["fiyat"] >= son["ort200"] else "altında"
+        st.caption(f"Son kapanış {_fmt(son['fiyat'])} TL, 200 günlük ortalama {_fmt(son['ort200'])} TL: fiyat ortalamanın "
+                   f"{konum}. Ortalamanın altında kalmak düşen bıçak kuralının üç koşulundan biridir.")
+    else:
+        st.caption("200 günlük ortalama için yeterli fiyat geçmişi yok; yalnız fiyat gösteriliyor.")
+
+
 def tahmin_grafigi(fiyatlar: pd.DataFrame, ozet: dict) -> None:
     """Son 1 yıl fiyat + son fiyattan en yüksek / ortalama / en düşük hedefe kesikli çizgiler."""
     import altair as alt
@@ -2125,7 +2189,7 @@ def on_gorunum(kod: str) -> None:
 def _canli_guncelle(kod: str) -> None:
     st.session_state[f"canli_{kod}"] = True
     # Fiyata bağlı bölümler (alım bölgesi, seviyeler, grafik, son fiyat) da bu hisse için baştan alınır
-    for fn, args in ((seviye_analizi, (kod,)), (fiyat_gecmisi_1y, (kod,)), (son_fiyat, (kod,)), (rapor, (kod,))):
+    for fn, args in ((seviye_analizi, (kod,)), (fiyat_gecmisi_1y, (kod,)), (fiyat_gecmisi_2y, (kod,)), (son_fiyat, (kod,)), (rapor, (kod,))):
         try:
             fn.clear(*args)
         except Exception:
@@ -2184,7 +2248,7 @@ def _rapor_verilerini_baslat(kod: str, r) -> None:
     dt = (r.skor or {}).get("deger_tuzagi") if isinstance(r.skor, dict) else None
     for fn, args in ((hisse_etiketleri, (kod, dt)), (kap_sinyali, (kod,)), (kurum_raporlari, (kod,)),
                      (kap_bildirim_listesi, (kod,)),
-                     (hisse_haberleri, (kod, r.ad)), (fiyat_gecmisi_1y, (kod,)), (temel_veri, (kod, r.banka)),
+                     (hisse_haberleri, (kod, r.ad)), (fiyat_gecmisi_1y, (kod,)), (fiyat_gecmisi_2y, (kod,)), (temel_veri, (kod, r.banka)),
                      (endeks_1y, ("XU100",)), (dis_etken_serileri, ())):
         try:
             arka_plan(fn, *args)
@@ -2228,6 +2292,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
                   use_container_width=True)
     else:
         k2.button("🔄 Verileri yenile", key="yenile_hisse_ust", on_click=rapor.clear, use_container_width=True)
+    fiyat_grafigi_bolumu(kod)
 
     # Önce karar: kriterlere uyuyor mu?
     if r.skor:

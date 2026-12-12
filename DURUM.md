@@ -18,6 +18,8 @@
 
 - **#44** (cdd76d6): **Arama listesinden işlem görmeyenler çıktı (12.12.2026, canlıda, kullanıcı: "İşlem görmeyen şirketleri çıkar", "Canlıya al"):** KAP listesi yalnız tahvil ihraç eden ya da payları borsada işlem görmeyen şirketleri de içeriyordu (ör. ADBNK Anadolubank; seçilince TradingView "invalid symbol"). Hisse/Özet/KAP arama kutuları artık yalnız İş Yatırım tarama ekranında (ortak_evren) ya da endeks üyeliğinde (XU030, XU100, XYLDZ, XUTUM) olan kodları gösterir. 12.12 verisi: 804 şirketten 177'si çıktı, 627 kaldı; BIST Tüm üyelerinden hiçbiri çıkmadı. Evren yoksa ya da işlem gören küme 300'den küçükse süzme yapılmaz. Taramalar, takip listesi ve sepet etkilenmez (onlar `hazir_veri.hisse_listesi` ve evren kullanır). Hazır pakete `ortak_endeks_XUTUM` eklendi.
 
+- **Hisse sayfasında 1 yıllık fiyat grafiği (12.12.2026, PR açık, birleştirilmedi; kullanıcı: "son 1 yıllık grafiksel olarak fiyatını da görebileyim"):** başlık ve düğmelerin hemen altında son 1 yıl kapanış (mavi) ve 200 günlük ortalama (turuncu kesikli). Veri `veri.fiyat_gecmisi(kod, "2y")` (borsapy), ortalama son 1 yılın her günü dolu olsun diye 2 yıl çekilir. Altında son kapanışın ortalamanın üstünde/altında olduğu yazar. Veri yoksa kısa not, hata yok. Skor, tarama, takip listesi ve sepet değişmedi.
+
 ## Önemli bulgular
 - **Dip kuralları (D1-D4):** önceden yazılan ölçütleri geçmedi, hepsi BIST 100'ün gerisinde. Hacimle kurtarma denenmedi.
 - **Adil yeniden test (2010-2025, temettülü):** temettü verimi ve birleşik puan geçti; düşük oynaklık, sabit karışım ve reel faiz rejimi geçmedi; geniş sepet ve Kuzey hedefe uygun ama beceri kanıtı yok.

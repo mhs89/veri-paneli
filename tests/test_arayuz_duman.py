@@ -1581,3 +1581,47 @@ def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
         assert "Bu uyarı dağılımı değiştirmez" in _sayfa_metni(at)
     finally:
         (klasor / "ALARM.md").unlink(missing_ok=True)
+
+
+def test_yillik_fiyat_serisi_200_gunluk_ortalama():
+    import numpy as np
+    import streamlit_app as app
+    gun = pd.bdate_range("2024-12-02", periods=520)
+    df = pd.DataFrame({"Close": np.arange(1, 521, dtype=float)}, index=gun)
+    seri = app.yillik_fiyat_serisi(df)
+    assert seri["tarih"].min() > gun[-1] - pd.DateOffset(years=1) and len(seri) < 270
+    assert seri["ort200"].notna().all()  # 2 yıllık veriyle son 1 yılın her günü dolu
+    assert seri["ort200"].iloc[-1] == pytest.approx(np.arange(321, 521).mean())
+    kisa = app.yillik_fiyat_serisi(df.iloc[:50])
+    assert len(kisa) == 50 and kisa["ort200"].isna().all()
+    assert app.yillik_fiyat_serisi(None) is None and app.yillik_fiyat_serisi(df.iloc[:1]) is None
+    assert app.yillik_fiyat_serisi(pd.DataFrame()) is None
+
+
+def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from src import veri
+
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = _sayfa_metni(at)
+    assert "Son 1 yıl fiyat" in metin and "200 günlük ortalama için yeterli fiyat geçmişi yok" in metin
+
+    # Fiyat geçmişi alınamazsa kısa not, hata yok
+    eski = veri.fiyat_gecmisi
+
+    def iki_yil_yok(kod, periyot="5y", onbellek=True):
+        if periyot == "2y":
+            raise RuntimeError("veri yok")
+        return eski(kod, periyot, onbellek)
+
+    monkeypatch.setattr(veri, "fiyat_gecmisi", iki_yil_yok)
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "PGSUS"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "fiyat geçmişi şu an alınamadı" in _sayfa_metni(at)
