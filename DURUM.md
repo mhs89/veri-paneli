@@ -11,6 +11,7 @@
 - **#38** (362028a): Raporlar ve testler de canlı kaynaktan; makro eski veriyle alarm vermiyor.
 - **#39** (f090cf9): Tarama takılmıyor: hisse başına süre sınırı, gerçek ilerleme.
 - **#40** (44f9436): Açılış ekranı: tek karar kartı, sade renkler, hisse sepeti.
+- **Düşen bıçak filtresi canlıda (12.12.2026):** takip listesi (skor ≥3,5) düşen bıçakları almaz; çıkanlar Tarama sekmesinde "Çıkarıldı (düşen bıçak)" satırında görünür, haftalık taramalarda da uygulanır. 8 Aralık listesinden çıkanlar: ISMEN, MAVI, AEFES, MGROS, ISGSY (15'ten 10 kaldı). Kontrol: `python -m src.canli_takip --bicak`.
 - **#41** (12f055b): Her hisseye tek ad: Potansiyelli, Sabır isteyen, Düşen bıçak, İzlemede (bilgi; skoru ve listeyi değiştirmez). Düşen bıçak geçmiş testi kodu da bununla geldi.
 
 ## Önemli bulgular
@@ -20,11 +21,11 @@
 - **Uzun dönem faktör testi (JKP Türkiye, 1990-2025):** son 10 yılda en güçlü ölçüt kârın yönü. Kalite, borç, oynaklık ve FD/FAVÖK için kanıt yok. Temettü 2016-2021'de güçlü, 2022-2025'te eksi.
 - **Ağırlık karışımı:** 2016-2021 verisiyle bulunan karışım (temettü %41, kârın yönü %41, momentum %19) 2022-2025 kontrolünü geçti. Son 10 yılın tamamıyla bulunsa kârın yönü %78, momentum %22, temettü %0 olur (kontrol dönemi kalmaz). Momentumun en kötü 12 ayı -%54.
 - **Ağırlık testi (M1/M2), bizim BIST verimiz 2019-2025 (12.12.2026, dal `claude/project-thread-ruyox5`, rapor gizli depoda):** ikisi de hedefi geçti (enflasyon, BIST 100, karışık sepet), ikisi de beceri eşiğini geçemedi: M1 rastgelelerin %88'inden, M2 %92'sinden iyi, eşik %95. Yıllık M1 %55,7, M2 %58,4, BIST 100 toplam %46,1. Karar: bir karışım kullanılacaksa M1 (2022-2025 bağımsız dönemde geçti, en büyük düşüş %35'e karşı %42); M2'nin üstünlüğü büyük olasılıkla ağırlıklarının aynı dönemde bulunmasından. Hiçbiri geçmediği için canlı skor ve takip listesi değişmedi.
+- **M1 ile mevcut skor yan yana (12.12.2026, ön kayıt m1_kiyas, `src/m1_kiyas.py`, 2019-2025):** M1 üç maddenin üçünde de geride: yıllık %53,4'e karşı %60,0, en büyük düşüş %-35,1'e karşı %-31,9, 12 aylık pencerelerin yalnız %51'inde önde. Bilgi: mevcut skor bu düzende rastgelelerin %97'sinden iyi (eşik %95), M1 %78. Uyarı: sınanan C, canlı 1-5 skorun geçmişte kurulabilen karşılığı (adil_test.sec_birlesik), birebir aynısı değil. Karar: mevcut skor kalır, M1'e geçilmez.
 - **Şu ana kadar ölçütü geçen tek kural düşen bıçak.** Takip listesi yeniden kurulursa yalnız bu kullanılır.
 - **Düşen bıçak kuralı** (fiyat 6 ayda endeksin gerisinde, 200 günlük ortalamanın altında, reel kâr düşüyor): geçti. Bu hisseler sonraki 12 ayda diğerlerinin ortalama 12 puan gerisinde, dönemlerin %65'inde.
 
 ## Bekleyenler
-- **Takip listesini testi geçen kurala göre yeniden kurma:** durduruldu, istenirse başlar.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
 
