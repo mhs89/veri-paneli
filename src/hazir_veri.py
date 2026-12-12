@@ -192,9 +192,27 @@ def hisse_listesi() -> list[str]:
     return list(dict.fromkeys(k for k in kodlar if k and k.isalnum()))
 
 
+ISLEM_GOREN_ALT_SINIR = 300  # bundan az kod gelirse liste eksik sayılır, süzme yapılmaz
+
+
+def islem_gorenleri_suz(ciftler: list[tuple[str, str]], islem_goren: set[str] | None
+                        ) -> tuple[list[tuple[str, str]], list[str]]:
+    """KAP şirket listesinden borsada işlem görmeyenleri ayıklar: (kalanlar, çıkarılan kodlar).
+
+    KAP listesinde yalnız borçlanma aracı ihraç eden ya da paylarını borsada işlem görmeyen şirketler de
+    var (fiyat verisi yok). İşlem görenler: İş Yatırım tarama ekranındaki (ortak_evren) ve endeks
+    üyeliklerindeki kodlar. Bu küme alınamaz ya da şüpheli derecede küçükse liste olduğu gibi döner."""
+    kume = {str(k).upper().strip() for k in (islem_goren or ()) if k}
+    if len(kume) < ISLEM_GOREN_ALT_SINIR:
+        return list(ciftler), []
+    kalan = [(k, a) for k, a in ciftler if k in kume]
+    cikan = sorted({k for k, _ in ciftler if k not in kume})
+    return kalan, cikan
+
+
 # ---------------------------------------------------------------- üretim (Actions)
 
-ENDEKSLER = ("XU030", "XU100", "XYLDZ")
+ENDEKSLER = ("XU030", "XU100", "XYLDZ", "XUTUM")  # XUTUM: arama listesindeki işlem görenler için
 
 
 def uret(kodlar: list[str] | None = None, es_zamanli: int = 4) -> dict[str, tuple[object, datetime]]:
