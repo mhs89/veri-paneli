@@ -2,6 +2,8 @@
 
 **İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 12.12.2026
 
+**Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
+
 ## Biten işler
 - **#33** (6a9a2fc): Dip bilanço testi boş kıyas serisinde çökmüyor, TÜFE yoksa erken duruyor.
 - **#34** (ea90b52): Uygulama yedeği oranları ve denetimi de sırayla başlatıyor.
@@ -18,6 +20,7 @@
 
 - **#44** (cdd76d6): **Arama listesinden işlem görmeyenler çıktı (12.12.2026, canlıda, kullanıcı: "İşlem görmeyen şirketleri çıkar", "Canlıya al"):** KAP listesi yalnız tahvil ihraç eden ya da payları borsada işlem görmeyen şirketleri de içeriyordu (ör. ADBNK Anadolubank; seçilince TradingView "invalid symbol"). Hisse/Özet/KAP arama kutuları artık yalnız İş Yatırım tarama ekranında (ortak_evren) ya da endeks üyeliğinde (XU030, XU100, XYLDZ, XUTUM) olan kodları gösterir. 12.12 verisi: 804 şirketten 177'si çıktı, 627 kaldı; BIST Tüm üyelerinden hiçbiri çıkmadı. Evren yoksa ya da işlem gören küme 300'den küçükse süzme yapılmaz. Taramalar, takip listesi ve sepet etkilenmez (onlar `hazir_veri.hisse_listesi` ve evren kullanır). Hazır pakete `ortak_endeks_XUTUM` eklendi.
 - **#45** (fe9bec8): **Asıl işe göre sektör kıyası (12.12.2026, canlıda; kullanıcı: "Bunu yap", "Canlıya al"):** hisse raporundaki oran kıyası, sektör tablosu ve sektör içi sıra artık `config/alt_sektor.yaml` alt grubuyla yapılır (22 grup, 90 hisse; grupta oranı olan emsal yoksa BIST sektörü; tek emsalde uyarı). ASTOR emsalleri: BETAE, EUPWR, GEREL, SARAE, ALVES. TABGD (BIST: Turizm) yeni "Restoran zincirleri" grubunda BIGCH ile. Başlıkta kısa alt grup adı, özet cümlede BIST sınıfı da görünür. Veri kaynaklarında (İş Yatırım, BIST endeksleri) alt sektör alanı yok; mevcut elle tutulan dosya kullanıldı. Puan, tarama, takip listesi ve sepet BIST sektörünü kullanmaya devam eder; değişmedi.
+- **#48** (73dfd03): **Eski rapor uyumu (12.12.2026, canlıda, kullanıcı: "Canlıya al"):** #45 canlıya çıkınca Hisse sayfası AttributeError verdi (KTLEV'de görüldü, hisseye özgü değil). Neden: bellekteki hazır veri paketi (30 dk) eski Rapor sınıfının nesnelerini tutuyor, yeni `alt_sektor` alanı onlarda yok. `sirket_raporu.rapor_guncelle` eski nesneyi yeni sınıfa taşır. Kural: Rapor'a alan eklerken okuyan kod eski nesneyle de çalışmalı.
 
 - **Hisse sayfasında 1 yıllık fiyat grafiği (12.12.2026, PR açık, birleştirilmedi; kullanıcı: "son 1 yıllık grafiksel olarak fiyatını da görebileyim"):** başlık ve düğmelerin hemen altında son 1 yıl kapanış (mavi) ve 200 günlük ortalama (turuncu kesikli). Veri `veri.fiyat_gecmisi(kod, "2y")` (borsapy), ortalama son 1 yılın her günü dolu olsun diye 2 yıl çekilir. Altında son kapanışın ortalamanın üstünde/altında olduğu yazar. Veri yoksa kısa not, hata yok. Skor, tarama, takip listesi ve sepet değişmedi.
 
@@ -40,6 +43,7 @@
 - Not dosyaları ve yalnız test dalları sormadan yüklenebilir; main'e birleştirme ve canlıya alma için kullanıcıya sor.
 - Ağır iş (hesap, test) GitHub Actions'ta koşar; her test yaklaşık 10 satırlık bir özet dosyası yazar, uzun kayıtlar okunmaz.
 - Birkaç iş tek mesajda gelirse sırayla tek oturumda yapılır; bir iş, önce DURUM.md'yi okuyan yeni bir oturumla başlar.
+- Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir (kullanıcı onayı 12.12.2026).
 - Kapsam dar tutulur: projenin tamamı değil, işin gerektirdiği dosyalar okunur.
 - Birleştirmeden önce bütün testler ve sayfa duman testi geçmeli.
 - Ölçütler sonuçlara bakmadan önce `config/on_kayit.yaml`'a yazılır; sonradan değiştirilmez.

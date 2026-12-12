@@ -1,0 +1,58 @@
+# Uygulama mimarisi (kısa harita)
+
+Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 12.12.2026
+
+## Arayüz: `streamlit_app.py` (~4800 satır, tek dosya)
+- Açılışta `src_modullerini_tazele()` (satır ~30-70): kod güncellenince `src` modüllerini yeniden yükler.
+- `main()` (sonda): sayfa seçimi -> `sekme_ozet`, `sekme_hisse`, `sekme_tarama`, `sekme_sektorler`, `sekme_haberler`, `sekme_raporlar`.
+- Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`).
+- Özet sayfası: `sekme_ozet`, karar kartı ve `sepet_bolumu` (hisse sepeti).
+- Önbellek: `hazir_paket()` / `hazir_kayit()` hazır veri paketini `st.cache_resource` ile **30 dk** tutar. Bellekteki rapor nesneleri eski sınıftan kalabilir: Rapor'a alan eklenirse okuyan kod `sr.rapor_guncelle` ya da `getattr` ile eski nesneye dayanıklı olmalı.
+
+## Puan, tarama, takip listesi, sepet (canlı karar zinciri; değişiklik test ve onay ister)
+- `src/temel_skor.py`: skor kartı, ön filtre, sektör içi sıralama (BIST sektörü). Ayarlar `config/kurallar.yaml`.
+- `src/metrikler.py`: borsapy'den skor metrikleri. `src/veri_guvenilirligi.py`: veto bantları.
+- `src/tarama.py`: `puanla` (tek skor kaynağı), tüm BIST taraması, takip listesi (`config/takip_listesi.yaml`, skor >= 3,5).
+- `src/etiketler.py`: Potansiyelli / Sabır isteyen / Düşen bıçak / İzlemede (bilgi). Düşen bıçak filtresi takip listesinde uygulanır.
+- `src/canli_takip.py`: haftalık listeyi dondurur, sonucu izler (`--bicak` kontrolü).
+- `src/birlesik_strateji.py`: `sepet_sec` (takip listesinden 6 BIST 30 + 4 diğer), dengeleme, getiri kaydı.
+- `src/skor_gecmisi.py`: skor geçmişi CSV.
+
+## Hisse raporu ve bilgi ekranları (puanı etkilemez)
+- `src/sirket_raporu.py`: `Rapor` sınıfı, `olustur`, sektör kıyası (oranlar, medyan, sektör tablosu, sıra), özet cümle.
+- `src/oranlar.py`: oranları mali tablolardan kendimiz hesaplar. `src/tms29.py`, `src/birim_kesfi.py`: enflasyon muhasebesi.
+- `src/adil_deger.py`, `src/adil_aralik.py`: adil değer ve aralığı. `src/bilanco.py`: kalite ölçütleri.
+- `src/temel_ozet.py`: karne, sektör içi sıra ekranı. `src/seviyeler.py`, `src/teknik*.py`: teknik.
+- `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi".
+- `src/getiri.py`, `src/kurum_tahmin.py`, `src/kurum_raporlari.py`: kurum hedefleri.
+
+## Sektör grupları (üç katman)
+- Resmi: `src/evren.py` (`SEKTOR_ENDEKSLERI`, `sektor_haritasi`) + `config/sektor_eslesme.yaml` + `src/sektor_eslesme.py`. Puan bunu kullanır.
+- Asıl işe göre alt grup: `config/alt_sektor.yaml` (`adil_aralik.alt_sektor_haritasi`). Hisse raporu kıyası, adil değer ve hareket emsalleri kullanır; puan kullanmaz.
+- Sektör sayfası ve akışlar: `src/sektor_durumu.py`, `sektor_gelismeleri.py`, `sektor_senaryo.py`, `sektor_takip.py`.
+
+## Piyasa, makro, haber
+- `src/piyasa.py` (özet), `kuresel.py`, `emtia.py`, `makro.py`, `beklentiler.py`, `siyasi_takvim.py`, `fon_akisi.py`, `katilim_fonu.py`.
+- `src/kap_akisi.py`, `kap_sinyalleri.py`: KAP bildirimleri.
+
+## Veri kaynakları
+- borsapy (`vendor/`, `scripts/borsapy_guncelle.py`): fiyat, mali tablo, İş Yatırım tarama. `src/veri.py`: fiyat geçmişi ve önbellek.
+- `src/evren.py`: tüm BIST temel oranları. `src/evren_gecmisi.py`: borsadan çıkanlar dahil hisse listesi.
+- yfinance ve diğerleri yalnız çapraz kontrol: `src/capraz_kontrol.py`, `dogrulama.py`.
+- `src/hazir_veri.py`: günde 2 kez Actions'ta hazırlanan paket (`hazir-veri` dalı). `src/kisisel_senkron.py`: gizli depodan çıktı indirir.
+- `src/portfoy*.py`: kişisel portföy (gizli depo).
+
+## Geçmiş testleri (Actions'ta koşar, ~10 satırlık özet yazar)
+- Ön kayıt: `config/on_kayit.yaml` (sonuçtan önce yazılır). Ortak araç: `src/dogruluk.py`, `endeks_kiyasi.py`, `toplam_getiri.py`, `vergi.py`.
+- Test modülleri: `*_testi.py`, `geri_test.py`, `adil_test.py`, `temel_test.py`, `m1_kiyas.py`, `agirlik_testi.py`, `zaman_yolculugu.py`, `kazanan_analizi.py`. Her biri `.github/workflows/<ad>.yml` ile.
+
+## Testler ve iş akışları
+- `tests/`: modül başına `test_<modul>.py`; sayfa duman testi `tests/test_arayuz_duman.py`. `Testler` iş akışı (`testler.yml`) her PR'da `pytest -q`.
+- `hazir_veri.yml` (paket), `haftalik.yml` (tarama), `zamanlayici.yml`, `makro.yml`, `denetim.yml` (akıl sağlığı, `src/akil_sagligi.py`).
+
+## Tipik değişiklik -> dosyalar
+- Hisse sayfası görünümü: `streamlit_app.py` (`hisse_raporu_goster`) + `src/sirket_raporu.py` + `tests/test_sirket_raporu.py`, duman testi.
+- Skor ölçütü: `src/temel_skor.py`, `config/kurallar.yaml`, `src/tarama.py` + ön kayıtlı test + onay.
+- Takip listesi / sepet: `src/tarama.py`, `src/etiketler.py`, `src/birlesik_strateji.py`, `sepet_bolumu`.
+- Sektör grubu ekleme: `config/alt_sektor.yaml` (bilgi) ya da `config/sektor_eslesme.yaml` (puanı etkiler).
+- Yeni veri kaynağı: `src/veri.py` / `src/evren.py` + `hazir_veri.py` paketine ekleme.
