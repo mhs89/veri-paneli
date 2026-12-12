@@ -5,7 +5,8 @@ Kurallar `src/birlesik_test.py` ile aynıdır (test edilen hâli değiştirilmed
     5 puan ve üstü -> %40/%20/%40.
   - Hisse tarafı (12.12.2026, kullanıcı kararı "Sepeti listeye bağla"): sepet takip listesinden seçilir. Takip
     listesi = son haftalık taramada canlı skoru eşiği geçen, düşen bıçak olmayan hisseler (canli_takip.takip_secimi).
-    Canlı skora göre en iyi 6 BIST 30 + 4 diğer, eşit ağırlık; listede 10'dan az hisse varsa sepet o kadar hisse
+    Canlı skora göre en iyi 6 BIST 30 + 4 diğer, eşit ağırlık; aynı resmi sektörden en çok 2 hisse (12.12.2026,
+    config/kurallar.yaml portfoy.sepet_sektor_hisse_max, test edilmedi); listede 10'dan az hisse varsa sepet o kadar hisse
     tutar. Gerekçe: M1 kıyasında canlı skor faktör karışımından iyi çıktı (DURUM.md).
     Eski faktör puanı (momentum + temettü verimi + esas faaliyet kârı payı sıralarının ortalaması, BIST 100,
     spekülatifler hariç) hesaplanmaya devam eder; en iyi 10'u bilgi olarak "faktor_adaylari" alanına yazılır.
@@ -119,9 +120,11 @@ def kapiya_gore_dagilim(dagilim: dict, rejim_kapi: str | None, bagli: bool | Non
     if bagli:
         return ({"hisse": 0.0, "altin": d["altin"], "fon": d["fon"] + d["hisse"]},
                 f"Kapı kapalı: dağılımın %{d['hisse']*100:.0f} hisse payı kapı açılana kadar katılım fonunda bekler.")
-    return d, (f"Kapı kapalı, ama bu dağılım kapıdan bağımsız bir kuralla belirlendi (2020-2025 testi kapısız). "
-               f"%{d['hisse']*100:.0f} hisse payı yalnız dengeleme günü (sonraki: Ocak/Temmuz) uygulanır; "
-               "arada kapı kapalıyken yeni hisse alımı ve ekleme yapılmaz.")
+    # 12.12.2026 testi (2010-2025, seç 2010-20 / sına 2021-25): dağılımı kapıya bağlamak getiriyi ve düşüşü
+    # iyileştirmedi (rastgele kapıların %36'sından iyi). Özet'te tek talimat dağılım hedefidir; kapı yalnız bilgi.
+    return d, (f"BIST 100 40 haftalık ortalamanın altında; bu yalnız bilgi, talimatı değiştirmez. Dağılım kapıdan "
+               f"bağımsız kuralla belirlendi: 2010-2025 testinde dağılımı kapıya bağlamak getiriyi ve düşüşü "
+               f"iyileştirmedi. %{d['hisse']*100:.0f} hisse payına dengeleme günü (sonraki: Ocak/Temmuz) gidilir.")
 
 
 # ----------------------------------------------------------------- canlı veri
@@ -174,14 +177,50 @@ def veri_topla():
     return kapanis, endeks, bist30, altin, fon, fon_ad, temettu
 
 
-def sepet_sec(takip: pd.DataFrame, bist30: set[str]) -> tuple[list[str], pd.Series]:
-    """Takip listesinden (kod, skor) canlı skora göre sepet: 6 BIST 30 + 4 diğer; az hisse varsa o kadar."""
+def sektor_siniri() -> int | None:
+    from src.temel_skor import kurallari_oku
+
+    v = (kurallari_oku().get("portfoy") or {}).get("sepet_sektor_hisse_max")
+    return int(v) if v else None
+
+
+def sektor_haritasi_guvenli() -> dict[str, str]:
+    """Resmi sektör haritası (src/evren.sektor_haritasi); alınamazsa boş (sınır uygulanmaz)."""
+    try:
+        from src import sektor_eslesme
+        from src.evren import sektor_haritasi
+        return sektor_eslesme.tamamla(sektor_haritasi() or {})
+    except Exception as e:
+        print(f"[uyari] sektör haritası: {type(e).__name__}", file=sys.stderr)
+        return {}
+
+
+def sektorle_sinirla(skor: pd.Series, harita: dict[str, str], en_cok: int | None) -> pd.Series:
+    """Puan sırasıyla gider, aynı sektörden en çok `en_cok` hisse bırakır (sektörü bilinmeyen serbest)."""
+    if not en_cok or not harita:
+        return skor
+    sayi: dict[str, int] = {}
+    tut = []
+    for k in skor.sort_values(ascending=False, kind="mergesort").index:
+        s = harita.get(k)
+        if s:
+            if sayi.get(s, 0) >= en_cok:
+                continue
+            sayi[s] = sayi.get(s, 0) + 1
+        tut.append(k)
+    return skor.loc[tut]
+
+
+def sepet_sec(takip: pd.DataFrame, bist30: set[str], harita: dict[str, str] | None = None,
+              en_cok: int | None = None) -> tuple[list[str], pd.Series]:
+    """Takip listesinden (kod, skor) canlı skora göre sepet: 6 BIST 30 + 4 diğer; az hisse varsa o kadar.
+    harita ve en_cok verilirse (12.12.2026) aynı sektörden en çok en_cok hisse, puanı yüksek olanlar."""
     if takip is None or takip.empty:
         return [], pd.Series(dtype=float)
     skor = pd.Series(pd.to_numeric(takip["skor"], errors="coerce").values,
                      index=takip["kod"].astype(str).str.upper()).dropna()
     skor = skor[~skor.index.duplicated()]
-    return hisse_sec(skor, bist30), skor
+    return hisse_sec(sektorle_sinirla(skor, harita or {}, en_cok), bist30), skor
 
 
 def faktor_puani(kapanis, endeks, temettu, bugun: date) -> pd.Series:
@@ -226,7 +265,7 @@ def hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun: date, takip: pd
         from src import canli_takip
         bul, _ = canli_takip.etiket_bulucu()
         _, takip, _ = canli_takip.takip_secimi(bul)
-    secim, skor = sepet_sec(takip, bist30)
+    secim, skor = sepet_sec(takip, bist30, sektor_haritasi_guvenli(), sektor_siniri())
     fpuan = faktor_puani(kapanis, endeks, temettu, bugun)
     return secim, skor, DAGILIM[rejim(reel)], hisse_sec(fpuan, bist30), fpuan
 

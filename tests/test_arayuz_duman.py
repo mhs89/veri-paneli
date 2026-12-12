@@ -1084,7 +1084,8 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert "Piyasa kapısı</small><b>Kapalı</b>" in metin and "%19 altında" in metin
+    assert "Piyasa işareti (bilgi)</small><b>Zayıf</b>" in metin and "%19 altında" in metin
+    assert "Kapı kapalıyken yeni hisse alımı" not in metin and "yalnız bilgi" in metin
     assert all(x in metin for x in ("<span>BIST hisse sepeti</span><b>%40</b>", "<span>Gram altın</span><b>%20</b>",
                                     "<span>Katılım fonu</span><b>%40</b>"))
     # Tek karar kartı: ne yapılacağı ve neden, düz sözle

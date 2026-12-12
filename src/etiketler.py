@@ -24,8 +24,9 @@ Tanımlar (hepsi yalnızca o gün bilinen fiyatlarla; "endekse göre" = BIST 100
 - Ana ad (12.12.2026, kullanıcı isteği "Her hisseye bir isim verelim"): her hisse tam bir ana ad alır, çakışma yok.
   Fiyat güçlü = 6 ayda endeksin önünde VE 200 günlük ortalamanın üstünde; zayıf = ikisinin de tersi; diğeri karışık.
   Sıra: Spekülatif (yukarıdaki kural) > Düşen bıçak (kâr düşüyor, fiyat zayıf) > Potansiyelli (kâr artıyor, fiyat
-  güçlü) > Sabır isteyen (kâr artıyor, fiyat güçlü değil) > İzlemede (kâr düşüyor ama fiyat zayıf değil, ya da veri
-  yok). Yalnız Düşen bıçak geçmiş testten geçti (raporlar/temel_test_2026-12-11.md); Potansiyelli ve Sabır isteyen
+  güçlü) > Sabır isteyen (kâr artıyor, fiyat güçlü değil) > Fiyat kârın önünde (kâr düşüyor ama fiyat zayıf değil;
+  12.12.2026'ya kadar "İzlemede") > Veri eksik (fiyat ya da reel kâr hesaplanamadı).
+  Yalnız Düşen bıçak geçmiş testten geçti (raporlar/temel_test_2026-12-11.md); Potansiyelli ve Sabır isteyen
   henüz ayrıca sınanmadı. Bilgi içindir, skora girmez.
 - Bilanço sürprizi: son açıklanan çeyreğin tek çeyrek net kârı pozitif; geçen yılın aynı çeyreğinin en az 1.5 katı
   (geçen yıl zarar idiyse kâra geçmesi yeter) ve önceki 4 çeyreğin ortalamasının en az 1.3 katı.
@@ -51,7 +52,8 @@ ETIKETLER = {
                    "Değerleme ucuz görünse de ucuzluğun nedeni kârın düşmesi olabilir; düşüş sürebilir.",
     "Potansiyelli": "Kâr enflasyondan arındırılınca artıyor, fiyat da hem endeksin hem kendi ortalamasının üstünde.",
     "Sabır isteyen": "Kâr enflasyondan arındırılınca artıyor ama fiyat henüz toparlanmadı.",
-    "İzlemede": "İşaretler karışık ya da veri eksik: kâr geriliyor ama fiyat çökmüyor, ya da kâr bilgisi yok.",
+    "Fiyat kârın önünde": "Kâr enflasyondan arındırılınca geriliyor ama fiyat zayıf değil; fiyat kârdan önde gidiyor.",
+    "Veri eksik": "Fiyat ya da enflasyondan arındırılmış kâr değişimi hesaplanamadı; etiket verilemedi.",
     "Bilanço sürprizi": "Son çeyrek kârı hem geçen yılın aynı çeyreğinin hem de son dönem ortalamasının belirgin üstünde.",
 }
 
@@ -175,14 +177,15 @@ def fiyat_durumu(o: dict) -> str | None:
 def ana_etiket(o: dict, yan: list[str] | None = None) -> str:
     """Her hisseye tek bir ana ad (12.12.2026, kullanıcı isteği). Sıra önemlidir, ikisi birden verilmez:
     1. Spekülatif / sert hareketli (yan etiketlerde varsa), 2. Düşen bıçak, 3. Potansiyelli, 4. Sabır isteyen,
-    5. İzlemede (geri kalan her şey, veri eksik olanlar dahil)."""
+    5. Fiyat kârın önünde (kâr düşüyor, fiyat zayıf değil), 6. Veri eksik (fiyat ya da reel kâr yok; kâr değişimi
+    tam sıfırsa da)."""
     if yan and "Spekülatif / sert hareketli" in yan:
         return "Spekülatif / sert hareketli"
     fd, kar = fiyat_durumu(o), _v(o, "reel_kar")
     if fd is None or kar is None or kar == 0:
-        return "İzlemede"
+        return "Veri eksik"
     if kar < 0:
-        return "Düşen bıçak" if fd == "zayıf" else "İzlemede"
+        return "Düşen bıçak" if fd == "zayıf" else "Fiyat kârın önünde"
     return "Potansiyelli" if fd == "güçlü" else "Sabır isteyen"
 
 
@@ -221,7 +224,7 @@ def aciklama(etiket: str, o: dict) -> str:
         return ", ".join(p).capitalize() + "."
     if etiket == "Bilanço sürprizi":
         return o.get("surpriz_aciklama", "")
-    if etiket in ("Potansiyelli", "Sabır isteyen", "İzlemede"):
+    if etiket in ("Potansiyelli", "Sabır isteyen", "Fiyat kârın önünde", "Veri eksik"):
         kar, gg6, ort = _v(o, "reel_kar"), _v(o, "gg6"), o.get("ort200_ustu")
         p = []
         if kar is not None:
