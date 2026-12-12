@@ -67,3 +67,13 @@ def test_canli_kesit_bicak_yalniz_yuksek_skorda(monkeypatch):
     k = ik.canli_kesit(["A", "B", "C"])
     assert k["bicak"].tolist() == [True, False, False] and k["spek"].tolist() == [False, False, True]
     assert sorted(sorulan) == ["A", "C"] and tarama.ES_ZAMANLI.sayi == 1
+
+
+def test_aday_hisseleri_durum_ve_sira():
+    kayit = {"hafta": "2026-12-04", "listeler": {ik.LISTELER[0]: ["Z"], ik.LISTELER[2]: ["A", "B"],
+                                                  ik.LISTELER[5]: ["B"]},
+             "liste_hafta": {ik.LISTELER[5]: "2026-12-11"}, "skorlar": {"A": 3.1, "B": 4.2}}
+    a = ik.aday_hisseleri(kayit)
+    assert [x["kural"] for x in a] == [ik.LISTELER[2], ik.LISTELER[5]]
+    assert a[0]["durum"] == "İzlemede" and a[1]["durum"].startswith("Elendi")
+    assert [h["kod"] for h in a[0]["hisseler"]] == ["B", "A"] and a[1]["tarih"] == "2026-12-11"

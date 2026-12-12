@@ -4641,6 +4641,37 @@ def izleme_bolumu() -> None:
                    "Getiriler izleme başladığından beri; canlı skor aynı dönemde takip listesi. "
                    f"Son hesap: {pd.Timestamp(veri.get('tarih')).strftime('%d.%m.%Y')}. Yatırım tavsiyesi değildir.")
         st.dataframe(tablo, hide_index=True, use_container_width=True)
+    aday_hisseleri_bolumu(veri.get("hisseler") or [])
+
+
+def kural_sayilari(kurallar: list[dict]) -> dict[str, int]:
+    """Hisse -> kaç aday kuralda çıktığı."""
+    say: dict[str, int] = {}
+    for k in kurallar:
+        for h in k.get("hisseler", []):
+            say[h["kod"]] = say.get(h["kod"], 0) + 1
+    return say
+
+
+def aday_hisseleri_bolumu(kurallar: list[dict]) -> None:
+    """Aday kuralların son ileri kayıttaki hisseleri (hesap ileri kayıtta; burada yalnız gösterim)."""
+    if not any(k.get("hisseler") for k in kurallar):
+        return
+    say = kural_sayilari(kurallar)
+    with st.expander("Aday kuralların hisseleri", expanded=False):
+        st.info("İzlemede: test çıtasını geçmedi, canlı sepete girmez. Hisseleri ayrıca incelemek için.")
+        for k in kurallar:
+            st.markdown(f"**{k['kural']}** · {k['durum']} · liste "
+                        f"{pd.Timestamp(k['tarih']).strftime('%d.%m.%Y')}")
+            if not k.get("hisseler"):
+                st.caption("Bu tarihte kurala uyan hisse yok.")
+            for h in k.get("hisseler", []):
+                sol, sag = st.columns([3, 2])
+                ek = f" · {say[h['kod']]} kuralda" if say.get(h["kod"], 0) > 1 else ""
+                skor = "skor –" if h.get("skor") is None else f"skor {_fmt(h['skor'], 1)}"
+                sol.markdown(f"{h['kod']} · {skor}{ek}")
+                with sag:
+                    rapor_dugmesi(h["kod"], f"aday_{k['kural'][:3]}_{h['kod']}")
 
 
 # önek -> (kategori, okunur ad); sıra ekrandaki sırayı belirler

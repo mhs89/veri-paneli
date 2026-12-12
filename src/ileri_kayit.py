@@ -27,11 +27,14 @@ ILK_KAYIT = date(2026, 12, 10)
 UFUKLAR = {"6 ay": 26, "12 ay": 52}
 RASTGELE = 500
 LISTELER = ("Takip listesi (mevcut skor)", "Sepet", "M2 ilk 10", "L2 düşük oynaklık bileşeni",
-            "Q istikrarlı kâr + düşen borç")
+            "Q istikrarlı kâr + düşen borç", "P kâr sürprizi (elendi)")
 # İzlemedeki kurallar (%90-95, model_testi): izlemenin başladığı gün; 12 ay dolunca canlı skorla karşılaştırılır
 IZLEME = {"M2 ilk 10": date(2026, 12, 10), "L2 düşük oynaklık bileşeni": date(2026, 12, 12),
           "Q istikrarlı kâr + düşen borç": date(2026, 12, 12)}
 IZLEME_AY = 12
+# Elenen ama hisseleri incelemek için gösterilen kural (Mustafa 12.12.2026): canlı sepete girmez, izlemede sayılmaz
+BASLANGIC = {**IZLEME, "P kâr sürprizi (elendi)": date(2026, 12, 12)}
+P_GECIKME_EK = 30
 PARALEL = 6
 BICAK_SKOR = 3.2
 
@@ -178,20 +181,74 @@ def q_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun: 
     return list(kd.loc[gec, "skor"].dropna().sort_values(ascending=False, kind="mergesort").index[:mt.Q_HISSE])
 
 
+def _ceyrekler(son: tuple[int, int], geri: int) -> list[tuple[int, int]]:
+    from src import temel_test as tt
+
+    out, (y, c) = [], tt.onceki(*son, geri)
+    while (y, c) <= son:
+        out.append((y, c))
+        y, c = (y, c + 1) if c < 4 else (y + 1, 1)
+    return out
+
+
+def p_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun: date, kd: pd.DataFrame) -> list[str]:
+    """Kâr sürprizi, 30 gün gecikmeli (ön kayıt model_testi_gecikme; elendi, yalnız inceleme): son bilinen çeyreğin
+    net kârı / geçen yılın aynı çeyreği - 1, likit 100'ün en üst %20'si (artış > 0)."""
+    import math
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import timedelta
+
+    from src import adil_test as at
+    from src import model_testi as mt
+    from src import temel_test as tt
+
+    ev = [k for k in at.likit_evren(tutar_ort, kapanis, t, 100) if k in kd.index and not kd.at[k, "spek"]]
+    q = tt.aciklanmis_son_ceyrek(gun - timedelta(days=P_GECIKME_EK))
+    ceyrekler = _ceyrekler(q, 4)
+
+    def bir(k):
+        try:
+            return k, mt.pead_orani(tt.mali_veri(k, ceyrekler), q)
+        except Exception as e:
+            print(f"[uyari] {k} mali veri: {type(e).__name__}", file=sys.stderr)
+            return k, None
+    with ThreadPoolExecutor(max_workers=PARALEL) as h:
+        oran = pd.Series(dict(h.map(bir, ev)), dtype=float).dropna()
+    ust = oran.sort_values(ascending=False, kind="mergesort").iloc[:math.ceil(len(oran) * mt.PEAD_UST)]
+    return [k for k in ust.index if ust[k] > 0]
+
+
 def izlemeyi_ekle(kayit: dict, gun: date, kapanis, tutar_ort) -> bool:
     """Kayıtta olmayan izleme listelerini (L2, Q) bu haftanın kapanışıyla ekler; izleme o hafta başlar."""
-    eksik = [ad for ad in LISTELER[3:] if ad not in kayit.get("listeler", {}) and IZLEME[ad] <= gun]
+    eksik = [ad for ad in LISTELER[3:] if ad not in kayit.get("listeler", {}) and BASLANGIC[ad] <= gun]
     t = hafta(kapanis.index, gun)
     if not eksik or t is None:
         return False
     from src import adil_test as at
 
     kd = canli_kesit(at.likit_evren(tutar_ort, kapanis, t, 100))
+    sec = {"L2": l2_sec, "Q ": lambda *a: q_sec(*a[:3], gun, a[3]), "P ": lambda *a: p_sec(*a[:3], gun, a[3])}
     for ad in eksik:
-        kodlar = l2_sec(kapanis, tutar_ort, t, kd) if ad.startswith("L2") else q_sec(kapanis, tutar_ort, t, gun, kd)
-        kayit.setdefault("listeler", {})[ad] = kodlar
+        kayit.setdefault("listeler", {})[ad] = sec[ad[:2]](kapanis, tutar_ort, t, kd)
         kayit.setdefault("liste_hafta", {})[ad] = t.date().isoformat()
+    # Raporlar sayfası için o günün canlı skorları (listedeki hisseler)
+    tum = {k for v in kayit["listeler"].values() for k in v}
+    kayit["skorlar"] = {k: round(float(kd.at[k, "skor"]), 2) for k in sorted(tum)
+                        if k in kd.index and pd.notna(kd.at[k, "skor"])}
     return True
+
+
+def aday_hisseleri(kayit: dict) -> list[dict]:
+    """Raporlar sayfası: izlemedeki ve elenen aday kuralların son kayıttaki hisseleri (en çok 10), canlı skoruyla."""
+    skor = kayit.get("skorlar") or {}
+    out = []
+    for ad in [a for a in LISTELER[2:] if a in kayit.get("listeler", {})]:
+        kodlar = kayit["listeler"][ad]
+        out.append({"kural": ad, "durum": "İzlemede" if ad in IZLEME else "Elendi, yalnız inceleme",
+                    "tarih": (kayit.get("liste_hafta") or {}).get(ad, kayit["hafta"]),
+                    "hisseler": [{"kod": k, "skor": skor.get(k)} for k in
+                                 sorted(kodlar, key=lambda k: -(skor.get(k) or 0))[:10]]})
+    return out
 
 
 def izleme_ozeti(satirlar: list[dict], ks: list[dict], kapanis: pd.DataFrame, bugun: date) -> list[dict]:
@@ -295,7 +352,8 @@ def main() -> int:
     (KOK / "raporlar").mkdir(exist_ok=True)
     (KOK / "raporlar" / "ileri_kayit.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / "izleme.json").write_text(
-        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun)},
+        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun),
+                    "hisseler": aday_hisseleri(ks[-1]) if ks else []},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))

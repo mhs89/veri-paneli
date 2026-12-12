@@ -1682,3 +1682,10 @@ def test_izleme_tablosu():
          "canli_skor": None}]})
     assert list(t.columns) == ["Kural", "Başlangıç", "Getiri", "Canlı skor", "BIST 100", "Kalan ay"]
     assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "%+5.2" and t.iloc[0]["Canlı skor"] == "–"
+
+
+def test_aday_kural_sayilari():
+    import streamlit_app as app
+
+    say = app.kural_sayilari([{"hisseler": [{"kod": "A"}, {"kod": "B"}]}, {"hisseler": [{"kod": "A"}]}])
+    assert say == {"A": 2, "B": 1}
