@@ -8,8 +8,9 @@ Böylece "geri testte iyi görünüyor" ile "gerçekte işe yaradı" birbirinden
 """
 from __future__ import annotations
 
+import json
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +19,7 @@ KOK = Path(__file__).resolve().parent.parent
 KLASOR = KOK / "data" / "takip"
 RAPOR = KOK / "raporlar" / "canli_takip.md"
 UFUKLAR = {"6 ay": 182, "12 ay": 365}
+CANLI = KOK / ".cache" / "canli_liste.json"   # "Şimdi yenile" ile kurulan canlı liste (getiri ölçümüne girmez)
 
 
 def dondur(df: pd.DataFrame, tarih: date | None = None, klasor: Path = KLASOR) -> Path | None:
@@ -199,6 +201,53 @@ def bicak_kontrol() -> int:
     yol.write_text(metin, encoding="utf-8")
     print(metin)
     return 0
+
+
+# ---------------------------------------------------------------- canlı liste (12.12.2026, "İkisini birlikte tut")
+# Haftalık liste dondurulur ve getiri onunla ölçülür; canlı liste istenince bugünkü skorlarla aynı kurallarla kurulur,
+# yalnız ekranda gösterilir. Dondurulmuş listeye, sepete ve getiri kaydına dokunmaz.
+
+def canli_secim(df: pd.DataFrame, etiket_bul=None, esik: float | None = None,
+                ayar: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Tüm BIST taramasının sonucundan canlı liste: haftalık taramayla aynı seçim (tedbirsiz, spekülatif olmayan;
+    BIST 100 ilk 15 + dışı ilk 10), skor eşiği ve düşen bıçak ayrımı. Dönüş: (kalan, çıkarılan), skora göre sıralı."""
+    from src import sirket_raporu as sr
+    from src import tarama, temel_skor
+
+    ayar = ayar if ayar is not None else temel_skor.kurallari_oku().get("tarama", {})
+    esik = esik if esik is not None else sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
+    df = df.copy()
+    if "tedbir" not in df:
+        df = tarama.kap_ekle(df)
+    if "spekulatif" not in df:
+        df["spekulatif"] = tarama.spekulatif_mi(df)
+    en_iyi, disi = tarama.haftalik_secim(df, ayar)
+    secim = pd.concat([en_iyi, disi])
+    secim["skor"] = pd.to_numeric(secim["skor"], errors="coerce")
+    secim = secim[secim["skor"] >= esik].sort_values("skor", ascending=False)
+    secim["kod"] = secim["kod"].astype(str).str.upper()
+    # Ana ad etiket_bul ile (takip listesindeki gibi); taramanın bilgi etiketleri ana adı taşımaz
+    secim = secim[[c for c in ("kod", "bolum", "skor", "kapanis") if c in secim]]
+    return bicak_ayir(secim, etiket_bul)
+
+
+def canli_kaydet(kalan: pd.DataFrame, cikan: pd.DataFrame, zaman: datetime, yol: Path | None = None) -> dict:
+    def satir(df):
+        return [{"kod": str(r["kod"]), "skor": float(r["skor"]), "bolum": r.get("bolum")} for _, r in df.iterrows()]
+    veri = {"zaman": zaman.isoformat(), "kalan": satir(kalan), "cikan": satir(cikan)}
+    yol = yol or CANLI
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(json.dumps(veri, ensure_ascii=False), encoding="utf-8")
+    return veri
+
+
+def canli_oku(yol: Path | None = None) -> dict | None:
+    try:
+        veri = json.loads((yol or CANLI).read_text(encoding="utf-8"))
+        datetime.fromisoformat(veri["zaman"])
+        return veri
+    except Exception:
+        return None
 
 
 if __name__ == "__main__":
