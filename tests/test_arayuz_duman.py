@@ -1530,7 +1530,7 @@ def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert "Hisse sepeti" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
+    assert "Kayıtlı sepet" in metin and "getiri bununla ölçülür" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
     assert metin.index("BBBBB") < metin.index("AAAAA")          # canlı skoru yüksek olan üstte
     assert "4,6" in metin and "4.6" not in metin and "takip listesinden" in metin.lower()
     assert "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
@@ -1625,6 +1625,8 @@ def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     assert "fiyat geçmişi şu an alınamadı" in _sayfa_metni(at)
+
+
 def test_canli_liste_simdi_yenile(sahte_veri, kriter_listesi_sahte, tmp_path, monkeypatch):
     """Özet: canlı liste 'Şimdi yenile' ile tüm BIST taramasından kurulur; kayıtlı sepet ayrı etiketli kalır."""
     from streamlit.testing.v1 import AppTest
