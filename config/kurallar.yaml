@@ -80,6 +80,7 @@ piyasa_rejimi:
 portfoy:
   hisse_basina_max: 0.15
   sektor_basina_max: 0.30
+  sepet_sektor_hisse_max: 2      # 12.12.2026 kullanıcı isteği: sepette aynı resmi sektörden en çok 2 hisse, puanı yüksek olanlar
   hisse_basina_max_kayip: null    # kullanıcı kararı (8 Ara 2026): %10 stop kaldırıldı; ölçüt 6 ve 12 ayda enflasyonu yenmek
   emtia_payi: null               # sabit değil, aşağıdaki dinamik dağılıma göre
   faiz_araci_kullanma: true      # mevduat/repo/tahvil önerilmez; park yeri katılım fonu

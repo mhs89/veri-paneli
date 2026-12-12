@@ -1269,7 +1269,11 @@ def tarama_etiketleri(df: pd.DataFrame) -> pd.DataFrame:
         except Exception:
             return i, "", ""
         dt = bool(df.at[i, "deger_tuzagi"]) if "deger_tuzagi" in df and pd.notna(df.at[i, "deger_tuzagi"]) else None
-        et = etiketler.etiketle(o, sira.get(kod)) + etiketler.etiketle_temel(dt, None)
+        try:   # ana ad için reel kâr (12.12.2026: kartlarda ana ad ve düşen bıçak uyarısı görünsün)
+            o["reel_kar"] = etiketler.temel_canli(kod, False)[2]
+        except Exception:
+            o["reel_kar"] = None
+        et = etiketler.tum_etiketler(o, sira.get(kod), dt, None)
         return i, ", ".join(et), " ".join(etiketler.aciklama(t, o) for t in et)
 
     with ThreadPoolExecutor(max_workers=8) as h:
@@ -1799,14 +1803,34 @@ def fiyat_grafigi_bolumu(kod: str) -> None:
     pay = (ust_s - alt_s) * 0.06 or 1
     renk = alt.Color("seri:N", title=None, legend=alt.Legend(orient="bottom"),
                      scale=alt.Scale(domain=["Fiyat", "200 günlük ort."], range=["#3b82f6", "#f59e0b"]))
-    grafik = alt.Chart(uzun).mark_line().encode(
-        x=alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=6)),
-        y=alt.Y("deger:Q", title=None, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False)),
-        color=renk,
-        strokeDash=alt.condition(alt.datum.seri == "Fiyat", alt.value([1, 0]), alt.value([5, 4])),
-        tooltip=[alt.Tooltip("tarih:T", title="Tarih", format="%d.%m.%Y"), alt.Tooltip("seri:N", title=" "),
-                 alt.Tooltip("deger:Q", title="TL", format=",.2f")])
-    st.altair_chart(grafik.properties(height=240), use_container_width=True)
+    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=6))
+    y = alt.Y("deger:Q", title=None, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False))
+    cizgi = alt.Chart(uzun).mark_line().encode(
+        x=x, y=y, color=renk,
+        strokeDash=alt.condition(alt.datum.seri == "Fiyat", alt.value([1, 0]), alt.value([5, 4])))
+    # Dokununca / üzerine gelince en yakın gün: dikey çizgi, nokta ve tarih-fiyat kutusu (12.12.2026)
+    fiyat = seri[["tarih", "fiyat", "ort200"]].dropna(subset=["fiyat"]).copy()
+    secim = alt.selection_point(nearest=True, on="pointerover", fields=["tarih"], empty=False, clear="pointerout")
+    taban = alt.Chart(fiyat).encode(x=x)
+    yakala = taban.mark_rule(opacity=0).encode(
+        tooltip=[alt.Tooltip("tarih:T", title="Tarih", format="%d.%m.%Y"),
+                 alt.Tooltip("fiyat:Q", title="Fiyat (TL)", format=",.2f"),
+                 alt.Tooltip("ort200:Q", title="200 günlük ort. (TL)", format=",.2f")]).add_params(secim)
+    dikey = taban.mark_rule(color="#94a3b8").transform_filter(secim)
+    nokta = taban.mark_point(filled=True, size=50, color="#3b82f6").encode(
+        y=alt.Y("fiyat:Q", scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False))).transform_filter(secim)
+    # Yılın en yüksek ve en düşük kapanışı
+    uc = pd.concat([fiyat.loc[[fiyat["fiyat"].idxmax()]].assign(ad="En yüksek"),
+                    fiyat.loc[[fiyat["fiyat"].idxmin()]].assign(ad="En düşük")])
+    uc["yazi"] = [f"{a} {_fmt(v)}" for a, v in zip(uc["ad"], uc["fiyat"])]
+    uc_y = alt.Y("fiyat:Q", scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False))
+    uc_nokta = alt.Chart(uc).mark_point(filled=True, size=40, color="#334155").encode(x=x, y=uc_y)
+    orta = fiyat["tarih"].iloc[len(fiyat) // 2]
+    uc_yazi = [alt.Chart(uc.loc[[i]]).mark_text(fontSize=11, color="#334155", dy=-10 if r["ad"] == "En yüksek" else 12,
+                                                 align="right" if r["tarih"] > orta else "left")
+               .encode(x=x, y=uc_y, text="yazi:N") for i, r in uc.iterrows()]
+    grafik = alt.layer(cizgi, uc_nokta, *uc_yazi, yakala, dikey, nokta)
+    st.altair_chart(grafik.properties(height=260), use_container_width=True)
     son = seri.iloc[-1]
     if pd.notna(son["ort200"]):
         konum = "üstünde" if son["fiyat"] >= son["ort200"] else "altında"
@@ -2275,7 +2299,9 @@ def _canli_guncelle(kod: str) -> None:
 
 ETIKET_ISARET = {"Kaymağı yenmiş": "🍰", "Dinlenmiş büyük": "😴", "Spekülatif / sert hareketli": "🎢",
                  "Değer tuzağı": "🪤", "Bilanço sürprizi": "📈",
-                 "Düşen bıçak": "🔪", "Potansiyelli": "🚀", "Sabır isteyen": "🌱", "İzlemede": "👀"}
+                 "Düşen bıçak": "🔪", "Potansiyelli": "🚀", "Sabır isteyen": "🌱",
+                 "Fiyat kârın önünde": "👀", "Veri eksik": "❔",
+                 "İzlemede": "👀"}   # eski hazır paketlerdeki ad (12.12.2026 öncesi)
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
@@ -2566,8 +2592,13 @@ def tarama_kartlari(df: pd.DataFrame) -> None:
         if uyarilar:
             yorum += "<br>⚠️ " + "<br>⚠️ ".join(uyarilar)
         if isinstance(s.get("etiket"), str) and s["etiket"]:
-            yorum += "<br>" + " ".join(f"<span class='etiket'>{ETIKET_ISARET.get(e.strip(), '🏷️')} {e.strip()}</span>"
-                                       for e in s["etiket"].split(","))
+            adlar = [e.strip() for e in s["etiket"].split(",") if e.strip()]
+            if "Düşen bıçak" in adlar:
+                yorum += ("<br><span style='color:#c62828;font-weight:700'>🔪 Düşen bıçak: fiyat ve kâr birlikte "
+                          "geriliyor, ucuz görünse de düşüş sürebilir. Takip listesine ve sepete girmez.</span>")
+            yorum += "<br>" + " ".join(
+                f"<span class='etiket'>{'<b>' if j == 0 else ''}{ETIKET_ISARET.get(e, '🏷️')} {e}{'</b>' if j == 0 else ''}</span>"
+                for j, e in enumerate(adlar))
         sektor = f" · {s['sektor']}" if isinstance(s.get("sektor"), str) else ""
         if isinstance(s.get("bolum"), str):
             sektor += f" · {s['bolum']}"
@@ -3372,7 +3403,7 @@ def sepet_bolumu() -> None:
         tarih, uyanlar = kriter_listesi()
         takip = pd.DataFrame([u for u in uyanlar if not u.get("cikarildi")], columns=["kod", "skor"])
         b30 = set(_bist30_kodlari())
-        secim, skor = bs.sepet_sec(takip, b30)
+        secim, skor = bs.sepet_sec(takip, b30, sektor_haritasi(), bs.sektor_siniri())
         hisseler = [{"kod": k, "puan": float(skor[k]), "bist30": k in b30} for k in secim]
         faktor = h.get("hisseler") or []
         degisim = (f"Takip listesinden ({tarih or 'liste yok'} taraması). Getiri kaydı bir sonraki dengelemede "
