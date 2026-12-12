@@ -4689,7 +4689,67 @@ def rapor_secici(dosyalar: list[Path]) -> None:
         secili = surumler[i or 0]
     baslik_zamani = rapor_etiketi(secili[0], rapor_zamani(secili[1], yedek=True))
     st.markdown(f"#### {adlar[tur]}" + (f" · {baslik_zamani}" if baslik_zamani != "tarihsiz" else ""))
-    st.markdown(secili[1].read_text(encoding="utf-8"))
+    rapor_goster(secili[1].read_text(encoding="utf-8"))
+
+
+_KV = re.compile(r"^\*\*([^*]{1,40}?):\*\*\s*(.+?)\s*$")
+_UYARI = re.compile(r"yatırım tavsiyesi değildir", re.I)
+
+
+def rapor_ayristir(metin: str) -> dict:
+    """Rapor markdown'ını parçalar: özet (ilk '## ' başlığından önceki metin), anahtar değerler
+    ('**Ad:** değer' satırları), bölümler [(başlık, gövde)] ve yasal not. Metin değişmez, yalnız yeri değişir."""
+    satirlar = metin.strip().splitlines()
+    if satirlar and satirlar[0].startswith("# "):
+        satirlar = satirlar[1:]  # başlık seçicinin üstünde zaten yazıyor
+    ozet, bolumler, anahtarlar, notlar = [], [], [], []
+    kod = False
+    for satir in satirlar:
+        if satir.lstrip().startswith("```"):
+            kod = not kod
+        if not kod and satir.startswith("## "):
+            bolumler.append([satir[3:].replace("**", "").strip(), []])
+            continue
+        if not kod and _UYARI.search(satir) and len(satir) < 160:
+            notlar.append(satir.strip())
+            continue
+        if bolumler:
+            # alt başlıklar kutunun içinde büyük durmasın: kalın satıra çevrilir
+            m = re.match(r"^#{3,6} (.+)$", satir) if not kod else None
+            bolumler[-1][1].append(f"**{m.group(1).replace('**', '')}**" if m else satir)
+            continue
+        parcalar = [x.strip() for x in satir.split(" · ")]
+        parcalar = [x.rstrip("·").strip() for x in parcalar if x.strip(" ·")]
+        eslesme = [_KV.match(x) for x in parcalar]
+        if parcalar and all(eslesme):
+            anahtarlar += [(m.group(1).strip(), m.group(2).strip()) for m in eslesme]
+        else:
+            ozet.append(satir)
+    return {"ozet": "\n".join(ozet).strip(), "anahtarlar": anahtarlar,
+            "bolumler": [(b, "\n".join(g).strip()) for b, g in bolumler if b or "".join(g).strip()],
+            "not": " ".join(dict.fromkeys(notlar))}
+
+
+def rapor_goster(metin: str) -> None:
+    """Raporu okunur gösterir: üstte vurgulu özet ve anahtar kutular, ayrıntılar katlanır başlıklarda."""
+    import html as _h
+
+    p = rapor_ayristir(metin)
+    if p["anahtarlar"]:
+        kutular = "".join(f'<div class="kutu"><div class="ad">{_h.escape(a)}</div>'
+                          f'<div class="deger">{_h.escape(d.replace("**", ""))}</div></div>'
+                          for a, d in p["anahtarlar"])
+        st.markdown(f'<div class="kutular">{kutular}</div>', unsafe_allow_html=True)
+    if p["ozet"]:
+        st.info(p["ozet"], icon="📌")
+    bolumler = p["bolumler"]
+    for i, (baslik, govde) in enumerate(bolumler):
+        with st.expander(baslik or "Ayrıntı", expanded=not p["ozet"] and i == 0):
+            st.markdown(govde or "_Bu bölüm boş._")
+    if not p["ozet"] and not bolumler and not p["anahtarlar"]:
+        st.markdown(metin)
+    if p["not"]:
+        st.caption(p["not"])
 
 
 def sekme_yardim() -> None:

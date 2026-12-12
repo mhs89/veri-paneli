@@ -1654,3 +1654,20 @@ def test_canli_liste_simdi_yenile(sahte_veri, kriter_listesi_sahte, tmp_path, mo
     assert [u["kod"] for u in v["kalan"]] == ["THYAO"] and [u["kod"] for u in v["cikan"]] == ["ASELS"]
     assert any(c.value.startswith("Canlı · ") for c in at.caption)
     st.cache_resource.clear()
+
+
+def test_rapor_ayristir_ozet_ustte_bolumler_ayri():
+    import importlib
+    app = importlib.import_module("streamlit_app")
+    metin = ("# Birleşik strateji (12.12.2026)\n\n**Mod:** Birleşik strateji ·\n"
+             "**Son dengeleme:** 01.07.2026 · **Sonraki dengeleme:** Ocak 2027\n\n"
+             "Dağılım **%60 hisse**.\n\n## Hisse tarafı\n\n### Alt başlık\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n"
+             "## Getiri\n\nMetin.\nBilgi amaçlıdır, yatırım tavsiyesi değildir.\n")
+    p = app.rapor_ayristir(metin)
+    assert p["anahtarlar"][0] == ("Mod", "Birleşik strateji") and len(p["anahtarlar"]) == 3
+    assert p["ozet"] == "Dağılım **%60 hisse**."
+    assert [b for b, _ in p["bolumler"]] == ["Hisse tarafı", "Getiri"]
+    assert "**Alt başlık**" in p["bolumler"][0][1] and "| 1 | 2 |" in p["bolumler"][0][1]
+    assert "tavsiyesi" in p["not"] and "tavsiyesi" not in p["bolumler"][1][1]
+    # başlıksız düz rapor: metin özet olarak kalır
+    assert app.rapor_ayristir("# X\n\nRisk sakin.\n")["ozet"] == "Risk sakin."
