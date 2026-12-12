@@ -1458,7 +1458,14 @@ def islem_goren_kodlar() -> set[str]:
     for e in hv.ENDEKSLER:
         k = hazir_kayit(f"ortak_endeks_{e}")
         if k is not None and k[0]:
-            kodlar |= {str(x).upper() for x in k[0]}
+            uyeler = k[0]
+        else:  # pakette yoksa (ör. yeni eklenen XUTUM) canlı al; günde bir kez (hisse_listesi önbelleği)
+            try:
+                from src import evren as ev_mod
+                uyeler = ev_mod.endeks_uyeleri(e)
+            except Exception:
+                uyeler = ()
+        kodlar |= {str(x).upper() for x in uyeler}
     return kodlar
 
 
