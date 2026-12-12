@@ -17,6 +17,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 
 ## Bekleyenler
+- **Model doğrulama (12.12.2026, dal `claude/model-dogrulama`):** ön kayıt `model_testi` ve `banka_verisi` (`config/on_kayit.yaml`). A canlı skor birebir geçmişte, B düşen bıçak 2020 öncesi, C ayar seçimi (seçim 2021 öncesi, sınav 2021-2025, eşik %99), D sektör rotasyonu (E1 hedef, E2 sektör çıkışı), banka/sigorta verisi, aylık ileri kayıt. Hiçbiri canlıya onaysız girmez.
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
