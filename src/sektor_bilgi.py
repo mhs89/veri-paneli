@@ -113,8 +113,8 @@ def _uretim_satiri(sut: str, ad: str, df: pd.DataFrame) -> str | None:
         return None
     son = s.index[-1]
     son3, once3, gecen3 = s.iloc[-3:].mean(), s.iloc[-6:-3].mean(), s.iloc[-15:-12].mean()
-    metin = (f"{ad} (TÜİK sanayi üretim endeksi, mevsimsellikten arındırılmış, {AYLAR[son.month - 1]} {son.year}'e "
-             f"kadar): son 3 ay önceki 3 aya göre {_yuzde((son3 / once3 - 1) * 100)}, "
+    metin = (f"{ad} (TÜİK sanayi üretim endeksi, mevsimsellikten arındırılmış, son veri {AYLAR[son.month - 1]} "
+             f"{son.year}): son 3 ay önceki 3 aya göre {_yuzde((son3 / once3 - 1) * 100)}, "
              f"geçen yılın aynı 3 ayına göre {_yuzde((son3 / gecen3 - 1) * 100)}")
     t = df["sue_toplam"].dropna() if "sue_toplam" in df else pd.Series(dtype=float)
     if len(t) >= 15:
