@@ -1,0 +1,47 @@
+name: Kurum hedef fiyatı kaydı (günlük, puana girmez)
+
+# Her iş günü hisse başına kurum hedef fiyatı ortalaması/aralığı ve al-tut-sat sayıları
+# data/hedef_gecmisi.csv'ye eklenir (src/hedef_gecmisi.py). Amaç: 1-3 ay sonra hedef revizyon
+# yönünü (yukarı/aşağı) hesaplayabilmek. Skora, izleme listesine ve sepete girmez.
+on:
+  # Saat: zamanlayici.yml başlatır
+  workflow_dispatch: {}
+  push:
+    branches: [claude/hedef-kaydi]
+    paths: [src/hedef_gecmisi.py, .github/workflows/hedef_kaydi.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  hedef:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests/test_hedef_gecmisi.py
+      - name: Hedefleri topla ve kaydet
+        run: python -m src.hedef_gecmisi
+        timeout-minutes: 20
+      - name: Gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "data/hedef_gecmisi.csv"
+          mesaj: "Hedef fiyat kaydı"
