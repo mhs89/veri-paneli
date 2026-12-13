@@ -1,6 +1,6 @@
 """TCMB EVDS'ten faiz serileri (13.12.2026).
 
-Anahtar GitHub secret'ı EVDS_API_KEY'den (ortam değişkeni) okunur. Anahtar yoksa ya da EVDS yanıt vermezse
+Anahtar GitHub secret'ı EVDS_API_KEY'den (ortam değişkeni) okunur (13.12.2026 eklendi). Anahtar yoksa ya da EVDS yanıt vermezse
 hiçbir şey çökmez: `faiz_serileri()` None döner, `politika_faizi()` borsapy'ye (bp.TCMB) düşer.
 
 Seriler (haftalık, % yıllık):
