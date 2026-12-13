@@ -74,3 +74,32 @@ def test_ek_seriler_akis_beklenti_ve_reel_faiz():
 def test_ek_seriler_anahtar_yoksa_none(monkeypatch):
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
     assert evds.ek_seriler() is None
+
+
+def test_makro_seriler_aylik_ve_turevler():
+    def yanit(url, k):
+        if "TP.TUKFIY2025" in url:
+            assert "frequency=5" in url and "aggregationTypes=avg" in url
+            return {"items": [{"Tarih": f"{2023 + (i // 12)}-{i % 12 + 1}", "TP_TUKFIY2025_GENEL": str(100 + i)} for i in range(13)]}
+        if "TP.DK.USD" in url:
+            return {"items": [{"Tarih": "2024-1", "TP_DK_USD_A_YTL": "30.3"}]}
+        raise RuntimeError("yok")   # diğerleri alınamadı: atlanmalı
+    m = evds.makro_seriler(indir=yanit)
+    assert list(m.columns) == ["tufe", "usdtry", "tufe_yillik"]
+    assert m.index[-1] == pd.Timestamp("2024-01-31")
+    assert m.loc["2024-01-31", "usdtry"] == 30.3
+    assert round(m.loc["2024-01-31", "tufe_yillik"], 4) == 12.0
+
+
+def test_makro_seriler_hic_veri_yoksa_none():
+    assert evds.makro_seriler(indir=lambda u, k: (_ for _ in ()).throw(RuntimeError())) is None
+
+
+def test_zincirle_ortak_ay_ve_bitisik():
+    i = pd.to_datetime(["2024-01-31", "2024-02-29", "2024-03-31"])
+    eski = pd.Series([50.0, 60.0, 66.0], i)
+    yeni = pd.Series([10.0, 11.0, 12.0], pd.to_datetime(["2024-02-29", "2024-03-31", "2024-04-30"]))
+    z = evds.zincirle(eski, yeni)
+    assert list(z.round(4)) == [round(50 / 6, 4), 10.0, 11.0, 12.0]   # ortak son ay (mart) oranı 1/6
+    z2 = evds.zincirle(pd.Series([5.0], i[:1]), pd.Series([20.0], i[1:2]))
+    assert list(z2) == [20.0, 20.0]

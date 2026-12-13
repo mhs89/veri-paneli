@@ -41,6 +41,21 @@ AKIS = {"yabanci_hisse_net": "TP.MKNETHAR.M7", "yabanci_hisse_stok": "TP.MKNETHA
 AKIS_ARSIV = {"yabanci_hisse_net": "TP.PYUK3", "yabanci_hisse_stok": "TP.PYUK1"}           # öncesi (arşiv)
 BEKLENTI_YENI = {"enf_bekl_12a": "TP.PKAUO.S01.E.U"}
 BEKLENTI_ARSIV = {"enf_bekl_12a": "TP.BEKA.S01.E.U"}
+MAKRO_DOSYA = KOK / "data" / "evds_makro.csv"
+# Yalnız veri kaydı (aylık, ay sonu tarihli): kural ya da puan değildir. Ad: (seri kodu, aylığa toplama)
+MAKRO = {
+    "tufe": ("TP.TUKFIY2025.GENEL", "avg"),           # TÜFE (2025=100); öncesi 2003=100 serisiyle zincirlenir
+    "usdtry": ("TP.DK.USD.A.YTL", "last"),            # TCMB döviz alış, ay sonu
+    "eurtry": ("TP.DK.EUR.A.YTL", "last"),
+    "odemeler_hisse_akis": ("TP.ODEAYRSUNUM6.Q120", "sum"),  # ödemeler dengesi, portföy yükümlülükleri: hisse senedi (milyon $)
+    "kredi_yurtici": ("TP.HPBITABLO6.1", "last"),     # bankacılık kredileri (bin TL); 2024-06 öncesi arşivle zincirlenir
+    "kredi_tuketici": ("TP.HPBITABLO6.2", "last"),
+    "kredi_ticari": ("TP.HPBITABLO6.19", "last"),
+    "kko": ("TP.KKO.MA", "avg"),                      # imalat kapasite kullanım oranı (MA)
+    "reel_guven": ("TP.GY1.N2.MA", "avg"),            # reel kesim güven endeksi (MA)
+    "rezerv_brut": ("TP.AB.TOPLAM", "last"),          # TCMB brüt rezerv (milyon $)
+}
+MAKRO_ARSIV = {"tufe": "TP.FG.J0", "kredi_yurtici": "TP.KREDI.L001"}   # eski seriler (seviye oranıyla eklenir)
 ADRESLER = ("https://evds3.tcmb.gov.tr/igmevdsms-dis/", "https://evds2.tcmb.gov.tr/service/evds/")
 BASLANGIC = "01-01-2002"
 
@@ -75,14 +90,15 @@ def ayristir(veri: dict, kodlar: dict[str, str]) -> pd.DataFrame:
     return sonuc[~sonuc.index.duplicated(keep="last")]
 
 
-def cek(kodlar: dict[str, str], bas: str = BASLANGIC, bit: str | None = None, indir=None) -> pd.DataFrame | None:
+def cek(kodlar: dict[str, str], bas: str = BASLANGIC, bit: str | None = None, indir=None,
+        ek: str = "") -> pd.DataFrame | None:
     """Serileri çeker. Anahtar yoksa ya da iki adres de başarısızsa None (nedeni stderr'e)."""
     k = anahtar()
     if k is None and indir is None:
         print("[bilgi] EVDS_API_KEY yok; EVDS adımı atlandı", file=sys.stderr)
         return None
     bit = bit or pd.Timestamp.today().strftime("%d-%m-%Y")
-    yol = f"series={'-'.join(kodlar.values())}&startDate={bas}&endDate={bit}&type=json"
+    yol = f"series={'-'.join(kodlar.values())}&startDate={bas}&endDate={bit}&type=json{ek}"
     indir = indir or _indir
     for taban in ADRESLER:
         try:
@@ -173,6 +189,49 @@ def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | N
     return h
 
 
+def _ay_sonu(s: pd.Series) -> pd.Series:
+    s = s.dropna()
+    s.index = s.index.to_period("M").to_timestamp(how="end").normalize()
+    return s.groupby(level=0).last()
+
+
+def zincirle(eski: pd.Series, yeni: pd.Series) -> pd.Series:
+    """Eski seriyi yeninin ölçeğine getirip önüne ekler: ortak son ayda oran, ortak ay yoksa eski son / yeni ilk."""
+    eski, yeni = eski.dropna(), yeni.dropna()
+    if eski.empty or yeni.empty:
+        return yeni if eski.empty else eski
+    ortak = eski.index.intersection(yeni.index)
+    oran = yeni[ortak[-1]] / eski[ortak[-1]] if len(ortak) else yeni.iloc[0] / eski.iloc[-1]
+    return pd.concat([eski[eski.index < yeni.index[0]] * oran, yeni])
+
+
+def makro_seriler(indir=None) -> pd.DataFrame | None:
+    """MAKRO serilerini aylık (ay sonu) tabloya koyar; çekilemeyen seri atlanır. Yıllık TÜFE ve kredi büyümesi eklenir.
+    Not: tarih verinin ait olduğu ay; açıklanma gecikmesi (2-6 hafta) testlerde ayrıca kaydırılmalı."""
+    parcalar = []
+    for ad, (kod, top) in MAKRO.items():
+        df = cek({ad: kod}, bas="01-01-2003", indir=indir, ek=f"&frequency=5&aggregationTypes={top}")
+        if df is None or ad not in df:
+            print(f"[uyari] EVDS makro: {ad} ({kod}) alınamadı", file=sys.stderr)
+            continue
+        s = _ay_sonu(df[ad])
+        if ad in MAKRO_ARSIV:
+            e = cek({ad: MAKRO_ARSIV[ad]}, bas="01-01-2003", indir=indir, ek=f"&frequency=5&aggregationTypes={top}")
+            if e is not None and ad in e:
+                s = zincirle(_ay_sonu(e[ad]), s).rename(ad)
+        parcalar.append(s)
+    if not parcalar:
+        return None
+    m = parcalar[0].to_frame()
+    for s in parcalar[1:]:
+        m = m.join(s, how="outer")
+    if "tufe" in m:
+        m["tufe_yillik"] = m["tufe"].pct_change(12, fill_method=None) * 100
+    if "kredi_yurtici" in m:
+        m["kredi_buyume_yillik"] = m["kredi_yurtici"].pct_change(12, fill_method=None) * 100
+    return m
+
+
 def main() -> int:
     df = cek(SERILER)
     if df is None:
@@ -186,6 +245,13 @@ def main() -> int:
             s = ek[sut].dropna()
             if len(s):
                 print(f"EVDS ek: {sut} {len(s)} hafta, {s.index.min():%Y-%m} - {s.index.max():%Y-%m}, son {s.iloc[-1]:.2f}")
+    mk = makro_seriler()
+    if mk is not None:
+        mk.to_csv(MAKRO_DOSYA, float_format="%.4f")
+        for sut in mk.columns:
+            s = mk[sut].dropna()
+            if len(s):
+                print(f"EVDS makro: {sut} {len(s)} ay, {s.index.min():%Y-%m} - {s.index.max():%Y-%m}, son {s.iloc[-1]:.2f}")
     DOSYA.parent.mkdir(parents=True, exist_ok=True)
     h.to_csv(DOSYA, float_format="%.4f")
     son = h.dropna(how="all").iloc[-1]
