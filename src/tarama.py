@@ -266,7 +266,7 @@ BASLIKLAR = {
 
 OYNAKLIK_BASLIK = "Oynaklık (yıllık)"
 OYNAKLIK_ACIKLAMA = ("Son 1 yılın günlük getirilerinden yıllık oynaklık. Yalnız bilgi: skoru, takip listesini ve "
-                     "sepeti değiştirmez.")
+                     "sepeti değiştirmez. Risk puanı da kendi içinde oynaklığa bakar.")
 
 
 def okunur_tablo(df: pd.DataFrame) -> pd.DataFrame:

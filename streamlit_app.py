@@ -2571,6 +2571,9 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
         puan = puan_rozeti(r.skor, r.karar)
     except Exception:
         pass
+    oyn = pd.to_numeric((r.metrik or {}).get("yillik_oynaklik"), errors="coerce")
+    if pd.notna(oyn):   # yalnız gösterim (13.12.2026, Mustafa "Oynaklık kutuya ekleyebilirsin")
+        rozet = " · ".join(x for x in [rozet, f"Yıllık oynaklık %{oyn * 100:.0f}"] if x)
     hisse_basligi(kod, r.ad, fiyat, degisim, sr.kisa_alt_sektor(r.alt_sektor) or r.sektor, rozet, puan=puan)
     try:
         favoriler = favorileri_yukle()
@@ -2782,7 +2785,7 @@ def tarama_kartlari(df: pd.DataFrame) -> None:
             yorum += f"<br>🔁 {s['geri_alim']}"
         oyn = pd.to_numeric(s.get("oynaklik"), errors="coerce")
         if pd.notna(oyn):
-            yorum += f"<br>〰️ Yıllık oynaklık %{oyn * 100:.0f} (bilgi, skora girmez)"
+            yorum += f"<br>〰️ Yıllık oynaklık %{oyn * 100:.0f} (bilgi)"
         for n in veri_notlari(s.to_dict()):
             yorum += f"<br>🔍 {n}"
         if uyarilar:
