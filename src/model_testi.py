@@ -823,6 +823,10 @@ def main() -> int:
     yeterli = [t for t in tarihler if kapsam[t] >= KAPSAM_ESIK]
     print(f"[bilgi] skor kapsamı >= %70 olan ilk karar günü: {yeterli[0].date() if yeterli else 'yok'}", file=sys.stderr)
     rng = np.random.default_rng(at.TOHUM)
+    if os.environ.get("ERKEN_BOGA") == "1":   # ön kayıt erken_boga_b2: yalnız B2, aynı veri ve taban
+        from src import erken_boga
+        return erken_boga.calistir(idx, vg, faiz, K, ev100, tarihler, tufe, kiyas, rng, bp,
+                                   f"{len(fiyatlar)} hisse fiyatı, fon {fon_kod or 'yok (politika faizi %85)'}, 2026 kullanılmadı.")
 
     def calis(secim):
         return at.portfoy(R, secim, fon_r)
