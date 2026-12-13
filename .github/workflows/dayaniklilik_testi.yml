@@ -1,0 +1,45 @@
+name: Dayaniklilik ve birlesik puan testi
+
+# Ön kayıt: config/on_kayit.yaml, dayaniklilik_birlesik (src/dayaniklilik_testi.py, model_testi verisiyle).
+# Kısa özet raporlar/dayaniklilik_ozet_<tarih>.txt (gizli depoda).
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/dayaniklilik_testi.py", ".github/workflows/dayaniklilik_testi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  dayaniklilik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Dayaniklilik testi
+        run: python -m src.model_testi
+        env:
+          SADECE: dayaniklilik
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Dayanıklılık ve birleşik puan testi"

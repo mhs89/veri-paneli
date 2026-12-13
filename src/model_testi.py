@@ -830,6 +830,10 @@ def main() -> int:
     def rastgele(kalip, evrenler, n=at.RASTGELE_ADET):
         return [calis(at.rastgele_secimler(evrenler, kalip, rng)) for _ in range(n)]
 
+    if os.environ.get("SADECE") == "dayaniklilik":   # ön kayıt dayaniklilik_birlesik (13.12.2026)
+        from src import dayaniklilik_testi
+        return dayaniklilik_testi.calistir(locals())
+
     gecikme_ek = int(os.environ.get("GECIKME_EK") or 0)
     pead_tut = gecikme_ekle(gecikme_ek)
     rapor, ozet = [], []
