@@ -1416,7 +1416,7 @@ def sektor_tablosu_goster(r: sr.Rapor) -> None:
     if r.sektor_tablosu.empty:
         st.info("Sektör tablosu alınamadı.")
         return
-    t = sr.sirket_adi_doldur(r.sektor_tablosu, sirket_adlari() or None)   # boş "Şirket" sütunu (13.12.2026)
+    t = sr.sirket_adi_doldur(r.sektor_tablosu, sirket_adlari)   # boş "Şirket" sütunu (13.12.2026); liste yalnız gerekirse
     t.index.name = "Hisse"
     t = t.rename(columns={"name": "Şirket", "fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK",
                           "roe": "ROE %", "piyasa_degeri": "Piy. değ. (mn TL)", "temettu": "Temettü %"})

@@ -690,7 +690,7 @@ def _kap_adlari() -> dict[str, str]:
         return {}
 
 
-def sirket_adi_doldur(t: pd.DataFrame, adlar: dict[str, str] | None = None) -> pd.DataFrame:
+def sirket_adi_doldur(t: pd.DataFrame, adlar=None) -> pd.DataFrame:
     """Sektör tablosunda boş (yok, None ya da '') şirket adlarını KAP listesinden doldurur."""
     t = t.copy()
     if "name" not in t:
@@ -699,6 +699,8 @@ def sirket_adi_doldur(t: pd.DataFrame, adlar: dict[str, str] | None = None) -> p
     if bos.any():
         if adlar is None:
             adlar = _kap_adlari()
+        elif callable(adlar):   # ad listesi yalnız gerekirse indirilsin
+            adlar = adlar() or _kap_adlari()
         t.loc[bos, "name"] = [adlar.get(str(k).upper()) or None for k in t.index[bos]]
     return t
 

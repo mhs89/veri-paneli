@@ -37,3 +37,10 @@ def test_sektor_tablosu_ad_ve_zararda():
     b = sr.sektor_tablosu_bicimle(d)
     assert list(b["fk"]) == ["Zararda", 12.35, 8.0]
     assert "name" in sr.sirket_adi_doldur(pd.DataFrame({"fk": [1.0]}, index=["A"]), {"A": "Adı"})
+
+
+def test_ad_listesi_yalniz_gerekirse_cagrilir():
+    cagri = []
+    t = pd.DataFrame({"name": ["Dolu"], "fk": [1.0]}, index=["A"])
+    sr.sirket_adi_doldur(t, lambda: cagri.append(1) or {})
+    assert cagri == []
