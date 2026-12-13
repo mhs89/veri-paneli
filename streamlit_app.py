@@ -1416,12 +1416,7 @@ def sektor_tablosu_goster(r: sr.Rapor) -> None:
     if r.sektor_tablosu.empty:
         st.info("Sektör tablosu alınamadı.")
         return
-    t = r.sektor_tablosu.copy()
-    if "name" in t and t["name"].isna().any():  # alt gruptaki başka BIST sektörlerinden şirketlerin adı
-        try:
-            t["name"] = t["name"].fillna(t.index.to_series().map(sirket_adlari()))
-        except Exception:
-            pass
+    t = sr.sirket_adi_doldur(r.sektor_tablosu, sirket_adlari)   # boş "Şirket" sütunu (13.12.2026); liste yalnız gerekirse
     t.index.name = "Hisse"
     t = t.rename(columns={"name": "Şirket", "fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK",
                           "roe": "ROE %", "piyasa_degeri": "Piy. değ. (mn TL)", "temettu": "Temettü %"})
@@ -1439,6 +1434,8 @@ def sektor_tablosu_goster(r: sr.Rapor) -> None:
         return [""] * len(satir)
 
     bicim = {c: "{:,.2f}" for c in sutunlar if c not in ("Şirket", "Piy. değ. (mn TL)")}
+    if "F/K" in bicim:   # zarar eden şirkette negatif F/K yerine "Zararda"
+        bicim["F/K"] = lambda v: "–" if pd.isna(v) else ("Zararda" if v <= 0 else f"{v:,.2f}")
     bicim["Piy. değ. (mn TL)"] = "{:,.0f}"
     st.dataframe(t.style.apply(vurgula, axis=1).format(bicim, na_rep="–"), use_container_width=True)
 
@@ -3965,7 +3962,8 @@ def temel_bolumu(kod: str, banka: bool) -> None:
         return
     banka = banka or v.get("finans_formati", False) or hisse_sektoru(kod) in sr.FINANS_SEKTORLERI
     o = to.ozet(v["info"], v["bilanco"], v["gelir"])
-    kutular = [("F/K", _sayi_tr(o["fk"], 2) if o["fk"] else "–"), ("PD/DD", _sayi_tr(o["pddd"], 2) if o["pddd"] else "–"),
+    zararda = (o["fk"] is not None and o["fk"] <= 0) or (not o["fk"] and o.get("hbk") is not None and o["hbk"] < 0)
+    kutular = [("F/K", "Zararda" if zararda else (_sayi_tr(o["fk"], 2) if o["fk"] else "–")), ("PD/DD", _sayi_tr(o["pddd"], 2) if o["pddd"] else "–"),
                ("FD/FAVÖK", "Geçerli değil" if banka else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
                ("Piyasa değeri", _buyuk_tl(o["piyasa_degeri"])),
                ("Defter değeri", _sayi_tr(o["defter_degeri_hisse"], 2) if o["defter_degeri_hisse"] else "–"),

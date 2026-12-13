@@ -70,6 +70,9 @@ def _kucuk(metin) -> str:
     return str(metin or "").replace("İ", "i").replace("I", "ı").lower()
 
 
+GYO_FK_BILGI = True   # GYO'da F/K puana girmez; src/puan_farki.py eski/yeni kıyası için kapatabilir
+
+
 def finans_grubu_mu(sektor) -> bool:
     s = _kucuk(sektor)
     return any(g in s for g in FINANS_GRUPLARI)
@@ -127,7 +130,10 @@ def _p(m: dict, gp: dict | None, metrik: str):
 
 def grup_puanlari(m: dict, gp: dict | None = None) -> dict[str, float | None]:
     """Grup puanları (1–5). gp: goreceli_puanlar() çıktısından bu hissenin satırı (sözlük)."""
-    degerleme = _ortalama([_p(m, gp, k) for k in ("fd_favok", "pddd", "fk", "temettu_verimi")])
+    # GYO'da F/K değerleme kazancıyla şişer: puana katılmaz, yalnız bilgi (13.12.2026)
+    gyo = GYO_FK_BILGI and any(a in _kucuk(m.get(k)) for k in ("sektor_grubu", "sektor") for a in ("gyo", "gayrimenkul yatırım"))
+    degerleme = _ortalama([_p(m, gp, k) for k in ("fd_favok", "pddd", "fk", "temettu_verimi")
+                           if not (gyo and k == "fk")])
 
     finans = bool(m.get("banka")) or finans_grubu_mu(m.get("sektor_grubu")) or finans_grubu_mu(m.get("sektor"))
     kalite = _ortalama([_p(m, gp, k) for k in ("roe", "favok_marji", "nakit_donusumu")

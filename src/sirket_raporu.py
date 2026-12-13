@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+import functools
 import sys
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -457,8 +458,10 @@ def oran_yorumu(ad: str, deger: float | None, medyan: float | None, esik: float)
     etiket = ORAN_ADLARI[ad]
     if deger is None:
         return Madde(etiket, "bilinmiyor", "Veri alınamadı.")
-    if ad in ("fk", "fd_favok") and deger <= 0:
-        return Madde(etiket, "zayif", f"{etiket} {_sayi_metni(deger)}: şirket son 12 ayda zarar etmiş veya FAVÖK'ü negatif, bu oran anlamlı değil.")
+    if ad == "fk" and deger <= 0:
+        return Madde(etiket, "zayif", f"{etiket}: Zararda. Şirket son 12 ayda zarar etmiş, bu oran anlamlı değil.")
+    if ad == "fd_favok" and deger <= 0:
+        return Madde(etiket, "zayif", f"{etiket} {_sayi_metni(deger)}: FAVÖK'ü negatif, bu oran anlamlı değil.")
     if medyan is None:
         return Madde(etiket, "bilinmiyor", f"{etiket} {_sayi_metni(deger)}; sektör ortalaması hesaplanamadı.")
     fark = deger / medyan - 1
@@ -484,6 +487,19 @@ def _kademe(deger: float | None, iyi: float, orta: float, yuksek_iyi: bool) -> s
 FINANS_SEKTORLERI = ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring", "Yatırım ortaklığı")
 # FAVÖK'ün anlamlı olmadığı sektörler (adil_aralik.FAVOKSUZ ile aynı + GYO): FD/FAVÖK yorumlanmaz.
 FAVOKSUZ_SEKTORLER = FINANS_SEKTORLERI + ("Holding", "GYO")
+
+
+def gyo_mu(sektor) -> bool:
+    """GYO'da F/K değerleme kazancıyla (ve vergi istisnasıyla) şişer; yalnız bilgi olarak gösterilir (13.12.2026)."""
+    t = str(sektor or "").replace("İ", "i").replace("I", "ı").lower()
+    return "gyo" in t or "gayrimenkul yatırım" in t
+
+
+def gyo_fk_maddesi(deger: float | None) -> Madde:
+    etiket = ORAN_ADLARI["fk"]
+    sayi = "Zararda" if deger is not None and deger <= 0 else _sayi_metni(deger)
+    return Madde(etiket, "bilinmiyor", f"{etiket} {sayi}: yalnız bilgi. GYO'larda kâr büyük ölçüde gayrimenkul "
+                                       "değer artışından gelir, F/K yanıltır; değerlemede PD/DD esas alınır.")
 
 
 def oran_kriterleri(r) -> tuple[str, ...]:
@@ -659,6 +675,45 @@ def sektor_tablosu(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame, adet: 
     if kod in t.index and kod not in ust.index:
         ust = pd.concat([ust, t.loc[[kod]]])
     return ust
+
+
+@functools.lru_cache(maxsize=1)
+def _kap_adlari() -> dict[str, str]:
+    """KAP şirket adları (bir kez indirilir). Testlerde ağa çıkılmaz."""
+    if "pytest" in sys.modules:
+        return {}
+    try:
+        import borsapy as bp
+
+        return {str(r["ticker"]).strip().upper(): str(r.get("name") or "").strip() for _, r in bp.companies().iterrows()}
+    except Exception:
+        return {}
+
+
+def sirket_adi_doldur(t: pd.DataFrame, adlar=None) -> pd.DataFrame:
+    """Sektör tablosunda boş (yok, None ya da '') şirket adlarını KAP listesinden doldurur."""
+    t = t.copy()
+    if "name" not in t:
+        t["name"] = None
+    bos = t["name"].isna() | (t["name"].astype(str).str.strip().isin(["", "None", "nan"]))
+    if bos.any():
+        if adlar is None:
+            adlar = _kap_adlari()
+        elif callable(adlar):   # ad listesi yalnız gerekirse indirilsin
+            adlar = adlar() or _kap_adlari()
+        t.loc[bos, "name"] = [adlar.get(str(k).upper()) or None for k in t.index[bos]]
+    return t
+
+
+def sektor_tablosu_bicimle(t: pd.DataFrame) -> pd.DataFrame:
+    """Rapor (markdown) için: zarar eden şirkette F/K 'Zararda' yazılır, sayılar 2 basamak."""
+    t = t.copy()
+    for c in t.columns:
+        if c != "name" and pd.api.types.is_numeric_dtype(t[c]):
+            t[c] = t[c].round(2)
+    if "fk" in t:
+        t["fk"] = [("Zararda" if pd.notna(v) and v <= 0 else v) for v in t["fk"]]
+    return t
 
 
 def rapor_guncelle(r):
@@ -852,7 +907,8 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
         emsal, r.medyan_kaynak = benzer_buyuklukte_emsaller(kod, tum, ayar["sektor_karsilastirma"]["gosterilecek_rakip"])
         r.medyanlar = sektor_medyanlari(emsal)
         r.sektor_kaynak = f"{r.sektor_kaynak} {r.medyan_kaynak}".strip()  # ekranda sektör tablosunun altında görünür
-        r.sektor_tablosu = sektor_tablosu(kod, uyeler, oranlar, ayar["sektor_karsilastirma"]["gosterilecek_rakip"])
+        r.sektor_tablosu = sirket_adi_doldur(
+            sektor_tablosu(kod, uyeler, oranlar, ayar["sektor_karsilastirma"]["gosterilecek_rakip"]))
         r.sektor_sira = sektor_siralamasi(kod, tum)
 
     esik = ayar["sektor_karsilastirma"]["ucuz_pahali_esigi"]
@@ -868,6 +924,8 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
                                                          esik, n))
         else:
             r.oran_maddeleri.append(oran_yorumu(a, r.oranlar.get(a), r.medyanlar.get(a), esik))
+        if a == "fk" and (gyo_mu(r.sektor) or gyo_mu(r.alt_sektor)):
+            r.oran_maddeleri[-1] = gyo_fk_maddesi(r.oranlar.get(a))
 
     adim(0.86, "Bilanço ve gelir tablosu")
     bil, gy, gc = mali_tablolar(kod, r.banka)
@@ -982,8 +1040,8 @@ def markdown(r: Rapor) -> str:
     satirlar += ["", f"## Bilanço ({r.bilanco.get('donem') or '–'})", ""]
     satirlar += [f"- {DURUM_ISARET[m.durum]} **{m.baslik}:** {m.metin}" for m in r.bilanco_maddeleri]
     if not r.sektor_tablosu.empty:
-        t = r.sektor_tablosu.rename(columns={**ORAN_ADLARI, "name": "Şirket"})
-        satirlar += ["", "## Sektördeki büyük şirketler", "", t.round(2).to_markdown()]
+        t = sektor_tablosu_bicimle(r.sektor_tablosu).rename(columns={**ORAN_ADLARI, "name": "Şirket"})
+        satirlar += ["", "## Sektördeki büyük şirketler", "", t.to_markdown()]
     if r.uyarilar:
         satirlar += ["", "## Uyarılar", ""] + [f"- {u}" for u in r.uyarilar]
     satirlar += ["", "_Veriler İş Yatırım, KAP ve TradingView'dan borsapy ile alınır; gecikmeli veya hatalı olabilir. Yatırım tavsiyesi değildir._"]
