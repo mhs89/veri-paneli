@@ -39,7 +39,7 @@ def bilanco_b(m: dict) -> float | None:
 
 def grup_puanlari_b(m: dict, gp: dict | None = None) -> dict:
     g = _ORJ_GRUP(m, gp)
-    finans = bool(m.get("banka")) or ts.finans_grubu_mu(m.get("sektor_grubu")) or ts.finans_grubu_mu(m.get("sektor"))
+    finans = ts.finans_mi(m)
     if not finans:
         g["bilanco"] = bilanco_b(m)
     return g

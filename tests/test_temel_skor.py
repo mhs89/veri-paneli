@@ -190,3 +190,13 @@ def test_eksik_grup_paydadan_cikar():
     p = {"x": 5.0, "y": 4.0, "z": None}
     assert ts.toplam_skor(p, a, 0.6, 3.0)[0] == pytest.approx((5 * 0.5 + 4 * 0.3 + 3 * 0.2), abs=0.01)
     assert ts.toplam_skor(p, a, 0.6, 3.0, "paydadan_cikar")[0] == pytest.approx((5 * 0.5 + 4 * 0.3) / 0.8, abs=0.01)
+
+
+def test_finans_mi_bist_grubu_esas():
+    from src.temel_skor import finans_mi
+    assert not finans_mi({"sektor_grubu": "GYO", "sektor": "Gayrimenkul yatırım ortaklığı"})
+    assert not finans_mi({"sektor_grubu": "Ulaştırma", "sektor": "Holding ve yatırım ortaklığı"})
+    assert not finans_mi({"sektor_grubu": "Holding"})   # holdingler sanayi gibi puanlanır (mevcut kural)
+    assert finans_mi({"sektor_grubu": "Sigorta"})
+    assert finans_mi({"sektor_grubu": "diğer", "sektor": "Finansal kiralama"})
+    assert finans_mi({"banka": True, "sektor_grubu": "GYO"})

@@ -75,6 +75,17 @@ def finans_grubu_mu(sektor) -> bool:
     return any(g in s for g in FINANS_GRUPLARI)
 
 
+def finans_mi(m: dict) -> bool:
+    """Banka/sigorta/finans mi? BIST sektör grubu esas; grup yoksa ya da 'diğer' ise ham sektör metnine bakılır.
+    (Ham borsapy metni 'Gayrimenkul yatırım ortaklığı' gibi geldiği için GYO ve TAVHL finans sayılıyordu; 13.12.2026.)"""
+    if m.get("banka"):
+        return True
+    g = _kucuk(m.get("sektor_grubu")).strip()
+    if g and g not in ("diğer", "nan", "none"):
+        return finans_grubu_mu(g)
+    return finans_grubu_mu(m.get("sektor"))
+
+
 def goreceli_puanlar(df: pd.DataFrame, grup_sutunu: str = "sektor_grubu", min_grup: int = 5) -> pd.DataFrame:
     """Her metriği hissenin sektör grubundaki yüzdelik sırasına göre 1–5 puana çevirir.
 
@@ -129,7 +140,7 @@ def grup_puanlari(m: dict, gp: dict | None = None) -> dict[str, float | None]:
     """Grup puanları (1–5). gp: goreceli_puanlar() çıktısından bu hissenin satırı (sözlük)."""
     degerleme = _ortalama([_p(m, gp, k) for k in ("fd_favok", "pddd", "fk", "temettu_verimi")])
 
-    finans = bool(m.get("banka")) or finans_grubu_mu(m.get("sektor_grubu")) or finans_grubu_mu(m.get("sektor"))
+    finans = finans_mi(m)
     kalite = _ortalama([_p(m, gp, k) for k in ("roe", "favok_marji", "nakit_donusumu")
                         if not (finans and k in FINANSTA_UYGULANMAZ)])
     bayraklar = m.get("kirmizi_bayraklar") or []
@@ -245,7 +256,7 @@ def degerlendir(kod: str, m: dict, kurallar: dict | None = None, gp: dict | None
 
     kurallar = kurallar or kurallari_oku()
     filtre = on_filtre(m, kurallar["on_filtre"])
-    finans = bool(m.get("banka")) or finans_grubu_mu(m.get("sektor_grubu")) or finans_grubu_mu(m.get("sektor"))
+    finans = finans_mi(m)
     m, veri_notlari, veto = veri_guvenilirligi.uygula(m, finans=finans, v1=veri_guvenilirligi.v1_modu(kurallar))
     if gp:
         gp = {k: (None if k in ("fk", "roe") and m.get(k) is None else v) for k, v in gp.items()}
