@@ -131,7 +131,13 @@ def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | N
     """Yabancı hisse akışı + enflasyon beklentisi, haftalık. Hiçbiri gelmezse None."""
     parcalar = []
     akis = cek(AKIS, bas="01-01-2005", indir=indir)
-    eski = cek(AKIS_ARSIV, bas="01-01-2005", bit="31-12-2021", indir=indir)
+    # arşiv seri uzun aralıkta kırpılıyor (2008 sonrası gelmedi): 3 yıllık dilimlerle iste
+    dilimler = [cek(AKIS_ARSIV, bas=f"01-01-{y}", bit=f"31-12-{min(y + 2, 2021)}", indir=indir) for y in range(2005, 2022, 3)]
+    dilimler = [d for d in dilimler if d is not None and len(d)]
+    eski = None
+    if dilimler:
+        eski = pd.concat(dilimler).sort_index()
+        eski = eski[~eski.index.duplicated(keep="last")]
     if eski is not None:
         eski = eski[eski.index < akis.index.min()] if akis is not None and len(akis) else eski
         akis = eski if akis is None else pd.concat([eski, akis])
