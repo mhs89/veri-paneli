@@ -50,10 +50,13 @@ def reel_faiz(faiz: pd.Series | None, tufe_yillik: pd.Series | None, idx: pd.Dat
     return f - t
 
 
+ESIK_EKSI, ESIK_YUKSEK = 0.0, 0.05   # reel faiz sınırları: < 0 eksi, >= %5 yüksek
+
+
 def rejim(r: float | None) -> str:
     if r is None or pd.isna(r):
         return "normal"
-    return "eksi" if r < 0 else ("yuksek" if r >= 0.05 else "normal")
+    return "eksi" if r < ESIK_EKSI else ("yuksek" if r >= ESIK_YUKSEK else "normal")
 
 
 def puanla(adaylar: list[str], momentum: pd.Series, temettu: pd.Series, esas: pd.Series) -> pd.Series:

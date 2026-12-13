@@ -226,7 +226,10 @@ def _bilesen(seri, hedef, kaynak, endeks, cekim):
     v = _al(seri, *kaynak)
     if v is None:
         return None
-    return _cevir(v, hedef, kaynak, endeks, kayit_birimi(*kaynak, _cekim(seri, *kaynak, cekim)))
+    # "_nominal": şirket TMS 29 uygulamıyor (bankalar, BDDK kararı); rakamlar ilk açıklandığı haliyle, kendi döneminin
+    # TL'sinde kalır, kaynak sonradan yeniden yazmaz.
+    birim = kaynak if seri.get("_nominal") else kayit_birimi(*kaynak, _cekim(seri, *kaynak, cekim))
+    return _cevir(v, hedef, kaynak, endeks, birim)
 
 
 def tek_ceyrek(seri: dict, y: int, c: int, endeks: dict[str, float] | None = None,

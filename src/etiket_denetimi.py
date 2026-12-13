@@ -116,6 +116,30 @@ def sinirda(f: dict, kar: float | None) -> bool:
     return any(x is not None and abs(x) < PAY for x in (f.get("gg6"), f.get("ort200_fark"), kar))
 
 
+TANI = {"ALBRK", "GARAN", "AKBNK"}   # en yeni çeyrek kaynakta yoksa doğrudan istek atılıp sonucu yazılır
+
+
+def kaynak_tanisi(kod: str, q) -> str:
+    """En yeni çeyrek arşive girmediyse İş Yatırım'a doğrudan sorar: her grup için satır sayısı / dönem sütunları
+    ya da hata. Kalıcı bir şey yazmaz."""
+    try:
+        from borsapy._providers.isyatirim import get_isyatirim_provider
+        p = get_isyatirim_provider()
+    except Exception as e:
+        return f"sağlayıcı yok ({type(e).__name__})"
+    sonuc = []
+    for grup in ("UFRS", "XI_29"):
+        for donem in ([(q[0], q[1] * 3)], [(q[0], q[1] * 3), (q[0], q[1] * 3 - 3)]):
+            try:
+                df = p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
+                                              periods=donem)
+                sut = [str(c) for c in getattr(df, "columns", [])][:4]
+                sonuc.append(f"{grup}/{len(donem)} dönem: {0 if df is None else len(df)} satır {sut}")
+            except Exception as e:
+                sonuc.append(f"{grup}/{len(donem)} dönem: {type(e).__name__}: {str(e)[:80]}")
+    return "; ".join(sonuc)
+
+
 def main() -> int:
     import yfinance as yf
 
@@ -152,6 +176,9 @@ def main() -> int:
                         if _cum(v, x) is not None), None)
         if q is not None and en_yeni is not None and q != en_yeni:
             hata.append(f"{kod}: eski çeyrek ({q[0]}Q{q[1]}, kaynakta {en_yeni[0]}Q{en_yeni[1]} var)")
+        son_b = et.son_biten_ceyrek(bugun)
+        if _cum(v, son_b) is None and kod in TANI:
+            satir.append(f"Tanı {kod} {son_b[0]}Q{son_b[1]}: {kaynak_tanisi(kod, son_b)}")
         k = yf.download(f"{kod}.IS", period="5y", auto_adjust=False, progress=False)["Close"].squeeze()
         if k is None or len(k) < 260:
             atla.append(f"{kod} (yfinance fiyatı yok)")
@@ -166,7 +193,7 @@ def main() -> int:
         if kar_b is not None and o.get("reel_kar") is not None and np.sign(kar_b) != np.sign(o["reel_kar"]) \
                 and abs(kar_b) >= PAY:
             hata.append(f"{kod}: reel kâr işareti farklı (uygulama {o['reel_kar']:+.0%}, bağımsız {kar_b:+.0%})")
-        fark = (uyg_ana != b_ana) or (uyg_yan != b_yan)
+        fark = (uyg_ana != b_ana) or (uyg_yan != b_yan - {b_ana})
         not_ = (f"{kod}: uygulama {', '.join(uyg)} | bağımsız {', '.join([b_ana] + sorted(b_yan - {b_ana}))}"
                 f" (çeyrek {f'{q[0]}Q{q[1]}' if q else '?'}, 6 ay endekse göre {f['gg6']:+.0%}, reel kâr "
                 f"{'–' if kar_b is None else f'{kar_b:+.0%}'})")

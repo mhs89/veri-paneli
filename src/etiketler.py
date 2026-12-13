@@ -60,12 +60,23 @@ ETIKETLER = {
 }
 
 
+def _net_serisi(v: dict) -> dict:
+    """Net kâr serisi. Bankalar (UFRS grubu) TMS 29 uygulamaz: rakamları nominaldir, yeniden yazılmış sayılmaz
+    (13.12.2026 etiket denetimi: GARAN reel kârı +%12 çıkıyordu, doğrusu yaklaşık −%9)."""
+    from src import temel_test as tt
+
+    s = tt._seri(v, "net")
+    if v.get("_grup") == "UFRS":
+        s["_nominal"] = True
+    return s
+
+
 def _tek_ceyrek(v: dict, y: int, c: int) -> float | None:
     """Yıl başından birikimli net kârdan tek çeyrek net kâr (TMS 29 döneminde aynı TL birimine çevrilerek)."""
     from src import temel_test as tt
     from src import tms29
 
-    return tms29.tek_ceyrek(tt._seri(v, "net"), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
+    return tms29.tek_ceyrek(_net_serisi(v), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
 
 
 def bilanco_surprizi(v: dict, y: int, c: int) -> tuple[bool | None, str]:
@@ -96,7 +107,10 @@ def reel_kar_degisim(v: dict, y: int, c: int) -> float | None:
         k = tms29.carpan((y, c), once)
     if k is None:
         return None
-    return tt.reel_kar_degisim(tt.ttm(v, "net", y, c), tt.ttm(v, "net", *once), (y, c), once)
+    s = _net_serisi(v)
+    net = tms29.ttm(s, y, c, cekim=tt.ESKI_ARSIV_CEKIM)
+    net0 = tms29.ttm(s, *once, cekim=tt.ESKI_ARSIV_CEKIM)
+    return tt.reel_kar_degisim(net, net0, (y, c), once)
 
 
 def dusen_bicak(o: dict) -> bool | None:
