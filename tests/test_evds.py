@@ -42,3 +42,31 @@ def test_politika_faizi_dosyadan(tmp_path):
     evds.haftalik(evds.cek(evds.SERILER, indir=_yanit)).to_csv(yol)
     s = evds.politika_faizi(yol)
     assert s.iloc[-1] == 45.0
+
+
+def _ek_yanit(url, k):
+    if "TP.MKNETHAR" in url:
+        return {"items": [
+            {"Tarih": "05-01-2024", "TP_MKNETHAR_M7": "120.5", "TP_MKNETHAR_M1": "30000"},
+            {"Tarih": "12-01-2024", "TP_MKNETHAR_M7": "-50", "TP_MKNETHAR_M1": "29800"},
+        ]}
+    if "TP.BEKA" in url:
+        return {"items": [{"Tarih": "15-12-2012", "TP_BEKA_S01_E_U": "5.9"}]}
+    return {"items": [{"Tarih": "2023-12", "TP_PKAUO_S01_E_U": "38.0"},
+                      {"Tarih": "2024-1", "TP_PKAUO_S01_E_U": "36.5"}]}
+
+
+def test_ek_seriler_akis_beklenti_ve_reel_faiz():
+    faiz = pd.DataFrame({"politika": [42.5, 45.0]}, index=pd.to_datetime(["2024-01-05", "2024-02-02"]))
+    h = evds.ek_seriler(faiz, indir=_ek_yanit)
+    assert h.loc["2024-01-12", "yabanci_hisse_net"] == -50
+    assert h.loc["2024-01-05", "yabanci_hisse_stok"] == 30000
+    # Ocak beklentisi ay sonuna tarihlenir: Ocak içinde hâlâ Aralık değeri geçerli (ileriye bakış yok)
+    assert h.loc["2024-01-12", "enf_bekl_12a"] == 38.0
+    assert h.loc["2024-02-02", "enf_bekl_12a"] == 36.5
+    assert abs(h.loc["2024-02-02", "beklenen_reel_faiz"] - 8.5) < 1e-9
+
+
+def test_ek_seriler_anahtar_yoksa_none(monkeypatch):
+    monkeypatch.delenv("EVDS_API_KEY", raising=False)
+    assert evds.ek_seriler() is None

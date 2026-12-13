@@ -1,6 +1,7 @@
 name: Faiz verisi (EVDS)
 
 # src/evds.py: TCMB fonlama faizi, TL mevduat ve ticari kredi faizi (haftalık) -> data/faiz_evds.csv (gizli repo).
+# Ek: yabancı hisse akışı ve enflasyon beklentisi -> data/evds_ek.csv.
 # Anahtar: repo secret EVDS_API_KEY. Yoksa adım uyarı yazıp başarıyla biter.
 on:
   workflow_dispatch: {}   # cumartesi 07:00 zamanlayici.yml başlatır
@@ -40,5 +41,5 @@ jobs:
         if: env.KISISEL_REPO != '' && hashFiles('data/faiz_evds.csv') != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "data/faiz_evds.csv"
+          yollar: "data/faiz_evds.csv data/evds_ek.csv"
           mesaj: "EVDS faiz serileri"

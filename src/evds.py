@@ -10,6 +10,15 @@ Seriler (haftalık, % yıllık):
 - kredi_mevduat_farki = ticari - mevduat (bankaların kabaca faiz marjı vekili)
 Gösterge tahvil faizi EVDS'te tek seri olarak yok (yalnız tek tek tahviller); bu yüzden alınmaz.
 
+Ek seriler (13.12.2026, kullanıcının "şimdi çek" onayı) -> data/evds_ek.csv, haftalık (Cuma):
+- yabanci_hisse_net:  TP.MKNETHAR.M7  yurt dışı yerleşiklerin haftalık net hisse alımı (milyon $)
+- yabanci_hisse_stok: TP.MKNETHAR.M1  yurt dışı yerleşiklerin hisse stoku (milyon $)
+- enf_bekl_12a: 12 ay sonrası yıllık TÜFE beklentisi (%), Piyasa Katılımcıları Anketi uygun ortalama;
+  2013 öncesi arşiv (TP.BEKA.S01.E.U, ayda iki kez), sonrası TP.PKAUO.S01.E.U (aylık).
+  Aylık değer ay ortasında yayımlanır; ileriye bakışı önlemek için ay sonuna tarihlenir.
+- beklenen_reel_faiz = politika - enf_bekl_12a (faiz dosyası varsa)
+Bu seriler yalnız veri; kurala girmeleri ayrı ön kayıtlı test ister.
+
 Kullanım: önce varlık dağılımı testi ve bankalar. Her hisseye faiz cümlesi eklenmez.
 Komut: python -m src.evds  -> data/faiz_evds.csv (anahtar yoksa uyarı, çıkış 0)
 """
@@ -26,6 +35,10 @@ import pandas as pd
 KOK = Path(__file__).resolve().parent.parent
 DOSYA = KOK / "data" / "faiz_evds.csv"
 SERILER = {"politika": "TP.APIFON4", "mevduat": "TP.TRY.MT06", "ticari": "TP.KTF17"}
+EK_DOSYA = KOK / "data" / "evds_ek.csv"
+AKIS = {"yabanci_hisse_net": "TP.MKNETHAR.M7", "yabanci_hisse_stok": "TP.MKNETHAR.M1"}
+BEKLENTI_YENI = {"enf_bekl_12a": "TP.PKAUO.S01.E.U"}
+BEKLENTI_ARSIV = {"enf_bekl_12a": "TP.BEKA.S01.E.U"}
 ADRESLER = ("https://evds3.tcmb.gov.tr/igmevdsms-dis/", "https://evds2.tcmb.gov.tr/service/evds/")
 BASLANGIC = "01-01-2002"
 
@@ -110,11 +123,52 @@ def politika_faizi(dosya: Path = DOSYA) -> pd.Series | None:
         return None
 
 
+def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | None:
+    """Yabancı hisse akışı + enflasyon beklentisi, haftalık. Hiçbiri gelmezse None."""
+    parcalar = []
+    akis = cek(AKIS, bas="01-01-2005", indir=indir)
+    if akis is not None:
+        a = akis.resample("W-FRI")
+        parcalar.append(pd.DataFrame({"yabanci_hisse_net": a["yabanci_hisse_net"].sum(min_count=1),
+                                      "yabanci_hisse_stok": a["yabanci_hisse_stok"].last()}))
+    yeni = cek(BEKLENTI_YENI, bas="01-01-2013", indir=indir)
+    arsiv = cek(BEKLENTI_ARSIV, bas="01-01-2001", bit="31-12-2013", indir=indir)
+    bek = []
+    if arsiv is not None:
+        bek.append(arsiv["enf_bekl_12a"].dropna())
+    if yeni is not None:
+        y = yeni["enf_bekl_12a"].dropna()
+        y.index = y.index.to_period("M").to_timestamp("M")   # ay ortası yayın -> ay sonu
+        bek.append(y)
+    if bek:
+        b = pd.concat(bek).sort_index()
+        b = b[~b.index.duplicated(keep="last")]
+        if len(bek) == 2 and len(bek[1]):
+            b = pd.concat([bek[0][bek[0].index < bek[1].index.min()], bek[1]])
+        parcalar.append(b.resample("W-FRI").last().ffill().to_frame("enf_bekl_12a"))
+    if not parcalar:
+        return None
+    h = pd.concat(parcalar, axis=1, sort=True)
+    if "enf_bekl_12a" in h:
+        h["enf_bekl_12a"] = h["enf_bekl_12a"].ffill()
+    if faiz is not None and "politika" in faiz and "enf_bekl_12a" in h:
+        h["beklenen_reel_faiz"] = faiz["politika"].reindex(h.index).ffill() - h["enf_bekl_12a"]
+    return h
+
+
 def main() -> int:
     df = cek(SERILER)
     if df is None:
         return 0
     h = haftalik(df)
+    ek = ek_seriler(h)
+    if ek is not None:
+        EK_DOSYA.parent.mkdir(parents=True, exist_ok=True)
+        ek.to_csv(EK_DOSYA, float_format="%.4f")
+        for sut in ek.columns:
+            s = ek[sut].dropna()
+            if len(s):
+                print(f"EVDS ek: {sut} {len(s)} hafta, {s.index.min():%Y-%m} - {s.index.max():%Y-%m}, son {s.iloc[-1]:.2f}")
     DOSYA.parent.mkdir(parents=True, exist_ok=True)
     h.to_csv(DOSYA, float_format="%.4f")
     son = h.dropna(how="all").iloc[-1]
