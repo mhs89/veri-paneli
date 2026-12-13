@@ -32,7 +32,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 
 ## Bekleyenler
 - **Model doğrulama** main'de (#53, 7729a10): aylık ileri kayıt ayın 4'ünde main'den çalışır; Raporlar'da "İzlemedeki kurallar" tablosu ve aday kuralların hisseleri (M2, L2, Q izlemede; kâr sürprizi elendi, yalnız inceleme).
-- **Dağılım testi (sıradaki büyük iş, ayrı oturumda):** varlıklar hisse (borsa), gram altın, gümüş, katılım fonu (Mustafa, 12.12.2026; dolar yok). Hedef ve kurallar önceki gibi: 6 ve 12 ayda enflasyonu açık farkla yenmek (12 ayda reel %10+), ön kayıt, son 10 yıl ana sonuç, üç sınıf karar.
+- **Dağılım testi (5 varlık, ön kayıt dagilim_5varlik, 13.12.2026, sonuç görülmeden yazıldı):** taban canlı kural; D) reel faiz < 0 iken (aylık kontrol) fonun yarısı dövize (%50 USD + %50 EUR, faizsiz); K) ons >= 1,20 x 40 haftalık ort. ve 13 haftada +%15 ise altının yarısı dövize, ons < 1,10 x ort. olunca geri; G) altının 1/4'ü gümüşe. Seçim 2010-07 – 2020, sınav 2021-2025; D ve K: seçim+sınavda tabandan yüksek ve 12 ay reel %10+ oranı düşük değilse rastgele kaydırmaya göre >=%95 aday / %90-95 izlemede / <%90 elenir. G: rastgele kıyas yok, geçerse izlemede. Kod `claude/dagilim-5varlik`.
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
