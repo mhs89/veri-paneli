@@ -59,17 +59,17 @@ def k_durumu(ons: pd.Series) -> pd.Series:
 
 
 # ----------------------------------------------------------------- simülasyon
-def hedef(h: dict, d: bool, k: bool, g: bool) -> dict:
+def hedef(h: dict, d: bool, k: bool, g: bool, d_altin: bool = False) -> dict:
     gum = h["altin"] * 0.25 if g else 0.0
     alt = h["altin"] - gum
     dov_a = alt * 0.5 if k else 0.0
     dov_f = h["fon"] * 0.5 if d else 0.0
     return {"hisse": h["hisse"], "altin": alt - dov_a, "gumus": gum, "fon": h["fon"] - dov_f,
-            "doviz_a": dov_a, "doviz_f": dov_f}
+            "doviz_a": dov_a, "doviz_f": 0.0 if d_altin else dov_f, "altin_f": dov_f if d_altin else 0.0}
 
 
 def simule(vg: pd.DataFrame, hedefler: dict, bas, bit, d_s: pd.Series | None = None,
-           k_s: pd.Series | None = None, g: bool = False) -> pd.Series:
+           k_s: pd.Series | None = None, g: bool = False, d_altin: bool = False) -> pd.Series:
     """Haftalık değer serisi (bas'tan sonraki ilk dengelemede 1). vg kolonları: VARLIK."""
     idx = vg.index[(vg.index >= bas - pd.Timedelta(days=7)) & (vg.index <= bit)]
     tar = [t for t in sorted(hedefler) if t in idx]
@@ -81,7 +81,7 @@ def simule(vg: pd.DataFrame, hedefler: dict, bas, bit, d_s: pd.Series | None = N
     for t in idx[idx >= tar[0]]:
         if w is not None:
             r = R.loc[t]
-            buyu = {a: x * (1 + r["doviz" if a.startswith("doviz") else a]) for a, x in w.items()}
+            buyu = {a: x * (1 + r[a.split("_")[0]]) for a, x in w.items()}
             top = sum(buyu.values())
             V *= top
             w = {a: x / top for a, x in buyu.items()} if top else w
@@ -89,15 +89,17 @@ def simule(vg: pd.DataFrame, hedefler: dict, bas, bit, d_s: pd.Series | None = N
         k = bool(k_s.get(t, False)) if k_s is not None else False
         yeni = None
         if t in hedefler:
-            yeni = hedef(hedefler[t], d, k, g)
+            yeni = hedef(hedefler[t], d, k, g, d_altin)
         elif w is not None and (d != d_eski or k != k_eski):
             yeni = dict(w)
+            df = "altin_f" if d_altin else "doviz_f"
+            yeni.setdefault(df, 0.0)
             if d and not d_eski:
-                yeni["doviz_f"] += yeni["fon"] * 0.5
+                yeni[df] += yeni["fon"] * 0.5
                 yeni["fon"] *= 0.5
             elif d_eski and not d:
-                yeni["fon"] += yeni["doviz_f"]
-                yeni["doviz_f"] = 0.0
+                yeni["fon"] += yeni[df]
+                yeni[df] = 0.0
             if k and not k_eski:
                 yeni["doviz_a"] += yeni["altin"] * 0.5
                 yeni["altin"] *= 0.5
@@ -117,7 +119,7 @@ def kaydir(s: pd.Series, k: int) -> pd.Series:
     return pd.Series(np.roll(s.to_numpy(), k), index=s.index)
 
 
-def rastgele_yuzdelik(vg, hedefler, durum: pd.Series, ad: str, deger, rng) -> float | None:
+def rastgele_yuzdelik(vg, hedefler, durum: pd.Series, ad: str, deger, rng, d_altin: bool = False) -> float | None:
     from src import adil_test as at
 
     n = len(durum)
@@ -126,7 +128,8 @@ def rastgele_yuzdelik(vg, hedefler, durum: pd.Series, ad: str, deger, rng) -> fl
     ys = []
     for k in rng.integers(MIN_KAYMA, n - MIN_KAYMA, RASTGELE):
         kd = kaydir(durum, int(k))
-        s = simule(vg, hedefler, *SINAV, d_s=kd if ad == "D" else None, k_s=kd if ad == "K" else None)
+        s = simule(vg, hedefler, *SINAV, d_s=kd if ad in ("D", "DA") else None, k_s=kd if ad == "K" else None,
+                   d_altin=d_altin)
         y = at.yillik(s, *SINAV)
         if y is not None:
             ys.append(y)
@@ -175,6 +178,9 @@ def kur_serileri(idx: pd.DatetimeIndex) -> tuple[pd.Series | None, pd.Series | N
 def main() -> int:
     import borsapy as bp
 
+    altin_kosu = "--altin" in sys.argv[1:]
+    test_adi = "dagilim_altin" if altin_kosu else TEST_ADI
+
     from src import adil_test as at
     from src import dogruluk as dg
     from src import katilim_fonu, vergi
@@ -182,8 +188,8 @@ def main() -> int:
     from src.birlesik_test import DAGILIM, reel_faiz, rejim
     from src.temel_skor import kurallari_oku
 
-    if not dg.kayitli_mi(TEST_ADI):
-        print("[hata] dagilim_5varlik için ön kayıt yok", file=sys.stderr)
+    if not dg.kayitli_mi(test_adi):
+        print(f"[hata] {test_adi} için ön kayıt yok", file=sys.stderr)
         return 1
     kural = kurallari_oku()["geri_test"]
     evren = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
@@ -231,8 +237,8 @@ def main() -> int:
     gun = date.today().isoformat()
     (KOK / "raporlar").mkdir(exist_ok=True)
     if hatalar:
-        ozet = [f"Dağılım 5 varlık testi: VERİ HATASI, sonuç yok (eksik: {', '.join(hatalar)}).", "Yatırım tavsiyesi değildir."]
-        (KOK / "raporlar" / f"dagilim_5varlik_ozet_{gun}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
+        ozet = [f"Dağılım testi ({test_adi}): VERİ HATASI, sonuç yok (eksik: {', '.join(hatalar)}).", "Yatırım tavsiyesi değildir."]
+        (KOK / "raporlar" / f"{test_adi}_ozet_{gun}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
         print("\n".join(ozet))
         return 1
 
@@ -258,6 +264,8 @@ def main() -> int:
 
     tarihler = at.dengeleme_tarihleri(idx, SECIM[0], SINAV[1])
     hedefler = {t: DAGILIM[rejim(reel.get(t))] for t in tarihler}
+    if altin_kosu:
+        return altin_main(vg, hedefler, d_s, tufe, gun, fon_kod, kur_kaynak, faiz_kaynak)
     var = {"T": {}, "D": {"d_s": d_s}, "K": {"k_s": k_s}, "G": {"g": True}, "DK": {"d_s": d_s, "k_s": k_s}}
     olcu = {}
     for donem, (a, b) in (("secim", SECIM), ("sinav", SINAV), ("on_yil", ON_YIL)):
@@ -312,6 +320,54 @@ def main() -> int:
     metin = "# Dağılım: 5 varlık\n\n" + "\n".join(f"- {o}" for o in ozet) + "\n\n" + "\n".join(tablo) + "\n"
     (KOK / "raporlar" / f"dagilim_5varlik_{gun}.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / f"dagilim_5varlik_ozet_{gun}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
+    print("\n".join(ozet))
+    return 0
+
+
+def altin_main(vg, hedefler, d_s, tufe, gun, fon_kod, kur_kaynak, faiz_kaynak) -> int:
+    """Ön kayıt dagilim_altin: D'nin fon yarısını gram altına taşıyan tek varyant (DA), T ve D ile yan yana."""
+    from src import adil_test as at
+
+    var = {"T": {}, "D": {"d_s": d_s}, "DA": {"d_s": d_s, "d_altin": True}}
+    olcu = {}
+    for donem, (a, b) in (("secim", SECIM), ("sinav", SINAV), ("on_yil", ON_YIL)):
+        for ad, kw in var.items():
+            s = simule(vg, hedefler, a, b, **kw)
+            olcu[(donem, ad)] = at.olc(s, tufe, a, b) if len(s) else {}
+    yzd = {}
+    for ad, kw in (("D", {}), ("DA", {"d_altin": True})):
+        rng = np.random.default_rng(2026)
+        yzd[ad] = rastgele_yuzdelik(vg, hedefler, d_s, ad, olcu[("sinav", ad)].get("yillik"), rng, **kw)
+    o = olcu
+
+    def g(donem, ad, k):
+        return o[(donem, ad)].get(k)
+
+    def ust(ad, ref, donem):
+        a, b = g(donem, ad, "yillik"), g(donem, ref, "yillik")
+        return a is not None and b is not None and a > b
+
+    hedef_ok = (g("sinav", "DA", "acik_fark") is not None and g("sinav", "T", "acik_fark") is not None
+                and g("sinav", "DA", "acik_fark") >= g("sinav", "T", "acik_fark") - 1e-12)
+    karar = sinif(ust("DA", "T", "secim") and ust("DA", "T", "sinav") and hedef_ok, yzd["DA"])
+    dd_a, dd_d = g("sinav", "DA", "dusus"), g("sinav", "D", "dusus")
+    yerine = (karar != "ELENİR" and ust("DA", "D", "sinav") and yzd["DA"] is not None and yzd["D"] is not None
+              and yzd["DA"] >= yzd["D"] and dd_a is not None and dd_d is not None and dd_a >= dd_d - 0.02)
+    y = at._y
+
+    def sat(ad):
+        return (f"seçim {y(g('secim', ad, 'yillik'))}, sınav {y(g('sinav', ad, 'yillik'))}, 10 yıl {y(g('on_yil', ad, 'yillik'))}; "
+                f"sınav 12 ay reel %10+ {y(g('sinav', ad, 'acik_fark'), False)}, en büyük düşüş {y(g('sinav', ad, 'dusus'))}")
+    ozet = [f"Dağılım altın varyantı (ön kayıt dagilim_altin): DA {karar}; D'nin yerine geçer mi: {'EVET' if yerine else 'HAYIR'}",
+            f"T canlı kural: {sat('T')}",
+            f"D dolar/euro (reel<0): {sat('D')}; rastgele yüzdelik {y(yzd['D'], False)}",
+            f"DA gram altın (reel<0): {sat('DA')}; rastgele yüzdelik {y(yzd['DA'], False)}",
+            f"D açık haftalar: %{float(d_s.loc[SECIM[0]:SINAV[1]].mean())*100:.0f}; DA açıkken altın payı ~%40",
+            f"Veri: hisse BIST 100 toplam getiri tahmini, altın gram altın, fon {fon_kod or 'politika faizi %85'}, "
+            f"döviz %50 USD + %50 EUR faizsiz ({kur_kaynak}), faiz {faiz_kaynak}; 2008-2025 haftalık.",
+            "Başka varyant denenmez; canlıya onaysız geçmez.",
+            "Yatırım tavsiyesi değildir."]
+    (KOK / "raporlar" / f"dagilim_altin_ozet_{gun}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))
     return 0
 

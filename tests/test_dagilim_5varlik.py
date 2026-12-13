@@ -57,3 +57,18 @@ def test_dagilim_izleme_degerler():
     d, t = di.degerler(vg, reel, pd.Timestamp("2026-12-13"))
     assert d is not None and t is not None and d > t
     assert di.degerler(vg, reel, pd.Timestamp("2027-06-01")) == (None, None)
+
+
+def test_altin_varyanti():
+    h = {"hisse": 0.4, "altin": 0.2, "fon": 0.4}
+    t = d5.hedef(h, True, False, False, d_altin=True)
+    assert abs(sum(t.values()) - 1) < 1e-12 and t["doviz_f"] == 0.0 and abs(t["altin_f"] - 0.2) < 1e-12
+    vg = _vg()
+    vg["altin"] = 0.003                     # altın dövizden hızlı
+    idx = vg.index
+    hedefler = {idx[0]: {"hisse": 0.6, "altin": 0.2, "fon": 0.2}}
+    d_s = pd.Series(False, index=idx)
+    d_s.iloc[50:90] = True
+    d = d5.simule(vg, hedefler, idx[0], idx[-1], d_s=d_s)
+    da = d5.simule(vg, hedefler, idx[0], idx[-1], d_s=d_s, d_altin=True)
+    assert np.isclose(d.iloc[49], da.iloc[49]) and da.iloc[-1] > d.iloc[-1]
