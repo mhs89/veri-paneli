@@ -17,6 +17,7 @@ DUSUS, TOPARLANMA = 0.15, 0.10
 Y_HISSE, Y_TUT = 10, 52
 O1_BIT, O2_BAS = pd.Timestamp("2018-12-31"), pd.Timestamp("2019-01-01")
 ADAY, IZLEME, MIN_SINYAL = 0.95, 0.90, 8
+Y_BAS = pd.Timestamp("2008-01-01")   # ön kayıt: zirve takibi 2008-01de başlar (düzeltme 13.12.2026)
 
 
 def dusus_donemleri(endeks: pd.Series, dusus: float = DUSUS, toparlanma: float = TOPARLANMA) -> list[dict]:
@@ -105,7 +106,7 @@ def calistir(c: dict) -> int:
         return b["yuzdelik"] if b else None
 
     # ---------------------------------------------------------------- Y: düşüşte dayananlar
-    don = dusus_donemleri(endeks)
+    don = dusus_donemleri(endeks[endeks.index >= Y_BAS])
     ev, y_sec, l_sec, ortusme, olay = {}, {}, {}, [], []
     for j, d in enumerate(don):
         s = d["sinyal"]
@@ -146,7 +147,7 @@ def calistir(c: dict) -> int:
         yz = None if (len(yzs) < 2 or None in yzs) else min(yzs)
         y_kaz = {"yz": yz, "ustun": all(ust_ok) and len(ust_ok) == 2}
         sinif = sinif_y(yz, y_kaz["ustun"], len(don))
-        ozet.append(f"Y düşüşte dayananlar: {sinif} ({len(don)} düşüş dönemi, 2008-2025). " + "; ".join(sat))
+        ozet.append(f"Y düşüşte dayananlar: {sinif} ({len(don)} düşüş dönemi, {don[0]['sinyal'].year}-2025). " + "; ".join(sat))
         ozet.append(f"Y bilgi: olayların {sum(f > 0 for f in gec)}/{len(gec)}'inde 12 ayda evren ortalamasını geçti "
                     f"(ortalama fark {_y(float(np.mean(gec)) if gec else None)}); en düşük oynaklıklı %30 ile örtüşme "
                     f"%{np.nanmean(ortusme) * 100:.0f}")
@@ -209,7 +210,7 @@ def calistir(c: dict) -> int:
     else:
         ozet.append(f"B birleşik puan: yetersiz karar günü ({len(s_tar)})")
     ozet.append("Veri: model_testi ile aynı (borsapy fiyat, İş Yatırım mali tablo 2009'dan, katılım fonu nakit); "
-                "endeks nominal BIST 100. Az örnek: düşüş dönemi sayısı yukarıda. Ö2'de L ve Q seçilirken 2021-25 görülmüştü.")
+                "endeks nominal BIST 100, düşüşler 2008-01den (ilk koşu yanlışlıkla 2002den aradı: Y Ö1 %26, B Ö1 A'nın gerisinde). Az örnek: düşüş dönemi sayısı yukarıda. Ö2'de L ve Q seçilirken 2021-25 görülmüştü.")
     ozet.append("Yatırım tavsiyesi değildir.")
 
     kok = mt.KOK / "raporlar"
