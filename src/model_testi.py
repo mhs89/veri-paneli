@@ -700,6 +700,29 @@ def gecikme_ekle(ek: int) -> tuple[int, ...]:
     return PEAD_TUT
 
 
+def _faiz_fon_altin(bp, kural) -> tuple:
+    """Politika faizi, katılım fonu ve haftalık gram altın (veri kopyasına girer)."""
+    from src import adil_test as at_
+    from src import katilim_fonu
+
+    faiz = None
+    try:
+        f = bp.TCMB().history("policy", period="max")
+        sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
+        faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna()
+        faiz.index = pd.to_datetime(faiz.index).tz_localize(None)
+        faiz = faiz.sort_index()
+    except Exception as e:
+        print(f"[uyari] politika faizi: {e}", file=sys.stderr)
+    fon_kod, fon = katilim_fonu.seri(kural.get("nakit_fon_kodu") or "otomatik", VERI_BAS)
+    altin = None
+    try:
+        altin = at_._gunluk_haftalik(bp.FX("gram-altin").history(start=VERI_BAS)["Close"])
+    except Exception as e:
+        print(f"[uyari] gram altın: {e}", file=sys.stderr)
+    return faiz, fon_kod, fon, altin
+
+
 def main() -> int:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -721,8 +744,18 @@ def main() -> int:
         print(f"[uyari] TMS 29: {type(e).__name__}", file=sys.stderr)
     kurallar = ts.kurallari_oku()
     kural = kurallar["geri_test"]
-    evren_tum = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
-    fiyatlar, endeks_tam, enflasyon, katki_tam, bilgi = tg.uzun_veri_toplam(evren_tum, VERI_BAS)
+    from src import veri_kopyasi as vk
+
+    def _fiyat_indir():
+        ev = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
+        f, e, enf, kat, bil = tg.uzun_veri_toplam(ev, VERI_BAS)
+        return {"evren": ev, "fiyatlar": f, "endeks": e, "enflasyon": enf, "katki": kat, "bilgi": bil,
+                "cikislar": dict(st.CIKISLAR)}
+
+    paket, _ = vk.al("model_fiyat", _fiyat_indir)
+    evren_tum, bilgi = paket["evren"], paket["bilgi"]
+    fiyatlar, endeks_tam, enflasyon, katki_tam = paket["fiyatlar"], paket["endeks"], paket["enflasyon"], paket["katki"]
+    st.CIKISLAR.update(paket["cikislar"])
     fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
     idx_tam = endeks_tam.index
     kapanis_tam = pd.DataFrame({k: v["Close"] for k, v in fiyatlar.items()}).reindex(idx_tam)
@@ -743,22 +776,12 @@ def main() -> int:
     tufe = enflasyon.reindex(idx, method="ffill")
     tutar_ort = tutar_ort_tam.loc[idx]
 
-    faiz = None
-    try:
-        f = bp.TCMB().history("policy", period="max")
-        sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
-        faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna()
-        faiz.index = pd.to_datetime(faiz.index).tz_localize(None)
-        faiz = faiz.sort_index()
-    except Exception as e:
-        print(f"[uyari] politika faizi: {e}", file=sys.stderr)
-    fon_kod, fon = katilim_fonu.seri(kural.get("nakit_fon_kodu") or "otomatik", VERI_BAS)
+    def _diger_indir():
+        return _faiz_fon_altin(bp, kural)
+
+    faiz, fon_kod, fon, altin_g = vk.al("model_diger", _diger_indir)[0]
     fon_r = at.nakit_getirisi(idx, faiz, at._gunluk_haftalik(fon) if fon is not None else None, vergi.fon_orani())
-    altin = None
-    try:
-        altin = at._gunluk_haftalik(bp.FX("gram-altin").history(start=VERI_BAS)["Close"]).reindex(idx, method="ffill")
-    except Exception as e:
-        print(f"[uyari] gram altın: {e}", file=sys.stderr)
+    altin = altin_g.reindex(idx, method="ffill") if altin_g is not None else None
     R = at.tutma_getirisi(toplam, dict(st.CIKISLAR), fon_r)
     w_end = pd.DataFrame(0.0, index=idx, columns=kapanis.columns)
     for t in idx:
@@ -801,14 +824,18 @@ def main() -> int:
         except Exception:
             return k, None
 
-    with ThreadPoolExecutor(max_workers=6) as h:
-        mali = dict(h.map(mali_al, gerekli))
-        pay = {k: v for k, v in h.map(pd_al, gerekli) if v}
-    try:
-        harita = sektor_haritasi()
-    except Exception as e:
-        print(f"[uyari] sektör haritası: {e}", file=sys.stderr)
-        harita = {}
+    def _mali_indir():
+        with ThreadPoolExecutor(max_workers=6) as h:
+            m = dict(h.map(mali_al, gerekli))
+            p = {k: v for k, v in h.map(pd_al, gerekli) if v}
+        try:
+            hr = sektor_haritasi()
+        except Exception as e:
+            print(f"[uyari] sektör haritası: {e}", file=sys.stderr)
+            hr = {}
+        return m, p, hr
+
+    mali, pay, harita = vk.al("model_mali", _mali_indir)[0]
 
     K, kapsam, elenen = {}, {}, {}
     for t in tarihler:
@@ -859,6 +886,21 @@ def main() -> int:
                               "Katılım fonu": kf}, hk, bec, ""))
     else:
         ozet.append(f"A canlı skor: yetersiz veri ({len(a_tar)} karar günü skor kapsamı %70'in üstünde)")
+    if os.environ.get("SADECE") == "A":
+        # Veri kopyası kontrolü: yalnız canlı kural A (ön kayıt veri_kopyasi).
+        if a_sonuc:
+            ozet.append("A alt dönemler: " + ", ".join(f"{a.date()}–{b_.date()} {_y(at.olc(a_sonuc['seri'], tufe, a, b_)['yillik'])}"
+                                                       for a, b_ in ((a_tar[0], SECIM_BIT), (SINAV_BAS, BIT))))
+        ozet.append(f"Veri: {len(fiyatlar)} hisse fiyatı, borsadan çıkan {len(st.CIKISLAR)} pay (bülten, 2015 sonundan), "
+                    f"mali tablo İş Yatırım {MALI_BAS[0]}Q{MALI_BAS[1]}'den, yayın gecikmesi {tt.GECIKME[1]}/{tt.GECIKME[4]} gün.")
+        ozet.append(vk.satir())
+        ozet.append("Yatırım tavsiyesi değildir.")
+        (KOK / "raporlar").mkdir(exist_ok=True)
+        ek = os.environ.get("KOSU_ADI") or "1"
+        (KOK / "raporlar" / f"veri_kopyasi_A{ek}_ozet_{date.today().isoformat()}.txt").write_text("\n".join(ozet) + "\n",
+                                                                                              encoding="utf-8")
+        print("\n".join(ozet))
+        return 0
 
     # ---------------- B: düşen bıçak, 2020 öncesi
     b_tar = [t for t in tarihler if t <= BICAK_BIT]

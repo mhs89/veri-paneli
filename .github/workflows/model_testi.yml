@@ -9,6 +9,7 @@ on:
         description: "Yayın gecikmesine ek gün (ön kayıt model_testi_gecikme); 0 = normal test"
         default: "0"
   push:
+    branches: [main]   # test dallarında model_testi.py değişince tam test koşmasın
     paths: ["src/model_testi.py", ".github/workflows/model_testi.yml"]
 
 permissions:

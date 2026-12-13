@@ -1,0 +1,3 @@
+# Geçmiş testlerinin sabit veri kopyası (src/veri_kopyasi.py). Etiket değişmedikçe testler aynı veriyi okur.
+# Yeni kopya: etiketi değiştir (ör. yılda bir, büyük test turundan önce). Kopya gizli depoda data/kopya/<etiket>/.
+etiket: "2026-12-13"

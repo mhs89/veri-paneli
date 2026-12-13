@@ -1,0 +1,81 @@
+name: Veri kopyası ve dolar trend testi
+
+# Ön kayıt: config/on_kayit.yaml, veri_kopyasi ve dolar_trend (13.12.2026).
+# 1. iş: canlı kural A iki kez (ilk koşu kopyayı yazar, ikincisi okur); satırlar aynı değilse durur.
+# 2. iş: yalnız 1. iş geçerse dolar trend testi, aynı kopyadan. Özetler gizli depoda raporlar/ altında.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/veri-kopyasi]
+    paths: ["src/veri_kopyasi.py", "src/dolar_trend_testi.py", ".github/workflows/veri_kopyasi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  kopya:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Canlı kural A, 1. koşu (kopyayı yazar)
+        run: python -m src.model_testi
+        env: {SADECE: A, KOSU_ADI: "1"}
+      - name: Canlı kural A, 2. koşu (kopyadan okur)
+        run: python -m src.model_testi
+        env: {SADECE: A, KOSU_ADI: "2"}
+      - name: İki koşu aynı mı
+        run: |
+          g=$(date +%F)
+          a1=$(grep -v "^Veri kopyası" raporlar/veri_kopyasi_A1_ozet_$g.txt)
+          a2=$(grep -v "^Veri kopyası" raporlar/veri_kopyasi_A2_ozet_$g.txt)
+          if [ "$a1" = "$a2" ]; then echo "AYNI" > raporlar/veri_kopyasi_karar_$g.txt
+          else echo "FARKLI: VERİ HATASI, model testi başlamaz" > raporlar/veri_kopyasi_karar_$g.txt; fi
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Veri kopyası ve A kontrolü"
+      - name: Fark varsa dur
+        run: grep -q "^AYNI" raporlar/veri_kopyasi_karar_$(date +%F).txt
+
+  dolar-trend:
+    needs: kopya
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Dolar trend testi
+        run: python -m src.dolar_trend_testi
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Dolar trend testi"
