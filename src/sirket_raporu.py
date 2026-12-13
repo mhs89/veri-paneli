@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+import functools
 import sys
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -676,6 +677,19 @@ def sektor_tablosu(kod: str, uyeler: pd.DataFrame, oranlar: pd.DataFrame, adet: 
     return ust
 
 
+@functools.lru_cache(maxsize=1)
+def _kap_adlari() -> dict[str, str]:
+    """KAP şirket adları (bir kez indirilir). Testlerde ağa çıkılmaz."""
+    if "pytest" in sys.modules:
+        return {}
+    try:
+        import borsapy as bp
+
+        return {str(r["ticker"]).strip().upper(): str(r.get("name") or "").strip() for _, r in bp.companies().iterrows()}
+    except Exception:
+        return {}
+
+
 def sirket_adi_doldur(t: pd.DataFrame, adlar: dict[str, str] | None = None) -> pd.DataFrame:
     """Sektör tablosunda boş (yok, None ya da '') şirket adlarını KAP listesinden doldurur."""
     t = t.copy()
@@ -684,13 +698,7 @@ def sirket_adi_doldur(t: pd.DataFrame, adlar: dict[str, str] | None = None) -> p
     bos = t["name"].isna() | (t["name"].astype(str).str.strip().isin(["", "None", "nan"]))
     if bos.any():
         if adlar is None:
-            try:
-                import borsapy as bp
-
-                adlar = {str(r["ticker"]).strip().upper(): str(r.get("name") or "").strip()
-                         for _, r in bp.companies().iterrows()}
-            except Exception:
-                adlar = {}
+            adlar = _kap_adlari()
         t.loc[bos, "name"] = [adlar.get(str(k).upper()) or None for k in t.index[bos]]
     return t
 
