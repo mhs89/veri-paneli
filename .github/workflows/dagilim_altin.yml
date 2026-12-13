@@ -4,7 +4,7 @@ on:
   workflow_dispatch: {}
   # Saat: zamanlayici.yml başlatır (GitHub bu repoda dosya içi zamanlamayı çalıştırmadı)
   push:
-    branches: [claude/dagilim-5varlik]
+    branches: [claude/dagilim-altin]
     paths: [".github/workflows/dagilim_altin.yml"]
 
 permissions:
