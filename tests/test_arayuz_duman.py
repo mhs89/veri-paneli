@@ -166,7 +166,7 @@ def sahte_veri(monkeypatch, sahte_raporlar):
             pass
 
 
-SAYFALAR = ["🏠 Özet", "🔎 Hisse", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
 
 
 @pytest.mark.parametrize("sayfa", SAYFALAR)
@@ -845,6 +845,28 @@ def test_ozet_kutusuna_dokununca_grafik(sahte_veri, monkeypatch):
         assert f"**BIST 100** · {donem}" in "\n".join(m.value for m in at.markdown)
     # 1 yılda yaklaşık %29 artış (260 iş günü, günde binde 1)
     assert "+2" in "\n".join(m.value for m in at.markdown)
+
+
+def test_emtia_doviz_sayfasi(sahte_veri, monkeypatch):
+    """Emtia ve Döviz sayfası: yalnız emtia/döviz kutuları ve grafikleri; Özet'te bu grafikler yok (13.12.2026)."""
+    from streamlit.testing.v1 import AppTest
+    from src import piyasa
+
+    kutular = [{"ad": ad, "grup": "Emtia", "deger": 100.0, "degisim_gun": 0.01}
+               for ad in ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")]
+    monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: kutular)
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "Dolar/TL" not in at.pills(key="piyasa_grafik_secim").options
+    at.session_state["sayfa"] = "💱 Emtia ve Döviz"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    emtia = at.pills(key="emtia_grafik_secim")
+    assert "Dolar/TL" in emtia.options and "BIST 100" not in emtia.options
+    assert any("altın ve döviz" in m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("rsi, beklenen", [(74.0, "🔴 Aşırı ısınmış"), (28.0, "🟢 Aşırı satım bölgesinde"),

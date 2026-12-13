@@ -1455,7 +1455,7 @@ def bilanco_rakamlari(b: dict) -> None:
 
 # ---------------------------------------------------------------- sekmeler
 
-SAYFALAR = ["🏠 Özet", "🔎 Hisse", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
 
 
 def hisseye_git(kod: str) -> None:
@@ -3077,7 +3077,12 @@ def _kutu_html(k: dict) -> str:
     return f'<div class="kutu"><div class="ad">{ad}</div><div class="deger">{deger}</div>{etiket}</div>'
 
 
-def piyasa_kutulari(d: dict | None = None) -> None:
+EMTIA_DOVIZ = ["Gram altın", "Ons altın ($)", "Gram gümüş", "Ons gümüş ($)", "Dolar/TL", "Euro/TL", "Brent petrol ($)"]
+
+
+def piyasa_kutulari(d: dict | None = None, yalniz: list[str] | None = None, grafik: str = "endeks") -> None:
+    """Piyasa kutuları. yalniz: yalnız bu adlar (Emtia ve Döviz sayfası). grafik: 'endeks' Özet'te yalnız endeks
+    grafikleri (emtia/döviz grafikleri kendi sayfasında, 13.12.2026), 'emtia' emtia/döviz grafikleri."""
     try:
         d = d if d is not None else piyasa_verisi()
         veri = d.get("kutular")
@@ -3096,9 +3101,16 @@ def piyasa_kutulari(d: dict | None = None) -> None:
         veri[bist100 + 1:bist100 + 1] = ekler
     except Exception:
         pass
+    if yalniz is not None:
+        veri = [k for k in veri if str(k.get("ad", "")) in yalniz]
     html = "".join(_kutu_html(k) for k in veri)
     st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
-    piyasa_grafik_bolumu([str(k.get("ad", "")) for k in veri])
+    adlar = [str(k.get("ad", "")) for k in veri]
+    if grafik == "emtia":
+        piyasa_grafik_bolumu([a for a in adlar if a in EMTIA_DOVIZ], anahtar="emtia_grafik")
+    else:
+        piyasa_grafik_bolumu([a for a in adlar if a not in EMTIA_DOVIZ])
+        st.caption("Altın, gümüş, döviz ve Brent grafikleri Emtia ve Döviz sayfasında.")
 
 
 # Kutu adı -> (kaynak, kod). "turet": gram altın ve dolardan türetilen ons ($)
@@ -3161,15 +3173,15 @@ def piyasa_grafigi(seri: pd.Series, basamak: int) -> None:
     grafik_goster(grafik)
 
 
-def piyasa_grafik_bolumu(adlar: list[str]) -> None:
+def piyasa_grafik_bolumu(adlar: list[str], anahtar: str = "piyasa_grafik") -> None:
     """Kutulardan birine dokununca (seçince) 1 hafta - 1 yıl grafik açılır."""
     adlar = [a for a in adlar if a in PIYASA_KAYNAK]
     if not adlar:
         return
-    secim = st.pills("📈 Grafiğini görmek için dokunun", adlar, key="piyasa_grafik_secim")
+    secim = st.pills("📈 Grafiğini görmek için dokunun", adlar, key=f"{anahtar}_secim")
     if not secim:
         return
-    donem = st.segmented_control("Dönem", list(GRAFIK_DONEMLERI), default="1 ay", key="piyasa_grafik_donem",
+    donem = st.segmented_control("Dönem", list(GRAFIK_DONEMLERI), default="1 ay", key=f"{anahtar}_donem",
                                  label_visibility="collapsed") or "1 ay"
     with st.spinner(f"{secim} geçmişi alınıyor…"):
         seri = piyasa_gecmisi(secim)
@@ -3571,6 +3583,49 @@ def canli_ozet() -> None:
         with st.spinner("Kutular tazeleniyor…"):
             piyasa_verisi(bekle=20, zorla=True)
         st.rerun(scope="fragment")
+
+
+def emtia_dagilim_bilgisi() -> None:
+    """Emtia ve Döviz sayfasında dağılımla ilgili bilgi: reel faiz, hedef altın payı, döviz kuralının izleme durumu.
+    Yalnız gösterim; dağılım kuralı değişmez (13.12.2026)."""
+    from src import birlesik_strateji as bs
+
+    try:
+        h = bs.hedef()
+    except Exception:
+        h = None
+    if not h or not h.get("dagilim"):
+        st.caption("Dağılım kaydı henüz yok; ilk dengelemeden sonra burada görünür.")
+        return
+    g, rf = h["dagilim"], h.get("reel_faiz")
+    tarih = _tarih_tr_kisa(h.get("tarih"))
+    rf_yazi = _oran_tr(rf, 1) if rf is not None else "alınamadı"
+    st.markdown(f"- **Reel faiz:** {rf_yazi} ({tarih} dengelemesinde)\n"
+                f"- **Hedef altın payı:** {_oran_tr(g.get('altin', 0))} · katılım fonu {_oran_tr(g.get('fon', 0))} · "
+                f"hisse {_oran_tr(g.get('hisse', 0))}")
+    if rf is None:
+        durum = "reel faiz alınamadığı için durumu bilinmiyor"
+    elif rf < 0:
+        durum = "reel faiz eksi, kural şu an AÇIK olurdu (fonun yarısı dövize)"
+    else:
+        durum = "reel faiz artıda, kural şu an kapalı"
+    st.markdown(f"- **Döviz kuralı (izlemede, canlı değil):** reel faiz eksiye düşünce katılım fonunun yarısı "
+                f"yarı yarıya dolar ve euroya geçerdi; {durum}. İleri kayıt 13.12.2026'da başladı, ilk sonuç Ocak "
+                "koşusunda Raporlar sayfasındaki İzlemedeki kurallar tablosunda.")
+    st.caption("Kurallardan çıkar, yatırım tavsiyesi değildir.")
+
+
+def sekme_emtia_doviz() -> None:
+    """Altın, gümüş, döviz ve Brent: fiyat kutuları, grafikler ve dağılım bilgisi. Yalnız gösterim."""
+    st.subheader("Emtia ve Döviz")
+    try:
+        pv = piyasa_verisi()
+    except Exception as e:
+        st.caption(f"Piyasa verisi alınamadı: {e}")
+        pv = {}
+    piyasa_kutulari(pv, yalniz=EMTIA_DOVIZ, grafik="emtia")
+    st.markdown("##### Dağılımda altın ve döviz")
+    emtia_dagilim_bilgisi()
 
 
 def makro_bolumu() -> None:
@@ -5014,7 +5069,7 @@ Veriler herkese açık sitelerden borsapy ile alınır; gecikmeli veya hatalı o
 
 # Telefonun geri tuşu: sayfa ve hisse adres çubuğuna yazılır (?s=hisse&h=THYAO). Streamlit adres değişince
 # tarayıcı geçmişine kayıt ekler; geri tuşu önceki adrese döner ve uygulama o sayfayı yeniden açar.
-SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "tarama", "sektor", "haberler", "raporlar"]))
+SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "emtia", "tarama", "sektor", "haberler", "raporlar"]))
 ADRES_SAYFA = {v: k for k, v in SAYFA_ADRES.items()}
 
 
@@ -5199,8 +5254,8 @@ def main() -> None:
     sayfa = st.segmented_control("Sayfa", SAYFALAR, key="sayfa", label_visibility="collapsed") or SAYFALAR[0]
     adrese_yaz()
     {
-        SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_tarama,
-        SAYFALAR[3]: sekme_sektorler, SAYFALAR[4]: sekme_haberler, SAYFALAR[5]: sekme_raporlar,
+        SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_emtia_doviz, SAYFALAR[3]: sekme_tarama,
+        SAYFALAR[4]: sekme_sektorler, SAYFALAR[5]: sekme_haberler, SAYFALAR[6]: sekme_raporlar,
     }[sayfa]()
     adrese_yaz()
     st.divider()

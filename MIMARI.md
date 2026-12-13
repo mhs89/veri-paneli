@@ -1,11 +1,11 @@
 # Uygulama mimarisi (kısa harita)
 
-Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 12.12.2026
+Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 13.12.2026
 
 ## Arayüz: `streamlit_app.py` (~4800 satır, tek dosya)
 - Açılışta `src_modullerini_tazele()` (satır ~30-70): kod güncellenince `src` modüllerini yeniden yükler.
-- `main()` (sonda): sayfa seçimi -> `sekme_ozet`, `sekme_hisse`, `sekme_tarama`, `sekme_sektorler`, `sekme_haberler`, `sekme_raporlar`.
-- Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`, düğmelerin altında `fiyat_grafigi_bolumu`: son 1 yıl fiyat + 200 günlük ortalama, veri `fiyat_gecmisi_2y`).
+- `main()` (sonda): sayfa seçimi -> `sekme_ozet`, `sekme_hisse`, `sekme_emtia_doviz` (altın/gümüş/döviz/Brent kutuları ve grafikleri `EMTIA_DOVIZ`, dağılım bilgisi `emtia_dagilim_bilgisi`), `sekme_tarama`, `sekme_sektorler`, `sekme_haberler`, `sekme_raporlar`.
+- Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`, düğmelerin altında `fiyat_grafigi_bolumu`: son 1 yıl fiyat + 200 günlük ortalama, veri `fiyat_gecmisi_2y`; altında `hacim_grafigi`: günlük hacim + 20g ortalama). "Sektör & haberler" sekmesi: sektör uyarıları + son KAP (`sektor_haber_bolumu`), hisse haberleri, sektör başlıkları (`sektor_basliklari_bolumu`).
 - Raporlar sayfası: `sekme_raporlar` -> `rapor_secici` -> `rapor_goster` (`rapor_ayristir`: özet, `**Ad:** değer` kutuları, `## ` bölümleri katlanır, yasal not).
 - Özet sayfası: `sekme_ozet`, karar kartı ve `sepet_bolumu` (hisse sepeti).
 - Grafikler (altair): dokununca seçim yazısı ortak `dokun_katmanlari` (veride `etiket` sütunu), yazı rengi `_grafik_yazi_rengi` (tema). Yeni grafik eklerken bunu kullan, tooltip kullanma (telefonda takılı kalıyor).
