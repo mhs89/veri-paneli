@@ -44,17 +44,18 @@ BEKLENTI_ARSIV = {"enf_bekl_12a": "TP.BEKA.S01.E.U"}
 MAKRO_DOSYA = KOK / "data" / "evds_makro.csv"
 # Yalnız veri kaydı (aylık, ay sonu tarihli): kural ya da puan değildir. Ad: (seri kodu, aylığa toplama)
 MAKRO = {
-    "tufe": ("TP.FG.J0", "avg"),                      # TÜFE endeksi (2003=100)
+    "tufe": ("TP.TUKFIY2025.GENEL", "avg"),           # TÜFE (2025=100); öncesi 2003=100 serisiyle zincirlenir
     "usdtry": ("TP.DK.USD.A.YTL", "last"),            # TCMB döviz alış, ay sonu
     "eurtry": ("TP.DK.EUR.A.YTL", "last"),
     "odemeler_hisse_akis": ("TP.ODEAYRSUNUM6.Q120", "sum"),  # ödemeler dengesi, portföy yükümlülükleri: hisse senedi (milyon $)
-    "kredi_yurtici": ("TP.HPBITABLO6.1", "last"),     # bankacılık kredileri, yurt içi yerleşikler (bin TL)
+    "kredi_yurtici": ("TP.HPBITABLO6.1", "last"),     # bankacılık kredileri (bin TL); 2024-06 öncesi arşivle zincirlenir
     "kredi_tuketici": ("TP.HPBITABLO6.2", "last"),
     "kredi_ticari": ("TP.HPBITABLO6.19", "last"),
     "kko": ("TP.KKO.MA", "avg"),                      # imalat kapasite kullanım oranı (MA)
     "reel_guven": ("TP.GY1.N2.MA", "avg"),            # reel kesim güven endeksi (MA)
     "rezerv_brut": ("TP.AB.TOPLAM", "last"),          # TCMB brüt rezerv (milyon $)
 }
+MAKRO_ARSIV = {"tufe": "TP.FG.J0", "kredi_yurtici": "TP.KREDI.L001"}   # eski seriler (seviye oranıyla eklenir)
 ADRESLER = ("https://evds3.tcmb.gov.tr/igmevdsms-dis/", "https://evds2.tcmb.gov.tr/service/evds/")
 BASLANGIC = "01-01-2002"
 
@@ -188,6 +189,22 @@ def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | N
     return h
 
 
+def _ay_sonu(s: pd.Series) -> pd.Series:
+    s = s.dropna()
+    s.index = s.index.to_period("M").to_timestamp(how="end").normalize()
+    return s.groupby(level=0).last()
+
+
+def zincirle(eski: pd.Series, yeni: pd.Series) -> pd.Series:
+    """Eski seriyi yeninin ölçeğine getirip önüne ekler: ortak son ayda oran, ortak ay yoksa eski son / yeni ilk."""
+    eski, yeni = eski.dropna(), yeni.dropna()
+    if eski.empty or yeni.empty:
+        return yeni if eski.empty else eski
+    ortak = eski.index.intersection(yeni.index)
+    oran = yeni[ortak[-1]] / eski[ortak[-1]] if len(ortak) else yeni.iloc[0] / eski.iloc[-1]
+    return pd.concat([eski[eski.index < yeni.index[0]] * oran, yeni])
+
+
 def makro_seriler(indir=None) -> pd.DataFrame | None:
     """MAKRO serilerini aylık (ay sonu) tabloya koyar; çekilemeyen seri atlanır. Yıllık TÜFE ve kredi büyümesi eklenir.
     Not: tarih verinin ait olduğu ay; açıklanma gecikmesi (2-6 hafta) testlerde ayrıca kaydırılmalı."""
@@ -197,9 +214,12 @@ def makro_seriler(indir=None) -> pd.DataFrame | None:
         if df is None or ad not in df:
             print(f"[uyari] EVDS makro: {ad} ({kod}) alınamadı", file=sys.stderr)
             continue
-        s = df[ad].dropna()
-        s.index = s.index.to_period("M").to_timestamp(how="end").normalize()
-        parcalar.append(s.groupby(level=0).last())
+        s = _ay_sonu(df[ad])
+        if ad in MAKRO_ARSIV:
+            e = cek({ad: MAKRO_ARSIV[ad]}, bas="01-01-2003", indir=indir, ek=f"&frequency=5&aggregationTypes={top}")
+            if e is not None and ad in e:
+                s = zincirle(_ay_sonu(e[ad]), s).rename(ad)
+        parcalar.append(s)
     if not parcalar:
         return None
     m = parcalar[0].to_frame()
