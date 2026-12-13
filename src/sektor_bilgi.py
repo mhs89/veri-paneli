@@ -70,12 +70,15 @@ def kko_satiri(kod: str, bist_sektor: str | None, alt_grup: str | None, dosya: P
     s = df[sut].dropna()
     if s.empty:
         return None
-    son_t, son = s.index[-1], s.iloc[-1]
+    son_t, son = s.index[-1], round(float(s.iloc[-1]), 1)
+    if son_t < df.dropna(how="all").index[-1] - pd.DateOffset(months=6):   # seri yayımdan kalkmış (ör. NACE 19, 2018)
+        return None
     metin = f"Sektör kapasite kullanımı ({NACE_AD[nace]}, TCMB, {AYLAR[son_t.month - 1]} {son_t.year}): %{_sayi(son)}"
     once = s[s.index <= son_t - pd.DateOffset(months=12)]
     if len(once) and (son_t - once.index[-1]).days < 400:
-        fark = son - once.iloc[-1]
-        metin += f", 12 ay önce %{_sayi(once.iloc[-1])} ({'+' if fark >= 0 else '-'}{_sayi(abs(fark))} puan)"
+        eski = round(float(once.iloc[-1]), 1)
+        fark = son - eski
+        metin += f", 12 ay önce %{_sayi(eski)} ({'+' if fark >= 0 else '-'}{_sayi(abs(fark))} puan)"
     uzun = s[s.index > son_t - pd.DateOffset(years=10)]
     if len(uzun) >= 60:
         metin += f"; 10 yıllık ortalama %{_sayi(uzun.mean())}"

@@ -28,6 +28,9 @@ def test_kko_satiri(tmp_path):
     assert m.startswith(f"Sektör kapasite kullanımı (motorlu kara taşıtı, TCMB, {sb.AYLAR[son.month - 1]} {son.year}): %")
     assert "12 ay önce" in m and "10 yıllık ortalama" in m and "imalat geneli %75,0" in m
     assert sb.kko_satiri("AKBNK", "Banka", None, dosya=yol) is None
+    df.loc[df.index[-12:], "kko_10"] = float("nan")   # yayımdan kalkmış seri gösterilmez
+    df.to_csv(yol)
+    assert sb.kko_satiri("ULKER", "Gıda, içecek", None, dosya=yol) is None
     assert sb.kko_satiri("FROTO", "Metal eşya, makine", "Otomotiv üreticileri", dosya=tmp_path / "yok.csv") is None
 
 

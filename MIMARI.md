@@ -36,6 +36,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 ## Piyasa, makro, haber
 - `src/piyasa.py` (özet), `kuresel.py`, `emtia.py`, `makro.py`, `beklentiler.py`, `siyasi_takvim.py`, `fon_akisi.py`, `katilim_fonu.py`.
 - `src/kap_akisi.py`, `kap_sinyalleri.py`: KAP bildirimleri.
+- `src/evds.py` (EVDS, cumartesi `faiz_verisi.yml`): faiz, yabancı akışı, makro, sektör kapasite kullanımı -> gizli depoda `data/evds_*.csv`. `src/sektor_bilgi.py`: hisse sayfasında kapasite ve yabancı akışı bilgi satırları (puana girmez).
 
 ## Veri kaynakları
 - borsapy (`vendor/`, `scripts/borsapy_guncelle.py`): fiyat, mali tablo, İş Yatırım tarama. `src/veri.py`: fiyat geçmişi ve önbellek.
