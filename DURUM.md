@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 13.12.2026 (bilanço testi, EVDS verileri, hedef kaydı, küçük işler)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 13.12.2026 (dağılım 5 varlık testi, bilanço testi, EVDS verileri, hedef kaydı, küçük işler)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -27,12 +27,12 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - **Canlıda (#57, 7df72e0):** Zararda F/K, boş şirket adı, GYO'da F/K bilgi (puana girmez), Metal eşya-makine puanda Otomotiv / Beyaz eşya / Enerji ekipmanı / makine ve diğer. Etki: 60 hisseden 6'sının skoru değişti, izleme listesi aynı. 5'ten az hisseli alt grupta puan tüm evren sırasına düşer (kendi 3 yıllık medyanı puanda kullanmak ayrı test ister).
 
 ## İzlemede (%90-95, kural donduruldu)
+- **Dağılım 5 varlık testi (ön kayıt dagilim_5varlik, kod `claude/dagilim-5varlik`, birleşmedi):** D (reel faiz < 0 iken fonun yarısı %50 USD + %50 EUR dövize) İZLEMEDE: seçim %13,7 / T %13,5, sınav %56,7 / %54,9, rastgele yüzdelik %93, ama sınavda en büyük düşüş %-17,3 / %-14,0; haftaların %67'sinde açık. K (ons kırpma) ELENDİ: rastgele %5, 15 yılda 4 kez açıldı. G (gümüş %5) ELENDİ: 12 ay reel %10+ oranı %31 / T %33, gümüş verisi yalnız 2018-08'den. Taban T sınavda 12 ay reel %10+ hedefini haftaların yalnız %33'ünde tuttu. D'nin ileri izlemesi kurulmadı (Mustafa'nın onayını bekler); canlı dağılım değişmedi.
 - **L2** canlı skor + düşük oynaklık bileşeni: sınav %94. **Q** istikrarlı kâr + düşen borç: sınav %92, ama ortalama 1,7 hisse ve 12 ayda reel %10+ hedefini tutmuyor. L2 ve Q 12.12.2026'dan aylık ileri kayıtta; Raporlar sayfasında "İzlemedeki kurallar" tablosu.
 - **M2** (kâr yönü 0,7849 + momentum 0,2151; `agirlik_testi`): rastgele yüzdelik %92 (2019-2025). Kural değişmez; 10.12.2026 sonrası sonucu Aralık 2027'de mevcut skorla karşılaştırılır. İleri izleme hesabı henüz kurulmadı.
 
 ## Bekleyenler
 - **Model doğrulama** main'de (#53, 7729a10): aylık ileri kayıt ayın 4'ünde main'den çalışır; Raporlar'da "İzlemedeki kurallar" tablosu ve aday kuralların hisseleri (M2, L2, Q izlemede; kâr sürprizi elendi, yalnız inceleme).
-- **Dağılım testi (sıradaki büyük iş, ayrı oturumda):** varlıklar hisse (borsa), gram altın, gümüş, katılım fonu (Mustafa, 12.12.2026; dolar yok). Hedef ve kurallar önceki gibi: 6 ve 12 ayda enflasyonu açık farkla yenmek (12 ayda reel %10+), ön kayıt, son 10 yıl ana sonuç, üç sınıf karar.
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
 - **İki katmanlı sistemin kalanı** ve açılış ekranında verisi eksik kalan kutular.
