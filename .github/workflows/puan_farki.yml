@@ -3,7 +3,7 @@ name: Küçük işler puan farkı (tek sefer)
 on:
   workflow_dispatch: {}
   push:
-    branches: [claude/kucuk-isler]
+    branches: [claude/tek-oturum]
     paths: ["src/puan_farki.py", ".github/workflows/puan_farki.yml"]
 
 permissions:

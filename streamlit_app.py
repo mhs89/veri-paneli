@@ -1455,7 +1455,7 @@ def bilanco_rakamlari(b: dict) -> None:
 
 # ---------------------------------------------------------------- sekmeler
 
-SAYFALAR = ["🏠 Özet", "🔎 Hisse", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
 
 
 def hisseye_git(kod: str) -> None:
@@ -1795,6 +1795,66 @@ def yillik_fiyat_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
     return seri.reset_index(drop=True) if len(seri) >= 2 else None
 
 
+HACIM_ORT_GUN = 20
+
+
+def yillik_hacim_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Son 1 yılın günlük hacmi, 20 günlük ortalaması ve günün yönü (kapanış önceki günden yüksekse 'Yükseliş').
+    Yalnız bilgi; hacim sinyali testten geçmedi, puana girmez (13.12.2026). Veri yoksa None."""
+    if not isinstance(df, pd.DataFrame) or "Volume" not in df or "Close" not in df:
+        return None
+    t = pd.DataFrame({"hacim": pd.to_numeric(df["Volume"], errors="coerce"),
+                      "kapanis": pd.to_numeric(df["Close"], errors="coerce")}).dropna()
+    if len(t) < 2 or float(t["hacim"].sum()) <= 0:
+        return None
+    tarih = pd.to_datetime(t.index)
+    if getattr(tarih, "tz", None) is not None:
+        tarih = tarih.tz_localize(None)
+    seri = pd.DataFrame({"tarih": tarih, "hacim": t["hacim"].values, "kapanis": t["kapanis"].values}).sort_values("tarih")
+    seri["ort20"] = seri["hacim"].rolling(HACIM_ORT_GUN, min_periods=HACIM_ORT_GUN).mean()
+    seri["yon"] = (seri["kapanis"].diff() >= 0).map({True: "Yükseliş", False: "Düşüş"})
+    seri = seri.iloc[1:]
+    seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(years=1)]
+    return seri.drop(columns="kapanis").reset_index(drop=True) if len(seri) >= 2 else None
+
+
+def _hacim_yazisi(v) -> str:
+    v = float(v)
+    for bolen, ek in ((1e9, " mr"), (1e6, " mn"), (1e3, " bin")):
+        if abs(v) >= bolen:
+            return f"{v / bolen:.1f}{ek}".replace(".", ",")
+    return f"{v:.0f}"
+
+
+def hacim_grafigi(df: pd.DataFrame | None) -> None:
+    """Fiyat grafiğinin altında günlük hacim çubukları (yükseliş günü yeşil, düşüş günü kırmızı) ve 20 günlük ortalama."""
+    try:
+        seri = yillik_hacim_serisi(df)
+    except Exception as e:
+        print(f"[uyari] hacim_grafigi: {type(e).__name__}: {e}", file=sys.stderr)
+        seri = None
+    if seri is None:
+        return
+    import altair as alt
+
+    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=6))
+    y = alt.Y("hacim:Q", title=None, axis=alt.Axis(labelExpr="datum.value >= 1e9 ? format(datum.value/1e9, '.1f') + ' mr' "
+                                                             ": datum.value >= 1e6 ? format(datum.value/1e6, '.0f') + ' mn' "
+                                                             ": format(datum.value, '~s')", tickCount=3))
+    cubuk = alt.Chart(seri).mark_bar(opacity=0.8).encode(
+        x=x, y=y, color=alt.Color("yon:N", title=None, legend=alt.Legend(orient="bottom"),
+                                  scale=alt.Scale(domain=["Yükseliş", "Düşüş"], range=["#16a34a", "#dc2626"])))
+    ort = alt.Chart(seri.dropna(subset=["ort20"])).mark_line(color="#f59e0b", strokeWidth=1.5).encode(x=x, y="ort20:Q")
+    v = seri.copy()
+    v["etiket"] = [f"{t:%d.%m.%Y} · hacim {_hacim_yazisi(h)}" + (f" (20g ort. {_hacim_yazisi(o)})" if pd.notna(o) else "")
+                   for t, h, o in zip(pd.to_datetime(v["tarih"]), v["hacim"], v["ort20"])]
+    grafik_goster(alt.layer(cubuk, ort, *dokun_katmanlari(v, x, "tarih")).properties(height=110))
+    son = seri.iloc[-1]
+    if pd.notna(son["ort20"]) and son["ort20"] > 0:
+        st.caption(f"Hacim (adet): son gün {_hacim_yazisi(son['hacim'])}, 20 günlük ortalama {_hacim_yazisi(son['ort20'])} "
+                   f"(turuncu çizgi). Yalnız bilgi, puana girmez.")
+
+
 def _grafik_yazi_rengi() -> str:
     """Grafik içi yazı rengi: koyu temada açık, açık temada koyu; tema bilinmiyorsa ikisinde de okunan gri."""
     try:
@@ -1850,8 +1910,10 @@ def dokun_katmanlari(veri: pd.DataFrame, x, alan: str, y=None, nokta_rengi: str 
 def fiyat_grafigi_bolumu(kod: str) -> None:
     """Hisse sayfasında son 1 yıl fiyat ve 200 günlük ortalama (düşen bıçak kuralının ölçtüğü çizgi)."""
     st.markdown("##### 📈 Son 1 yıl fiyat")
+    ham = None
     try:
-        seri = yillik_fiyat_serisi(fiyat_gecmisi_2y(kod))
+        ham = fiyat_gecmisi_2y(kod)
+        seri = yillik_fiyat_serisi(ham)
     except Exception as e:  # veri alınamazsa sayfanın geri kalanı etkilenmesin
         print(f"[uyari] fiyat_grafigi {kod}: {type(e).__name__}: {e}", file=sys.stderr)
         seri = None
@@ -1895,6 +1957,7 @@ def fiyat_grafigi_bolumu(kod: str) -> None:
                    f"{konum}. Ortalamanın altında kalmak düşen bıçak kuralının üç koşulundan biridir.")
     else:
         st.caption("200 günlük ortalama için yeterli fiyat geçmişi yok; yalnız fiyat gösteriliyor.")
+    hacim_grafigi(ham)
 
 
 def tahmin_grafigi(fiyatlar: pd.DataFrame, ozet: dict) -> None:
@@ -2496,6 +2559,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     with t6:
         sektor_haber_bolumu(kod)
         hisse_haberleri_bolumu(kod, r.ad)
+        sektor_basliklari_bolumu(kod)
     with t1:
         if r.skor:
             st.caption(f"Veri kapsamı: %{(r.skor.get('veri_kapsami') or 0) * 100:.0f}. Puanlar 1–5, 5 en iyi; "
@@ -3013,7 +3077,12 @@ def _kutu_html(k: dict) -> str:
     return f'<div class="kutu"><div class="ad">{ad}</div><div class="deger">{deger}</div>{etiket}</div>'
 
 
-def piyasa_kutulari(d: dict | None = None) -> None:
+EMTIA_DOVIZ = ["Gram altın", "Ons altın ($)", "Gram gümüş", "Ons gümüş ($)", "Dolar/TL", "Euro/TL", "Brent petrol ($)"]
+
+
+def piyasa_kutulari(d: dict | None = None, yalniz: list[str] | None = None, grafik: str = "endeks") -> None:
+    """Piyasa kutuları. yalniz: yalnız bu adlar (Emtia ve Döviz sayfası). grafik: 'endeks' Özet'te yalnız endeks
+    grafikleri (emtia/döviz grafikleri kendi sayfasında, 13.12.2026), 'emtia' emtia/döviz grafikleri."""
     try:
         d = d if d is not None else piyasa_verisi()
         veri = d.get("kutular")
@@ -3032,9 +3101,16 @@ def piyasa_kutulari(d: dict | None = None) -> None:
         veri[bist100 + 1:bist100 + 1] = ekler
     except Exception:
         pass
+    if yalniz is not None:
+        veri = [k for k in veri if str(k.get("ad", "")) in yalniz]
     html = "".join(_kutu_html(k) for k in veri)
     st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
-    piyasa_grafik_bolumu([str(k.get("ad", "")) for k in veri])
+    adlar = [str(k.get("ad", "")) for k in veri]
+    if grafik == "emtia":
+        piyasa_grafik_bolumu([a for a in adlar if a in EMTIA_DOVIZ], anahtar="emtia_grafik")
+    else:
+        piyasa_grafik_bolumu([a for a in adlar if a not in EMTIA_DOVIZ])
+        st.caption("Altın, gümüş, döviz ve Brent grafikleri Emtia ve Döviz sayfasında.")
 
 
 # Kutu adı -> (kaynak, kod). "turet": gram altın ve dolardan türetilen ons ($)
@@ -3097,15 +3173,15 @@ def piyasa_grafigi(seri: pd.Series, basamak: int) -> None:
     grafik_goster(grafik)
 
 
-def piyasa_grafik_bolumu(adlar: list[str]) -> None:
+def piyasa_grafik_bolumu(adlar: list[str], anahtar: str = "piyasa_grafik") -> None:
     """Kutulardan birine dokununca (seçince) 1 hafta - 1 yıl grafik açılır."""
     adlar = [a for a in adlar if a in PIYASA_KAYNAK]
     if not adlar:
         return
-    secim = st.pills("📈 Grafiğini görmek için dokunun", adlar, key="piyasa_grafik_secim")
+    secim = st.pills("📈 Grafiğini görmek için dokunun", adlar, key=f"{anahtar}_secim")
     if not secim:
         return
-    donem = st.segmented_control("Dönem", list(GRAFIK_DONEMLERI), default="1 ay", key="piyasa_grafik_donem",
+    donem = st.segmented_control("Dönem", list(GRAFIK_DONEMLERI), default="1 ay", key=f"{anahtar}_donem",
                                  label_visibility="collapsed") or "1 ay"
     with st.spinner(f"{secim} geçmişi alınıyor…"):
         seri = piyasa_gecmisi(secim)
@@ -3507,6 +3583,49 @@ def canli_ozet() -> None:
         with st.spinner("Kutular tazeleniyor…"):
             piyasa_verisi(bekle=20, zorla=True)
         st.rerun(scope="fragment")
+
+
+def emtia_dagilim_bilgisi() -> None:
+    """Emtia ve Döviz sayfasında dağılımla ilgili bilgi: reel faiz, hedef altın payı, döviz kuralının izleme durumu.
+    Yalnız gösterim; dağılım kuralı değişmez (13.12.2026)."""
+    from src import birlesik_strateji as bs
+
+    try:
+        h = bs.hedef()
+    except Exception:
+        h = None
+    if not h or not h.get("dagilim"):
+        st.caption("Dağılım kaydı henüz yok; ilk dengelemeden sonra burada görünür.")
+        return
+    g, rf = h["dagilim"], h.get("reel_faiz")
+    tarih = _tarih_tr_kisa(h.get("tarih"))
+    rf_yazi = _oran_tr(rf, 1) if rf is not None else "alınamadı"
+    st.markdown(f"- **Reel faiz:** {rf_yazi} ({tarih} dengelemesinde)\n"
+                f"- **Hedef altın payı:** {_oran_tr(g.get('altin', 0))} · katılım fonu {_oran_tr(g.get('fon', 0))} · "
+                f"hisse {_oran_tr(g.get('hisse', 0))}")
+    if rf is None:
+        durum = "reel faiz alınamadığı için durumu bilinmiyor"
+    elif rf < 0:
+        durum = "reel faiz eksi, kural şu an AÇIK olurdu (fonun yarısı dövize)"
+    else:
+        durum = "reel faiz artıda, kural şu an kapalı"
+    st.markdown(f"- **Döviz kuralı (izlemede, canlı değil):** reel faiz eksiye düşünce katılım fonunun yarısı "
+                f"yarı yarıya dolar ve euroya geçerdi; {durum}. İleri kayıt 13.12.2026'da başladı, ilk sonuç Ocak "
+                "koşusunda Raporlar sayfasındaki İzlemedeki kurallar tablosunda.")
+    st.caption("Kurallardan çıkar, yatırım tavsiyesi değildir.")
+
+
+def sekme_emtia_doviz() -> None:
+    """Altın, gümüş, döviz ve Brent: fiyat kutuları, grafikler ve dağılım bilgisi. Yalnız gösterim."""
+    st.subheader("Emtia ve Döviz")
+    try:
+        pv = piyasa_verisi()
+    except Exception as e:
+        st.caption(f"Piyasa verisi alınamadı: {e}")
+        pv = {}
+    piyasa_kutulari(pv, yalniz=EMTIA_DOVIZ, grafik="emtia")
+    st.markdown("##### Dağılımda altın ve döviz")
+    emtia_dagilim_bilgisi()
 
 
 def makro_bolumu() -> None:
@@ -4583,6 +4702,22 @@ def hisse_haberleri_bolumu(kod: str, ad: str | None) -> None:
         st.caption(f"Haberler alınamadı: {e}")
 
 
+def sektor_basliklari_bolumu(kod: str, adet: int = 5) -> None:
+    """Hisse sayfasında sektörün son 7 gün haber başlıkları (ilk birkaçı). Yalnız bilgi, puana girmez (13.12.2026)."""
+    try:
+        sektor = (sektor_ozeti(kod) or {}).get("sektor")
+        kayitlar = sektor_haberleri(sektor) if sektor else []
+    except Exception as e:
+        st.caption(f"Sektör haberleri alınamadı: {e}")
+        return
+    if not sektor:
+        return
+    st.markdown(f"**{sektor} sektörü haber başlıkları (son 7 gün)**")
+    haber_listesi(kayitlar[:adet], "Son 7 günde bu sektörle ilgili haber başlığı bulunamadı.")
+    if len(kayitlar) > adet:
+        st.caption("Tümü Sektör sayfasında.")
+
+
 def sekme_haberler() -> None:
     tur = st.segmented_control("Tür", HABER_TURLERI, default="KAP", key="haber_turu",
                                label_visibility="collapsed") or "KAP"
@@ -4934,7 +5069,7 @@ Veriler herkese açık sitelerden borsapy ile alınır; gecikmeli veya hatalı o
 
 # Telefonun geri tuşu: sayfa ve hisse adres çubuğuna yazılır (?s=hisse&h=THYAO). Streamlit adres değişince
 # tarayıcı geçmişine kayıt ekler; geri tuşu önceki adrese döner ve uygulama o sayfayı yeniden açar.
-SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "tarama", "sektor", "haberler", "raporlar"]))
+SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "emtia", "tarama", "sektor", "haberler", "raporlar"]))
 ADRES_SAYFA = {v: k for k, v in SAYFA_ADRES.items()}
 
 
@@ -5119,8 +5254,8 @@ def main() -> None:
     sayfa = st.segmented_control("Sayfa", SAYFALAR, key="sayfa", label_visibility="collapsed") or SAYFALAR[0]
     adrese_yaz()
     {
-        SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_tarama,
-        SAYFALAR[3]: sekme_sektorler, SAYFALAR[4]: sekme_haberler, SAYFALAR[5]: sekme_raporlar,
+        SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_emtia_doviz, SAYFALAR[3]: sekme_tarama,
+        SAYFALAR[4]: sekme_sektorler, SAYFALAR[5]: sekme_haberler, SAYFALAR[6]: sekme_raporlar,
     }[sayfa]()
     adrese_yaz()
     st.divider()

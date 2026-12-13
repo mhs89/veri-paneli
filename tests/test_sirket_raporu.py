@@ -53,6 +53,8 @@ def test_bilanco_yorumu_isaretler():
     maddeler = {m.baslik: m for m in sr.bilanco_yorumu(b, roe=35, roe_medyan=20, enflasyon=0.21,
                                                         esikler=AYAR["bilanco_esikleri"], banka=False)}
     assert maddeler["Borç durumu"].durum == "iyi"            # net borç / özkaynak ≈ 0.09
+    assert b["kv_borc_payi"] == pytest.approx(100 / 140)     # bilgi: kısa vadeli finansal borç payı
+    assert "bir yıl içinde ödenecek" in maddeler["Borç durumu"].metin
     assert maddeler["Kısa vadeli ödeme gücü"].durum == "iyi"
     assert maddeler["Kârlılık"].durum == "iyi"               # ROE %35 > enflasyon + 5
     assert maddeler["Son 4 çeyrek faaliyet kârı"].durum == "zayif"

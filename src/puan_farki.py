@@ -1,7 +1,7 @@
-"""Tek seferlik: küçük işler PR'ının canlı puana etkisi (13.12.2026).
+"""Tek seferlik: bir kural değişikliğinin canlı puana etkisi.
 
-İki değişiklik puanı etkiler: (1) GYO'da F/K değerleme puanına girmez, (2) "Metal eşya, makine" sektör içi sırası iş
-alanına göre alt gruplarda yapılır. Evren taraması eski ve yeni kuralla iki kez yapılır; kaç hissenin skoru değişti,
+Şu an ölçülen (13.12.2026): finans sınıflandırması BIST sektör grubuna göre (GYO ve TAVHL artık finans sayılmaz,
+bilanço puanı alır). Önceki kullanım: GYO'da F/K bilgi, Metal eşya-makine bölünmesi (#57). Evren taraması eski ve yeni kuralla iki kez yapılır; kaç hissenin skoru değişti,
 izleme eşiğini (3,5) kim geçti/kaybetti yazılır. Özet: raporlar/puan_farki_ozet.txt. Çalıştırma: GitHub Actions.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src import evren, temel_skor
+from src import temel_skor
 
 KOK = Path(__file__).resolve().parent.parent
 OZET = KOK / "raporlar" / "puan_farki_ozet.txt"
@@ -20,7 +20,7 @@ OZET = KOK / "raporlar" / "puan_farki_ozet.txt"
 def tara(yeni: bool) -> pd.DataFrame:
     from src import tarama
 
-    evren.METAL_BOL = temel_skor.GYO_FK_BILGI = yeni
+    temel_skor.FINANS_GRUP_ESAS = yeni
     df, _ = tarama.evren_taramasi(temel_skor.kurallari_oku())
     df = df.drop_duplicates("kod").set_index("kod") if "kod" in df else df[~df.index.duplicated()]
     return df
@@ -41,7 +41,7 @@ def ozet(eski: pd.DataFrame, yeni: pd.DataFrame, esik: float) -> list[str]:
     secim = list(degisen.items()) if len(degisen) <= 10 else list(degisen.items())[:5] + list(degisen.items())[-5:]
     en = ", ".join(f"{k} {v:+.2f}" for k, v in secim) or "–"
     return [
-        "Küçük işler PR'ı: canlı puana etkisi (GYO'da F/K bilgi, Metal eşya-makine bölünmesi)",
+        "Finans sınıflandırması düzeltmesi: canlı puana etkisi (BIST sektör grubu esas; GYO, TAVHL bilanço puanı alır)",
         f"Puanlanan hisse: {len(ortak)}; skoru 0,05'ten fazla değişen: {len(degisen)}",
         f"En çok değişen: {en}",
         f"{esik:g} eşiğinin üstüne çıkan ({len(giren)}): {liste(giren)}",
