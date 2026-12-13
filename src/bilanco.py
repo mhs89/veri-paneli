@@ -43,7 +43,12 @@ def finansal_mi(m: dict) -> bool:
     """Holding / banka / sigorta / finansal kiralama: brüt marj ve nakit dönüşümü bayrakları uygulanmaz."""
     if m.get("banka"):
         return True
-    metin = _norm(f"{m.get('sektor_grubu') or ''} {m.get('sektor') or ''}")
+    from src import temel_skor   # döngüsel içe aktarımı önlemek için burada
+    g = _norm(m.get("sektor_grubu") or "").strip()
+    if not temel_skor.FINANS_GRUP_ESAS:   # eski kural (puan_farki kıyası)
+        metin = _norm(f"{m.get('sektor_grubu') or ''} {m.get('sektor') or ''}")
+    else:
+        metin = g if g and g not in ("diğer", "nan", "none") else _norm(m.get("sektor") or "")   # BIST grubu esas
     return any(a in metin for a in FINANSAL_ANAHTAR)
 
 
