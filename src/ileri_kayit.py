@@ -280,12 +280,13 @@ def y_satiri(kapanis: pd.DataFrame, endeks: pd.Series, bugun: date, klasor: Path
         return {"kural": Y_AD, "baslangic": dd.IZLEME_BAS.isoformat(), "kalan_ay": None, "getiri": None,
                 "not": "Toparlanma sinyali bekleniyor"}
     k = ks[-1]
-    a = hafta(kapanis.index, date.fromisoformat(k["sinyal"]))
+    a = hafta(kapanis.index, date.fromisoformat(k.get("izleme_bas") or k["sinyal"]))
+    t0 = hafta(kapanis.index, date.fromisoformat(k["sinyal"]))
     son = kapanis.index[-1]
-    bit = min(son, a + pd.Timedelta(weeks=dd.TUT_HAFTA)) if a is not None else None
+    bit = min(son, t0 + pd.Timedelta(weeks=dd.TUT_HAFTA)) if a is not None and t0 is not None else None
     sg = date.fromisoformat(k["sinyal"])
     gecen = (bugun.year - sg.year) * 12 + bugun.month - sg.month - (bugun.day < sg.day)
-    return {"kural": Y_AD, "baslangic": k["sinyal"], "kalan_ay": max(IZLEME_AY - gecen, 0),
+    return {"kural": Y_AD, "baslangic": k.get("izleme_bas") or k["sinyal"], "kalan_ay": max(IZLEME_AY - gecen, 0),
             "getiri": getiri(kapanis, k["hisseler"], a, bit) if bit is not None else None,
             "canli_skor": getiri(kapanis, takip_son(sg), a, bit) if bit is not None else None,
             "bist": float(endeks.loc[bit] / endeks.loc[a] - 1) if bit is not None and a in endeks.index else None}

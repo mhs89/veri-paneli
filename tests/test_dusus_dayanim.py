@@ -52,12 +52,18 @@ def test_uret_ve_ileri_kayit(tmp_path):
     assert sec[0] == "H00" and len(sec) == 10 and "H11" not in sec
     assert abs(v["hisseler"][0]["goreceli"] - 0.2) < 1e-9 and "sinyalden_beri" in v["hisseler"][0]
     json.dumps(v)
-    # izleme başlamadan önceki sinyal kaydedilmez; sonrası bir kez kaydedilir
+    # izleme başlamadan önceki, tutma süresi bitmiş sinyal kaydedilmez
+    v["donem"]["sinyal"], v["donem"]["tutma_bitis"] = "2025-06-06", "2026-06-05"
     assert dd.kayit_ekle(v, tmp_path) is None
+    # izleme günü hâlâ tutulan sepet izleme gününden kaydedilir
+    v["donem"]["sinyal"], v["donem"]["tutma_bitis"] = "2026-11-13", "2027-11-12"
+    assert dd.kayit_ekle(v, tmp_path).name == "dusus_2026-11-13.json"
+    assert dd.kayitlar(tmp_path)[0]["izleme_bas"] == "2026-12-13"
+    # sonraki sinyal bir kez kaydedilir
     v["donem"]["sinyal"] = "2027-02-12"
     assert dd.kayit_ekle(v, tmp_path).name == "dusus_2027-02-12.json"
     assert dd.kayit_ekle(v, tmp_path) is None
-    assert dd.kayitlar(tmp_path)[0]["hisseler"] == sec
+    assert dd.kayitlar(tmp_path)[-1]["hisseler"] == sec and "izleme_bas" not in dd.kayitlar(tmp_path)[-1]
 
 
 def test_ileri_kayit_y_satiri(tmp_path, monkeypatch):
@@ -72,6 +78,10 @@ def test_ileri_kayit_y_satiri(tmp_path, monkeypatch):
     s = ik.y_satiri(kap, endeks, date(2027, 4, 20), tmp_path)
     assert abs(s["getiri"] - 0.1) < 1e-9 and s["canli_skor"] == 0 and abs(s["bist"] - 0.1) < 1e-9
     assert s["kalan_ay"] == 10 and s["baslangic"] == "2027-02-12"
+    (tmp_path / "dusus_2027-03-05.json").write_text(json.dumps({"sinyal": "2027-02-12", "izleme_bas": "2027-03-05",
+                                                                "hisseler": ["A"]}))
+    s = ik.y_satiri(kap, endeks, date(2027, 4, 20), tmp_path)
+    assert s["baslangic"] == "2027-03-05" and abs(s["getiri"] - (12 / (10 + 2 * 3 / 9) - 1)) < 1e-9
     assert ik.y_hisseleri(tmp_path)[0]["hisseler"][0]["kod"] == "A"
 
 

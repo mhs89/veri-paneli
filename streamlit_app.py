@@ -4956,7 +4956,8 @@ def sekme_dayananlar() -> None:
     tablo = dayananlar_tablosu(v)
     if tablo.empty:
         return
-    st.caption(f"En likit 100 hisse (aşırı oynaklar hariç), zirve haftasından dip haftasına fiyat değişimi; "
+    st.caption(f"En likit 100 hissenin {len(v.get('hisseler', []))}'i (aşırı oynaklar ve o dönemde fiyatı olmayanlar "
+               f"hariç), zirve haftasından dip haftasına fiyat değişimi; "
                f"BIST 100 aynı dönemde {_yuzde(v.get('endeks_degisim'))}. ★ kuralın seçtiği 10 hisse. "
                f"Son hesap: {_tarih(v.get('tarih'))}, veri {_tarih(v.get('son_hafta'))} haftası.")
     st.dataframe(tablo, hide_index=True, use_container_width=True)

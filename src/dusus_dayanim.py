@@ -4,7 +4,8 @@ Kural (ön kayıt dayaniklilik_birlesik, 13.12.2026, kod `claude/dayaniklilik`):
 zirveden %15 düşünce düşüş dönemi başlar; dipten %10 toparlanan ilk hafta toparlanma sinyalidir. Sinyal
 haftasında likit 100 (spekülatifler hariç) içinde zirveden dibe en az düşen 10 hisse eşit pay, 52 hafta.
 Test: 2019-25 rastgele seçimlerin %100'ünü geçti, 2008-18 yalnız %52'sini -> elendi; Mustafa'nın isteğiyle
-(13.12.2026) ekranda gösterilir ve ileride izlenir: sinyal geldiğinde seçilen hisseler data/ileri_kayit/dusus_<tarih>.json.
+(13.12.2026) ekranda gösterilir ve ileride izlenir: seçilen hisseler data/ileri_kayit/dusus_<tetik>.json
+(13.11.2026 tetiğinin sepeti izleme gününden, 13.12.2026, sayılır).
 
 Haftalık iş (dusus_dayanim.yml) raporlar/dusus_dayanim.json yazar; uygulama yalnız onu okur.
 Yatırım tavsiyesi değildir.
@@ -106,14 +107,20 @@ def evren_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, spek: pd.DataFrame
 def kayit_ekle(veri: dict, klasor: Path) -> Path | None:
     """İleri kayıt: izleme başladıktan sonra gelen toparlanma sinyalinin seçimini bir kez dondurur."""
     d = veri.get("donem") or {}
-    if d.get("suren") or not d.get("sinyal") or date.fromisoformat(d["sinyal"]) < IZLEME_BAS:
+    if d.get("suren") or not d.get("sinyal"):
         return None
+    ek = {}
+    if date.fromisoformat(d["sinyal"]) < IZLEME_BAS:
+        # İzleme başladığında kural hâlâ tutuyorsa (tetik 52 haftadan yeni) o sepet izleme gününden sayılır
+        if not d.get("tutuluyor") or date.fromisoformat(d["tutma_bitis"]) <= IZLEME_BAS:
+            return None
+        ek = {"izleme_bas": IZLEME_BAS.isoformat()}
     yol = klasor / f"{ONEK}{d['sinyal']}.json"
     if yol.exists():
         return None
     klasor.mkdir(parents=True, exist_ok=True)
     k = {"sinyal": d["sinyal"], "zirve": d["zirve"], "dip": d["dip"], "derinlik": d["derinlik"],
-         "hisseler": [r["kod"] for r in veri.get("hisseler", []) if r["secili"]], "evren": veri.get("evren", [])}
+         "hisseler": [r["kod"] for r in veri.get("hisseler", []) if r["secili"]], "evren": veri.get("evren", []), **ek}
     yol.write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")
     return yol
 
