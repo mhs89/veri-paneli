@@ -258,6 +258,10 @@ def bilanco_ozeti(bilanco: pd.DataFrame, gelir_yillik: pd.DataFrame | None = Non
         o["nakit"] = kalem(bilanco, "Nakit ve Nakit Benzerleri")
         o["finansal_yatirim"] = kalem(bilanco, "Finansal Yatırımlar") or 0.0  # ilk satır: kısa vadeli
         o["finansal_borc"] = kalem(bilanco, "Finansal Borçlar", topla=True)
+        kv_fb = kalem(bilanco, "Finansal Borçlar")   # ilk satır: kısa vadeli (İş Yatırım düzeni)
+        if kv_fb is not None and o["finansal_borc"] and 0 <= kv_fb <= o["finansal_borc"]:
+            o["kv_finansal_borc"] = kv_fb
+            o["kv_borc_payi"] = kv_fb / o["finansal_borc"]   # yalnız bilgi satırı, puana girmez (13.12.2026)
         if o["finansal_borc"] is not None and o["nakit"] is not None:
             o["net_borc"] = o["finansal_borc"] - o["nakit"] - (o["finansal_yatirim"] or 0)
         o["cari_oran"] = _bol(o["donen_varlik"], o["kv_yukumluluk"])
@@ -543,6 +547,9 @@ def bilanco_yorumu(b: dict, roe: float | None, roe_medyan: float | None, enflasy
             maddeler.append(Madde("Borç durumu", d, f"Net finansal borç {_tl(b.get('net_borc'))}, özkaynağın {_yuzde(nbo)}'i kadar; {aciklama}."))
         else:
             maddeler.append(Madde("Borç durumu", "bilinmiyor", "Finansal borç veya nakit kalemi okunamadı."))
+        kvp = b.get("kv_borc_payi")
+        if kvp is not None and maddeler and maddeler[-1].baslik == "Borç durumu" and b.get("finansal_borc"):
+            maddeler[-1].metin += f" Finansal borcun {_yuzde(kvp)}'i bir yıl içinde ödenecek (kısa vadeli)."
         co = b.get("cari_oran")
         d = _kademe(co, esikler["cari_oran"]["iyi"], esikler["cari_oran"]["orta"], True)
         aciklama = {"iyi": "kısa vadeli borçlarını rahat öder", "orta": "kısa vadeli borçlarını karşılıyor ama tampon az",

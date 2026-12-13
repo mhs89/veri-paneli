@@ -1795,6 +1795,66 @@ def yillik_fiyat_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
     return seri.reset_index(drop=True) if len(seri) >= 2 else None
 
 
+HACIM_ORT_GUN = 20
+
+
+def yillik_hacim_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Son 1 yılın günlük hacmi, 20 günlük ortalaması ve günün yönü (kapanış önceki günden yüksekse 'Yükseliş').
+    Yalnız bilgi; hacim sinyali testten geçmedi, puana girmez (13.12.2026). Veri yoksa None."""
+    if not isinstance(df, pd.DataFrame) or "Volume" not in df or "Close" not in df:
+        return None
+    t = pd.DataFrame({"hacim": pd.to_numeric(df["Volume"], errors="coerce"),
+                      "kapanis": pd.to_numeric(df["Close"], errors="coerce")}).dropna()
+    if len(t) < 2 or float(t["hacim"].sum()) <= 0:
+        return None
+    tarih = pd.to_datetime(t.index)
+    if getattr(tarih, "tz", None) is not None:
+        tarih = tarih.tz_localize(None)
+    seri = pd.DataFrame({"tarih": tarih, "hacim": t["hacim"].values, "kapanis": t["kapanis"].values}).sort_values("tarih")
+    seri["ort20"] = seri["hacim"].rolling(HACIM_ORT_GUN, min_periods=HACIM_ORT_GUN).mean()
+    seri["yon"] = (seri["kapanis"].diff() >= 0).map({True: "Yükseliş", False: "Düşüş"})
+    seri = seri.iloc[1:]
+    seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(years=1)]
+    return seri.drop(columns="kapanis").reset_index(drop=True) if len(seri) >= 2 else None
+
+
+def _hacim_yazisi(v) -> str:
+    v = float(v)
+    for bolen, ek in ((1e9, " mr"), (1e6, " mn"), (1e3, " bin")):
+        if abs(v) >= bolen:
+            return f"{v / bolen:.1f}{ek}".replace(".", ",")
+    return f"{v:.0f}"
+
+
+def hacim_grafigi(df: pd.DataFrame | None) -> None:
+    """Fiyat grafiğinin altında günlük hacim çubukları (yükseliş günü yeşil, düşüş günü kırmızı) ve 20 günlük ortalama."""
+    try:
+        seri = yillik_hacim_serisi(df)
+    except Exception as e:
+        print(f"[uyari] hacim_grafigi: {type(e).__name__}: {e}", file=sys.stderr)
+        seri = None
+    if seri is None:
+        return
+    import altair as alt
+
+    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=6))
+    y = alt.Y("hacim:Q", title=None, axis=alt.Axis(labelExpr="datum.value >= 1e9 ? format(datum.value/1e9, '.1f') + ' mr' "
+                                                             ": datum.value >= 1e6 ? format(datum.value/1e6, '.0f') + ' mn' "
+                                                             ": format(datum.value, '~s')", tickCount=3))
+    cubuk = alt.Chart(seri).mark_bar(opacity=0.8).encode(
+        x=x, y=y, color=alt.Color("yon:N", title=None, legend=alt.Legend(orient="bottom"),
+                                  scale=alt.Scale(domain=["Yükseliş", "Düşüş"], range=["#16a34a", "#dc2626"])))
+    ort = alt.Chart(seri.dropna(subset=["ort20"])).mark_line(color="#f59e0b", strokeWidth=1.5).encode(x=x, y="ort20:Q")
+    v = seri.copy()
+    v["etiket"] = [f"{t:%d.%m.%Y} · hacim {_hacim_yazisi(h)}" + (f" (20g ort. {_hacim_yazisi(o)})" if pd.notna(o) else "")
+                   for t, h, o in zip(pd.to_datetime(v["tarih"]), v["hacim"], v["ort20"])]
+    grafik_goster(alt.layer(cubuk, ort, *dokun_katmanlari(v, x, "tarih")).properties(height=110))
+    son = seri.iloc[-1]
+    if pd.notna(son["ort20"]) and son["ort20"] > 0:
+        st.caption(f"Hacim (adet): son gün {_hacim_yazisi(son['hacim'])}, 20 günlük ortalama {_hacim_yazisi(son['ort20'])} "
+                   f"(turuncu çizgi). Yalnız bilgi, puana girmez.")
+
+
 def _grafik_yazi_rengi() -> str:
     """Grafik içi yazı rengi: koyu temada açık, açık temada koyu; tema bilinmiyorsa ikisinde de okunan gri."""
     try:
@@ -1850,8 +1910,10 @@ def dokun_katmanlari(veri: pd.DataFrame, x, alan: str, y=None, nokta_rengi: str 
 def fiyat_grafigi_bolumu(kod: str) -> None:
     """Hisse sayfasında son 1 yıl fiyat ve 200 günlük ortalama (düşen bıçak kuralının ölçtüğü çizgi)."""
     st.markdown("##### 📈 Son 1 yıl fiyat")
+    ham = None
     try:
-        seri = yillik_fiyat_serisi(fiyat_gecmisi_2y(kod))
+        ham = fiyat_gecmisi_2y(kod)
+        seri = yillik_fiyat_serisi(ham)
     except Exception as e:  # veri alınamazsa sayfanın geri kalanı etkilenmesin
         print(f"[uyari] fiyat_grafigi {kod}: {type(e).__name__}: {e}", file=sys.stderr)
         seri = None
@@ -1895,6 +1957,7 @@ def fiyat_grafigi_bolumu(kod: str) -> None:
                    f"{konum}. Ortalamanın altında kalmak düşen bıçak kuralının üç koşulundan biridir.")
     else:
         st.caption("200 günlük ortalama için yeterli fiyat geçmişi yok; yalnız fiyat gösteriliyor.")
+    hacim_grafigi(ham)
 
 
 def tahmin_grafigi(fiyatlar: pd.DataFrame, ozet: dict) -> None:
@@ -2496,6 +2559,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     with t6:
         sektor_haber_bolumu(kod)
         hisse_haberleri_bolumu(kod, r.ad)
+        sektor_basliklari_bolumu(kod)
     with t1:
         if r.skor:
             st.caption(f"Veri kapsamı: %{(r.skor.get('veri_kapsami') or 0) * 100:.0f}. Puanlar 1–5, 5 en iyi; "
@@ -4581,6 +4645,22 @@ def hisse_haberleri_bolumu(kod: str, ad: str | None) -> None:
         haber_listesi(hisse_haberleri(kod, ad), "Son 14 günde bu hisseyle ilgili haber başlığı bulunamadı.")
     except Exception as e:
         st.caption(f"Haberler alınamadı: {e}")
+
+
+def sektor_basliklari_bolumu(kod: str, adet: int = 5) -> None:
+    """Hisse sayfasında sektörün son 7 gün haber başlıkları (ilk birkaçı). Yalnız bilgi, puana girmez (13.12.2026)."""
+    try:
+        sektor = (sektor_ozeti(kod) or {}).get("sektor")
+        kayitlar = sektor_haberleri(sektor) if sektor else []
+    except Exception as e:
+        st.caption(f"Sektör haberleri alınamadı: {e}")
+        return
+    if not sektor:
+        return
+    st.markdown(f"**{sektor} sektörü haber başlıkları (son 7 gün)**")
+    haber_listesi(kayitlar[:adet], "Son 7 günde bu sektörle ilgili haber başlığı bulunamadı.")
+    if len(kayitlar) > adet:
+        st.caption("Tümü Sektör sayfasında.")
 
 
 def sekme_haberler() -> None:

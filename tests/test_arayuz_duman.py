@@ -1599,6 +1599,21 @@ def test_yillik_fiyat_serisi_200_gunluk_ortalama():
     assert app.yillik_fiyat_serisi(pd.DataFrame()) is None
 
 
+def test_yillik_hacim_serisi_yon_ve_20_gunluk_ortalama():
+    import numpy as np
+    import streamlit_app as app
+    gun = pd.bdate_range("2025-06-02", periods=300)
+    kapanis = 10 + np.sin(np.arange(300))
+    df = pd.DataFrame({"Close": kapanis, "Volume": np.arange(1, 301, dtype=float) * 1000}, index=gun)
+    seri = app.yillik_hacim_serisi(df)
+    assert seri["tarih"].min() > gun[-1] - pd.DateOffset(years=1)
+    assert seri["ort20"].iloc[-1] == pytest.approx(np.arange(281, 301).mean() * 1000)
+    son_yon = "Yükseliş" if kapanis[-1] >= kapanis[-2] else "Düşüş"
+    assert seri["yon"].iloc[-1] == son_yon and set(seri["yon"]) <= {"Yükseliş", "Düşüş"}
+    assert app.yillik_hacim_serisi(df[["Close"]]) is None and app.yillik_hacim_serisi(None) is None
+    assert app._hacim_yazisi(2_500_000) == "2,5 mn"
+
+
 def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
     from streamlit.testing.v1 import AppTest
     from src import veri
