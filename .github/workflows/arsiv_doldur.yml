@@ -1,0 +1,26 @@
+name: Mali arsivi doldur (paralel)
+
+# src/arsiv_doldur.py: arşiv sürüm 4 (finansman satırları). 10 makinede aynı anda; sonuç gizli repoda data/mali_arsiv.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/faiz-bilanco]
+    paths: ["src/arsiv_doldur.py", ".github/workflows/arsiv_doldur.yml"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  doldur:
+    uses: ./.github/workflows/paralel.yml
+    with:
+      modul: arsiv_doldur
+      parca_sayisi: 10
+      kayit_mesaji: "Mali arşiv sürüm 4 (finansman satırları)"
+      zaman_siniri: 180
+    secrets: inherit

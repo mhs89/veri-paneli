@@ -225,3 +225,26 @@ def test_mali_veri_kalemsiz_arsivi_yeniden_ister(tmp_path):
     cagri = []
     v = tt.mali_veri("B", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
     assert cagri and v.get("satis")
+
+
+def test_mali_veri_surum4_finansman_icin_yeniden_ister(tmp_path):
+    import json
+    q = [(2025, 1), (2025, 2), (2025, 3), (2025, 4)]
+    (tmp_path / "S.json").write_text(json.dumps({
+        "_surum": 3, "_grup": "XI_29", "satis": {tt.anahtar(*x): 1.0 for x in q},
+        "_ceyrekler": [tt.anahtar(*x) for x in q]}), encoding="utf-8")
+    cagri = []
+    tt.mali_veri("S", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
+    assert cagri   # finansman satırı yok: bir kez yeniden istendi
+    n = len(cagri)
+    tt.mali_veri("S", q, getir=_dort_donem_getir(cagri), arsiv=tmp_path)
+    assert len(cagri) == n   # ikinci kez istenmez
+
+
+def test_finansman_satirlari_ve_karsilama():
+    import pandas as pd
+    df = pd.DataFrame({"2025Q4": [100.0, 20.0, -30.0, -5.0]},
+                      index=["Satış Gelirleri", "(Esas Faaliyet Dışı) Finansal Gelirler",
+                             "(Esas Faaliyet Dışı) Finansal Giderler (-)", "Vergi Öncesi Diğer Gelir ve Giderler"])
+    k = tt.kalemleri_ayikla(df)
+    assert k["fin_gelir"]["2025Q4"] == 20.0 and k["fin_gider"]["2025Q4"] == -30.0 and k["vo_diger"]["2025Q4"] == -5.0

@@ -37,8 +37,9 @@ import pandas as pd
 
 KOK = Path(__file__).resolve().parent.parent
 ARSIV = KOK / "data" / "mali_arsiv"
-ARSIV_SURUM = 3      # 2: 4'lü istek; eski (5'li) arşivde "denendi" sayılıp gelmeyen çeyrekler yeniden istenir
+ARSIV_SURUM = 4      # 2: 4'lü istek; eski (5'li) arşivde "denendi" sayılıp gelmeyen çeyrekler yeniden istenir
                      # 3: hiç kalemi olmayan arşivler (banka, sigorta, finansman) bir kez yeniden istenir
+                     # 4: sanayi arşivleri finansman satırları (fin_gelir/fin_gider/vo_diger) için bir kez yeniden istenir
 ISTEK_DONEM = 4      # İş Yatırım mali tablo isteği başına en çok 4 dönem
 GECIKME = {1: 75, 2: 75, 3: 75, 4: 100}
 REFERANS = (pd.Timestamp("2020-01-01"), pd.Timestamp("2025-12-31"))
@@ -61,6 +62,10 @@ KALEMLER = {
     "nakit": ["Nakit ve Nakit Benzerleri"],
     "fin_borc": ["Finansal Borçlar"],            # kısa + uzun vadeli (aynı ad iki kez geçer, toplanır)
     "ozkaynak": ["Ana Ortaklığa Ait Özkaynaklar", "Özkaynaklar"],
+    # Finansman (13.12.2026, bilanço puanı testi). TMS 29 net parasal pozisyon ayrı satır değil, bu üçüne dağılmış.
+    "fin_gelir": ["(Esas Faaliyet Dışı) Finansal Gelirler"],
+    "fin_gider": ["(Esas Faaliyet Dışı) Finansal Giderler (-)", "(Esas Faaliyet Dışı) Finansal Giderler"],
+    "vo_diger": ["Vergi Öncesi Diğer Gelir ve Giderler"],
 }
 # Banka (UFRS), sigorta ve finansman (XI_29K) tablolarında ana kalemler farklı adla ve numaralı gelir
 # (src/oranlar.py KALEMLER ile aynı adlar). Tam ad bulunamazsa bu adlarla BAŞLAYAN ilk satır alınır.
@@ -70,7 +75,8 @@ FINANS_KALEMLER = {
     "ozkaynak": ["xvi. özkaynaklar", "özsermaye toplamı"],
     "vergi_oncesi": ["xv. sürdürülen faaliyetler vergi öncesi k/z", "x. sürdürülen faaliyetler vergi öncesi k/z"],
 }
-AKIS = {"satis", "brut", "faaliyet", "amortisman", "vergi_oncesi", "net", "cfo", "capex", "fcf"}  # yıl başından birikimli
+AKIS = {"satis", "brut", "faaliyet", "amortisman", "vergi_oncesi", "net", "cfo", "capex", "fcf",
+        "fin_gelir", "fin_gider", "vo_diger"}  # yıl başından birikimli
 TOPLANAN = {"fin_borc"}
 
 # Gösterge: (açıklama, yüksek değer iyi mi)
@@ -174,6 +180,8 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
         var = {q for q in var if any(q in v for k, v in veri.items() if not k.startswith("_") and isinstance(v, dict))}
         if not any(isinstance(v, dict) and v for k, v in veri.items() if not k.startswith("_")):
             var = set()   # hiç kalem yok (eski sürüm banka/sigorta adlarını tanımıyordu): hepsini yeniden iste
+        elif veri.get("_grup", "XI_29") == "XI_29" and "satis" in veri and "fin_gider" not in veri:
+            var = set()   # sürüm 4: sanayi arşivinde finansman satırları yok, hepsini yeniden iste
     eksik = [q for q in ceyrekler if anahtar(*q) not in var]
     if eksik:
         if getir is None:
@@ -291,6 +299,8 @@ def gostergeler(v: dict, y: int, c: int, piyasa_degeri: float | None) -> dict:
     net_borc = borc - nakit if borc is not None and nakit is not None else None
     cari, cari0 = (_bol(_deger(v, "donen", y, c), _deger(v, "kvy", y, c)),
                    _bol(_deger(v, "donen", y0, c0), _deger(v, "kvy", y0, c0)))
+    fg, fgd = ttm(v, "fin_gelir", y, c), ttm(v, "fin_gider", y, c)
+    fin_net = fg + fgd if fg is not None and fgd is not None else None   # gider eksi işaretli gelir
     pdg = piyasa_degeri if piyasa_degeri and piyasa_degeri > 0 else None
     oz_ort = (oz + oz0) / 2 if oz and oz0 else oz
     yatirilan = oz + net_borc if oz is not None and net_borc is not None else None
@@ -307,6 +317,9 @@ def gostergeler(v: dict, y: int, c: int, piyasa_degeri: float | None) -> dict:
         "esas_faaliyet_payi": (min(max(faal / vo, -2.0), 3.0) if faal is not None and vo and vo > 0 else None),
         "net_borc_favok": _bol(net_borc, favok) if favok and favok > 0 else None,
         "cari_oran": cari,
+        # FAVÖK / net finansman gideri; net finansman geliri varsa tavan (src/oranlar.FAIZ_KARSILAMA_TAVAN)
+        "favok_fin_karsilama": (_bol(favok, -fin_net) if fin_net is not None and fin_net < 0 and favok
+                                else (99.0 if fin_net is not None and favok and favok > 0 else None)),
         "brut_marj_degisim": (_bol(brut, satis) - _bol(brut0, satis0)
                               if None not in (_bol(brut, satis), _bol(brut0, satis0)) else None),
         "favok_marj_degisim": (_bol(favok, satis) - _bol(favok0, satis0)
