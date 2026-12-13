@@ -1266,6 +1266,7 @@ def tarama_etiketleri(df: pd.DataFrame) -> pd.DataFrame:
         return df
     df = df.copy()
     df["etiket"], df["etiket_aciklama"] = "", ""
+    df["oynaklik"] = float("nan")   # yalnız bilgi (13.12.2026): skora, takip listesine, sepete girmez
     sira = etiketler.piyasa_degeri_sirasi(evren())
     endeks = veri.endeks_gecmisi("XU100", "5y")
     if endeks is None or endeks.empty:
@@ -1277,18 +1278,20 @@ def tarama_etiketleri(df: pd.DataFrame) -> pd.DataFrame:
         try:
             o = etiketler.fiyat_olcumleri(veri.fiyat_gecmisi(kod, "5y")["Close"], e)
         except Exception:
-            return i, "", ""
+            return i, "", "", None
         dt = bool(df.at[i, "deger_tuzagi"]) if "deger_tuzagi" in df and pd.notna(df.at[i, "deger_tuzagi"]) else None
         try:   # ana ad için reel kâr (12.12.2026: kartlarda ana ad ve düşen bıçak uyarısı görünsün)
             o["reel_kar"] = etiketler.temel_canli(kod, False)[2]
         except Exception:
             o["reel_kar"] = None
         et = etiketler.tum_etiketler(o, sira.get(kod), dt, None)
-        return i, ", ".join(et), " ".join(etiketler.aciklama(t, o) for t in et)
+        return i, ", ".join(et), " ".join(etiketler.aciklama(t, o) for t in et), o.get("oynaklik")
 
     with ThreadPoolExecutor(max_workers=8) as h:
-        for i, et, ac in h.map(bir, list(df["kod"].items())):
+        for i, et, ac, oyn in h.map(bir, list(df["kod"].items())):
             df.at[i, "etiket"], df.at[i, "etiket_aciklama"] = et, ac
+            if oyn is not None:
+                df.at[i, "oynaklik"] = oyn
     return df
 
 
@@ -2568,6 +2571,9 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
         puan = puan_rozeti(r.skor, r.karar)
     except Exception:
         pass
+    oyn = pd.to_numeric((r.metrik or {}).get("yillik_oynaklik"), errors="coerce")
+    if pd.notna(oyn):   # yalnız gösterim (13.12.2026, Mustafa "Oynaklık kutuya ekleyebilirsin")
+        rozet = " · ".join(x for x in [rozet, f"Yıllık oynaklık %{oyn * 100:.0f}"] if x)
     hisse_basligi(kod, r.ad, fiyat, degisim, sr.kisa_alt_sektor(r.alt_sektor) or r.sektor, rozet, puan=puan)
     try:
         favoriler = favorileri_yukle()
@@ -2777,6 +2783,9 @@ def tarama_kartlari(df: pd.DataFrame) -> None:
                             else "Fiyat eski olabilir")
         if isinstance(s.get("geri_alim"), str) and s["geri_alim"]:
             yorum += f"<br>🔁 {s['geri_alim']}"
+        oyn = pd.to_numeric(s.get("oynaklik"), errors="coerce")
+        if pd.notna(oyn):
+            yorum += f"<br>〰️ Yıllık oynaklık %{oyn * 100:.0f} (bilgi)"
         for n in veri_notlari(s.to_dict()):
             yorum += f"<br>🔍 {n}"
         if uyarilar:
@@ -2865,7 +2874,11 @@ def sekme_tarama() -> None:
         from src import tarama
 
         with st.expander("Tablo görünümü"):
-            st.dataframe(tarama.okunur_tablo(df), hide_index=True, use_container_width=True)
+            st.dataframe(tarama.okunur_tablo(df), hide_index=True, use_container_width=True,
+                         column_config={tarama.OYNAKLIK_BASLIK: st.column_config.TextColumn(
+                             tarama.OYNAKLIK_BASLIK, help=tarama.OYNAKLIK_ACIKLAMA)})
+            if "oynaklik" in df:
+                st.caption(f"{tarama.OYNAKLIK_BASLIK}: {tarama.OYNAKLIK_ACIKLAMA}")
 
     if not sahip_mi():
         return
@@ -4943,6 +4956,8 @@ def sekme_dayananlar() -> None:
             "hisseler; dipten %10 toparlanma gelince en iyi 10'u 1 yıl tutulur. Geçmişte 2019-2025'te çok iyi "
             "çalıştı, 2008-2018'de çalışmadı; bu yüzden canlıda değil, ileriye dönük izleniyor. "
             "Yatırım tavsiyesi değildir.")
+    st.warning("**5 borsada test edildi, alım sinyali değildir.** BIST dışında Brezilya, Polonya, Güney Afrika ve "
+               "Arjantin'de aynı kural denendi; dördünde de rastgele seçimi geçemedi.")
     dosya = RAPORLAR / "dusus_dayanim.json"
     try:
         v = json.loads(dosya.read_text(encoding="utf-8"))

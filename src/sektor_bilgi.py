@@ -3,6 +3,9 @@
 - Sektör kapasite kullanımı: TCMB EVDS bie_kko2 (NACE 2, aylık, 2007'den) -> data/evds_kko.csv (`src/evds.py`).
   Hisse asıl işine (config/alt_sektor.yaml) ya da BIST sektörüne göre bir NACE koduna eşlenir; imalat dışı
   sektörlerde satır yok.
+- Sektör öncü göstergeleri (data/evds_oncu.csv, cumartesi): otomotiv ve beyaz eşyada TÜİK sanayi üretim endeksi
+  (mevsim ve takvim etkisinden arındırılmış; ODMD/TÜRKBESD satışları yalnız PDF bülteninde, otomatik alınamıyor),
+  elektrik şirketlerinde Türkiye elektrik tüketimi (TEİAŞ günlük, aylık ortalama).
 - Yabancı hisse akışı: TCMB haftalık yurt dışı yerleşiklerin net hisse alımı (BIST geneli, milyon $) -> data/evds_ek.csv.
 """
 from __future__ import annotations
@@ -14,6 +17,7 @@ import pandas as pd
 KOK = Path(__file__).resolve().parent.parent
 KKO_DOSYA = KOK / "data" / "evds_kko.csv"
 EK_DOSYA = KOK / "data" / "evds_ek.csv"
+ONCU_DOSYA = KOK / "data" / "evds_oncu.csv"
 
 NACE_AD = {"10": "gıda ürünleri", "11": "içecek", "13": "tekstil", "17": "kağıt", "19": "rafine petrol",
            "20": "kimya", "21": "ilaç", "23": "metalik olmayan mineral (çimento, cam)", "24": "ana metal",
@@ -87,6 +91,65 @@ def kko_satiri(kod: str, bist_sektor: str | None, alt_grup: str | None, dosya: P
     return metin + "."
 
 
+# Asıl işe göre alt grup -> (öncü seri, okunur ad)
+ALT_ONCU = {"Otomotiv üreticileri": ("sue_otomotiv", "Motorlu kara taşıtı üretimi"),
+            "Otomotiv yan sanayi": ("sue_yan_sanayi", "Taşıt parça ve aksesuar üretimi"),
+            "Beyaz eşya ve elektronik": ("sue_ev_aletleri", "Ev aletleri (beyaz eşya) üretimi")}
+
+
+def _yuzde(v: float) -> str:
+    return f"{'+' if v >= 0 else '-'}%{_sayi(abs(v))}"
+
+
+def _guncel(s: pd.Series, df: pd.DataFrame) -> bool:
+    return not s.empty and s.index[-1] >= df.dropna(how="all").index[-1] - pd.DateOffset(months=6)
+
+
+def _uretim_satiri(sut: str, ad: str, df: pd.DataFrame) -> str | None:
+    if sut not in df:
+        return None
+    s = df[sut].dropna()
+    if len(s) < 15 or not _guncel(s, df):
+        return None
+    son = s.index[-1]
+    son3, once3, gecen3 = s.iloc[-3:].mean(), s.iloc[-6:-3].mean(), s.iloc[-15:-12].mean()
+    metin = (f"{ad} (TÜİK sanayi üretim endeksi, mevsimsellikten arındırılmış, son veri {AYLAR[son.month - 1]} "
+             f"{son.year}): son 3 ay önceki 3 aya göre {_yuzde((son3 / once3 - 1) * 100)}, "
+             f"geçen yılın aynı 3 ayına göre {_yuzde((son3 / gecen3 - 1) * 100)}")
+    t = df["sue_toplam"].dropna() if "sue_toplam" in df else pd.Series(dtype=float)
+    if len(t) >= 15:
+        metin += f"; sanayi geneli yıllık {_yuzde((t.iloc[-3:].mean() / t.iloc[-15:-12].mean() - 1) * 100)}"
+    return metin + ". Satış değil üretim verisi."
+
+
+def _elektrik_satiri(df: pd.DataFrame) -> str | None:
+    if "elektrik_tuketim" not in df:
+        return None
+    s = df["elektrik_tuketim"].dropna()
+    if len(s) < 24 or not _guncel(s, df):
+        return None
+    son = s.index[-1]
+    once = s[s.index <= son - pd.DateOffset(months=12)]
+    if once.empty or (son - pd.DateOffset(months=12) - once.index[-1]).days > 40:
+        return None
+    metin = (f"Türkiye elektrik tüketimi (TEİAŞ, TCMB, {AYLAR[son.month - 1]} {son.year}): günlük ortalama geçen yılın "
+             f"aynı ayına göre {_yuzde((s.iloc[-1] / once.iloc[-1] - 1) * 100)}, son 12 ay önceki 12 aya göre "
+             f"{_yuzde((s.iloc[-12:].mean() / s.iloc[-24:-12].mean() - 1) * 100)}")
+    return metin + "."
+
+
+def oncu_satiri(kod: str, bist_sektor: str | None, alt_grup: str | None, dosya: Path = ONCU_DOSYA) -> str | None:
+    """Sektörün öncü göstergesi (yalnız bilgi). Eşleşen sektör yoksa ya da veri yoksa None."""
+    if alt_grup in ALT_ONCU:
+        sut, ad = ALT_ONCU[alt_grup]
+        df = _oku(dosya)
+        return _uretim_satiri(sut, ad, df) if df is not None else None
+    if alt_grup == "Elektrik üretimi" or (not alt_grup and bist_sektor == "Elektrik"):
+        df = _oku(dosya)
+        return _elektrik_satiri(df) if df is not None else None
+    return None
+
+
 def yabanci_akis_satiri(dosya: Path = EK_DOSYA) -> str | None:
     df = _oku(dosya)
     if df is None or "yabanci_hisse_net" not in df:
@@ -107,4 +170,5 @@ def yabanci_akis_satiri(dosya: Path = EK_DOSYA) -> str | None:
 
 
 def bilgi_satirlari(kod: str, bist_sektor: str | None, alt_grup: str | None) -> list[str]:
-    return [m for m in (kko_satiri(kod, bist_sektor, alt_grup), yabanci_akis_satiri()) if m]
+    return [m for m in (kko_satiri(kod, bist_sektor, alt_grup), oncu_satiri(kod, bist_sektor, alt_grup),
+                        yabanci_akis_satiri()) if m]

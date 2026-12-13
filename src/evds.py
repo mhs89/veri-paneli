@@ -60,6 +60,17 @@ KKO_DOSYA = KOK / "data" / "evds_kko.csv"
 # Sektör kapasite kullanım oranı (13.12.2026, bie_kko2, NACE 2 kırılımı, aylık, 2007'den). Yalnız rapor bilgisi.
 KKO_KODLARI = ("TOP", "FOBE", *[str(n) for n in range(10, 34)])
 KKO_SEKTOR = {f"kko_{k.lower()}": f"TP.KKO2.IS.{k}" for k in KKO_KODLARI}
+ONCU_DOSYA = KOK / "data" / "evds_oncu.csv"
+# Sektör öncü göstergeleri (13.12.2026). Yalnız rapor bilgisi, puana girmez. ODMD otomobil ve TÜRKBESD beyaz eşya
+# satışları yalnız basın bülteninde (PDF) olduğu için yerine TÜİK sanayi üretim endeksi (mevsim ve takvim etkisinden
+# arındırılmış, NACE kırılımı) kullanılır; elektrik tüketimi TEİAŞ günlük verisinin aylık ortalaması.
+ONCU = {
+    "elektrik_tuketim": "TP.ELEKTUKETIM.TKT1",   # günlük, aylık ortalama
+    "sue_toplam": "TP.TSANAYMT2021.BCD",         # sanayi geneli
+    "sue_otomotiv": "TP.TSANAYMT2021.C291",      # motorlu kara taşıtı imalatı
+    "sue_yan_sanayi": "TP.TSANAYMT2021.C293",    # taşıt parça ve aksesuar imalatı
+    "sue_ev_aletleri": "TP.TSANAYMT2021.C275",   # ev aletleri (beyaz eşya) imalatı
+}
 ADRESLER = ("https://evds3.tcmb.gov.tr/igmevdsms-dis/", "https://evds2.tcmb.gov.tr/service/evds/")
 BASLANGIC = "01-01-2002"
 
@@ -254,6 +265,19 @@ def kko_seriler(indir=None) -> pd.DataFrame | None:
     return m.dropna(how="all").sort_index()
 
 
+def oncu_seriler(indir=None, bugun: pd.Timestamp | None = None) -> pd.DataFrame | None:
+    """Sektör öncü göstergeleri, aylık (ay sonu). Bitmemiş ay (günlük elektrikte) atılır; çekilemeyen seri atlanır."""
+    df = cek(ONCU, bas="01-01-2010", indir=indir,
+             ek="&frequency=5&aggregationTypes=" + "-".join(["avg"] * len(ONCU)))
+    if df is None:
+        return None
+    m = pd.concat({c: _ay_sonu(df[c]) for c in df if df[c].notna().any()}, axis=1)
+    if m.empty:
+        return None
+    bugun = (bugun or pd.Timestamp.today()).normalize()
+    return m[m.index <= bugun].dropna(how="all").sort_index()
+
+
 def _ozet_yaz(satir: str) -> None:
     """Actions adım özetine kısa durum satırı (yalnız sayı ve tarih; kayıt gizli modda da görünsün)."""
     yol = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -287,6 +311,15 @@ def main() -> int:
     if kko is not None:
         kko.to_csv(KKO_DOSYA, float_format="%.2f")
         print(f"EVDS kapasite: {kko.notna().any().sum()} seri, {kko.index.min():%Y-%m} - {kko.index.max():%Y-%m}")
+    oncu = oncu_seriler()
+    if oncu is not None:
+        oncu.to_csv(ONCU_DOSYA, float_format="%.2f")
+        for sut in oncu.columns:
+            s = oncu[sut].dropna()
+            if len(s):
+                print(f"EVDS öncü: {sut} {len(s)} ay, {s.index.min():%Y-%m} - {s.index.max():%Y-%m}")
+    _ozet_yaz("EVDS öncü: " + (", ".join(f"{c} {oncu[c].dropna().index.max():%Y-%m}" for c in oncu
+                                         if oncu[c].notna().any()) if oncu is not None else "YOK"))
     _ozet_yaz(f"EVDS: faiz {len(h)} hafta; ek {'var' if ek is not None else 'YOK'}; makro {'var' if mk is not None else 'YOK'}; "
               + (f"kapasite {kko.notna().any().sum()} seri, {kko.index.min():%Y-%m} - {kko.index.max():%Y-%m}"
                  if kko is not None else "kapasite YOK"))

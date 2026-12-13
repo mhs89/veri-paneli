@@ -264,10 +264,24 @@ BASLIKLAR = {
 }
 
 
+OYNAKLIK_BASLIK = "Oynaklık (yıllık)"
+OYNAKLIK_ACIKLAMA = ("Son 1 yılın günlük getirilerinden yıllık oynaklık. Yalnız bilgi: skoru, takip listesini ve "
+                     "sepeti değiştirmez. Risk puanı da kendi içinde oynaklığa bakar.")
+
+
 def okunur_tablo(df: pd.DataFrame) -> pd.DataFrame:
-    """Rapor için Türkçe başlıklı, boş alanları '–' ile gösteren tablo."""
+    """Rapor için Türkçe başlıklı, boş alanları '–' ile gösteren tablo.
+
+    `oynaklik` sütunu varsa (arayüz taramasında `tarama_etiketleri` ekler) Risk'ten sonra yalnız bilgi olarak gösterilir."""
     t = df.copy()
-    for k in BASLIKLAR:
+    basliklar = dict(BASLIKLAR)
+    if "oynaklik" in t:
+        sira = list(basliklar.items())
+        i = [k for k, _ in sira].index("p_asagi_yon_riski") + 1
+        basliklar = dict(sira[:i] + [("oynaklik", OYNAKLIK_BASLIK)] + sira[i:])
+        t["oynaklik"] = pd.to_numeric(t["oynaklik"], errors="coerce").map(
+            lambda v: f"%{v * 100:.0f}" if pd.notna(v) else "–")
+    for k in basliklar:
         if k not in t:
             t[k] = None
     try:  # ekranda asıl işe göre sektör (12.12.2026); puan BIST sektörünü kullanmaya devam eder
@@ -284,7 +298,7 @@ def okunur_tablo(df: pd.DataFrame) -> pd.DataFrame:
                "p_asagi_yon_riski", "p_fon_yabanci_akisi", "p_kurum_hedef_revizyon"]
     for c in ondalik:
         t[c] = pd.to_numeric(t[c], errors="coerce").astype(float)
-    t = t[list(BASLIKLAR)].rename(columns=BASLIKLAR)
+    t = t[list(basliklar)].rename(columns=basliklar)
     return t.map(lambda v: "–" if v is None or (isinstance(v, float) and pd.isna(v)) else (f"{v:.2f}" if isinstance(v, float) else v))
 
 
@@ -307,6 +321,7 @@ ACIKLAMA = """
 - **Bilanço:** Borçluluk ve nakit durumu (5 = çok sağlam). Bankalarda sermaye yeterliliği ve takipteki krediler.
 - **Trend:** Son 26 haftada BIST 100'e göre performans ve uzun vadeli ortalamanın üstünde olup olmadığı (5 = güçlü yükseliş).
 - **Risk:** Fiyat oynaklığı ve kurum hedeflerinin ne kadar dağınık olduğu (5 = düşük risk).
+- **Oynaklık (yıllık, yalnız ekranda):** Son 1 yılın günlük getirilerinden yıllık oynaklık. Bilgi içindir; skoru, takip listesini ve sepeti değiştirmez.
 - **Fon/yabancı:** Yabancı payının son 1 aydaki değişimi, yüzde puan (5 = 1 puandan fazla artış). Fon akışı henüz skora girmiyor.
 - **Hedef revizyon:** Kurumlar hedef fiyatı yükseltiyor mu düşürüyor mu (5 = yükseltiyor).
 - **Hedefe uzaklık:** Kurumların ortalama hedef fiyatının bugünkü fiyata göre ne kadar yukarıda olduğu (nominal TL).
