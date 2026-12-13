@@ -241,7 +241,9 @@ def kko_seriler(indir=None) -> pd.DataFrame | None:
     parcalar = []
     ogeler = list(KKO_SEKTOR.items())
     for i in range(0, len(ogeler), 13):
-        df = cek(dict(ogeler[i:i + 13]), bas="01-01-2007", indir=indir, ek="&frequency=5&aggregationTypes=avg")
+        parca = dict(ogeler[i:i + 13])
+        # çok seride toplama yöntemi her seri için ayrı verilir (avg-avg-...)
+        df = cek(parca, bas="01-01-2007", indir=indir, ek="&frequency=5&aggregationTypes=" + "-".join(["avg"] * len(parca)))
         if df is not None:
             parcalar.append(pd.concat({c: _ay_sonu(df[c]) for c in df}, axis=1))
     if not parcalar:
@@ -252,9 +254,18 @@ def kko_seriler(indir=None) -> pd.DataFrame | None:
     return m.dropna(how="all").sort_index()
 
 
+def _ozet_yaz(satir: str) -> None:
+    """Actions adım özetine kısa durum satırı (yalnız sayı ve tarih; kayıt gizli modda da görünsün)."""
+    yol = os.environ.get("GITHUB_STEP_SUMMARY")
+    if yol:
+        with open(yol, "a", encoding="utf-8") as f:
+            f.write(satir + "\n")
+
+
 def main() -> int:
     df = cek(SERILER)
     if df is None:
+        _ozet_yaz("EVDS: faiz serileri alınamadı (anahtar yok ya da EVDS yanıt vermedi)")
         return 0
     h = haftalik(df)
     ek = ek_seriler(h)
@@ -276,6 +287,9 @@ def main() -> int:
     if kko is not None:
         kko.to_csv(KKO_DOSYA, float_format="%.2f")
         print(f"EVDS kapasite: {kko.notna().any().sum()} seri, {kko.index.min():%Y-%m} - {kko.index.max():%Y-%m}")
+    _ozet_yaz(f"EVDS: faiz {len(h)} hafta; ek {'var' if ek is not None else 'YOK'}; makro {'var' if mk is not None else 'YOK'}; "
+              + (f"kapasite {kko.notna().any().sum()} seri, {kko.index.min():%Y-%m} - {kko.index.max():%Y-%m}"
+                 if kko is not None else "kapasite YOK"))
     DOSYA.parent.mkdir(parents=True, exist_ok=True)
     h.to_csv(DOSYA, float_format="%.4f")
     son = h.dropna(how="all").iloc[-1]
