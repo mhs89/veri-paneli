@@ -120,6 +120,10 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
 
     # Sektör içi puanlar: evren varsa evrenle birlikte, yoksa yalnızca bu hisseler arasında
     taban = pd.DataFrame.from_dict(tum, orient="index")
+    if "sektor_grubu" in taban:   # Metal eşya, makine iş alanına bölünür (evrenle aynı gruplar)
+        from src import evren as _evren
+        taban["sektor_grubu"] = [_evren.puan_grubu(k, g) if isinstance(g, str) else g
+                                 for k, g in zip(taban.index, taban["sektor_grubu"])]
     if evren_df is not None:
         taban = pd.concat([evren_df.drop(index=taban.index, errors="ignore"), taban])
     gp_df = temel_skor.goreceli_puanlar(taban, min_grup=kurallar.get("skor", {}).get("sektor_ici_min_hisse", 5)) \

@@ -40,6 +40,27 @@ def sektor_grubu(sektor: str | None) -> str:
     return sektor or "diğer"
 
 
+# BIST "Metal eşya, makine" sınıfı çok geniş (otomotiv, beyaz eşya, trafo/şalt, savunma, makine): puandaki sektör içi
+# sıra iş alanına göre alt gruplarda yapılır (13.12.2026, Mustafa "Bunları yapalım"). Alt grup config/alt_sektor.yaml'dan.
+# 5'ten az hissesi olan alt grupta temel_skor.goreceli_puanlar zaten tüm evren içindeki sıraya düşer.
+METAL_ESYA = "Metal eşya, makine"
+METAL_BOL = True   # src/puan_farki.py eski/yeni kıyası için kapatabilir
+METAL_ALT = {"Otomotiv üreticileri": "Otomotiv", "Otomotiv yan sanayi": "Otomotiv",
+             "Beyaz eşya ve elektronik": "Beyaz eşya", "Elektrik ekipmanı (trafo, şalt, pano, kablo)": "Enerji ekipmanı"}
+
+
+def puan_grubu(kod: str, sektor: str | None, alt: dict[str, str] | None = None) -> str:
+    """Skordaki sektör içi sıranın grubu: BIST sektörü; Metal eşya, makine iş alanına göre bölünür."""
+    g = sektor_grubu(sektor)
+    if g != METAL_ESYA or not METAL_BOL:
+        return g
+    if alt is None:
+        from src import adil_aralik
+
+        alt = adil_aralik.alt_sektor_haritasi()
+    return f"{METAL_ESYA}: {METAL_ALT.get(alt.get(str(kod).upper()), 'makine ve diğer')}"
+
+
 # BIST'in yalnızca Holding endeksine (XHOLD) koyduğu ama faaliyeti tek bir sektörde olan şirketler.
 # Skor bu şirketleri holdinglerle kıyaslamasın ve finans şirketi saymasın (kırmızı bayraklar kapanmasın).
 HOLDING_DISI = {"TAVHL": "Ulaştırma", "SISE": "Taş, toprak (çimento)"}
@@ -117,7 +138,9 @@ def evren_verisi(tanilama: bool = True, hesap_oranlar: bool = True) -> pd.DataFr
     df.index.name = "kod"
     sektorler = sektor_haritasi()
     df["sektor"] = [sektorler.get(k) for k in df.index]
-    df["sektor_grubu"] = df["sektor"].map(sektor_grubu)
+    from src import adil_aralik
+    alt = adil_aralik.alt_sektor_haritasi()
+    df["sektor_grubu"] = [puan_grubu(k, s, alt) for k, s in zip(df.index, df["sektor"])]
     df["bist100"] = df.index.isin(endeks_uyeleri("XU100"))
     if hesap_oranlar:
         from src import oranlar
