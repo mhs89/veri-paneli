@@ -166,7 +166,8 @@ def sahte_veri(monkeypatch, sahte_raporlar):
             pass
 
 
-SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
+            "🛡️ Düşüşte dayananlar"]
 
 
 @pytest.mark.parametrize("sayfa", SAYFALAR)
@@ -1772,3 +1773,27 @@ def test_grafiklerde_baloncuk_kapali(monkeypatch):
     assert all(k["mark"]["tooltip"] is None for k in spec["layer"])
     assert all("tooltip" not in (k.get("encoding") or {}) for k in spec["layer"])
     assert spec["config"]["mark"]["tooltip"] is None
+
+
+def test_dususte_dayananlar_sekmesi(sahte_veri):
+    """Hesap haftalık işte (src/dusus_dayanim); sekme yalnız raporlar/dusus_dayanim.json'u gösterir."""
+    from streamlit.testing.v1 import AppTest
+    import json as _json
+    import os
+
+    v = {"tarih": "2026-12-13", "son_hafta": "2026-12-11", "endeks_son": 9500.0, "endeks_degisim": -0.2,
+         "donem": {"zirve": "2026-07-03", "dip": "2026-10-02", "sinyal": None, "suren": True, "derinlik": -0.2,
+                   "toparlanma_esigi": 9900.0, "esige_kalan": 0.042},
+         "hisseler": [{"kod": "THYAO", "degisim": -0.05, "goreceli": 0.15, "sira": 1, "secili": True},
+                      {"kod": "ASELS", "degisim": -0.30, "goreceli": -0.10, "sira": 2, "secili": False}]}
+    yol = Path(os.environ["RAPOR_KLASORU"]) / "dusus_dayanim.json"
+    yol.write_text(_json.dumps(v), encoding="utf-8")
+    try:
+        at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+        at.session_state["sayfa"] = "🛡️ Düşüşte dayananlar"
+        at.run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert any("Süren düşüş" in m.value for m in at.markdown)
+        assert any("THYAO raporunu aç" in b.label for b in at.button)
+    finally:
+        yol.unlink()
