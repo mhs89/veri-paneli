@@ -830,6 +830,10 @@ def main() -> int:
     def rastgele(kalip, evrenler, n=at.RASTGELE_ADET):
         return [calis(at.rastgele_secimler(evrenler, kalip, rng)) for _ in range(n)]
 
+    ek = globals().get("EK_DEGERLENDIRME")   # başka bir ön kayıtlı test (ör. bilanco_testi) aynı veriyle kendi kuralını koşar
+    if ek is not None:
+        return ek(dict(locals()))
+
     gecikme_ek = int(os.environ.get("GECIKME_EK") or 0)
     pead_tut = gecikme_ekle(gecikme_ek)
     rapor, ozet = [], []

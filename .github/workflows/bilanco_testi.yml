@@ -1,0 +1,44 @@
+name: Bilanco puani testi
+
+# Ön kayıt: config/on_kayit.yaml bilanco_testi (src/bilanco_testi.py). Mali arşiv sürüm 4 gerekir (arsiv_doldur.yml).
+# Kısa özet raporlar/bilanco_testi_ozet.txt gizli repoya.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/faiz-bilanco]
+    paths: ["src/bilanco_testi.py", ".github/workflows/bilanco_testi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  bilanco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Bilanço puanı testi
+        run: python -m src.bilanco_testi
+      - name: Özeti gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/bilanco_testi_ozet.txt"
+          mesaj: "Bilanço puanı testi"
