@@ -50,3 +50,50 @@ def test_kko_seriler_aylik():
     m = evds.kko_seriler(indir=indir)
     assert set(evds.KKO_SEKTOR) == set(m.columns) and len(m) == 2
     assert m.index[0] == pd.Timestamp("2024-01-31")
+
+
+def _oncu(tmp_path, aylar=40):
+    idx = pd.date_range("2023-01-31", periods=aylar, freq="ME")
+    df = pd.DataFrame({"sue_toplam": [100.0 + i for i in range(aylar)],
+                       "sue_otomotiv": [100.0] * (aylar - 3) + [110.0] * 3,
+                       "sue_ev_aletleri": 100.0,
+                       "elektrik_tuketim": [900.0] * (aylar - 1) + [990.0]}, index=idx)
+    yol = tmp_path / "oncu.csv"
+    df.to_csv(yol)
+    return yol, df
+
+
+def test_oncu_satiri(tmp_path):
+    yol, df = _oncu(tmp_path)
+    m = sb.oncu_satiri("FROTO", "Metal eşya, makine", "Otomotiv üreticileri", dosya=yol)
+    assert m.startswith("Motorlu kara taşıtı üretimi (TÜİK")
+    assert "önceki 3 aya göre +%10,0" in m and "aynı 3 ayına göre +%10,0" in m and "Satış değil üretim" in m
+    assert "sanayi geneli yıllık +%" in m
+    assert "Ev aletleri" in sb.oncu_satiri("ARCLK", "Metal eşya, makine", "Beyaz eşya ve elektronik", dosya=yol)
+    e = sb.oncu_satiri("ENJSA", "Elektrik", "Elektrik üretimi", dosya=yol)
+    assert e.startswith("Türkiye elektrik tüketimi") and "aynı ayına göre +%10,0" in e
+    assert sb.oncu_satiri("AKBNK", "Banka", None, dosya=yol) is None
+    assert sb.oncu_satiri("BIMAS", "Ticaret", "Gıda perakendesi", dosya=yol) is None
+    assert sb.oncu_satiri("FROTO", "Metal eşya, makine", "Otomotiv yan sanayi", dosya=yol) is None   # seri yok
+    assert sb.oncu_satiri("FROTO", "Metal eşya, makine", "Otomotiv üreticileri", dosya=tmp_path / "yok.csv") is None
+
+
+def test_oncu_seriler_bitmemis_ay_atilir():
+    def indir(adres, k):
+        kodlar = adres.split("series=")[1].split("&")[0].split("-")
+        return {"items": [{"Tarih": t, **{c.replace(".", "_"): "50.5" for c in kodlar}}
+                          for t in ("2026-10", "2026-11", "2026-12")]}
+    m = evds.oncu_seriler(indir=indir, bugun=pd.Timestamp("2026-12-13"))
+    assert m.index[-1] == pd.Timestamp("2026-11-30")
+    assert set(evds.ONCU) <= set(m.columns)
+
+
+def test_okunur_tablo_oynaklik_yalniz_bilgi():
+    from src import tarama
+    df = pd.DataFrame({"kod": ["AAA"], "sektor": ["Banka"], "on_filtre": [True], "elenme_nedeni": [None],
+                       "veri_kapsami": [0.9], "hedef_potansiyel": [0.1], "oynaklik": [0.321]})
+    t = tarama.okunur_tablo(df)
+    kol = list(t.columns)
+    assert tarama.OYNAKLIK_BASLIK in kol and kol.index(tarama.OYNAKLIK_BASLIK) == kol.index("Risk") + 1
+    assert t[tarama.OYNAKLIK_BASLIK].iloc[0] == "%32"
+    assert tarama.OYNAKLIK_BASLIK not in tarama.okunur_tablo(df.drop(columns="oynaklik")).columns
