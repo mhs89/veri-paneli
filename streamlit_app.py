@@ -1796,11 +1796,14 @@ def yillik_fiyat_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
 
 
 HACIM_ORT_GUN = 20
+HACIM_GRAFIK_AY = 3  # telefonda çubuklar ayırt edilsin diye son 3 ay (13.12.2026)
+# Son gün hacmi / 20 günlük ortalama sınıfları (yalnız okuma kolaylığı, test edilmiş eşik değil)
+HACIM_SEVIYE = ((0.7, "düşük"), (1.5, "normal"), (2.0, "yüksek"), (float("inf"), "çok yüksek"))
+HACIM_TREND_ESIK = 0.20  # son 3 ay ortalaması önceki 3 aya göre ±%20 dışındaysa artıyor / azalıyor
 
 
-def yillik_hacim_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
-    """Son 1 yılın günlük hacmi, 20 günlük ortalaması ve günün yönü (kapanış önceki günden yüksekse 'Yükseliş').
-    Yalnız bilgi; hacim sinyali testten geçmedi, puana girmez (13.12.2026). Veri yoksa None."""
+def _hacim_tablosu(df: pd.DataFrame | None) -> pd.DataFrame | None:
+    """Tarih sıralı günlük hacim, kapanış, 20 günlük ortalama ve günün yönü. Veri yoksa None."""
     if not isinstance(df, pd.DataFrame) or "Volume" not in df or "Close" not in df:
         return None
     t = pd.DataFrame({"hacim": pd.to_numeric(df["Volume"], errors="coerce"),
@@ -1813,9 +1816,42 @@ def yillik_hacim_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
     seri = pd.DataFrame({"tarih": tarih, "hacim": t["hacim"].values, "kapanis": t["kapanis"].values}).sort_values("tarih")
     seri["ort20"] = seri["hacim"].rolling(HACIM_ORT_GUN, min_periods=HACIM_ORT_GUN).mean()
     seri["yon"] = (seri["kapanis"].diff() >= 0).map({True: "Yükseliş", False: "Düşüş"})
-    seri = seri.iloc[1:]
-    seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(years=1)]
+    return seri.iloc[1:].reset_index(drop=True)
+
+
+def hacim_serisi(df: pd.DataFrame | None, ay: int = HACIM_GRAFIK_AY) -> pd.DataFrame | None:
+    """Son `ay` ayın günlük hacmi, 20 günlük ortalaması (öncesindeki günlerle hesaplanır) ve günün yönü
+    (kapanış önceki günden yüksekse 'Yükseliş'). Yalnız bilgi; hacim sinyali testten geçmedi, puana girmez."""
+    seri = _hacim_tablosu(df)
+    if seri is None:
+        return None
+    seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(months=ay)]
     return seri.drop(columns="kapanis").reset_index(drop=True) if len(seri) >= 2 else None
+
+
+def hacim_yorumu(df: pd.DataFrame | None) -> str | None:
+    """Tek satır: son gün hacmi 20 günlük ortalamanın kaç katı ve hangi sınıfta; son 3 ayın ortalaması önceki 3 aya
+    göre artıyor / azalıyor / yatay. Yalnız bilgi, puana girmez."""
+    seri = _hacim_tablosu(df)
+    if seri is None or pd.isna(seri["ort20"].iloc[-1]) or seri["ort20"].iloc[-1] <= 0:
+        return None
+    kat = float(seri["hacim"].iloc[-1] / seri["ort20"].iloc[-1])
+    seviye = next(ad for ust, ad in HACIM_SEVIYE if kat < ust)
+    cumle = f"Son gün hacmi ortalamanın {kat:.1f} katı: {seviye}.".replace(".", ",", 1)
+    son = seri["tarih"].iloc[-1]
+    s3 = seri.loc[seri["tarih"] > son - pd.DateOffset(months=HACIM_GRAFIK_AY), "hacim"]
+    o3 = seri.loc[(seri["tarih"] <= son - pd.DateOffset(months=HACIM_GRAFIK_AY))
+                  & (seri["tarih"] > son - pd.DateOffset(months=2 * HACIM_GRAFIK_AY)), "hacim"]
+    if len(s3) >= 20 and len(o3) >= 20 and o3.mean() > 0:
+        degisim = s3.mean() / o3.mean() - 1
+        yuzde = f"%{abs(degisim) * 100:.0f}"
+        if degisim >= HACIM_TREND_ESIK:
+            cumle += f" Son 3 ayda hacim artıyor (önceki 3 aya göre {yuzde} fazla)."
+        elif degisim <= -HACIM_TREND_ESIK:
+            cumle += f" Son 3 ayda hacim azalıyor (önceki 3 aya göre {yuzde} az)."
+        else:
+            cumle += " Son 3 ayda hacim önceki 3 ayla aynı düzeyde."
+    return cumle
 
 
 def _hacim_yazisi(v) -> str:
@@ -1826,33 +1862,56 @@ def _hacim_yazisi(v) -> str:
     return f"{v:.0f}"
 
 
+def hacim_ust_sinir(seri: pd.DataFrame) -> float:
+    """Grafik tavanı: birkaç dev hacim günü diğer çubukları ezmesin diye %95'lik dilim (ve 20g ortalamanın tepesi)
+    biraz üstü; bunu aşan günler tavanda kesilir."""
+    o = seri["ort20"].max()
+    ust = max(float(seri["hacim"].quantile(0.95)), 0.0 if pd.isna(o) else float(o))
+    return ust * 1.1 if ust > 0 else float(seri["hacim"].max()) or 1.0
+
+
 def hacim_grafigi(df: pd.DataFrame | None) -> None:
-    """Fiyat grafiğinin altında günlük hacim çubukları (yükseliş günü yeşil, düşüş günü kırmızı) ve 20 günlük ortalama."""
+    """Fiyat grafiğinin altında son 3 ayın günlük hacim çubukları (yükseliş günü yeşil, düşüş günü kırmızı),
+    20 günlük ortalama ve tek satırlık yorum. Telefonda okunsun diye (13.12.2026): lejant yok (renkler yazıda),
+    yükseklik büyük, tavan %95'lik dilimde."""
     try:
-        seri = yillik_hacim_serisi(df)
+        seri = hacim_serisi(df)
+        yorum = hacim_yorumu(df)
     except Exception as e:
         print(f"[uyari] hacim_grafigi: {type(e).__name__}: {e}", file=sys.stderr)
-        seri = None
+        seri, yorum = None, None
     if seri is None:
         return
     import altair as alt
 
-    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=6))
-    y = alt.Y("hacim:Q", title=None, axis=alt.Axis(labelExpr="datum.value >= 1e9 ? format(datum.value/1e9, '.1f') + ' mr' "
-                                                             ": datum.value >= 1e6 ? format(datum.value/1e6, '.0f') + ' mn' "
-                                                             ": format(datum.value, '~s')", tickCount=3))
-    cubuk = alt.Chart(seri).mark_bar(opacity=0.8).encode(
-        x=x, y=y, color=alt.Color("yon:N", title=None, legend=alt.Legend(orient="bottom"),
+    tavan = hacim_ust_sinir(seri)
+    kesik = int((seri["hacim"] > tavan).sum())
+    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%d.%m", labelOverlap=True, tickCount=4))
+    olcek = alt.Scale(domain=[0, tavan], nice=False, clamp=True)
+    y = alt.Y("hacim:Q", title=None, scale=olcek,
+              axis=alt.Axis(labelExpr="datum.value >= 1e9 ? format(datum.value/1e9, '.1f') + ' mr' "
+                                      ": datum.value >= 1e6 ? format(datum.value/1e6, '.1~f') + ' mn' "
+                                      ": datum.value >= 1e3 ? format(datum.value/1e3, '.0f') + ' bin' "
+                                      ": format(datum.value, '.0f')", tickCount=3, labelPadding=4))
+    cubuk = alt.Chart(seri).mark_bar(opacity=0.85, clip=True).encode(
+        x=x, y=y, color=alt.Color("yon:N", legend=None,
                                   scale=alt.Scale(domain=["Yükseliş", "Düşüş"], range=["#16a34a", "#dc2626"])))
-    ort = alt.Chart(seri.dropna(subset=["ort20"])).mark_line(color="#f59e0b", strokeWidth=1.5).encode(x=x, y="ort20:Q")
+    ort = alt.Chart(seri.dropna(subset=["ort20"])).mark_line(color="#f59e0b", strokeWidth=2, clip=True).encode(
+        x=x, y=alt.Y("ort20:Q", scale=olcek))
     v = seri.copy()
     v["etiket"] = [f"{t:%d.%m.%Y} · hacim {_hacim_yazisi(h)}" + (f" (20g ort. {_hacim_yazisi(o)})" if pd.notna(o) else "")
                    for t, h, o in zip(pd.to_datetime(v["tarih"]), v["hacim"], v["ort20"])]
-    grafik_goster(alt.layer(cubuk, ort, *dokun_katmanlari(v, x, "tarih")).properties(height=110))
+    st.markdown("**Hacim, son 3 ay**")
+    grafik_goster(alt.layer(cubuk, ort, *dokun_katmanlari(v, x, "tarih")).properties(height=140))
     son = seri.iloc[-1]
+    satir = "Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama."
     if pd.notna(son["ort20"]) and son["ort20"] > 0:
-        st.caption(f"Hacim (adet): son gün {_hacim_yazisi(son['hacim'])}, 20 günlük ortalama {_hacim_yazisi(son['ort20'])} "
-                   f"(turuncu çizgi). Yalnız bilgi, puana girmez.")
+        satir += (f" Son gün {_hacim_yazisi(son['hacim'])} adet, ortalama {_hacim_yazisi(son['ort20'])}.")
+    if kesik:
+        satir += f" Ortalamanın çok üstündeki {kesik} gün tepeden kesik gösterilir."
+    if yorum:
+        st.markdown(yorum)
+    st.caption(satir + " Yalnız bilgi, puana girmez.")
 
 
 def _grafik_yazi_rengi() -> str:

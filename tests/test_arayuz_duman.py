@@ -1621,19 +1621,47 @@ def test_yillik_fiyat_serisi_200_gunluk_ortalama():
     assert app.yillik_fiyat_serisi(pd.DataFrame()) is None
 
 
-def test_yillik_hacim_serisi_yon_ve_20_gunluk_ortalama():
+def test_hacim_serisi_son_3_ay_yon_ve_20_gunluk_ortalama():
     import numpy as np
     import streamlit_app as app
     gun = pd.bdate_range("2025-06-02", periods=300)
     kapanis = 10 + np.sin(np.arange(300))
     df = pd.DataFrame({"Close": kapanis, "Volume": np.arange(1, 301, dtype=float) * 1000}, index=gun)
-    seri = app.yillik_hacim_serisi(df)
-    assert seri["tarih"].min() > gun[-1] - pd.DateOffset(years=1)
+    seri = app.hacim_serisi(df)
+    assert seri["tarih"].min() > gun[-1] - pd.DateOffset(months=3)
+    assert seri["ort20"].notna().all()  # ortalama pencere öncesindeki günlerle hesaplanır
     assert seri["ort20"].iloc[-1] == pytest.approx(np.arange(281, 301).mean() * 1000)
     son_yon = "Yükseliş" if kapanis[-1] >= kapanis[-2] else "Düşüş"
     assert seri["yon"].iloc[-1] == son_yon and set(seri["yon"]) <= {"Yükseliş", "Düşüş"}
-    assert app.yillik_hacim_serisi(df[["Close"]]) is None and app.yillik_hacim_serisi(None) is None
+    assert app.hacim_serisi(df[["Close"]]) is None and app.hacim_serisi(None) is None
     assert app._hacim_yazisi(2_500_000) == "2,5 mn"
+
+
+def test_hacim_yorumu_seviye_ve_trend():
+    import numpy as np
+    import streamlit_app as app
+    gun = pd.bdate_range("2026-01-02", periods=200)
+    kapanis = pd.Series(10.0, index=gun)
+    hacim = pd.Series(1_000_000.0, index=gun)
+    sabit = app.hacim_yorumu(pd.DataFrame({"Close": kapanis, "Volume": hacim}))
+    assert sabit.startswith("Son gün hacmi ortalamanın 1,0 katı: normal.") and "aynı düzeyde" in sabit
+    h = hacim.copy()
+    h.iloc[-1] = 3_000_000  # ortalama (19 x 1 mn + 3 mn) / 20 = 1,1 mn -> 2,7 kat
+    assert "çok yüksek" in app.hacim_yorumu(pd.DataFrame({"Close": kapanis, "Volume": h}))
+    artan = hacim.copy()
+    artan[artan.index > gun[-1] - pd.DateOffset(months=3)] = 2_000_000
+    assert "artıyor (önceki 3 aya göre %100 fazla)" in app.hacim_yorumu(pd.DataFrame({"Close": kapanis, "Volume": artan}))
+    dusuk = hacim.copy()
+    dusuk.iloc[-1] = 300_000
+    assert ": düşük." in app.hacim_yorumu(pd.DataFrame({"Close": kapanis, "Volume": dusuk}))
+    assert app.hacim_yorumu(None) is None
+
+
+def test_hacim_ust_sinir_dev_gunleri_keser():
+    import numpy as np
+    import streamlit_app as app
+    seri = pd.DataFrame({"hacim": [1e6] * 60 + [50e6], "ort20": [1e6] * 61})
+    assert app.hacim_ust_sinir(seri) < 5e6
 
 
 def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
