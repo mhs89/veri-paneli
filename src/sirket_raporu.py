@@ -149,6 +149,23 @@ def sektor_bul(kod: str, ipucu: str | None = None, liste: list[dict] | None = No
     return None, pd.DataFrame(columns=["symbol", "name"])
 
 
+def tek_kaynak(oranlar: pd.DataFrame, evren_df: pd.DataFrame | None) -> pd.DataFrame:
+    """F/K, PD/DD, FD/FAVÖK ve ROE'yi taramayla aynı kaynaktan alır: evrendeki değer (src/oranlar.py'nin son 12 ay
+    hesabı, yoksa İş Yatırım). Hem şirket hem emsaller aynı hattan gelir (TTKOM analizi, 12.12.2026)."""
+    if evren_df is None or evren_df.empty or oranlar is None or oranlar.empty:
+        return oranlar
+    o = oranlar.copy()
+    ortak = o.index.intersection(evren_df.index)
+    for ad, carpan in (("fk", 1.0), ("pddd", 1.0), ("fd_favok", 1.0), ("roe", 100.0)):   # rapor ROE'yi yüzde tutar
+        if ad not in evren_df:
+            continue
+        yeni = pd.to_numeric(evren_df.loc[ortak, ad], errors="coerce") * carpan
+        if ad not in o:
+            o[ad] = float("nan")
+        o.loc[ortak, ad] = yeni.where(yeni.notna(), pd.to_numeric(o.loc[ortak, ad], errors="coerce"))
+    return o
+
+
 def sektor_medyanlari(oranlar: pd.DataFrame) -> dict[str, float | None]:
     """Sektör medyanı. F/K, PD/DD, FD/FAVÖK'te zarar eden/negatif değerler hariç tutulur."""
     sonuc = {}
@@ -713,6 +730,36 @@ def benzer_buyuklukte_emsaller(kod: str, tum: pd.DataFrame, adet: int) -> tuple[
                    f"({', '.join(map(str, buyuk.index[:8]))}{'…' if len(buyuk) > 8 else ''}).")
 
 
+SEKTOR_MIN_SIRKET = 5   # gruptaki şirket (kendisi dahil) bundan azsa "sektöre göre ucuz" ve sıra yazılmaz
+KENDI_GECMIS = {"fk": "fk_tarihsel_ort", "fd_favok": "fd_favok_tarihsel_ort"}   # İş Yatırım çok yıllık ortalaması
+
+
+def kendi_gecmisi_yorumu(ad: str, deger: float | None, kendi: float | None, esik: float, n: int) -> Madde:
+    """Grupta az şirket varken (TTKOM gibi) sektör kıyası yerine şirketin kendi çok yıllık ortalamasıyla kıyas."""
+    etiket = ORAN_ADLARI[ad]
+    if deger is None:
+        return Madde(etiket, "bilinmiyor", "Veri alınamadı.")
+    if ad in ("fk", "fd_favok") and deger <= 0:
+        return oran_yorumu(ad, deger, None, esik)
+    az = f"Grupta yalnızca {n} şirket var, sektör kıyası yapılmadı"
+    if not kendi or kendi <= 0:
+        return Madde(etiket, "bilinmiyor", f"{etiket} {_sayi_metni(deger)}. {az}; şirketin geçmiş ortalaması da yok.")
+    fark = deger / kendi - 1
+    durum, yon = (("iyi", f"kendi geçmişine göre {_yuzde(-fark)} daha ucuz") if fark <= -esik else
+                  ("zayif", f"kendi geçmişine göre {_yuzde(fark)} daha pahalı") if fark >= esik else
+                  ("orta", "kendi geçmişiyle aynı seviyede"))
+    return Madde(etiket, durum, f"{etiket} {_sayi_metni(deger)}, şirketin çok yıllık ortalaması {_sayi_metni(kendi)}: "
+                                f"{yon}. {az}.")
+
+
+def grup_sayisi(ad: str, tum: pd.DataFrame) -> int:
+    """Oranı geçerli olan grup şirketi sayısı (kendisi dahil; F/K, PD/DD, FD/FAVÖK'te pozitifler)."""
+    if ad not in tum:
+        return 0
+    s = pd.to_numeric(tum[ad], errors="coerce").dropna()
+    return int((s > 0).sum()) if ad != "roe" else len(s)
+
+
 def sektor_siralamasi(kod: str, tablo_tum: pd.DataFrame) -> dict:
     """Hissenin sektördeki sırası: F/K ve PD/DD'de ucuzdan pahalıya, ROE'de yüksekten düşüğe."""
     sira = {}
@@ -725,6 +772,8 @@ def sektor_siralamasi(kod: str, tablo_tum: pd.DataFrame) -> dict:
         if kod not in s.index:
             continue
         sirali = s.sort_values(ascending=artan)
+        if len(sirali) < SEKTOR_MIN_SIRKET:   # 2-3 şirketlik grupta "1. sırada" yanıltıcı (TTKOM analizi)
+            continue
         sira[ad] = (list(sirali.index).index(kod) + 1, len(sirali))
     return sira
 
@@ -772,6 +821,7 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
         r.uyarilar.append("Sektör oranları (İş Yatırım) alınamadı.")
         oranlar = pd.DataFrame()
 
+    oranlar = tek_kaynak(oranlar, evren_df)
     adim(0.78, "Sektör kıyası")
     ipucu = r.metrik.get("sektor")
     sektor, uyeler = metrikler._guvenli(lambda: sektor_bul(kod, ipucu, sektor_listesi),
@@ -806,8 +856,18 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
         r.sektor_sira = sektor_siralamasi(kod, tum)
 
     esik = ayar["sektor_karsilastirma"]["ucuz_pahali_esigi"]
-    r.oran_maddeleri = [oran_yorumu(a, r.oranlar.get(a), r.medyanlar.get(a), esik)
-                        for a in oran_kriterleri(r)]
+    satir = (evren_df.loc[kod].to_dict() if evren_df is not None and kod in evren_df.index else {}) | {
+        k: v for k, v in r.metrik.items() if v is not None}
+    tum = uyeler.set_index("symbol").join(oranlar, how="left") if not uyeler.empty and not oranlar.empty else None
+    r.oran_maddeleri = []
+    for a in oran_kriterleri(r):
+        n = grup_sayisi(a, tum) if tum is not None else 0
+        if a in ("fk", "pddd", "fd_favok") and n < SEKTOR_MIN_SIRKET:
+            r.medyanlar[a] = None
+            r.oran_maddeleri.append(kendi_gecmisi_yorumu(a, r.oranlar.get(a), _sayi(satir.get(KENDI_GECMIS.get(a))),
+                                                         esik, n))
+        else:
+            r.oran_maddeleri.append(oran_yorumu(a, r.oranlar.get(a), r.medyanlar.get(a), esik))
 
     adim(0.86, "Bilanço ve gelir tablosu")
     bil, gy, gc = mali_tablolar(kod, r.banka)
@@ -816,7 +876,54 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
     r.bilanco = bilanco_ozeti(bil, gy, gc, r.banka) if not bil.empty else {}
     r.bilanco_maddeleri = bilanco_yorumu(r.bilanco, r.oranlar.get("roe"), r.medyanlar.get("roe"),
                                          enflasyon, ayar["bilanco_esikleri"], r.banka, r.sektor)
+    if not r.banka and r.sektor not in FINANS_SEKTORLERI:
+        r.bilanco_maddeleri += nakit_ve_faaliyet_maddeleri(satir)
     return r
+
+
+KAR_KALITESI_ESIK = 0.80
+
+
+def nakit_ve_faaliyet_maddeleri(m: dict) -> list[Madde]:
+    """Son 12 ay: esas faaliyet kârı, finansman + parasal etki, serbest nakit akışı, kâr kalitesi, FAVÖK / net
+    finansman gideri (src/oranlar.py ile aynı tablo ve TMS 29 dönüşümü; TTKOM analizi, 12.12.2026)."""
+    maddeler = []
+    esas, fin = _sayi(m.get("esas_soy")), _sayi(m.get("fin_parasal_soy"))
+    if esas is not None:
+        metin = f"Son 12 ayda esas faaliyet kârı {_tl(esas)}"
+        if fin is not None:
+            metin += (f"; finansman ve parasal etki {_tl(fin)} (TMS 29 net parasal kazanç/kaybı dahil, "
+                      "kaynak tablo bunu ayrı satır olarak vermiyor)")
+        maddeler.append(Madde("Esas faaliyet ve finansman", "iyi" if esas > 0 else "zayif", metin + "."))
+    fcf = _sayi(m.get("fcf_soy"))
+    if fcf is not None:
+        maddeler.append(Madde("Serbest nakit akışı", "iyi" if fcf > 0 else "zayif",
+                              f"Son 12 ayda serbest nakit akışı {_tl(fcf)} (işletme nakit akışı − yatırım harcaması)."
+                              + ("" if fcf > 0 else " Yatırım harcaması işletmeden gelen nakdi aşıyor.")))
+    kk, net = _sayi(m.get("nakit_donusumu")), _sayi(m.get("net_soy"))
+    if kk is not None:
+        if kk < KAR_KALITESI_ESIK:
+            maddeler.append(Madde("Kâr kalitesi", "zayif",
+                                  f"İşletme nakit akışı son 12 ay net kârın {_sayi_metni(kk, 2)} katı (0,80'in altında). "
+                                  "Kârın bir kısmı nakde dönmüyor; TMS 29 parasal kazanç gibi nakitsiz kalemler kârı "
+                                  "şişiriyor olabilir."))
+        else:
+            maddeler.append(Madde("Kâr kalitesi", "iyi" if kk >= 1 else "orta",
+                                  f"İşletme nakit akışı son 12 ay net kârın {_sayi_metni(kk, 2)} katı."))
+    elif net is not None and net <= 0:
+        maddeler.append(Madde("Kâr kalitesi", "bilinmiyor", "Son 12 ay zarar olduğu için kâr kalitesi hesaplanmadı."))
+    ks = _sayi(m.get("favok_fin_karsilama"))
+    if ks is not None:
+        from src import oranlar as _o
+
+        if ks >= _o.FAIZ_KARSILAMA_TAVAN:
+            maddeler.append(Madde("FAVÖK / finansman gideri", "iyi",
+                                  "Son 12 ayda finansman tarafı net gider değil (finansal gelirler giderleri karşılıyor)."))
+        else:
+            maddeler.append(Madde("FAVÖK / finansman gideri", _kademe(ks, 4.0, 2.0, True),
+                                  f"FAVÖK net finansman giderini {_sayi_metni(ks, 1)} kat karşılıyor "
+                                  "(parasal kazanç/kayıp dahil net tutar)."))
+    return maddeler
 
 
 KARAR_BASLIK = {

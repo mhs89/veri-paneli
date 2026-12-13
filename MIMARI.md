@@ -59,3 +59,6 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - Takip listesi / sepet: `src/tarama.py`, `src/etiketler.py`, `src/birlesik_strateji.py`, `sepet_bolumu`.
 - Sektör grubu ekleme: `config/alt_sektor.yaml` (bilgi) ya da `config/sektor_eslesme.yaml` (puanı etkiler).
 - Yeni veri kaynağı: `src/veri.py` / `src/evren.py` + `hazir_veri.py` paketine ekleme.
+- Paralel test: `src/paralel.py` (`calistir(ogeler, isle, birlestir)`; `--parca i --parca-sayisi N`, `--birlestir`) + yeniden kullanılabilir `.github/workflows/paralel.yml` (girdi `modul`, `parca_sayisi`; çağıran iş `permissions: {contents: write, actions: write}` ve `secrets: inherit` vermeli). Örnek: `src/paralel_deneme.py`.
+- Hisse raporu (`src/sirket_raporu.py`): oranlar `tek_kaynak` ile evrenden (taramayla aynı); grupta 5'ten az şirket varsa `kendi_gecmisi_yorumu`; nakit/faaliyet satırları `nakit_ve_faaliyet_maddeleri` (`src/oranlar.py` fcf_soy, esas_soy, fin_parasal_soy, favok_fin_karsilama).
+- Makro duyarlılık cümlesi: `src/hareket_analizi.makro_duyarlilik` (haftalık, piyasa etkisi ayrılmış, |t| ≥ 2).

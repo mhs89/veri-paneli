@@ -96,14 +96,15 @@ def test_bos_veride_cokmez():
 
 
 def test_sektor_sirasi():
-    evren = pd.DataFrame({"sektor_grubu": ["Ulaştırma"] * 4 + ["Banka"],
-                          "roe": [0.30, 0.10, 0.20, 0.05, 0.5], "fk": [5.0, -3.0, 8.0, 12.0, 4.0]},
-                         index=["THYAO", "AAAA", "BBBB", "CCCC", "AKBNK"])
+    evren = pd.DataFrame({"sektor_grubu": ["Ulaştırma"] * 6 + ["Banka"],
+                          "roe": [0.30, 0.10, 0.20, 0.05, 0.02, 0.01, 0.5],
+                          "fk": [5.0, -3.0, 8.0, 12.0, 9.0, 7.0, 4.0]},
+                         index=["THYAO", "AAAA", "BBBB", "CCCC", "DDDD", "EEEE", "AKBNK"])
     s = to.sektor_sirasi("THYAO", evren)
     o = {x["ad"]: x for x in s["olcular"]}
     assert s["sektor"] == "Ulaştırma"
-    assert (o["Özkaynak kârlılığı"]["sira"], o["Özkaynak kârlılığı"]["toplam"]) == (1, 4)
-    assert (o["F/K (düşük iyi)"]["sira"], o["F/K (düşük iyi)"]["toplam"]) == (1, 3)  # negatif F/K hariç
+    assert (o["Özkaynak kârlılığı"]["sira"], o["Özkaynak kârlılığı"]["toplam"]) == (1, 6)
+    assert (o["F/K (düşük iyi)"]["sira"], o["F/K (düşük iyi)"]["toplam"]) == (1, 5)  # negatif F/K hariç
 
 
 def test_banka_tablosu_numarali_kalemler():

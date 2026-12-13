@@ -181,3 +181,12 @@ def test_araci_kurum_finansal_sayilir():
     from src import bilanco
     assert bilanco.finansal_mi({"sektor_grubu": "Aracı kurum"})
     assert not bilanco.finansal_mi({"sektor_grubu": "Ulaştırma"})
+
+
+def test_eksik_grup_paydadan_cikar():
+    """Canlıda eksik başlık 3 sayılır; paydadan_cikar seçilirse yalnız dolu başlıklar ortalanır."""
+    from src import temel_skor as ts
+    a = {"x": 0.5, "y": 0.3, "z": 0.2}
+    p = {"x": 5.0, "y": 4.0, "z": None}
+    assert ts.toplam_skor(p, a, 0.6, 3.0)[0] == pytest.approx((5 * 0.5 + 4 * 0.3 + 3 * 0.2), abs=0.01)
+    assert ts.toplam_skor(p, a, 0.6, 3.0, "paydadan_cikar")[0] == pytest.approx((5 * 0.5 + 4 * 0.3) / 0.8, abs=0.01)

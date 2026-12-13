@@ -66,6 +66,12 @@ def alt_sektor_haritasi(dosya: Path = ALT_SEKTOR_DOSYASI) -> dict[str, str]:
     return {str(k).upper(): ad for ad, g in (veri.get("gruplar") or {}).items() for k in (g or {}).get("uyeler", [])}
 
 
+def is_sektoru_haritasi(resmi: dict[str, str] | None = None) -> dict[str, str]:
+    """Asıl işe göre sektör (12.12.2026): alt grubu olan hisse için alt grup (FROTO -> Otomotiv üreticileri), olmayan
+    için resmi BIST sektörü. Ekranda ve sepetteki sektör sınırında kullanılır; canlı puanı etkilemez."""
+    return {**{str(k).upper(): v for k, v in (resmi or {}).items()}, **alt_sektor_haritasi()}
+
+
 def grup_uyeleri(kod: str, evren: pd.DataFrame, alt: dict[str, str]) -> tuple[str | None, list[str]]:
     """(grup adı, üyeler). Alt sektördeyse o grup; değilse BIST sektöründen alt sektöre ayrılmamış olanlar."""
     if kod in alt:

@@ -1,0 +1,42 @@
+name: Eksik başlık etkisi (tek sefer)
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/bekleyen-isler]
+    paths: ["src/payda_etkisi.py", ".github/workflows/payda_etkisi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  etki:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: İki yöntemle skor
+        run: python -m src.payda_etkisi
+      - name: Özeti gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/payda_etkisi_ozet.txt"
+          mesaj: "Eksik başlık etkisi özeti"

@@ -1,0 +1,21 @@
+name: Paralel deneme
+
+# Ortak paralel iş akışının (paralel.yml) çalıştığını gösterir: 3 parça, küçük hesap.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/paralel.py", "src/paralel_deneme.py", ".github/workflows/paralel.yml", ".github/workflows/paralel_deneme.yml"]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  deneme:
+    uses: ./.github/workflows/paralel.yml
+    with:
+      modul: paralel_deneme
+      parca_sayisi: 3
+      kayit_mesaji: "Paralel deneme"
+      zaman_siniri: 20
+    secrets: inherit

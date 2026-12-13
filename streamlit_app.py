@@ -2637,7 +2637,8 @@ def tarama_kartlari(df: pd.DataFrame) -> None:
             yorum += "<br>" + " ".join(
                 f"<span class='etiket'>{'<b>' if j == 0 else ''}{ETIKET_ISARET.get(e, '🏷️')} {e}{'</b>' if j == 0 else ''}</span>"
                 for j, e in enumerate(adlar))
-        sektor = f" · {s['sektor']}" if isinstance(s.get("sektor"), str) else ""
+        is_sektoru = sr.kisa_alt_sektor(tarama_alt_sektor().get(str(s["kod"]).upper())) or s.get("sektor")
+        sektor = f" · {is_sektoru}" if isinstance(is_sektoru, str) else ""
         if isinstance(s.get("bolum"), str):
             sektor += f" · {s['bolum']}"
         kart(durum, f"{s['kod']} · skor {skor}{sektor}", yorum)
@@ -4022,6 +4023,16 @@ def sektor_haritasi() -> dict[str, str]:
 
 def sektor_uyeleri_listesi(sektor: str) -> list[str]:
     return sorted(k for k, a in sektor_haritasi().items() if a == sektor)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def tarama_alt_sektor() -> dict[str, str]:
+    """Asıl işe göre alt sektör haritası (config/alt_sektor.yaml); ekranda sektör adı için."""
+    from src import adil_aralik as aa
+    try:
+        return aa.alt_sektor_haritasi()
+    except Exception:
+        return {}
 
 
 def hisse_sektoru(kod: str) -> str | None:
