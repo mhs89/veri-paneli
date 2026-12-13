@@ -1807,6 +1807,30 @@ def _grafik_yazi_rengi() -> str:
     return {"dark": "#e2e8f0", "light": "#334155"}.get(tema, "#8b95a5")
 
 
+def grafik_goster(grafik) -> None:
+    """Bütün Altair grafikleri buradan çizilir. Her işaretin baloncuğu (tooltip) kapatılır: telefonda dokununca açılan
+    baloncuk sayfa kaydırılınca ekranda kalıp aşağı geliyordu (13.12.2026). Değer, grafik içi yazıyla gösterilir
+    (dokun_katmanlari) ve parmak kalkınca temizlenir."""
+    spec = grafik.to_dict()
+
+    def kapat(d):
+        if isinstance(d, dict):
+            if "mark" in d:
+                d["mark"] = {"type": d["mark"]} if isinstance(d["mark"], str) else d["mark"]
+                d["mark"]["tooltip"] = None
+            enc = d.get("encoding")
+            if isinstance(enc, dict):
+                enc.pop("tooltip", None)
+            for v in d.values():
+                kapat(v)
+        elif isinstance(d, list):
+            for v in d:
+                kapat(v)
+    kapat(spec)
+    spec.setdefault("config", {}).setdefault("mark", {})["tooltip"] = None
+    st.vega_lite_chart(spec, use_container_width=True)
+
+
 def dokun_katmanlari(veri: pd.DataFrame, x, alan: str, y=None, nokta_rengi: str = "#3b82f6") -> list:
     """Dokununca / üzerine gelince en yakın nokta: dikey çizgi, (y verilirse) nokta ve grafiğin sol üstünde
     `veri["etiket"]` yazısı. Baloncuk yerine grafik içi yazı: telefonda baloncuk ekranda kalıyordu; seçim parmak
@@ -1866,7 +1890,7 @@ def fiyat_grafigi_bolumu(kod: str) -> None:
                                                  align="right" if r["tarih"] > orta else "left")
                .encode(x=x, y=uc_y, text="yazi:N") for i, r in uc.iterrows()]
     grafik = alt.layer(cizgi, uc_nokta, *uc_yazi, *dokun_katmanlari(fiyat, x, "tarih", uc_y))
-    st.altair_chart(grafik.properties(height=260), use_container_width=True)
+    grafik_goster(grafik.properties(height=260))
     son = seri.iloc[-1]
     if pd.notna(son["ort200"]):
         konum = "üstünde" if son["fiyat"] >= son["ort200"] else "altında"
@@ -1900,13 +1924,12 @@ def tahmin_grafigi(fiyatlar: pd.DataFrame, ozet: dict) -> None:
     taban = alt.Chart(gecmis).mark_line(color="#3b82f6").encode(x=x, y=y)
     kesik = alt.Chart(cizgiler).mark_line(strokeDash=[4, 4]).encode(
         x=x, y=y, detail="ad:N", color=alt.Color("renk:N", scale=None))
-    noktalar = alt.Chart(uclar).mark_circle(size=70).encode(x=x, y=y, color=alt.Color("renk:N", scale=None),
-                                                           tooltip=["ad", "etiket"])
+    noktalar = alt.Chart(uclar).mark_circle(size=70).encode(x=x, y=y, color=alt.Color("renk:N", scale=None))
     yazilar = alt.Chart(uclar).mark_text(align="left", dx=6, fontSize=11).encode(
         x=x, y=y, text="etiket:N", color=alt.Color("renk:N", scale=None))
     gecmis["etiket"] = [f"{t:%d.%m.%Y} · {_fmt(f)} TL" for t, f in zip(gecmis["tarih"], gecmis["fiyat"])]
     grafik = alt.layer(taban, kesik, noktalar, yazilar, *dokun_katmanlari(gecmis, x, "tarih", y))
-    st.altair_chart(grafik.properties(height=230), use_container_width=True)
+    grafik_goster(grafik.properties(height=230))
 
 
 def _oneri_rozeti(grup: str, metin: str) -> str:
@@ -3074,7 +3097,7 @@ def piyasa_grafigi(seri: pd.Series, basamak: int) -> None:
     df["etiket"] = [f"{t:%d.%m.%Y} · {_sayi_tr(float(v), basamak)}" for t, v in zip(pd.to_datetime(df["tarih"]), df["deger"])]
     cizgi = alt.Chart(df).mark_line(color=renk, strokeWidth=2).encode(x=x, y=y)
     grafik = alt.layer(cizgi, *dokun_katmanlari(df, x, "tarih", y, nokta_rengi=renk)).properties(height=240)
-    st.altair_chart(grafik, use_container_width=True)
+    grafik_goster(grafik)
 
 
 def piyasa_grafik_bolumu(adlar: list[str]) -> None:
@@ -3885,7 +3908,7 @@ def gelir_grafigi(gs: pd.DataFrame, finans: bool = False) -> None:
     veri["etiket"] = [f"{d} · çeyrek {_sayi_tr(c, 2)}" + (f" · yıllık {_sayi_tr(y_, 2)}" if pd.notna(y_) else "")
                       + " milyar TL" for d, c, y_ in zip(veri["donem"], veri["ceyrek"], veri["yillik"])]
     grafik = alt.layer(cubuk, cizgi, *dokun_katmanlari(veri, x, "donem"))
-    st.altair_chart(grafik.properties(height=220), use_container_width=True)
+    grafik_goster(grafik.properties(height=220))
     st.caption("Gri: çeyreklik · Turuncu: yıllıklandırılmış (son 4 çeyrek toplamı), milyar TL")
 
 
@@ -3908,10 +3931,10 @@ def akis_grafigi(adimlar: list[dict]) -> None:
     df = pd.DataFrame(satirlar)
     y = alt.Y("ad:N", sort=alt.SortField("sira"), title=None)
     cubuk = alt.Chart(df).mark_bar().encode(y=y, x=alt.X("bas:Q", title="milyar TL"), x2="son:Q",
-                                            color=alt.Color("renk:N", scale=None), tooltip=["ad", "etiket"])
+                                            color=alt.Color("renk:N", scale=None))
     yazi = alt.Chart(df).mark_text(align="left", dx=4, fontSize=11).encode(
         y=y, x="ucu:Q", text="etiket:N")
-    st.altair_chart((cubuk + yazi).properties(height=34 * len(df)), use_container_width=True)
+    grafik_goster((cubuk + yazi).properties(height=34 * len(df)))
 
 
 def karne_grafigi(maddeler: list[dict]) -> None:

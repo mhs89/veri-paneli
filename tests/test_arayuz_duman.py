@@ -1689,3 +1689,21 @@ def test_aday_kural_sayilari():
 
     say = app.kural_sayilari([{"hisseler": [{"kod": "A"}, {"kod": "B"}]}, {"hisseler": [{"kod": "A"}]}])
     assert say == {"A": 2, "B": 1}
+
+
+def test_grafiklerde_baloncuk_kapali(monkeypatch):
+    """Telefonda baloncuk kaydırınca ekranda kalıyordu: grafik_goster her işaretin baloncuğunu kapatır (13.12.2026)."""
+    import altair as alt
+    import pandas as pd
+    import streamlit_app as app
+
+    yakalanan = {}
+    monkeypatch.setattr(app.st, "vega_lite_chart", lambda spec, **k: yakalanan.update(spec=spec))
+    df = pd.DataFrame({"donem": ["2025Q4", "2026Q1"], "v": [1.0, 2.0], "etiket": ["a", "b"]})
+    x = alt.X("donem:N")
+    cubuk = alt.Chart(df).mark_bar().encode(x=x, y="v:Q", tooltip=["donem", "v"])
+    app.grafik_goster(alt.layer(cubuk, *app.dokun_katmanlari(df, x, "donem")))
+    spec = yakalanan["spec"]
+    assert all(k["mark"]["tooltip"] is None for k in spec["layer"])
+    assert all("tooltip" not in (k.get("encoding") or {}) for k in spec["layer"])
+    assert spec["config"]["mark"]["tooltip"] is None
