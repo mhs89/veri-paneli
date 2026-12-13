@@ -50,6 +50,9 @@ def _ek_yanit(url, k):
             {"Tarih": "05-01-2024", "TP_MKNETHAR_M7": "120.5", "TP_MKNETHAR_M1": "30000"},
             {"Tarih": "12-01-2024", "TP_MKNETHAR_M7": "-50", "TP_MKNETHAR_M1": "29800"},
         ]}
+    if "TP.PYUK" in url:
+        return {"items": [{"Tarih": "29-12-2023", "TP_PYUK3": "10", "TP_PYUK1": "28000"},
+                          {"Tarih": "05-01-2024", "TP_PYUK3": "999", "TP_PYUK1": "1"}]}
     if "TP.BEKA" in url:
         return {"items": [{"Tarih": "15-12-2012", "TP_BEKA_S01_E_U": "5.9"}]}
     return {"items": [{"Tarih": "2023-12", "TP_PKAUO_S01_E_U": "38.0"},
@@ -60,7 +63,8 @@ def test_ek_seriler_akis_beklenti_ve_reel_faiz():
     faiz = pd.DataFrame({"politika": [42.5, 45.0]}, index=pd.to_datetime(["2024-01-05", "2024-02-02"]))
     h = evds.ek_seriler(faiz, indir=_ek_yanit)
     assert h.loc["2024-01-12", "yabanci_hisse_net"] == -50
-    assert h.loc["2024-01-05", "yabanci_hisse_stok"] == 30000
+    assert h.loc["2024-01-05", "yabanci_hisse_stok"] == 30000   # çakışan haftada yeni seri geçerli
+    assert h.loc["2023-12-29", "yabanci_hisse_net"] == 10          # öncesi arşivden
     # Ocak beklentisi ay sonuna tarihlenir: Ocak içinde hâlâ Aralık değeri geçerli (ileriye bakış yok)
     assert h.loc["2024-01-12", "enf_bekl_12a"] == 38.0
     assert h.loc["2024-02-02", "enf_bekl_12a"] == 36.5

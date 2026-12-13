@@ -13,6 +13,7 @@ Gösterge tahvil faizi EVDS'te tek seri olarak yok (yalnız tek tek tahviller); 
 Ek seriler (13.12.2026, kullanıcının "şimdi çek" onayı) -> data/evds_ek.csv, haftalık (Cuma):
 - yabanci_hisse_net:  TP.MKNETHAR.M7  yurt dışı yerleşiklerin haftalık net hisse alımı (milyon $)
 - yabanci_hisse_stok: TP.MKNETHAR.M1  yurt dışı yerleşiklerin hisse stoku (milyon $)
+  (2020-09 öncesi arşiv serileri TP.PYUK3 / TP.PYUK1 ile eklenir)
 - enf_bekl_12a: 12 ay sonrası yıllık TÜFE beklentisi (%), Piyasa Katılımcıları Anketi uygun ortalama;
   2013 öncesi arşiv (TP.BEKA.S01.E.U, ayda iki kez), sonrası TP.PKAUO.S01.E.U (aylık).
   Aylık değer ay ortasında yayımlanır; ileriye bakışı önlemek için ay sonuna tarihlenir.
@@ -36,7 +37,8 @@ KOK = Path(__file__).resolve().parent.parent
 DOSYA = KOK / "data" / "faiz_evds.csv"
 SERILER = {"politika": "TP.APIFON4", "mevduat": "TP.TRY.MT06", "ticari": "TP.KTF17"}
 EK_DOSYA = KOK / "data" / "evds_ek.csv"
-AKIS = {"yabanci_hisse_net": "TP.MKNETHAR.M7", "yabanci_hisse_stok": "TP.MKNETHAR.M1"}
+AKIS = {"yabanci_hisse_net": "TP.MKNETHAR.M7", "yabanci_hisse_stok": "TP.MKNETHAR.M1"}   # 2020-09'dan
+AKIS_ARSIV = {"yabanci_hisse_net": "TP.PYUK3", "yabanci_hisse_stok": "TP.PYUK1"}           # öncesi (arşiv)
 BEKLENTI_YENI = {"enf_bekl_12a": "TP.PKAUO.S01.E.U"}
 BEKLENTI_ARSIV = {"enf_bekl_12a": "TP.BEKA.S01.E.U"}
 ADRESLER = ("https://evds3.tcmb.gov.tr/igmevdsms-dis/", "https://evds2.tcmb.gov.tr/service/evds/")
@@ -129,6 +131,10 @@ def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | N
     """Yabancı hisse akışı + enflasyon beklentisi, haftalık. Hiçbiri gelmezse None."""
     parcalar = []
     akis = cek(AKIS, bas="01-01-2005", indir=indir)
+    eski = cek(AKIS_ARSIV, bas="01-01-2005", bit="31-12-2021", indir=indir)
+    if eski is not None:
+        eski = eski[eski.index < akis.index.min()] if akis is not None and len(akis) else eski
+        akis = eski if akis is None else pd.concat([eski, akis])
     if akis is not None:
         a = akis.resample("W-FRI")
         parcalar.append(pd.DataFrame({"yabanci_hisse_net": a["yabanci_hisse_net"].sum(min_count=1),
