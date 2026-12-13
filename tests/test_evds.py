@@ -74,3 +74,22 @@ def test_ek_seriler_akis_beklenti_ve_reel_faiz():
 def test_ek_seriler_anahtar_yoksa_none(monkeypatch):
     monkeypatch.delenv("EVDS_API_KEY", raising=False)
     assert evds.ek_seriler() is None
+
+
+def test_makro_seriler_aylik_ve_turevler():
+    def yanit(url, k):
+        if "TP.FG.J0" in url:
+            assert "frequency=5" in url and "aggregationTypes=avg" in url
+            return {"items": [{"Tarih": f"{2023 + (i // 12)}-{i % 12 + 1}", "TP_FG_J0": str(100 + i)} for i in range(13)]}
+        if "TP.DK.USD" in url:
+            return {"items": [{"Tarih": "2024-1", "TP_DK_USD_A_YTL": "30.3"}]}
+        raise RuntimeError("yok")   # diğerleri alınamadı: atlanmalı
+    m = evds.makro_seriler(indir=yanit)
+    assert list(m.columns) == ["tufe", "usdtry", "tufe_yillik"]
+    assert m.index[-1] == pd.Timestamp("2024-01-31")
+    assert m.loc["2024-01-31", "usdtry"] == 30.3
+    assert round(m.loc["2024-01-31", "tufe_yillik"], 4) == 12.0
+
+
+def test_makro_seriler_hic_veri_yoksa_none():
+    assert evds.makro_seriler(indir=lambda u, k: (_ for _ in ()).throw(RuntimeError())) is None

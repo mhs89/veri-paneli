@@ -41,5 +41,5 @@ jobs:
         if: env.KISISEL_REPO != '' && hashFiles('data/faiz_evds.csv') != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "data/faiz_evds.csv data/evds_ek.csv"
+          yollar: "data/faiz_evds.csv data/evds_ek.csv data/evds_makro.csv"
           mesaj: "EVDS faiz serileri"
