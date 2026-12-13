@@ -595,7 +595,7 @@ def bilanco_yorumu(b: dict, roe: float | None, roe_medyan: float | None, enflasy
 
 GRUP_ACIKLAMA = {
     "p_degerleme": "Değerleme (ucuzluk)", "p_kalite": "Kârlılık ve kalite", "p_bilanco": "Bilanço sağlamlığı", "p_trend_goreceli_guc": "Trend / BIST100'e göre güç",
-    "p_asagi_yon_riski": "Düşük risk", "p_fon_yabanci_akisi": "Fon / yabancı akışı", "p_kurum_hedef_revizyon": "Kurum hedef revizyonu", "p_makro_sektor": "Makro / sektör görünümü",
+    "p_asagi_yon_riski": "Düşük risk", "p_fon_yabanci_akisi": "Fon / yabancı akışı", "p_kurum_hedef_revizyon": "Kurum hedef revizyonu", "p_makro_sektor": "Sektör trendi",
 }
 
 

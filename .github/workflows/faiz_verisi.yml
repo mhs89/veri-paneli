@@ -1,0 +1,45 @@
+name: Faiz verisi (EVDS)
+
+# src/evds.py: TCMB fonlama faizi, TL mevduat ve ticari kredi faizi (haftalık) -> data/faiz_evds.csv (gizli repo).
+# Ek: yabancı hisse akışı ve enflasyon beklentisi -> data/evds_ek.csv.
+# Anahtar: repo secret EVDS_API_KEY. Yoksa adım uyarı yazıp başarıyla biter.
+on:
+  workflow_dispatch: {}   # cumartesi 07:00 zamanlayici.yml başlatır
+  push:
+    paths: ["src/evds.py", ".github/workflows/faiz_verisi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  faiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: EVDS faiz serileri
+        run: python -m src.evds
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+      - name: Gizli repoya kaydet
+        if: env.KISISEL_REPO != '' && hashFiles('data/faiz_evds.csv') != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "data/faiz_evds.csv data/evds_ek.csv data/evds_makro.csv data/evds_kko.csv"
+          mesaj: "EVDS faiz serileri"

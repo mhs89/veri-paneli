@@ -2085,6 +2085,14 @@ def sektor_haber_bolumu(kod: str) -> None:
                             for u in uyarilar), unsafe_allow_html=True)
     else:
         st.caption("Sektör için özel bir uyarı yok.")
+    try:
+        from src import adil_aralik, sektor_bilgi
+        bilgi = sektor_bilgi.bilgi_satirlari(kod, o.get("sektor"), adil_aralik.alt_sektor_haritasi().get(kod.upper()))
+    except Exception:
+        bilgi = []
+    if bilgi:
+        st.markdown("".join(f'<div class="madde">ℹ️ {m}</div>' for m in bilgi), unsafe_allow_html=True)
+        st.caption("Bilgi satırları puana, takip listesine ve sepete girmez.")
     kap = o.get("kap") or []
     if kap:
         st.markdown("**Son KAP bildirimleri**")

@@ -289,7 +289,7 @@ def okunur_tablo(df: pd.DataFrame) -> pd.DataFrame:
 
 
 GRUP_ADLARI = {
-    "p_degerleme": "değerleme", "p_kalite": "kalite", "p_makro_sektor": "sektörün makro rüzgarı", "p_bilanco": "bilanço", "p_trend_goreceli_guc": "trend/göreceli güç",
+    "p_degerleme": "değerleme", "p_kalite": "kalite", "p_makro_sektor": "sektör trendi", "p_bilanco": "bilanço", "p_trend_goreceli_guc": "trend/göreceli güç",
     "p_asagi_yon_riski": "düşük risk", "p_fon_yabanci_akisi": "fon/yabancı akışı",
     "p_kurum_hedef_revizyon": "kurum hedef revizyonu",
 }
