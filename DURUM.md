@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 12.12.2026 (model testi sonuçları)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 13.12.2026 (bilanço testi, EVDS verileri, hedef kaydı, küçük işler)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 13.12.2026
+- **Bilanço puanı testi (ön kayıt bilanco_testi): BIRAKILDI.** Sınav 2021-2025 B %54,6 / A (canlı) %56,1; 2015-2020 B %14,3 / A %18,2; rastgele yüzdelik B %90,6, A %92,2. Canlı bilanço formülü kalır. Kod ve mali arşiv sürüm 4 (finansman gideri satırları, 650 hisse) `claude/faiz-bilanco` dalında.
+- **Finans sınıflandırması düzeltmesi** (`temel_skor.finans_mi`: BIST sektör grubu esas): canlıda GYO'lar ve TAVHL ham borsapy metni yüzünden finans sayılıp bilanço puanı almıyordu. `claude/faiz-bilanco` dalında; canlı puana etkisi ölçülmeden birleştirilmez.
+- **EVDS verileri (yalnız kayıt, gizli depo, cumartesi otomatik):** `data/faiz_evds.csv` (politika/mevduat/ticari kredi faizi), `data/evds_ek.csv` (yabancı haftalık hisse akışı 2005-07 + 2020-09'dan, 12 ay enflasyon beklentisi 2001'den, beklenen reel faiz), `data/evds_makro.csv` (aylık: TÜFE 2003'ten zincirli, USD/EUR, ödemeler dengesi hisse akışı 2003'ten, banka kredisi 2005'ten zincirli, KKO ve reel kesim güveni 2007'den, brüt rezerv). Kod `src/evds.py`, iş `faiz_verisi.yml`; `claude/faiz-bilanco` dalında, birleşince main'den çalışır.
+- **Kurum hedef fiyatı günlük kaydı** (PR #56, `src/hedef_gecmisi.py`, puana girmez): ilk gün 80 hisse. Birleşince hafta içi 18:30. 1-3 ay sonra revizyon yönü.
+- **Küçük işler** (PR #57): Zararda F/K, boş şirket adı, GYO'da F/K bilgi (puana girmez), Metal eşya-makine puanda Otomotiv / Beyaz eşya / Enerji ekipmanı / makine ve diğer. Etki: 60 hisseden 6'sının skoru değişti, izleme listesi aynı.
 
 ## İzlemede (%90-95, kural donduruldu)
 - **L2** canlı skor + düşük oynaklık bileşeni: sınav %94. **Q** istikrarlı kâr + düşen borç: sınav %92, ama ortalama 1,7 hisse ve 12 ayda reel %10+ hedefini tutmuyor. L2 ve Q 12.12.2026'dan aylık ileri kayıtta; Raporlar sayfasında "İzlemedeki kurallar" tablosu.
