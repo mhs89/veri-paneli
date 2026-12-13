@@ -1455,7 +1455,8 @@ def bilanco_rakamlari(b: dict) -> None:
 
 # ---------------------------------------------------------------- sekmeler
 
-SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar"]
+SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
+            "🛡️ Düşüşte dayananlar"]
 
 
 def hisseye_git(kod: str) -> None:
@@ -4873,7 +4874,7 @@ def izleme_tablosu(veri: dict) -> pd.DataFrame:
     satir = []
     for k in veri.get("kurallar", []):
         satir.append({"Kural": k["kural"], "Başlangıç": pd.Timestamp(k["baslangic"]).strftime("%d.%m.%Y"),
-                      "Getiri": _yuzde(k.get("getiri")), "Canlı karşılığı": _yuzde(k.get("canli_skor")),
+                      "Getiri": k.get("not") or _yuzde(k.get("getiri")), "Canlı karşılığı": _yuzde(k.get("canli_skor")),
                       "BIST 100": _yuzde(k.get("bist")), "Kalan ay": k.get("kalan_ay")})
     return pd.DataFrame(satir)
 
@@ -4896,6 +4897,74 @@ def izleme_bolumu() -> None:
                    f"Son hesap: {pd.Timestamp(veri.get('tarih')).strftime('%d.%m.%Y')}. Yatırım tavsiyesi değildir.")
         st.dataframe(tablo, hide_index=True, use_container_width=True)
     aday_hisseleri_bolumu(veri.get("hisseler") or [])
+
+
+def _tarih(g: str | None) -> str:
+    return "–" if not g else pd.Timestamp(g).strftime("%d.%m.%Y")
+
+
+def dayananlar_metni(v: dict) -> tuple[str, str]:
+    """(dönem satırı, toparlanma tetiği satırı) raporlar/dusus_dayanim.json'dan; hesap src/dusus_dayanim'da."""
+    d = v.get("donem")
+    if not d:
+        return "2008'den beri BIST 100'de %15'lik düşüş dönemi bulunamadı.", ""
+    if d["suren"]:
+        donem = (f"Süren düşüş: BIST 100 {_tarih(d['zirve'])} zirvesinden {_tarih(d['dip'])} dibine "
+                 f"%{d['derinlik'] * 100:.1f} düştü.")
+        tetik = (f"Toparlanma tetiği henüz yok: BIST 100'ün dipten %10 yükselip {_fmt(d['toparlanma_esigi'], 0)} "
+                 f"üstüne çıkması gerekiyor (şu an {_fmt(v['endeks_son'], 0)}, %{d['esige_kalan'] * 100:.1f} uzakta). "
+                 "Tetik gelince o haftanın en iyi 10'u kuralın seçimi olur.")
+    else:
+        donem = (f"Son tamamlanan düşüş: BIST 100 {_tarih(d['zirve'])} zirvesinden {_tarih(d['dip'])} dibine "
+                 f"%{d['derinlik'] * 100:.1f} düştü, {_tarih(d['sinyal'])} haftasında dipten %10 toparlandı (tetik).")
+        z = v.get("zirve") or {}
+        yeni = (f" Yeni düşüş dönemi için BIST 100'ün {_fmt(z['dusus_esigi'], 0)} altına inmesi gerekir "
+                f"(zirveden şu an %{z['zirveden'] * 100:.1f})." if z else "")
+        tetik = ((f"Kural bu 10 hisseyi {_tarih(d['tutma_bitis'])} tarihine kadar tutar." if d.get("tutuluyor")
+                  else "Kuralın 52 haftalık tutma süresi bitti; şu an elinde hisse yok.") + yeni)
+    return donem, tetik
+
+
+def dayananlar_tablosu(v: dict) -> pd.DataFrame:
+    satir = []
+    for h in v.get("hisseler", []):
+        r = {"": "★" if h["secili"] else "", "Sıra": h["sira"], "Hisse": h["kod"],
+             "Zirveden dibe": _yuzde(h["degisim"]), "BIST 100'e göre": _yuzde(h["goreceli"])}
+        if "sinyalden_beri" in h:
+            r["Tetikten beri"] = _yuzde(h["sinyalden_beri"])
+        satir.append(r)
+    return pd.DataFrame(satir)
+
+
+def sekme_dayananlar() -> None:
+    """Düşüşte dayanan hisseler (Y kuralı, izlemede). Yalnız gösterim: puan, takip listesi ve sepet değişmez."""
+    st.subheader("Düşüşte dayananlar")
+    st.info("Yalnız bilgi, puana ve sepete girmez. Kural: BIST 100 zirveden %15 düşünce, düşüş boyunca en az düşen "
+            "hisseler; dipten %10 toparlanma gelince en iyi 10'u 1 yıl tutulur. Geçmişte 2019-2025'te çok iyi "
+            "çalıştı, 2008-2018'de çalışmadı; bu yüzden canlıda değil, ileriye dönük izleniyor. "
+            "Yatırım tavsiyesi değildir.")
+    dosya = RAPORLAR / "dusus_dayanim.json"
+    try:
+        v = json.loads(dosya.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st.caption("Henüz hesaplanmadı (haftalık iş cumartesi çalışır).")
+        return
+    donem, tetik = dayananlar_metni(v)
+    st.markdown(donem)
+    if tetik:
+        st.markdown(tetik)
+    tablo = dayananlar_tablosu(v)
+    if tablo.empty:
+        return
+    st.caption(f"En likit 100 hisse (aşırı oynaklar hariç), zirve haftasından dip haftasına fiyat değişimi; "
+               f"BIST 100 aynı dönemde {_yuzde(v.get('endeks_degisim'))}. ★ kuralın seçtiği 10 hisse. "
+               f"Son hesap: {_tarih(v.get('tarih'))}, veri {_tarih(v.get('son_hafta'))} haftası.")
+    st.dataframe(tablo, hide_index=True, use_container_width=True)
+    secili = [h["kod"] for h in v.get("hisseler", []) if h["secili"]]
+    if secili:
+        with st.expander("Seçilen 10 hissenin raporu"):
+            for k in secili:
+                rapor_dugmesi(k, f"dayanan_{k}")
 
 
 def kural_sayilari(kurallar: list[dict]) -> dict[str, int]:
@@ -5136,7 +5205,8 @@ Veriler herkese açık sitelerden borsapy ile alınır; gecikmeli veya hatalı o
 
 # Telefonun geri tuşu: sayfa ve hisse adres çubuğuna yazılır (?s=hisse&h=THYAO). Streamlit adres değişince
 # tarayıcı geçmişine kayıt ekler; geri tuşu önceki adrese döner ve uygulama o sayfayı yeniden açar.
-SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "emtia", "tarama", "sektor", "haberler", "raporlar"]))
+SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "emtia", "tarama", "sektor", "haberler", "raporlar",
+                                       "dayananlar"]))
 ADRES_SAYFA = {v: k for k, v in SAYFA_ADRES.items()}
 
 
@@ -5323,6 +5393,7 @@ def main() -> None:
     {
         SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_emtia_doviz, SAYFALAR[3]: sekme_tarama,
         SAYFALAR[4]: sekme_sektorler, SAYFALAR[5]: sekme_haberler, SAYFALAR[6]: sekme_raporlar,
+        SAYFALAR[7]: sekme_dayananlar,
     }[sayfa]()
     adrese_yaz()
     st.divider()

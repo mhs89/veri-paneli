@@ -13,7 +13,7 @@ on:
     - cron: "45 15 * * 1-5"  # hafta içi 18:45: hazır veri paketi (kapanıştan sonra)
     - cron: "30 5 * * 1"     # pazartesi 08:30: haftalık tarama
     - cron: "0 4 * * 6"      # cumartesi 07:00: dağılım testi, geçmiş evren arşivi, EVDS verileri
-    - cron: "30 4 * * 6"     # cumartesi 07:30: sektör ileri testi
+    - cron: "30 4 * * 6"     # cumartesi 07:30: sektör ileri testi, düşüşte dayananlar
     - cron: "0 3 1 * *"      # her ayın 1'i 06:00: temel skor testi
     - cron: "0 5 2 * *"      # her ayın 2'si 08:00: fikir testi
     - cron: "0 6 3 * *"      # her ayın 3'ü 09:00: sektör testi
@@ -46,7 +46,7 @@ jobs:
             "45 15 * * 1-5") isler="hazir_veri.yml" ;;
             "30 5 * * 1")    isler="haftalik.yml" ;;
             "0 4 * * 6")     isler="dagilim.yml evren_gecmisi.yml faiz_verisi.yml" ;;
-            "30 4 * * 6")    isler="sektor_takip.yml" ;;
+            "30 4 * * 6")    isler="sektor_takip.yml dusus_dayanim.yml" ;;
             "0 3 1 * *")     isler="temel_test.yml" ;;
             "0 5 2 * *")     isler="fikir.yml" ;;
             "0 6 3 * *")     isler="sektor.yml" ;;

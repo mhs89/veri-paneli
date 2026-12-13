@@ -32,6 +32,8 @@ LISTELER = ("Takip listesi (mevcut skor)", "Sepet", "M2 ilk 10", "L2 düşük oy
 IZLEME = {"M2 ilk 10": date(2026, 12, 10), "L2 düşük oynaklık bileşeni": date(2026, 12, 12),
           "Q istikrarlı kâr + düşen borç": date(2026, 12, 12)}
 IZLEME_AY = 12
+# Düşüşte dayananlar (Y, src/dusus_dayanim): seçimi yalnız toparlanma sinyalinde olur, 12 ay sinyalden sayılır
+Y_AD = "Y düşüşte dayananlar"
 # Elenen ama hisseleri incelemek için gösterilen kural (Mustafa 12.12.2026): canlı sepete girmez, izlemede sayılmaz
 BASLANGIC = {**IZLEME, "P kâr sürprizi (elendi)": date(2026, 12, 12)}
 P_GECIKME_EK = 30
@@ -269,6 +271,36 @@ def izleme_ozeti(satirlar: list[dict], ks: list[dict], kapanis: pd.DataFrame, bu
     return out
 
 
+def y_satiri(kapanis: pd.DataFrame, endeks: pd.Series, bugun: date, klasor: Path = KLASOR) -> dict:
+    """İzlemedeki Y kuralı: izleme başladıktan sonraki son toparlanma sinyalinin seçimi (yoksa sinyal bekleniyor)."""
+    from src import dusus_dayanim as dd
+
+    ks = dd.kayitlar(klasor)
+    if not ks:
+        return {"kural": Y_AD, "baslangic": dd.IZLEME_BAS.isoformat(), "kalan_ay": None, "getiri": None,
+                "not": "Toparlanma sinyali bekleniyor"}
+    k = ks[-1]
+    a = hafta(kapanis.index, date.fromisoformat(k["sinyal"]))
+    son = kapanis.index[-1]
+    bit = min(son, a + pd.Timedelta(weeks=dd.TUT_HAFTA)) if a is not None else None
+    sg = date.fromisoformat(k["sinyal"])
+    gecen = (bugun.year - sg.year) * 12 + bugun.month - sg.month - (bugun.day < sg.day)
+    return {"kural": Y_AD, "baslangic": k["sinyal"], "kalan_ay": max(IZLEME_AY - gecen, 0),
+            "getiri": getiri(kapanis, k["hisseler"], a, bit) if bit is not None else None,
+            "canli_skor": getiri(kapanis, takip_son(sg), a, bit) if bit is not None else None,
+            "bist": float(endeks.loc[bit] / endeks.loc[a] - 1) if bit is not None and a in endeks.index else None}
+
+
+def y_hisseleri(klasor: Path = KLASOR) -> list[dict]:
+    from src import dusus_dayanim as dd
+
+    ks = dd.kayitlar(klasor)
+    if not ks:
+        return []
+    return [{"kural": Y_AD, "durum": "İzlemede", "tarih": ks[-1]["sinyal"],
+             "hisseler": [{"kod": k, "skor": None} for k in ks[-1]["hisseler"]]}]
+
+
 def dagilim_satiri(endeks: pd.Series, bugun: date) -> dict:
     from src import dagilim_izleme
 
@@ -358,8 +390,9 @@ def main() -> int:
     (KOK / "raporlar").mkdir(exist_ok=True)
     (KOK / "raporlar" / "ileri_kayit.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / "izleme.json").write_text(
-        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun) + [dagilim_satiri(endeks, bugun)],
-                    "hisseler": aday_hisseleri(ks[-1]) if ks else []},
+        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun) + [y_satiri(kapanis, endeks, bugun),
+                                                                                  dagilim_satiri(endeks, bugun)],
+                    "hisseler": (aday_hisseleri(ks[-1]) if ks else []) + y_hisseleri()},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))

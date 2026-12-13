@@ -5,6 +5,7 @@ name: Aylik ileri kayit
 on:
   workflow_dispatch: {}
   push:
+    branches: [main]   # test dalı gizli repodaki canlı izleme tablosunu yazmasın
     paths: ["src/ileri_kayit.py", ".github/workflows/ileri_kayit.yml"]
 
 permissions:
