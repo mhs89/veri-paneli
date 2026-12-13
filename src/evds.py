@@ -61,7 +61,9 @@ def ayristir(veri: dict, kodlar: dict[str, str]) -> pd.DataFrame:
     if df.empty or "Tarih" not in df:
         return pd.DataFrame(columns=list(kodlar))
     tarih = pd.to_datetime(df["Tarih"], format="%d-%m-%Y", errors="coerce")
-    if tarih.isna().all():   # haftalık/aylık seride tarih 2024-1 gibi gelebilir
+    if tarih.isna().any():   # aylık seride tarih 2024-1 gibi gelir
+        tarih = tarih.fillna(pd.to_datetime(df["Tarih"], format="%Y-%m", errors="coerce"))
+    if tarih.isna().all():
         tarih = pd.to_datetime(df["Tarih"], errors="coerce")
     sonuc = pd.DataFrame(index=tarih)
     for ad, kod in kodlar.items():
@@ -138,7 +140,7 @@ def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | N
         bek.append(arsiv["enf_bekl_12a"].dropna())
     if yeni is not None:
         y = yeni["enf_bekl_12a"].dropna()
-        y.index = y.index.to_period("M").to_timestamp("M")   # ay ortası yayın -> ay sonu
+        y.index = y.index.to_period("M").to_timestamp(how="end").normalize()   # ay ortası yayın -> ay sonu
         bek.append(y)
     if bek:
         b = pd.concat(bek).sort_index()
@@ -148,7 +150,10 @@ def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | N
         parcalar.append(b.resample("W-FRI").last().ffill().to_frame("enf_bekl_12a"))
     if not parcalar:
         return None
-    h = pd.concat(parcalar, axis=1, sort=True)
+    h = parcalar[0]
+    for parca in parcalar[1:]:   # dış birleşim (concat axis=1 farklı tarih birimlerinde satır kaybedebiliyor)
+        h = h.join(parca, how="outer")
+    h = h.sort_index()
     if "enf_bekl_12a" in h:
         h["enf_bekl_12a"] = h["enf_bekl_12a"].ffill()
     if faiz is not None and "politika" in faiz and "enf_bekl_12a" in h:
