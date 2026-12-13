@@ -32,6 +32,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - **M2** (kâr yönü 0,7849 + momentum 0,2151; `agirlik_testi`): rastgele yüzdelik %92 (2019-2025). Kural değişmez; 10.12.2026 sonrası sonucu Aralık 2027'de mevcut skorla karşılaştırılır. İleri izleme hesabı henüz kurulmadı.
 
 ## Bekleyenler
+- **Erken boğa B2 (ön kayıt erken_boga_b2, 13.12.2026, sonuç görülmeden yazıldı; kod `claude/erken-boga`):** B1'in kayıtlı asıl hali, '3 koşulun 2'si': (a) reel faiz 13 haftada düştü, (b) yabancı net hisse alımı pozitife döndü (EVDS ödemeler dengesi aylık, ay sonu + 45 gün; son 3 ay toplamı > 0 ve önceki 3 ay <= 0; CDS yok), (c) piyasa F/K'sı geçmişinin en ucuz %30'unda. Sinyal açıkken hisse payı +25 puan/çeyrek, en çok 2 kademe, tavan %90. Seçim 2010-07–2020, sınav 2021-2025, tek varyant, rastgele dairesel kaydırma; üç sınıf (>=%95 aday, 6'dan az sinyalde en çok izlemede; %90-95 izlemede; altı elenir). Koşuyor.
 - **Model doğrulama** main'de (#53, 7729a10): aylık ileri kayıt ayın 4'ünde main'den çalışır; Raporlar'da "İzlemedeki kurallar" tablosu ve aday kuralların hisseleri (M2, L2, Q izlemede; kâr sürprizi elendi, yalnız inceleme).
 - **Raporlar sayfası düzeni:** üstte özet kutusu + anahtar kutular, bölümler katlanır başlıklarda, yasal not en altta (`rapor_goster`). Dal `claude/raporlar-duzen`, testler geçti, birleştirme Mustafa'nın onayını bekliyor.
 - **Uzun dönem faktör testi kodu:** `claude/uzun-donem-testi` dalında, PR yok, main'de değil. Raporu gizli depoda.
