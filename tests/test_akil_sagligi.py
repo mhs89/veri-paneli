@@ -114,7 +114,7 @@ def test_denetim_raporu_ve_sistemik_teshis(tmp_path):
     g = az.Girdi(evren=ev, raporlar=raporlar, sirketler={"ISMEN": "İŞ YATIRIM MENKUL DEĞERLER"}, kodlar=list(ev.index))
     bulgular = az.denetle(g, AGIRLIK, ESIK, adil_hesapla=False)
     metin = az.markdown(bulgular, g, AGIRLIK, "test")
-    assert "Makro/sektör görünümü kriteri 3 hissenin 3'inde boş" in metin
+    assert "Sektör trendi kriteri 3 hissenin 3'inde boş" in metin
     assert "TAVHL" in metin and "ISMEN" in metin and "yatırım tavsiyesi değildir" in metin
     assert "| Birim hatası | 1 |" in metin
 

@@ -62,7 +62,7 @@ TUR_ADI = {
 GRUP_ADI = {
     "degerleme": "Değerleme", "kalite": "Kalite", "bilanco": "Bilanço", "trend_goreceli_guc": "Trend",
     "asagi_yon_riski": "Risk", "fon_yabanci_akisi": "Fon/yabancı akışı",
-    "kurum_hedef_revizyon": "Kurum hedef revizyonu", "makro_sektor": "Makro/sektör görünümü",
+    "kurum_hedef_revizyon": "Kurum hedef revizyonu", "makro_sektor": "Sektör trendi",
 }
 SISTEMIK_ORAN = 0.5   # bir kural taranan hisselerin yarısından fazlasında tetikleniyorsa kök neden ortaktır
 GENISLIK_MAX = 0.6   # adil aralık (üst − alt) / fiyat bundan genişse kullanılamaz (src/adil_aralik.py ile aynı)
@@ -135,8 +135,8 @@ def sektor_kontrolu(kod: str, ev_satir: dict, ad: str | None, elle: dict[str, st
     if kod in elle and skor_sektor and elle[kod] != skor_sektor:
         b.append(Bulgu(kod, "sektor", "yüksek", "skor_ile_bilgi_ekrani_farkli",
                        f"Skor hesabı hisseyi **{skor_sektor}** sektöründe puanlıyor, bilgi ekranları ise "
-                       f"**{elle[kod]}** (elle eşleme). Değerleme ve makro puanı yanlış emsallerle hesaplanıyor.",
-                       "Skor (sektör içi sıralama, makro puanı)"))
+                       f"**{elle[kod]}** (elle eşleme). Değerleme ve sektör trendi puanı yanlış emsallerle hesaplanıyor.",
+                       "Skor (sektör içi sıralama, sektör trendi)"))
     if skor_sektor == "Holding" and kod not in elle and ad and not any(
             s in _kucuk(ad) for s in ("holding", "yatırım", "yatirim", "girişim", "grup")):
         b.append(Bulgu(kod, "sektor", "orta", "holding_adi_yok",

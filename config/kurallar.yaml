@@ -18,7 +18,7 @@ agirliklar:
   asagi_yon_riski: 0.10
   fon_yabanci_akisi: 0.05
   kurum_hedef_revizyon: 0.05 # yalnızca revizyon yönü; hedef fiyata aşırı ağırlık verilmez
-  makro_sektor: 0.10         # sektörün makro rüzgarı (faiz, kur, konut, ihracat, dış talep)
+  makro_sektor: 0.10         # sektör trendi: sektör endeksinin 40 hf ortalamasına ve BIST 100'e göre 3-6 ay gidişi (makro veri kullanmaz)
 
 tarama:
   min_hacim_mn_usd: 1.0         # İş Yatırım 3 aylık ortalama hacim (mn $)
