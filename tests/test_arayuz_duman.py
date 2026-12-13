@@ -1680,8 +1680,8 @@ def test_izleme_tablosu():
     t = app.izleme_tablosu({"tarih": "2027-01-04", "kurallar": [
         {"kural": "M2 ilk 10", "baslangic": "2026-12-10", "kalan_ay": 11, "getiri": 0.052, "bist": 0.03,
          "canli_skor": None}]})
-    assert list(t.columns) == ["Kural", "Başlangıç", "Getiri", "Canlı skor", "BIST 100", "Kalan ay"]
-    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "%+5.2" and t.iloc[0]["Canlı skor"] == "–"
+    assert list(t.columns) == ["Kural", "Başlangıç", "Getiri", "Canlı karşılığı", "BIST 100", "Kalan ay"]
+    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "%+5.2" and t.iloc[0]["Canlı karşılığı"] == "–"
 
 
 def test_aday_kural_sayilari():

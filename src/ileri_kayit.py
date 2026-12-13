@@ -269,6 +269,12 @@ def izleme_ozeti(satirlar: list[dict], ks: list[dict], kapanis: pd.DataFrame, bu
     return out
 
 
+def dagilim_satiri(endeks: pd.Series, bugun: date) -> dict:
+    from src import dagilim_izleme
+
+    return dagilim_izleme.ozet(endeks, bugun)
+
+
 def takip_son(gun: date) -> list[str]:
     from src import canli_takip as ct
 
@@ -352,7 +358,7 @@ def main() -> int:
     (KOK / "raporlar").mkdir(exist_ok=True)
     (KOK / "raporlar" / "ileri_kayit.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / "izleme.json").write_text(
-        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun),
+        json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun) + [dagilim_satiri(endeks, bugun)],
                     "hisseler": aday_hisseleri(ks[-1]) if ks else []},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")

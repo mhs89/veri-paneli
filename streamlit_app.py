@@ -4671,7 +4671,7 @@ def izleme_tablosu(veri: dict) -> pd.DataFrame:
     satir = []
     for k in veri.get("kurallar", []):
         satir.append({"Kural": k["kural"], "Başlangıç": pd.Timestamp(k["baslangic"]).strftime("%d.%m.%Y"),
-                      "Getiri": _yuzde(k.get("getiri")), "Canlı skor": _yuzde(k.get("canli_skor")),
+                      "Getiri": _yuzde(k.get("getiri")), "Canlı karşılığı": _yuzde(k.get("canli_skor")),
                       "BIST 100": _yuzde(k.get("bist")), "Kalan ay": k.get("kalan_ay")})
     return pd.DataFrame(satir)
 
@@ -4689,7 +4689,8 @@ def izleme_bolumu() -> None:
         return
     with st.expander("İzlemedeki kurallar", expanded=True):
         st.caption("Testte rastgele seçimlerin %90-95'ini geçen kurallar canlıya alınmadan 12 ay izlenir. "
-                   "Getiriler izleme başladığından beri; canlı skor aynı dönemde takip listesi. "
+                   "Getiriler izleme başladığından beri. Canlı karşılığı aynı dönemde: hisse kurallarında takip listesi, "
+                   "dağılım kuralında canlı dağılım (hisse ayağı BIST 100 fiyatı). "
                    f"Son hesap: {pd.Timestamp(veri.get('tarih')).strftime('%d.%m.%Y')}. Yatırım tavsiyesi değildir.")
         st.dataframe(tablo, hide_index=True, use_container_width=True)
     aday_hisseleri_bolumu(veri.get("hisseler") or [])

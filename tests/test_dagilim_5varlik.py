@@ -46,3 +46,14 @@ def test_sinif():
     assert d5.sinif(True, 0.96) == "CANLIYA ADAY"
     assert d5.sinif(True, 0.92).startswith("İZLEMEDE")
     assert d5.sinif(True, 0.5) == "ELENİR" and d5.sinif(False, 0.99) == "ELENİR"
+
+
+def test_dagilim_izleme_degerler():
+    from src import dagilim_izleme as di
+
+    idx = pd.date_range("2026-11-06", periods=20, freq="W-FRI")
+    vg = pd.DataFrame({"hisse": 0.01, "altin": 0.0, "gumus": 0.0, "fon": 0.001, "doviz": 0.005}, index=idx)
+    reel = pd.Series(-0.02, index=idx)
+    d, t = di.degerler(vg, reel, pd.Timestamp("2026-12-13"))
+    assert d is not None and t is not None and d > t
+    assert di.degerler(vg, reel, pd.Timestamp("2027-06-01")) == (None, None)
