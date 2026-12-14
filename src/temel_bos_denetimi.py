@@ -6,6 +6,7 @@ yazmak için ilk boş bankanın bilanço/gelir satır adlarından özkaynak ve k
 """
 from __future__ import annotations
 
+import os
 import random
 import sys
 from collections import Counter
@@ -15,7 +16,7 @@ from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
 ALANLAR = ("fk", "pddd", "fd_favok", "piyasa_degeri", "odenmis_sermaye", "defter_degeri_hisse", "fiili_dolasim", "hbk")
-ANAHTAR = ("özkaynak", "ozkaynak", "özsermaye", "kar", "kâr", "zarar")
+ANAHTAR = ("özkaynak", "ozkaynak", "özsermaye", "net dönem", "dönem net", "dönem kar", "grubun kar")
 
 
 def grup_adi(sektor: str | None, kod: str, bankalar: set[str]) -> str:
@@ -49,10 +50,14 @@ def ornek_sec(ev, bankalar: set[str], sanayi_sayisi: int = 40, tohum: int = 1) -
     return secim
 
 
+ATLA = ("yöntem", "karşılı", "gerçeğe", "değer farkı", "pay", "sermaye yedek", "dağıtılmamış", "geçmiş yıl")
+
+
 def satir_adlari(df, adet: int = 6) -> str:
     if df is None or getattr(df, "empty", True):
         return "tablo yok"
-    adlar = [str(i) for i in df.index if any(a in str(i).lower() for a in ANAHTAR)]
+    adlar = [str(i).strip() for i in df.index if any(a in str(i).lower() for a in ANAHTAR)
+             and not any(a in str(i).lower() for a in ATLA)]
     return "; ".join(adlar[:adet]) or f"eşleşen satır yok (ilk satırlar: {'; '.join(map(str, list(df.index)[:4]))})"
 
 
@@ -103,6 +108,11 @@ def main() -> int:
                 tani.append(f"{kod} ({t.get('format')}) şimdiki boş: {', '.join(b[0]) or 'yok'}; bilanço "
                             f"[{satir_adlari(t.get('bilanco'))}]; gelir [{satir_adlari(t.get('gelir'))}]")
     sat += tani[:3]
+    for kod in os.environ.get("TANI_KOD", "AKBNK,QUICK").split(","):
+        if kod in ev.index:
+            r = ev.loc[kod]
+            sat.append(f"{kod} evren: kaynak {r.get('oran_kaynak')}, fk {r.get('fk')}, fk_isy {r.get('fk_isy')}, "
+                       f"çeyrek {r.get('son_ceyrek')}, not {r.get('oran_notu')}")
     sat.append("Yatırım tavsiyesi değildir.")
     yol = KOK / "raporlar" / f"temel_bos_ozet_{tarih}.txt"
     yol.parent.mkdir(parents=True, exist_ok=True)
