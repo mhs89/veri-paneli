@@ -40,7 +40,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - `src/evds.py` (EVDS, cumartesi `faiz_verisi.yml`): faiz, yabancı akışı, makro, sektör kapasite kullanımı -> gizli depoda `data/evds_*.csv`. `src/sektor_bilgi.py`: hisse sayfasında kapasite ve yabancı akışı bilgi satırları (puana girmez).
 
 ## Veri kaynakları
-- borsapy (`vendor/`, `scripts/borsapy_guncelle.py`): fiyat, mali tablo, İş Yatırım tarama. `src/veri.py`: fiyat geçmişi ve önbellek.
+- borsapy (`vendor/`, `scripts/borsapy_guncelle.py`): fiyat, mali tablo, İş Yatırım tarama. İş Yatırım formatları: XI_29 sanayi (konsolide, 'Ana Ortaklık Payları' satırı var), UFRS_K banka/sigorta konsolide, UFRS banka/sigorta solo (yalnız konsolide yoksa), XI_29K faktoring/leasing (`sirket_raporu._grup_sirasi`, `oranlar._grup_sirasi`, `temel_test.mali_veri`). `src/veri.py`: fiyat geçmişi ve önbellek.
 - `src/evren.py`: tüm BIST temel oranları. `src/evren_gecmisi.py`: borsadan çıkanlar dahil hisse listesi.
 - yfinance ve diğerleri yalnız çapraz kontrol: `src/capraz_kontrol.py`, `dogrulama.py`.
 - `src/hazir_veri.py`: günde 2 kez Actions'ta hazırlanan paket (`hazir-veri` dalı). `src/kisisel_senkron.py`: gizli depodan çıktı indirir.
