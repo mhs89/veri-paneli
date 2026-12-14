@@ -13,6 +13,8 @@ import pandas as pd
 
 KURAL = "D döviz (reel faiz eksiyken fonun yarısı)"
 BASLANGIC = date(2026, 12, 13)
+DOVIZ_PAYI = 0.5   # reel faiz eksiyken katılım fonunun dövize geçen payı (%50 USD + %50 EUR)
+DOVIZ_DAGILIMI = {"USD": 0.5, "EUR": 0.5}
 
 
 def hedefler_kur(idx: pd.DatetimeIndex, reel: pd.Series, bas: pd.Timestamp) -> dict:

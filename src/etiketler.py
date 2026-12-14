@@ -40,6 +40,7 @@ BUYUK_SIRA, KUCUK_SIRA = 30, 100
 KAYMAK_GG36, DINLENMIS_ONCE, DINLENMIS_GG24 = 0.40, 0.40, 0.0
 SPEK_OYNAKLIK, SPEK_GG6, SPEK_SINIR, SINIR_HAREKET = 0.70, 1.0, 8, 0.095
 SURPRIZ_YILLIK, SURPRIZ_TREND = 1.5, 1.3
+SON_CEYREK: dict[str, tuple[int, int]] = {}   # temel_canli'nin kullandığı çeyrek (etiket denetimi okur)
 
 ETIKETLER = {
     "Kaymağı yenmiş": "Büyük şirket; son 3 yılda endeksi çok geçti ve hâlâ dinlenmedi. Geçmişte bu tip büyükler "
@@ -52,10 +53,22 @@ ETIKETLER = {
                    "Değerleme ucuz görünse de ucuzluğun nedeni kârın düşmesi olabilir; düşüş sürebilir.",
     "Potansiyelli": "Kâr enflasyondan arındırılınca artıyor, fiyat da hem endeksin hem kendi ortalamasının üstünde.",
     "Sabır isteyen": "Kâr enflasyondan arındırılınca artıyor ama fiyat henüz toparlanmadı.",
-    "Fiyat kârın önünde": "Kâr enflasyondan arındırılınca geriliyor ama fiyat zayıf değil; fiyat kârdan önde gidiyor.",
+    "Fiyat kârın önünde": "Kâr enflasyondan arındırılınca geriliyor ama fiyat zayıf değil (6 ayda endeksin önünde ya da "
+                          "200 günlük ortalamanın üstünde); fiyat kârdaki düşüşü henüz yansıtmıyor olabilir.",
     "Veri eksik": "Fiyat ya da enflasyondan arındırılmış kâr değişimi hesaplanamadı; etiket verilemedi.",
     "Bilanço sürprizi": "Son çeyrek kârı hem geçen yılın aynı çeyreğinin hem de son dönem ortalamasının belirgin üstünde.",
 }
+
+
+def _net_serisi(v: dict) -> dict:
+    """Net kâr serisi. Bankalar (UFRS grubu) TMS 29 uygulamaz: rakamları nominaldir, yeniden yazılmış sayılmaz
+    (13.12.2026 etiket denetimi: GARAN reel kârı +%12 çıkıyordu, doğrusu yaklaşık −%9)."""
+    from src import temel_test as tt
+
+    s = tt._seri(v, "net")
+    if v.get("_grup") == "UFRS":
+        s["_nominal"] = True
+    return s
 
 
 def _tek_ceyrek(v: dict, y: int, c: int) -> float | None:
@@ -63,7 +76,7 @@ def _tek_ceyrek(v: dict, y: int, c: int) -> float | None:
     from src import temel_test as tt
     from src import tms29
 
-    return tms29.tek_ceyrek(tt._seri(v, "net"), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
+    return tms29.tek_ceyrek(_net_serisi(v), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
 
 
 def bilanco_surprizi(v: dict, y: int, c: int) -> tuple[bool | None, str]:
@@ -94,7 +107,10 @@ def reel_kar_degisim(v: dict, y: int, c: int) -> float | None:
         k = tms29.carpan((y, c), once)
     if k is None:
         return None
-    return tt.reel_kar_degisim(tt.ttm(v, "net", y, c), tt.ttm(v, "net", *once), (y, c), once)
+    s = _net_serisi(v)
+    net = tms29.ttm(s, y, c, cekim=tt.ESKI_ARSIV_CEKIM)
+    net0 = tms29.ttm(s, *once, cekim=tt.ESKI_ARSIV_CEKIM)
+    return tt.reel_kar_degisim(net, net0, (y, c), once)
 
 
 def dusen_bicak(o: dict) -> bool | None:
@@ -253,21 +269,51 @@ def piyasa_degeri_sirasi(evren_df: pd.DataFrame | None) -> dict[str, int]:
     return {k: int(v) for k, v in s.rank(ascending=False, method="first").items()}
 
 
-def hisse_etiketleri(kod: str, sira: int | None, endeks: pd.Series | None = None,
-                     deger_tuzagi: bool | None = None, surpriz: bool = True) -> list[dict]:
-    """Tek hisse için (arayüz): [{'etiket', 'aciklama', 'ne_demek'}]. Veri alınamazsa boş liste.
-    deger_tuzagi: skor kartındaki (temel_skor.degerlendir) 'deger_tuzagi' değeri."""
+def hisse_olcumleri(kod: str, endeks: pd.Series | None = None, surpriz: bool = True) -> dict | None:
+    """Tek hissenin etiket ölçüleri (fiyat + reel kâr + bilanço sürprizi 'surpriz'). Veri alınamazsa None."""
     from src import veri
 
     try:
         g = veri.fiyat_gecmisi(kod, "5y")
         e = endeks if endeks is not None else veri.endeks_gecmisi("XU100", "5y")["Close"]
     except Exception:
-        return []
+        return None
     o = fiyat_olcumleri(g["Close"], e)
-    sp, o["surpriz_aciklama"], o["reel_kar"] = temel_canli(kod, surpriz)
+    o["surpriz"], o["surpriz_aciklama"], o["reel_kar"] = temel_canli(kod, surpriz)
+    return o
+
+
+def hisse_etiketleri(kod: str, sira: int | None, endeks: pd.Series | None = None,
+                     deger_tuzagi: bool | None = None, surpriz: bool = True) -> list[dict]:
+    """Tek hisse için (arayüz): [{'etiket', 'aciklama', 'ne_demek'}]. Veri alınamazsa boş liste.
+    deger_tuzagi: skor kartındaki (temel_skor.degerlendir) 'deger_tuzagi' değeri."""
+    o = hisse_olcumleri(kod, endeks, surpriz)
+    if o is None:
+        return []
     return [{"etiket": t, "aciklama": aciklama(t, o), "ne_demek": ETIKETLER[t]}
-            for t in tum_etiketler(o, sira, deger_tuzagi, sp)]
+            for t in tum_etiketler(o, sira, deger_tuzagi, o["surpriz"])]
+
+
+def son_biten_ceyrek(bugun) -> tuple[int, int]:
+    """Bugünden önce biten en yeni çeyrek."""
+    c = (bugun.month - 1) // 3   # bu çeyrek henüz bitmedi
+    return (bugun.year - 1, 4) if c == 0 else (bugun.year, c)
+
+
+def canli_ceyrek(v: dict, bugun, geri: int = 2) -> tuple[int, int]:
+    """Canlı etiketler için açıklanmış en yeni çeyrek: net kârı kaynakta olan en yeni çeyrek (son biten çeyrekten
+    en çok `geri` çeyrek geriye). Geçmiş testlerin 75/100 günlük yayın gecikmesi canlıda kullanılmaz: o kural
+    geçmişte sızıntıyı önler, bugün ise yayımlanmış bilançoyu bir çeyrek geç gösterir (13.12.2026, ALBRK: 3. çeyrek
+    Kasım'da açıklanmışken etiketler 2. çeyrekten hesaplanıyordu). Hiçbiri yoksa testlerin kuralına düşer."""
+    from src import temel_test as tt
+
+    net = v.get("net") or {}
+    q = son_biten_ceyrek(bugun)
+    for _ in range(geri + 1):
+        if net.get(tt.anahtar(*q)) is not None:
+            return q
+        q = tt.onceki(*q, 1)
+    return tt.aciklanmis_son_ceyrek(bugun)
 
 
 def temel_canli(kod: str, surpriz: bool = True) -> tuple[bool | None, str, float | None]:
@@ -276,12 +322,15 @@ def temel_canli(kod: str, surpriz: bool = True) -> tuple[bool | None, str, float
 
     from src import temel_test as tt
 
-    y, c = tt.aciklanmis_son_ceyrek(date.today())
-    ceyrekler = [tt.onceki(y, c, k) for k in range(8, -1, -1)]
+    bugun = date.today()
+    aday = son_biten_ceyrek(bugun)
+    ceyrekler = [tt.onceki(*aday, k) for k in range(9, -1, -1)]
     try:
         v = tt.mali_veri(kod, ceyrekler)
     except Exception:
         return None, "", None
+    y, c = canli_ceyrek(v, bugun)
+    SON_CEYREK[kod] = (y, c)
     sp, ac = bilanco_surprizi(v, y, c) if surpriz else (None, "")
     try:
         kar = reel_kar_degisim(v, y, c)

@@ -1,0 +1,48 @@
+name: Etiket denetimi
+
+# Örnek hisselerde etiketleri bağımsız hesapla yeniden bulur (src/etiket_denetimi.py); uyuşmazlıkta kırmızı.
+# Cumartesi 07:30 zamanlayici.yml başlatır. Özet gizli depoda raporlar/etiket_denetimi_ozet_<tarih>.txt.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/veri-kopyasi]
+    paths: ["src/etiket_denetimi.py", "src/etiketler.py", ".github/workflows/etiket_denetimi.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  etiket-denetimi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Etiket denetimi
+        id: denetim
+        continue-on-error: true
+        run: python -m src.etiket_denetimi
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "Etiket denetimi"
+      - name: Uyuşmazlık varsa kırmızı
+        if: steps.denetim.outcome == 'failure'
+        run: exit 1

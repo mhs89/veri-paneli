@@ -3474,6 +3474,50 @@ def _veri_rozeti(pv: dict | None) -> str:
     return f"<span class='taze'>Veri {saat} · {yas} dk önce</span>"
 
 
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _guncel_reel_faiz() -> float | None:
+    from src import birlesik_strateji as bs
+
+    return bs._reel_faiz()
+
+
+def _puan_tr(v: float) -> str:
+    return f"{abs(v) * 100:.1f}".replace(".", ",")
+
+
+def ne_olursa_paneli(h: dict | None, bugun) -> None:
+    """Dağılım kutusunun altında bilgi paneli: reel faiz bugün nerede, hangi eşiğe ne kadar uzak, eşik geçilirse
+    dengeleme günü hangi paylara gidilir. Oranlar birlesik_strateji.ne_olursa'dan (kural tablosu), elle yazılmaz."""
+    from src import birlesik_strateji as bs
+
+    reel, kaynak = _guncel_reel_faiz(), "bugün"
+    if reel is None and h:
+        reel, kaynak = h.get("reel_faiz"), f"{_tarih_tr_kisa(h.get('tarih'))} dengelemesinde"
+    n = bs.ne_olursa(reel)
+    ad = {"yuksek": "%5 ve üstü", "normal": "%0 ile %5 arası", "eksi": "eksi"}
+
+    def paylar(d: dict) -> str:
+        sira = [("hisse", "hisse"), ("altin", "altın"), ("fon", "katılım fonu"), ("doviz", f"döviz ({n['doviz']})")]
+        return ", ".join(f"{_oran_tr(d[k], 1 if round(d[k] * 100, 1) % 1 else 0)} {a}" for k, a in sira if d.get(k))
+
+    with st.expander("Reel faiz değişirse ne yapacağız", expanded=False):
+        if reel is None:
+            st.caption("Reel faiz şu an alınamadı; aşağıdaki tablo kuralın kendisi.")
+        else:
+            esik = "; ".join(f"{ad[r]} bandına {_puan_tr(f)} puan {('yükselirse' if f > 0 else 'düşerse')}"
+                             for r, f in n["esikler"])
+            st.markdown(f"Reel faiz {kaynak} **{_oran_tr(reel, 1)}**, yani **{ad[n['simdi']]}** bandında. "
+                        f"Geçiş için: {esik}.")
+        for s in n["satirlar"]:
+            isaret = "▶ " if s["rejim"] == n["simdi"] else ""
+            metin = f"{isaret}**Reel faiz {s['kosul']}:** {paylar(s['dagilim'])}"
+            if s.get("izleme"):
+                metin += f"  \n  ({s['izleme_notu']}: {paylar(s['izleme'])})"
+            st.markdown(metin)
+        st.caption(f"Bant değişse de paylar yalnız dengeleme günü değişir: {_sonraki_dengeleme(bugun)}. "
+                   "Kurallardan çıkar, yatırım tavsiyesi değildir.")
+
+
 def karar_karti(pv: dict | None = None) -> None:
     """Açılış ekranının tek karar kartı (11.12.2026 tasarımı): bugün ne yapılacağı, hedef dağılım, sonraki
     dengeleme, piyasa kapısı ve verinin saati. Yalnız bugün var olan kurallardan (birleşik strateji + kapı)."""
@@ -3547,6 +3591,10 @@ def karar_karti(pv: dict | None = None) -> None:
                      "Raporlar sayfasında.</div>")
     parca.append("<div class='kucuk' style='margin-top:10px'>Kurallardan çıkar, yatırım tavsiyesi değildir.</div>")
     st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
+    try:
+        ne_olursa_paneli(h, bugun)
+    except Exception as e:  # bilgi paneli; hata Özet'i düşürmesin
+        print(f"[uyari] ne-olursa paneli: {type(e).__name__}: {e}", file=sys.stderr)
 
     with st.expander("Kapı ve dağılım nasıl hesaplanıyor"):
         satirlar = []

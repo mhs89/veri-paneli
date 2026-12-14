@@ -392,6 +392,34 @@ def main() -> int:
     return 0
 
 
+def ne_olursa(reel: float | None) -> dict:
+    """Özet'teki "reel faiz değişirse" paneli için. Paylar DAGILIM'dan, sınırlar ESIK_*'dan, döviz payı izlemedeki
+    kuraldan (dagilim_izleme.DOVIZ_PAYI) gelir; elle yazılmış oran yok. Dönüş: {'simdi', 'esikler', 'satirlar'}."""
+    from src import dagilim_izleme as di
+    from src.birlesik_test import DAGILIM, ESIK_EKSI, ESIK_YUKSEK, rejim
+
+    simdi = rejim(reel)
+    esikler = []
+    if reel is not None and not pd.isna(reel):
+        if simdi == "yuksek":
+            esikler.append(("normal", ESIK_YUKSEK - reel))
+        elif simdi == "normal":
+            esikler += [("yuksek", ESIK_YUKSEK - reel), ("eksi", ESIK_EKSI - reel)]
+        else:
+            esikler.append(("normal", ESIK_EKSI - reel))
+    eksi_doviz = dict(DAGILIM["eksi"])
+    eksi_doviz["doviz"] = eksi_doviz["fon"] * di.DOVIZ_PAYI
+    eksi_doviz["fon"] = eksi_doviz["fon"] - eksi_doviz["doviz"]
+    satirlar = [
+        {"rejim": "yuksek", "kosul": f"%{ESIK_YUKSEK*100:.0f} ve üstü", "dagilim": DAGILIM["yuksek"]},
+        {"rejim": "normal", "kosul": f"%{ESIK_EKSI*100:.0f} ile %{ESIK_YUKSEK*100:.0f} arası", "dagilim": DAGILIM["normal"]},
+        {"rejim": "eksi", "kosul": "eksi", "dagilim": DAGILIM["eksi"], "izleme": eksi_doviz,
+         "izleme_notu": "izlemedeki döviz kuralı, canlıda değil"},
+    ]
+    return {"simdi": simdi, "esikler": esikler, "satirlar": satirlar,
+            "doviz": ", ".join(f"%{v*100:.0f} {k}" for k, v in di.DOVIZ_DAGILIMI.items())}
+
+
 def hedef(klasor: Path | None = None) -> dict | None:
     """Arayüz ve portföy için: son dengelemenin hedefi (dağılım, hisseler, mod). Kayıt yoksa None."""
     k = kayitlar(klasor)
