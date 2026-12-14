@@ -26,7 +26,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - `src/oranlar.py`: oranları mali tablolardan kendimiz hesaplar; Temel kartı da bunları kullanır (`temel_ozet.kendi_hesabimizla`). Denetim: `src/oran_denetimi.py` (kaynaklarla fark), `src/temel_bos_denetimi.py` (kartta boş alan), `src/secim_farki.py` (seçimlere etkisi); iş `oran_denetimi.yml`, `secim_farki.yml`. `src/tms29.py`, `src/birim_kesfi.py`: enflasyon muhasebesi.
 - `src/adil_deger.py`, `src/adil_aralik.py`: adil değer ve aralığı. Finans şirketleri (banka, sigorta, kiralama/faktoring/tasarruf finansman, aracı kurum) `src/finans_adil.py`: birleşik likit finans havuzu, tekrarlayan kârla PD/DD–ROE ve F/K, tek seferlik çeyrek ayıklama (tanı `finans_adil_tani.py`). Raporda son 1 ay yorumu ("Ederine gidiyor / Spekülatif olabilir / Belirsiz") `src/hareket_yorumu.py` + `hareket_yorumu_satiri` (adil aralık bölümünde). `src/bilanco.py`: kalite ölçütleri.
 - `src/temel_ozet.py`: karne, sektör içi sıra ekranı. `src/seviyeler.py`, `src/teknik*.py`: teknik.
-- `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi" (Yahoo/FRED toplam 25 sn sınır, `seriler_getir`). BIST 100 için Özet'te `emtia_neden_bolumu(["BIST 100"], anahtar="bist")` + `bist_baglam_bolumu` (`src/bist_baglam.py`: yabancı payı, CDS notu). Emtia sayfasında `PETROL_NOTU`.
+- `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi" (Yahoo/FRED toplam 25 sn sınır, `seriler_getir`). BIST 100 için Özet'te `emtia_neden_bolumu(["BIST 100"], anahtar="bist")` + `bist_baglam_bolumu` (`src/bist_baglam.py`: yabancı payı, TR tahvil satırı, MKK pay senedi yatırımcı sayısı `yatirimci_oku` (İngilizce System Statistics PDF), CDS notu). Aracı kurum alımı başlıkları `hareket_analizi.araci_kurum_basligi_mi` ile "kısa vadeli işlem olabilir" etiketi alır. Emtia sayfasında `PETROL_NOTU`.
 - `src/getiri.py`, `src/kurum_tahmin.py`, `src/kurum_raporlari.py`: kurum hedefleri.
 
 ## Sektör grupları (üç katman)
@@ -35,8 +35,8 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - Sektör sayfası ve akışlar: `src/sektor_durumu.py`, `sektor_gelismeleri.py`, `sektor_senaryo.py`, `sektor_takip.py`.
 
 ## Piyasa, makro, haber
-- `src/piyasa.py` (özet), `kuresel.py`, `emtia.py`, `makro.py`, `beklentiler.py`, `siyasi_takvim.py`, `fon_akisi.py`, `katilim_fonu.py`.
-- `src/kap_akisi.py`, `kap_sinyalleri.py`: KAP bildirimleri.
+- `src/piyasa.py` (özet), `kuresel.py` (küresel kart; `risk_havasi` genel hava cümlesi; TR tahvil borsapy boşsa `src/tahvil.py` doviz.com okuyucusu), `emtia.py`, `makro.py`, `beklentiler.py`, `siyasi_takvim.py`, `fon_akisi.py`, `katilim_fonu.py`.
+- `src/kap_akisi.py`, `kap_sinyalleri.py`: KAP bildirimleri. Hisse haberleri `sektor_gelismeleri.hisse`: Google Haberler (genel + aracı kurum araması) + `HISSE_RSS` (Borsagündem, Rotaborsa, Foreks).
 - `src/evds.py` (EVDS, cumartesi `faiz_verisi.yml`): faiz, yabancı akışı, makro, sektör kapasite kullanımı -> gizli depoda `data/evds_*.csv`. `src/sektor_bilgi.py`: hisse sayfasında kapasite ve yabancı akışı bilgi satırları (puana girmez).
 
 ## Veri kaynakları

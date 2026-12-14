@@ -140,6 +140,7 @@ def yatirimci_satiri(seri: list[tuple[str, int]] | None) -> str | None:
     metin = f"Pay senedi yatırımcı sayısı (bakiyeli, MKK): {son / 1e6:.2f} milyon ({AYLAR_TR[int(a) - 1]} {y})".replace(".", ",", 1)
     if len(seri) >= 2:
         metin += f"; bir ayda {_bin(son - seri[-2][1])}"
-    if len(seri) >= 12:
-        metin += f", 12 ayda {_bin(son - seri[-12][1])}"
+    if len(seri) >= 6:
+        y0, a0 = seri[0][0].split("-")
+        metin += f", {AYLAR_TR[int(a0) - 1]} {y0}'ten beri {_bin(son - seri[0][1])}"
     return metin + ". Hisse bazında sayı ücretsiz yayımlanmıyor."

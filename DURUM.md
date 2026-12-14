@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 14.12.2026 (finans adil değer, hareket yorumu, BIST 100 nedeni, emtia takılma)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 14.12.2026 (bilgi satırları: MKK yatırımcı sayısı, TR tahvil + genel hava, aracı kurum etiketi, ek haber kaynakları)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 14.12.2026 (4) Bilgi satırları (dal `claude/bilgi-satirlari`, testler geçti; canlıya alma Mustafa'nın onayını bekliyor)
+Hepsi yalnız bilgi; puan, takip listesi, sepet değişmez. Kaynaklar Actions'ta yoklandı ve canlı okundu (14.12.2026).
+- **Yatırımcı sayısı:** Özet > BIST 100 bağlamında "Pay senedi yatırımcı sayısı (bakiyeli, MKK): 6,51 milyon (Kasım 2026); bir ayda −46 bin, Aralık 2025'ten beri −9 bin". Kaynak MKK İngilizce "System Statistics" sayfasındaki en yeni aylık PDF (`bist_baglam.yatirimci_oku`, 12 saat bellekte). Türkçe sayfa adresi 404, dosya adları tutarsız; İngilizce liste sayfası güvenilir. Hisse bazında sayı ücretsiz yok (MKK/Matriks ücretli). Yabancı payı satırı zaten vardı (1 aylık değişimle); haftalık yabancı payı serisi için ücretsiz temiz kaynak bulunamadı.
+- **Aracı kurum etiketi:** "Neden düştü/yükseldi" olaylarında "BofA aldı", "en çok alan kurumlar", "yabancı kurum net alıcı" türü başlıklar "Aracı kurum alımı: kısa vadeli işlem olabilir" diye işaretlenir; yükselişte özet cümlesine tek uyarı eklenir (`hareket_analizi.araci_kurum_basligi_mi`, `kisa_vade_notu`). AKD lisanslı, geçmiş testi yok. Canlı yoklamada THYAO 2, KTLEV 3, ASELS 3 başlık etiketlendi.
+- **Haber kaynakları:** hisse haberleri artık Google Haberler genel arama + hisse başına aracı kurum araması + Borsagündem, Rotaborsa, Foreks RSS (robots RSS'i engellemiyor; yalnız başlık/bağlantı; 30 dk ortak bellek) (`sektor_gelismeleri.hisse`, `hisse_rss`). Paraanaliz, Hisse.net RSS yok (404).
+- **TR tahvil + genel hava:** borsapy tahvil okuyucusu doviz.com yapısı değişince boş dönüyordu ("Bond table not found"), küresel karttaki TR 2/10 yıllık satırları bu yüzden boştu. Yedek okuyucu `src/tahvil.py` (canlı: 2Y %41,65, 10Y %37,44). Küresel piyasa kartının başında "Genel hava" cümlesi (`kuresel.risk_havasi`: S&P vadeli, DXY, ABD 10y, TR 2y, ons altın; eşikler bilgi içindir) + "dünya hareketi BIST'e ancak ertesi açılışta ve az yansıyor" test notu. BIST 100 bağlamına TR tahvil satırı. EVDS'te günlük gösterge tahvil serisi bulunamadı (kategori servisi HTML döndü); Ziraat bono sayfası 500, BloombergHT tahvil 404.
 
 ## 14.12.2026 (3) KTLEV gerekçeli PD/DD + küçük düzeltmeler (canlıda: PR #69, b3ba399, 14.12.2026 21:22 Mustafa onayıyla)
 - **Gerekçeli PD/DD (ön kayıt finans_adil_gerekceli):** kendi grubunda < 5 likit emsali olan banka dışı finans (KTLEV) bankalarla kıyaslanmaz; havuz yalnız banka dışı likit finans (10 şirket), F/K oradan. PD/DD = (ROE − g)/(k − g), k = 10y tahvil + 5 (tahvil doviz.com Actions'ta ve bu oturumda erişilemedi → politika faizi EVDS %39 + 5 = %44), g = 12 ay enf. beklentisi %24,1; bant k ± 2. `bp.TCMB().policy_rate` %7 döndürdü (yanlış), kullanılmıyor. Bankalar aynen.
