@@ -1,0 +1,35 @@
+name: Dünya gecikme analizi (tek seferlik)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/dunya-gecikme]
+    paths: ["src/dunya_gecikme.py", ".github/workflows/dunya_gecikme.yml"]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m src.dunya_gecikme
+      - name: Özeti gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/dunya_gecikme_ozet.txt"
+          mesaj: "Dünya gecikme analizi"
