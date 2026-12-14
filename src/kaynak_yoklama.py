@@ -150,7 +150,10 @@ def dogrula() -> list[str]:
         url = linkler[0] if linkler[0].startswith("http") else "https://www.mkk.com.tr" + linkler[0]
         k2, pb = al(url)
         metin = " ".join(pg.extract_text() or "" for pg in PdfReader(io.BytesIO(pb)).pages) if pb[:4] == b"%PDF" else ""
-        i = metin.find("Equities")
+        i = metin.find("6.505.013")
+        if i < 0:
+            i = metin.find("Equities")
+        s.append(f"SAYILAR: {re.findall(r'[0-9][0-9.,]*', metin)[:80]}")
         s.append(f"PDF {k2} {len(pb)}; başlık: {metin[:300]!r}; Equities çevresi: {metin[max(0, i - 150):i + 250]!r}")
     seri = bb.yatirimci_oku()
     s.append(f"MKK: {len(seri)} ay; {bb.yatirimci_satiri(seri)}")
