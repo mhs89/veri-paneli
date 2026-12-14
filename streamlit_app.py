@@ -3824,11 +3824,28 @@ def endeks_1y(kod: str = "XU100") -> pd.DataFrame | None:
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 
+class _EksikFaktor(Exception):
+    def __init__(self, kismi: dict):
+        super().__init__("eksik faktör")
+        self.kismi = kismi
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
-def faktor_serileri(anahtarlar: tuple[str, ...]) -> dict[str, dict]:
-    """Emtia/makro faktör serileri (Yahoo Finance, FRED); 1 saat önbellek."""
+def _faktor_serileri_tam(anahtarlar: tuple[str, ...]) -> dict[str, dict]:
     from src import faktor_ayristirma as fa
-    return fa.seriler_getir(list(anahtarlar))
+    s = fa.seriler_getir(list(anahtarlar))
+    if set(anahtarlar) - set(s):
+        raise _EksikFaktor(s)   # eksik sonuç 1 saat önbellekte kalmasın; sonraki açılışta yeniden denenir
+    return s
+
+
+def faktor_serileri(anahtarlar: tuple[str, ...]) -> dict[str, dict]:
+    """Emtia/makro faktör serileri (Yahoo Finance, FRED); tam sonuç 1 saat önbellekte. Kaynak en çok ~25 sn
+    beklenir (14.12.2026: canlıda bölüm "Etkenler hesaplanıyor…" yazısında takılı kalıyordu)."""
+    try:
+        return _faktor_serileri_tam(anahtarlar)
+    except _EksikFaktor as e:
+        return e.kismi
 
 
 def hisse_faktor_anahtarlari(kod: str, sektor: str | None) -> list[str]:
