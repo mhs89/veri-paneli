@@ -139,9 +139,22 @@ def haber() -> list[str]:
     return s
 
 
+def dogrula() -> list[str]:
+    from src import bist_baglam as bb, hareket_analizi as ha, sektor_gelismeleri as sg, tahvil as th
+    s = [f"tahvil.oku: {th.oku()}"]
+    seri = bb.yatirimci_oku()
+    s.append(f"MKK: {len(seri)} ay; {bb.yatirimci_satiri(seri)}")
+    for kod, ad in (("THYAO", "Türk Hava Yolları"), ("KTLEV", "Katılımevim"), ("ASELS", "Aselsan")):
+        h = sg.hisse(kod, ad, gun=30, en_fazla=40)
+        kaynak = sorted({k.get("kaynak", "") for k in h})[:6]
+        etiket = [k["baslik"][:60] for k in h if ha.olay_siniflandir(k).get("kisa_vade")]
+        s.append(f"{kod}: {len(h)} haber, kaynaklar {kaynak}; aracı kurum etiketli {len(etiket)}: {etiket[:2]}")
+    return s
+
+
 def main() -> None:
     satirlar = [f"Kaynak yoklaması {date.today()}"]
-    for ad, f in (("TAHVİL", tahvil), ("MKK", mkk), ("HABER", haber)):
+    for ad, f in (("DOĞRULA", dogrula),):
         try:
             satirlar += [f"[{ad}] {x}" for x in f()]
         except Exception as e:

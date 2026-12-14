@@ -178,18 +178,61 @@ def _borsapy(kaynak: str, kod: str) -> pd.Series:
     return _seri(kaynak, kod)
 
 
-def _tahvil() -> dict[str, tuple]:
-    import borsapy as bp
+TAHVIL_AD = {"2Y": "TR 2 yıllık tahvil", "10Y": "TR 10 yıllık tahvil"}
 
-    df = bp.bonds()
+
+def _tahvil() -> dict[str, tuple]:
+    """Önce borsapy, boş ya da hatalıysa kendi okuyucumuz (src.tahvil; borsapy 14.12.2026'da sayfayı okuyamadı)."""
     sonuc = {}
-    for _, r in df.iterrows():
-        vade = str(r.get("maturity", "")).upper()
-        ad = {"2Y": "TR 2 yıllık tahvil", "10Y": "TR 10 yıllık tahvil"}.get(vade)
-        if ad:
-            sonuc[ad] = (pd.to_numeric(r.get("yield"), errors="coerce"),
-                         pd.to_numeric(r.get("change"), errors="coerce"))
+    try:
+        import borsapy as bp
+
+        df = bp.bonds()
+        for _, r in df.iterrows():
+            ad = TAHVIL_AD.get(str(r.get("maturity", "")).upper())
+            if ad:
+                sonuc[ad] = (pd.to_numeric(r.get("yield"), errors="coerce"),
+                             pd.to_numeric(r.get("change"), errors="coerce"))
+    except Exception as e:
+        _uyar("tahvil (borsapy)", e)
+    if not sonuc:
+        from src import tahvil
+
+        sonuc = {TAHVIL_AD[v]: d for v, d in tahvil.oku(ZAMAN_ASIMI).items() if v in TAHVIL_AD}
     return sonuc
+
+
+# ---------------------------------------------------------------- genel risk havası (yalnız bilgi)
+# Eşikler bilgi cümlesi içindir, test edilmiş sinyal değildir. Yön: risk iştahını artıran hareket +1.
+RISK_OLCUT = (  # (ad, alan, eşik, risk iştahı yönü, artınca/azalınca ifade)
+    ("S&P 500 vadeli", "degisim", 0.003, +1, ("dünya vadelileri artıda", "dünya vadelileri ekside")),
+    ("Dolar endeksi (DXY)", "degisim", 0.002, -1, ("dolar güçleniyor", "dolar zayıflıyor")),
+    ("ABD 10 yıllık faiz", "degisim_bp", 3.0, -1, ("ABD faizi yükseliyor", "ABD faizi düşüyor")),
+    ("TR 2 yıllık tahvil", "degisim_bp", 10.0, -1, ("TL faizi yükseliyor", "TL faizi düşüyor")),
+    ("Ons altın ($)", "degisim", 0.005, -1, ("altına talep var", "altın geriliyor")),
+)
+BIST_GECIKME_NOTU = ("Testimize göre (14.12.2026) dünyadaki hareket BIST'e ancak ertesi açılışta ve az yansıyor; "
+                     "al-sat işareti değildir.")
+
+
+def risk_havasi(satirlar: list[dict]) -> str | None:
+    """Kart satırlarından tek cümlelik genel hava: olumlu / temkinli / karışık ve nedenleri."""
+    bul = {k.get("ad"): k for k in satirlar or []}
+    puan, ifadeler, sayilan = 0, [], 0
+    for ad, alan, esik, yon, (art, az) in RISK_OLCUT:
+        v = (bul.get(ad) or {}).get(alan)
+        if v is None or pd.isna(v):
+            continue
+        sayilan += 1
+        if abs(v) < esik:
+            continue
+        puan += yon if v > 0 else -yon
+        ifadeler.append(art if v > 0 else az)
+    if sayilan < 3:
+        return None
+    hava = "risk iştahı yüksek" if puan >= 2 else "temkinli" if puan <= -2 else "karışık"
+    neden = f" ({', '.join(ifadeler)})" if ifadeler else " (belirgin hareket yok)"
+    return f"Genel hava bugün {hava}{neden}. {BIST_GECIKME_NOTU}"
 
 
 def _politika() -> float | None:

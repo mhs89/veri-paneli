@@ -221,3 +221,15 @@ def test_makro_duyarlilik_tek_cumle():
     s = ha.analiz(pd.DataFrame({"Close": hisse}), pd.DataFrame({"Close": endeks}),
                   dis_etkenler={"Brent petrol": brent}, gun=21)
     assert "Makro duyarlılık:" in s["ozet"]
+
+
+def test_araci_kurum_basligi_kisa_vade_etiketi():
+    from src import hareket_analizi as ha
+    assert ha.araci_kurum_basligi_mi("BofA, KTLEV'de 5 milyon lot aldı")
+    assert ha.araci_kurum_basligi_mi("Bugün THYAO'yu en çok alan kurumlar")
+    assert not ha.araci_kurum_basligi_mi("BofA hedef fiyatı yükseltti")
+    o = ha.olay_siniflandir({"tur": "haber", "baslik": "Yabancı kurum ASELS'te net alıcı oldu"})
+    assert o["kisa_vade"] and "kısa vadeli işlem olabilir" in ha._olay_metni(o)
+    assert ha.kisa_vade_notu([o], 0.10)
+    assert ha.kisa_vade_notu([o], -0.10) == ""
+    assert not ha.olay_siniflandir({"tur": "kap", "baslik": "BofA aldı"}).get("kisa_vade")

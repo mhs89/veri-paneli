@@ -236,8 +236,36 @@ def baslikta_geciyor(baslik: str, kod: str, ad_kelimesi: str | None) -> bool:
     return len(a) >= 3 and any(k.startswith(a) for k in kelimeler)  # ek almış hâli: Turkcell'in
 
 
+# Hisse haberleri için ek kaynaklar (Mustafa 14.12.2026, aracı kurum akışı haberleri için çeşitlendirme).
+# Yalnız RSS başlığı, kaynak, tarih, bağlantı; robots.txt RSS'i engellemiyor (yoklama 14.12.2026).
+HISSE_RSS = {
+    "Borsagündem": "https://www.borsagundem.com.tr/rss",
+    "Rotaborsa": "https://www.rotaborsa.com/feed",
+    "Foreks": "https://www.foreks.com/rss/",
+}
+# Hisse bazlı Google Haberler aramasına eklenen aracı kurum akışı ifadeleri
+ARACI_SORGU = '(BofA OR "Bank of America" OR "aracı kurum" OR "en çok alan" OR "yabancı kurum" OR AKD OR takas)'
+_RSS_ONBELLEK: dict[str, tuple[float, list[dict]]] = {}
+RSS_SURE = 1800
+
+
+def hisse_rss(okuyucu=None, simdi: float | None = None) -> list[dict]:
+    """Ek akışların tüm başlıkları (30 dk bellekte; bütün hisseler aynı kopyayı süzer)."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    simdi = time.time() if simdi is None else simdi
+    okuyucu = okuyucu or _oku
+    eksik = [ad for ad in HISSE_RSS if simdi - _RSS_ONBELLEK.get(ad, (-1e9, []))[0] > RSS_SURE]
+    if eksik:
+        with ThreadPoolExecutor(max_workers=len(eksik)) as h:
+            for ad, kayit in zip(eksik, h.map(lambda a: okuyucu(HISSE_RSS[a]), eksik)):
+                _RSS_ONBELLEK[ad] = (simdi, [{**k, "kaynak": k["kaynak"] if k["kaynak"] != "–" else ad} for k in kayit])
+    return [k for ad in HISSE_RSS for k in _RSS_ONBELLEK.get(ad, (0, []))[1]]
+
+
 def hisse(kod: str, sirket_adi: str | None = None, gun: int = 14, en_fazla: int = 15) -> list[dict]:
-    """Başlığında hisse kodu ya da şirketin kısa adı geçen haber başlıkları."""
+    """Başlığında hisse kodu ya da şirketin kısa adı geçen haber başlıkları: Google Haberler (genel + aracı kurum
+    akışı araması) ve ek RSS akışları (Borsagündem, Rotaborsa, Foreks)."""
     parcalar = [f'"{kod.upper()}"']
     ilk = None
     if sirket_adi:
@@ -247,5 +275,11 @@ def hisse(kod: str, sirket_adi: str | None = None, gun: int = 14, en_fazla: int 
         ilk = kelimeler[0] if kelimeler else None
         if kisa:
             parcalar.append(f'"{kisa}"')
-    kayitlar = ara(" OR ".join(parcalar), gun, en_fazla * 2)
-    return [k for k in kayitlar if baslikta_geciyor(k.get("baslik", ""), kod, ilk)][:en_fazla]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=3) as h:
+        genel = h.submit(ara, " OR ".join(parcalar), gun, en_fazla * 2)
+        araci = h.submit(ara, f'"{kod.upper()}" {ARACI_SORGU}', gun, en_fazla)
+        ek = h.submit(hisse_rss)
+        kayitlar = genel.result() + araci.result() + [{**k, "tur": "haber"} for k in ek.result()]
+    kayitlar = _suz([k for k in kayitlar if baslikta_geciyor(k.get("baslik", ""), kod, ilk)], gun, en_fazla * 2)
+    return kayitlar[:en_fazla]

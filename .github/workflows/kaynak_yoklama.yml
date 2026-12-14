@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/bilgi-satirlari]
-    paths: ["src/kaynak_yoklama.py", ".github/workflows/kaynak_yoklama.yml"]
+    paths: ["src/kaynak_yoklama.py", "src/tahvil.py", "src/bist_baglam.py", "src/sektor_gelismeleri.py", ".github/workflows/kaynak_yoklama.yml"]
 
 permissions:
   contents: read
