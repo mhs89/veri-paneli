@@ -1139,7 +1139,7 @@ def test_ozette_kapi_dagilima_bagliysa_hisse_yuzde_sifir(sahte_veri, monkeypatch
                                     "<span>Katılım fonu</span><b>%80</b>"))
 
 
-def test_hisse_sayfasi_kapi_kapaliyken_kosullu_seviye_tek_kart(sahte_veri, monkeypatch):
+def test_hisse_sayfasi_kapi_yalniz_bilgi(sahte_veri, monkeypatch):
     from src import seviyeler, teknik
     from streamlit.testing.v1 import AppTest
 
@@ -1154,11 +1154,9 @@ def test_hisse_sayfasi_kapi_kapaliyken_kosullu_seviye_tek_kart(sahte_veri, monke
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert "Yeni alım yok: piyasa kapısı kapalı" in metin
-    assert "Kapı açılırsa izlenecek koşullu seviye" in metin
-    # "✅ Evet" kartı kapı kapalıyken gösterilmez; giriş kartı sayfada bir kez
-    assert "✅ Evet" not in metin.split("kapıdan bağımsız, alım sinyali değildir")[0]
-    assert metin.count("Yeni alım yok: piyasa kapısı kapalı") == 1
+    # Kapı yalnız bilgi: "Yeni alım yok" kartı yok, not var
+    assert "Yeni alım yok" not in metin and "piyasa kapısı kapalı" not in metin
+    assert "yalnız bilgidir" in metin
     # Tek 40 haftalık ortalama: sayfada 301.88 (hazır değer) dışında başka 40h değeri yok
     assert "40 haftalık ort. 301,88" in metin and "40 hafta 301.88" in metin
 

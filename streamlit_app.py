@@ -1631,16 +1631,13 @@ GIRIS_SINIF = {"uygun": "uygun", "bekle": "sinirda", "bilinmiyor": "veri_yok"}
 
 
 def giris_karti(d: dict, g: dict | None = None) -> None:
-    """Kurallı giriş zamanı kartı (piyasa kapısı + 40 haftalık ortalama teyidi + giriş bölgesi). Bilgi amaçlı."""
+    """Kurallı giriş zamanı kartı (piyasa işareti yalnız bilgi + 40 haftalık ortalama teyidi + giriş bölgesi). Bilgi amaçlı."""
     try:
         from src import seviyeler
         g = g or seviyeler.giris_zamani(d, piyasa_rejimi_bilgisi())
     except Exception:
         return
-    if g.get("durum") == "bekle" and g.get("piyasa_acik") is False:
-        sinif = "uygun_degil"
-    else:
-        sinif = GIRIS_SINIF.get(g.get("durum"), "veri_yok")
+    sinif = GIRIS_SINIF.get(g.get("durum"), "veri_yok")
     kart(sinif, g["baslik"], g["aciklama"] + " Günlük osilatör sayımı ('Teknik' sekmesi) bu kurala girmez. "
          "Yatırım tavsiyesi değildir.")
 
@@ -1702,14 +1699,8 @@ def teknik_ozet_bolumu(kod: str) -> None:
         g = seviyeler.giris_zamani(d, piyasa_rejimi_bilgisi())
     except Exception:
         g = None
-    if g and g.get("piyasa_acik") is False:
-        # Kapı kapalıyken tek kart: "Evet, alım bölgesi" gibi okunabilecek ikinci bir kart gösterilmez
-        giris_karti(d, g)
-        st.caption(f"Hissenin kendi teknik görünümü (kapıdan bağımsız, alım sinyali değildir): "
-                   f"{ALIM_CEVABI.get(bolge, bolge)}")
-    else:
-        kart(BOLGE_SINIF.get(bolge, "veri_yok"), ALIM_CEVABI.get(bolge, bolge), "")
-        giris_karti(d, g)
+    kart(BOLGE_SINIF.get(bolge, "veri_yok"), ALIM_CEVABI.get(bolge, bolge), "")
+    giris_karti(d, g)
     st.caption(periyot_notu(d))
     with st.expander("Destek, direnç ve RSI"):
         rsi_karti(d.get("rsi_haftalik"))

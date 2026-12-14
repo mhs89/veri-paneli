@@ -116,7 +116,7 @@ def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
     """Kriterlere uyan bir hisse için kurallı giriş zamanı (6-12 ay vade, haftalık; bilgi amaçlı).
 
     Kurallar geri testteki alım kuralının aynısıdır (src/geri_test.py, 2020-2025):
-      1. Piyasa kapısı: BIST 100 40 haftalık ortalamasının üstünde (config/kurallar.yaml → piyasa_rejimi).
+      1. Piyasa kapısı yalnız bilgi notu: testte elendi (rastgele %36), kararı değiştirmez.
       2. Teknik teyit: hisse 40 haftalık ortalamasının üstünde (teyit seviyesi).
     Ek olarak gösterilir (puana ve karara girmez): giriş bölgesi = ilk destek ile %4 üstü; fiyat ortalamanın
     %25'ten fazla üstündeyse "uzak", geri çekilme beklenir.
@@ -136,9 +136,9 @@ def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
              "piyasa_acik": None if piyasa_rejimi in (None, "bilinmiyor") else piyasa_rejimi == "yukselis"}
     f = lambda v: f"{v:.2f}"
     bolge_metni = f" Giriş bölgesi {f(giris_alt)}–{f(giris_ust)} (ilk destek ve %4 üstü)." if giris_alt else ""
-    # Kapı kapalıyken bu bir alım bölgesi değil, kapı açılırsa izlenecek koşullu seviyedir
-    kosullu_metni = (f" Kapı açılırsa izlenecek koşullu seviye: {f(giris_alt)}–{f(giris_ust)} (ilk destek ve %4 üstü); "
-                     "şu an alım bölgesi değildir." if giris_alt else "")
+    # Piyasa kapısı testte elendi (rastgele %36): yalnız bilgi notu, kararı değiştirmez (Mustafa 14.12.2026)
+    kapi_notu = (" Piyasa işareti zayıf: BIST 100 40 haftalık ortalamasının altında. Bu yalnız bilgidir; testte "
+                 "alımı durdurmak sonucu iyileştirmedi." if sonuc["piyasa_acik"] is False else "")
     if not fiyat or not teyit:
         return {**sonuc, "durum": "bilinmiyor", "baslik": "⚪ Giriş zamanı hesaplanamadı",
                 "aciklama": "40 haftalık ortalama için yeterli fiyat geçmişi yok."}
@@ -156,18 +156,15 @@ def giris_zamani(s: dict, piyasa_rejimi: str | None = None) -> dict:
         else:
             teknik = f"Teknik teyit var: fiyat 40 haftalık ortalamanın ({f(teyit)}) üstünde."
 
-    if sonuc["piyasa_acik"] is False:
-        return {**sonuc, "durum": "bekle", "kosullu": True, "baslik": "🔴 Yeni alım yok: piyasa kapısı kapalı",
-                "aciklama": ("BIST 100 40 haftalık ortalamasının altında; kurala göre yeni alım yok, para katılım fonunda "
-                             "bekler. Kapı açılırsa hisse için: " + teknik + kosullu_metni)}
     if not teknik_tamam:
         return {**sonuc, "durum": "bekle", "baslik": "🟡 Bekle: teknik toparlanma bekleniyor",
-                "aciklama": teknik + bolge_metni}
+                "aciklama": teknik + bolge_metni + kapi_notu}
     if fiyat / teyit - 1 >= UZAK_ESIK:
-        return {**sonuc, "durum": "bekle", "baslik": "🟡 Bekle: fiyat ortalamadan uzak", "aciklama": teknik + bolge_metni}
-    piyasa = "" if sonuc["piyasa_acik"] else " Piyasa yönü bilinmiyor; BIST 100'ü ayrıca kontrol edin."
+        return {**sonuc, "durum": "bekle", "baslik": "🟡 Bekle: fiyat ortalamadan uzak",
+                "aciklama": teknik + bolge_metni + kapi_notu}
+    piyasa = " Piyasa yönü bilinmiyor; BIST 100'ü ayrıca kontrol edin." if sonuc["piyasa_acik"] is None else ""
     return {**sonuc, "durum": "uygun", "baslik": "✅ Giriş koşulları sağlanıyor",
-            "aciklama": teknik + piyasa + bolge_metni}
+            "aciklama": teknik + piyasa + bolge_metni + kapi_notu}
 
 
 def analiz(kod: str) -> dict:
