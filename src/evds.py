@@ -61,6 +61,7 @@ KKO_DOSYA = KOK / "data" / "evds_kko.csv"
 KKO_KODLARI = ("TOP", "FOBE", *[str(n) for n in range(10, 34)])
 KKO_SEKTOR = {f"kko_{k.lower()}": f"TP.KKO2.IS.{k}" for k in KKO_KODLARI}
 ONCU_DOSYA = KOK / "data" / "evds_oncu.csv"
+ELEKTRIK_DOSYA = KOK / "data" / "evds_elektrik_gunluk.csv"   # Özet'teki ekonomi nabzı (son 4 hafta, 14.12.2026)
 # Sektör öncü göstergeleri (13.12.2026). Yalnız rapor bilgisi, puana girmez. ODMD otomobil ve TÜRKBESD beyaz eşya
 # satışları yalnız basın bülteninde (PDF) olduğu için yerine TÜİK sanayi üretim endeksi (mevsim ve takvim etkisinden
 # arındırılmış, NACE kırılımı) kullanılır; elektrik tüketimi TEİAŞ günlük verisinin aylık ortalaması.
@@ -278,6 +279,30 @@ def oncu_seriler(indir=None, bugun: pd.Timestamp | None = None) -> pd.DataFrame 
     return m[m.index <= bugun].dropna(how="all").sort_index()
 
 
+def elektrik_gunluk(indir=None, gun: int = 800) -> pd.DataFrame | None:
+    """Günlük elektrik tüketimi (TEİAŞ, EVDS), son ~2 yıl: son 4 hafta / geçen yıl kıyası için."""
+    bas = (pd.Timestamp.today() - pd.Timedelta(days=gun)).strftime("%d-%m-%Y")
+    df = cek({"elektrik_tuketim": ONCU["elektrik_tuketim"]}, bas=bas, indir=indir)
+    return None if df is None else df.dropna(how="all").sort_index()
+
+
+def elektrik_nabzi(df: pd.DataFrame | None, gun: int = 28) -> dict | None:
+    """Son `gun` günün toplamı, geçen yılın aynı günlerine (364 gün önce: aynı haftanın günleri) göre.
+    Dönüş {degisim, bas, son} ya da veri yetmezse None. Yalnız bilgi; skora ve dağılıma girmez."""
+    if df is None or "elektrik_tuketim" not in df:
+        return None
+    s = pd.to_numeric(df["elektrik_tuketim"], errors="coerce").dropna()
+    if s.empty:
+        return None
+    son = s.index.max()
+    bas = son - pd.Timedelta(days=gun - 1)
+    simdi = s[(s.index >= bas) & (s.index <= son)]
+    once = s[(s.index >= bas - pd.Timedelta(days=364)) & (s.index <= son - pd.Timedelta(days=364))]
+    if len(simdi) < gun - 3 or len(once) < gun - 3:
+        return None
+    return {"degisim": simdi.mean() / once.mean() - 1, "bas": bas, "son": son}
+
+
 def _ozet_yaz(satir: str) -> None:
     """Actions adım özetine kısa durum satırı (yalnız sayı ve tarih; kayıt gizli modda da görünsün)."""
     yol = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -318,6 +343,10 @@ def main() -> int:
             s = oncu[sut].dropna()
             if len(s):
                 print(f"EVDS öncü: {sut} {len(s)} ay, {s.index.min():%Y-%m} - {s.index.max():%Y-%m}")
+    eg = elektrik_gunluk()
+    if eg is not None:
+        eg.to_csv(ELEKTRIK_DOSYA, float_format="%.1f")
+        print(f"EVDS elektrik günlük: {len(eg)} gün, son {eg.index.max():%Y-%m-%d}")
     _ozet_yaz("EVDS öncü: " + (", ".join(f"{c} {oncu[c].dropna().index.max():%Y-%m}" for c in oncu
                                          if oncu[c].notna().any()) if oncu is not None else "YOK"))
     _ozet_yaz(f"EVDS: faiz {len(h)} hafta; ek {'var' if ek is not None else 'YOK'}; makro {'var' if mk is not None else 'YOK'}; "

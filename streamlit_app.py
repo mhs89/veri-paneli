@@ -3509,6 +3509,21 @@ def ne_olursa_paneli(h: dict | None, bugun) -> None:
                    "Kurallardan çıkar, yatırım tavsiyesi değildir.")
 
 
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def elektrik_nabzi_satiri() -> str | None:
+    """Özet'te tek satır: son 4 hafta elektrik tüketimi, geçen yılın aynı dönemine göre (EVDS günlük, haftalık güncellenir)."""
+    from src import evds, sektor_bilgi
+
+    n = evds.elektrik_nabzi(sektor_bilgi._oku(evds.ELEKTRIK_DOSYA))
+    if n is None:
+        return None
+    yuzde = f"%{abs(n['degisim']) * 100:.1f}".replace(".", ",")
+    yon = "fazla" if n["degisim"] >= 0 else "az"
+    return (f"Ekonomi nabzı: son 4 hafta elektrik tüketimi geçen yılın aynı dönemine göre {yuzde} {yon} "
+            f"({n['bas'].day} {AYLAR_TR[n['bas'].month - 1]} - {n['son'].day} {AYLAR_TR[n['son'].month - 1]}, "
+            "TEİAŞ/TCMB). Yalnız bilgi; dağılımı değiştirmez.")
+
+
 def karar_karti(pv: dict | None = None) -> None:
     """Açılış ekranının tek karar kartı (11.12.2026 tasarımı): bugün ne yapılacağı, hedef dağılım, sonraki
     dengeleme, piyasa kapısı ve verinin saati. Yalnız bugün var olan kurallardan (birleşik strateji + kapı)."""
@@ -3543,9 +3558,9 @@ def karar_karti(pv: dict | None = None) -> None:
             alt = (f"Yeni hedef paylar bu ayın ilk haftalık çalıştırmasında hesaplanır. Aşağıdaki paylar {tarih} "
                    "dengelemesinden.")
         else:
-            baslik = "Değişiklik yok, dağılımı koru"
-            alt = (f"Hedef paylar {tarih} dengelemesinde belirlendi. Arada değişmez; paylar dengeleme günü bu "
-                   "oranlara döner.")
+            baslik = bs.hedef_basligi(g, bugun)
+            alt = (f"Hedef paylar {tarih} dengelemesinde belirlendi ve dengelemeye kadar değişmez. Payın hedefin "
+                   "altındaysa ya da üstündeyse dengeleme günü bu oranlara dönülür.")
         parca.append(f"<div class='karar-baslik'>{baslik}</div><div class='aciklama'>{alt}</div>")
         hisse_adi = "BIST 100 endeksi" if h.get("mod") == "sabit" else "BIST hisse sepeti"
         varliklar = [("hisse", hisse_adi), ("altin", "Gram altın"), ("fon", "Katılım fonu")]
@@ -3586,6 +3601,12 @@ def karar_karti(pv: dict | None = None) -> None:
         ne_olursa_paneli(h, bugun)
     except Exception as e:  # bilgi paneli; hata Özet'i düşürmesin
         print(f"[uyari] ne-olursa paneli: {type(e).__name__}: {e}", file=sys.stderr)
+    try:   # ekonomi nabzı (14.12.2026, Mustafa): yalnız bilgi
+        satir = elektrik_nabzi_satiri()
+        if satir:
+            st.caption(satir)
+    except Exception as e:
+        print(f"[uyari] elektrik nabzı: {type(e).__name__}: {e}", file=sys.stderr)
 
     with st.expander("Kapı ve dağılım nasıl hesaplanıyor"):
         satirlar = []
@@ -3729,8 +3750,8 @@ def emtia_dagilim_bilgisi() -> None:
         durum = "reel faiz eksi, kural şu an AÇIK olurdu (fonun yarısı dövize)"
     else:
         durum = "reel faiz artıda, kural şu an kapalı"
-    st.markdown(f"- **Döviz kuralı (izlemede, canlı değil):** reel faiz eksiye düşünce katılım fonunun yarısı "
-                f"yarı yarıya dolar ve euroya geçerdi; {durum}. İleri kayıt 13.12.2026'da başladı, ilk sonuç Ocak "
+    st.markdown(f"- **Döviz kuralı (izlemede, canlı değil):** Reel faiz eksiye düşerse katılım fonunun yarısı "
+                f"dövize (yarı yarıya dolar ve euro) geçer; {durum}. İleri kayıt 13.12.2026'da başladı, ilk sonuç Ocak "
                 "koşusunda Raporlar sayfasındaki İzlemedeki kurallar tablosunda.")
     st.caption("Kurallardan çıkar, yatırım tavsiyesi değildir.")
 
