@@ -61,8 +61,8 @@ def main() -> int:
     ev["sektor"] = ev.index.to_series().map(alt).fillna(ev["sektor"])
     v = fa.varsayimlari_getir()
     satir = [f"Finans gerekçeli tanı {pd.Timestamp.now():%Y-%m-%d %H:%M} · İş Yatırım tarama ({len(ev)} hisse)",
-             "Varsayım: " + (f"k %{v['k'] * 100:.1f} ({v['k_metin']}), g %{v['g'] * 100:.1f} ({v['g_metin']})"
-                             if v else "ALINAMADI")]
+             "Varsayım: " + (f"k %{v['k'] * 100:.1f} ({v['k_metin']}), g %{v['g'] * 100:.1f} ({v['g_metin']}); "
+                             f"ham {v.get('ham')}" if v else "ALINAMADI")]
     disi = fa.havuz(ev, "KTLEV")
     satir.append(f"KTLEV havuzu (banka dışı likit): {len(disi)} {disi[:12]}")
     finans = [k for k in ev.index if ev["sektor"].get(k) in fa.FINANS_GRUPLARI]

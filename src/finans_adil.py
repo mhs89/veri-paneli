@@ -182,8 +182,11 @@ def varsayimlari_getir() -> dict | None:
         print(f"[uyari] tahvil: {e}", file=sys.stderr)
     if not _sayi(tahvil):
         try:
-            import borsapy as bp
-            politika = bp.TCMB().policy_rate
+            # EVDS ağırlıklı ortalama fonlama maliyeti (dosya; yoksa borsapy geçmiş serisi). bp.TCMB().policy_rate
+            # tanıda %7 gibi yanlış bir değer döndürdü (14.12.2026), kullanılmaz.
+            from src import evds
+            p = evds.politika_faizi()
+            politika = float(p.dropna().iloc[-1]) if p is not None and len(p.dropna()) else None
         except Exception as e:
             print(f"[uyari] politika: {e}", file=sys.stderr)
     try:
@@ -201,7 +204,10 @@ def varsayimlari_getir() -> dict | None:
             tufe = pd.to_numeric(t.sort_index()["YearlyInflation"], errors="coerce").dropna().iloc[-1]
         except Exception as e:
             print(f"[uyari] tüfe: {e}", file=sys.stderr)
-    return varsayimlar(tahvil, politika, enf, tufe)
+    v = varsayimlar(tahvil, politika, enf, tufe)
+    if v:
+        v["ham"] = {"tahvil": _sayi(tahvil), "politika": _sayi(politika), "enf_bekl": _sayi(enf), "tufe": _sayi(tufe)}
+    return v
 
 
 def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0,
