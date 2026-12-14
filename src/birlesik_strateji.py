@@ -52,6 +52,21 @@ def dengeleme_gerekli(bugun: date, son: dict | None) -> bool:
     return bugun.month in (1, 7) and yarim_yil(date.fromisoformat(son["tarih"])) != yarim_yil(bugun)
 
 
+def sonraki_dengeleme(bugun: date) -> date:
+    """Sonraki dengeleme ayının ilk günü (Ocak ya da Temmuz); bu ay dengeleme ayıysa bu ay."""
+    if bugun.month in (1, 7):
+        return date(bugun.year, bugun.month, 1)
+    return date(bugun.year, 7, 1) if bugun.month < 7 else date(bugun.year + 1, 1, 1)
+
+
+def hedef_basligi(g: dict, bugun: date) -> str:
+    """Özet dağılım başlığı (14.12.2026): 'Değişiklik yok' yerine hedefi ve sonraki dengelemeyi söyler."""
+    aylar = {1: "Ocak", 7: "Temmuz"}
+    oran = lambda k: f"%{round(g.get(k, 0) * 100):.0f}"
+    return (f"Hedef: {oran('hisse')} hisse, {oran('altin')} altın, {oran('fon')} fon · sonraki dengeleme "
+            f"{aylar[sonraki_dengeleme(bugun).month]}")
+
+
 def donem_getirisi(kayit: dict, fiyat: dict[str, float]) -> dict[str, float]:
     """Kayıttan bugüne strateji ve basit dağılımın getirisi (fiyat bulunmayan varlık 0 getiri sayılır)."""
     def r(ad, giris):

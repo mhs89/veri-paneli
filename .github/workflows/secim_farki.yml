@@ -1,0 +1,53 @@
+name: Seçim farkı (veri düzeltmesi, tek sefer)
+
+# Mustafa 14.12.2026: önce veri hataları, sonra bulunan hisseler doğru mu. Aynı kural, eski ve düzeltilmiş oranlarla
+# takip listesi, sepet ve banka skor bileşenleri yan yana. Yalnız özet gizli depoya yazılır; canlı veri değişmez.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/fk-kendi]
+    paths: ["src/secim_farki.py", ".github/workflows/secim_farki.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  fark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q --ignore tests/test_arayuz_duman.py
+      - name: Eski oranlarla tarama
+        run: python -m src.secim_farki
+        env:
+          SECIM_ASAMA: eski
+      - name: Düzeltilmiş oranları hesapla
+        run: python -m src.oranlar
+        timeout-minutes: 45
+      - name: Yeni oranlarla tarama ve karşılaştırma
+        run: python -m src.secim_farki
+        env:
+          SECIM_ASAMA: yeni
+      - name: Özeti gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/secim_farki_ozet.txt"
+          mesaj: "Seçim farkı"

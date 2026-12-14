@@ -1112,7 +1112,7 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     assert all(x in metin for x in ("<span>BIST hisse sepeti</span><b>%40</b>", "<span>Gram altın</span><b>%20</b>",
                                     "<span>Katılım fonu</span><b>%40</b>"))
     # Tek karar kartı: ne yapılacağı ve neden, düz sözle
-    assert "Değişiklik yok, dağılımı koru" in metin or "Bu ay dengeleme ayı" in metin
+    assert "Hedef: %" in metin or "Bu ay dengeleme ayı" in metin
     assert "reel faiz %5,9" in metin and "%5 ve üstündeyse hisseye %40" in metin
     assert "Sonraki dengeleme" in metin
     assert "08.12.2026" in metin

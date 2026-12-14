@@ -64,7 +64,8 @@ ORAN_SUTUNLARI = ["fk", "pddd", "fd_favok", "roe", "favok_marji", "net_marj"]
 EK_SUTUNLAR = ["duz_fk", "net_borc_favok", "nakit_donusumu", "cari_oran", "satis_buyume_reel", "net_kar_buyume_reel",
                "tek_seferlik_pay", "finans_turu", "son_ceyrek", "tablo_formati", "oran_notu",
                "favok_soy", "net_borc", "azinlik",
-               "fcf_soy", "esas_soy", "fin_parasal_soy", "favok_fin_karsilama"]   # rapor satırları (TTKOM analizi, 12.12.2026)
+               "fcf_soy", "esas_soy", "fin_parasal_soy", "favok_fin_karsilama",
+               "net_soy", "ozkaynak"]   # Temel kartı defter değeri ve hisse başı kâr (14.12.2026)   # rapor satırları (TTKOM analizi, 12.12.2026)
 FAIZ_KARSILAMA_TAVAN = 99.0   # net finansman gideri yoksa FAVÖK/finansman gideri bu değerle yazılır   # adil aralık FD/FAVÖK modeli aynı tanımı kullansın
 KARSILASTIRMA = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "roe": "ROE"}
 # Yahoo bu şirketlerde döviz raporlama nedeniyle oranları yanlış birimle verir (capraz_kontrol.py ile aynı liste)
@@ -124,10 +125,12 @@ KALEMLER = {
         "esas_gelir": ["i. esas faaliyet gelirleri"],
     },
     "banka": {       # UFRS banka
-        "ana_net": ["23.1 grubun karı", "xxiii. net dönem karı", "xxv. net dönem karı"],
+        "ana_net": ["23.1 grubun karı", "xxiii. net dönem karı", "xxv. net dönem karı",
+                    "xviii. net dönem karı"],   # katılım bankası (ALBRK)
         "vergi_oncesi": ["xv. sürdürülen faaliyetler vergi öncesi k/z"],
-        "ozkaynak_ana": ["xvi. özkaynaklar", "özkaynaklar"],
-        "ozkaynak": ["xvi. özkaynaklar", "özkaynaklar"],
+        # Katılım bankası (ALBRK) bilançosunda toplam satırı tekil "ÖZKAYNAK" (tanı 14.12.2026); en sona
+        "ozkaynak_ana": ["xvi. özkaynaklar", "özkaynaklar", "özkaynak"],
+        "ozkaynak": ["xvi. özkaynaklar", "özkaynaklar", "özkaynak"],
     },
     "sigorta": {     # UFRS sigorta / emeklilik
         "ana_net": ["n- dönem net karı veya zararı", "3- dönem net kar veya zararı", "dönem net karı"],
@@ -159,15 +162,27 @@ def kalemleri_ayikla(df: pd.DataFrame, tur: str) -> dict[str, dict[str, float]]:
     if df is None or df.empty:
         return sonuc
     adlar = [_norm(i) for i in df.index]
+    donemler = [q for q in (_q(c) for c in df.columns) if q]
+    en_yeni = _anahtar(max(donemler)) if donemler else None
     for ad, adaylar in KALEMLER[tur].items():
+        yedek = None
         for aday in adaylar:
             idx = [i for i, a in enumerate(adlar) if a.startswith(_norm(aday))]
             if not idx:
                 continue
             satirlar = df.iloc[idx if ad in TOPLA else idx[:1]].apply(pd.to_numeric, errors="coerce")
             deger = satirlar.sum(min_count=1) if ad in TOPLA else satirlar.iloc[0]
-            sonuc[ad] = {str(k): float(v) for k, v in deger.dropna().items()}
-            break
+            degerler = {str(k): float(v) for k, v in deger.dropna().items()}
+            # Satır var ama boş ya da en yeni çeyrekte boşsa (ALBRK'de "23.1 Grubun Karı", 14.12.2026) sıradaki
+            # adaya bakılır; hiçbiri en yeni çeyreği taşımıyorsa ilk dolu satır kalır (eski davranış).
+            if degerler and (en_yeni is None or en_yeni in degerler):
+                yedek = None
+                sonuc[ad] = degerler
+                break
+            if degerler and yedek is None:
+                yedek = degerler
+        if yedek is not None and ad not in sonuc:
+            sonuc[ad] = yedek
     return sonuc
 
 
@@ -564,7 +579,12 @@ def evrene_uygula(ev: pd.DataFrame, hesap: pd.DataFrame | None) -> pd.DataFrame:
         if o in h:
             yeni = pd.to_numeric(h[o], errors="coerce")
             # hesaplandıysa (finans şirketinde tanımsız = boş dahil) bizim değer; hesaplanamadıysa İş Yatırım
-            ev[o] = yeni.where(hesaplandi, pd.to_numeric(ev[o], errors="coerce"))
+            isy = pd.to_numeric(ev[o], errors="coerce")
+            ev[o] = yeni.where(hesaplandi, isy)
+            if o in ("fk", "pddd", "roe"):
+                # Bizim hesap var ama son 12 ay kâr/özkaynak kurulamadıysa (ALBRK: bir yıl önceki çeyrek kaynakta
+                # yok, 14.12.2026) boş bırakmak yerine İş Yatırım'ın değeri; tanımsız oranlar (FD/FAVÖK) boş kalır.
+                ev[o] = ev[o].where(ev[o].notna(), isy)
     ekler = EK_SUTUNLAR + [c for c in h.columns if c.endswith("_yahoo") or c.startswith("fark_")] + [
         "kaynak_durumu", "kaynak_uyarisi"]
     for c in ekler:

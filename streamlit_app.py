@@ -3509,6 +3509,32 @@ def ne_olursa_paneli(h: dict | None, bugun) -> None:
                    "Kurallardan çıkar, yatırım tavsiyesi değildir.")
 
 
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def elektrik_nabzi_satiri() -> str | None:
+    """Özet'te tek satır: son 4 hafta elektrik tüketimi, geçen yılın aynı dönemine göre (EVDS günlük, haftalık güncellenir)."""
+    from src import evds, sektor_bilgi
+
+    n = evds.elektrik_nabzi(sektor_bilgi._oku(evds.ELEKTRIK_DOSYA))
+    if n is None:
+        return None
+    yuzde = f"%{abs(n['degisim']) * 100:.1f}".replace(".", ",")
+    yon = "fazla" if n["degisim"] >= 0 else "az"
+    return (f"Ekonomi nabzı: son 4 hafta elektrik tüketimi geçen yılın aynı dönemine göre {yuzde} {yon} "
+            f"({n['bas'].day} {AYLAR_TR[n['bas'].month - 1]} - {n['son'].day} {AYLAR_TR[n['son'].month - 1]}, "
+            "TEİAŞ/TCMB). Yalnız bilgi; dağılımı değiştirmez.")
+
+
+def piyasa_sinyalleri_bolumu() -> None:
+    from src import piyasa_sinyalleri as ps
+    satirlar = ps.sinyaller(endeks_1y("XU100"))
+    if not satirlar:
+        return
+    with st.expander("Piyasa sinyalleri (yalnız bilgi)"):
+        for x in satirlar:
+            st.markdown(f"**{x['ad']}:** {x['deger']}  \n{x['aciklama']} _{x['test']}_")
+        st.caption("BIST 100 günlük kapanışından, her gün yeniden hesaplanır. " + ps.ALT_SATIR)
+
+
 def karar_karti(pv: dict | None = None) -> None:
     """Açılış ekranının tek karar kartı (11.12.2026 tasarımı): bugün ne yapılacağı, hedef dağılım, sonraki
     dengeleme, piyasa kapısı ve verinin saati. Yalnız bugün var olan kurallardan (birleşik strateji + kapı)."""
@@ -3543,9 +3569,9 @@ def karar_karti(pv: dict | None = None) -> None:
             alt = (f"Yeni hedef paylar bu ayın ilk haftalık çalıştırmasında hesaplanır. Aşağıdaki paylar {tarih} "
                    "dengelemesinden.")
         else:
-            baslik = "Değişiklik yok, dağılımı koru"
-            alt = (f"Hedef paylar {tarih} dengelemesinde belirlendi. Arada değişmez; paylar dengeleme günü bu "
-                   "oranlara döner.")
+            baslik = bs.hedef_basligi(g, bugun)
+            alt = (f"Hedef paylar {tarih} dengelemesinde belirlendi ve dengelemeye kadar değişmez. Payın hedefin "
+                   "altındaysa ya da üstündeyse dengeleme günü bu oranlara dönülür.")
         parca.append(f"<div class='karar-baslik'>{baslik}</div><div class='aciklama'>{alt}</div>")
         hisse_adi = "BIST 100 endeksi" if h.get("mod") == "sabit" else "BIST hisse sepeti"
         varliklar = [("hisse", hisse_adi), ("altin", "Gram altın"), ("fon", "Katılım fonu")]
@@ -3586,6 +3612,16 @@ def karar_karti(pv: dict | None = None) -> None:
         ne_olursa_paneli(h, bugun)
     except Exception as e:  # bilgi paneli; hata Özet'i düşürmesin
         print(f"[uyari] ne-olursa paneli: {type(e).__name__}: {e}", file=sys.stderr)
+    try:   # ekonomi nabzı (14.12.2026, Mustafa): yalnız bilgi
+        satir = elektrik_nabzi_satiri()
+        if satir:
+            st.caption(satir)
+    except Exception as e:
+        print(f"[uyari] elektrik nabzı: {type(e).__name__}: {e}", file=sys.stderr)
+    try:   # piyasa sinyalleri (14.12.2026, Mustafa): yalnız bilgi, dağılımı değiştirmez
+        piyasa_sinyalleri_bolumu()
+    except Exception as e:
+        print(f"[uyari] piyasa sinyalleri: {type(e).__name__}: {e}", file=sys.stderr)
 
     with st.expander("Kapı ve dağılım nasıl hesaplanıyor"):
         satirlar = []
@@ -3729,8 +3765,8 @@ def emtia_dagilim_bilgisi() -> None:
         durum = "reel faiz eksi, kural şu an AÇIK olurdu (fonun yarısı dövize)"
     else:
         durum = "reel faiz artıda, kural şu an kapalı"
-    st.markdown(f"- **Döviz kuralı (izlemede, canlı değil):** reel faiz eksiye düşünce katılım fonunun yarısı "
-                f"yarı yarıya dolar ve euroya geçerdi; {durum}. İleri kayıt 13.12.2026'da başladı, ilk sonuç Ocak "
+    st.markdown(f"- **Döviz kuralı (izlemede, canlı değil):** Reel faiz eksiye düşerse katılım fonunun yarısı "
+                f"dövize (yarı yarıya dolar ve euro) geçer; {durum}. İleri kayıt 13.12.2026'da başladı, ilk sonuç Ocak "
                 "koşusunda Raporlar sayfasındaki İzlemedeki kurallar tablosunda.")
     st.caption("Kurallardan çıkar, yatırım tavsiyesi değildir.")
 
@@ -4201,9 +4237,17 @@ def temel_bolumu(kod: str, banka: bool) -> None:
         return
     banka = banka or v.get("finans_formati", False) or hisse_sektoru(kod) in sr.FINANS_SEKTORLERI
     o = to.ozet(v["info"], v["bilanco"], v["gelir"])
+    try:   # F/K, PD/DD, defter değeri, HBK: kendi hesabımız; İş Yatırım ve Yahoo yalnız kontrol (14.12.2026)
+        ev_df = evren()
+        o = to.kendi_hesabimizla(o, ev_df.loc[kod] if ev_df is not None and kod in ev_df.index else None)
+    except Exception:
+        pass
+    sektor = hisse_sektoru(kod)
+    # Holding ve GYO'da da FD/FAVÖK yorumlanmaz (sr.FAVOKSUZ_SEKTORLER; adil aralıkla aynı kural): boş değil "Geçerli değil"
+    favoksuz = banka or sektor in sr.FAVOKSUZ_SEKTORLER
     zararda = (o["fk"] is not None and o["fk"] <= 0) or (not o["fk"] and o.get("hbk") is not None and o["hbk"] < 0)
     kutular = [("F/K", "Zararda" if zararda else (_sayi_tr(o["fk"], 2) if o["fk"] else "–")), ("PD/DD", _sayi_tr(o["pddd"], 2) if o["pddd"] else "–"),
-               ("FD/FAVÖK", "Geçerli değil" if banka else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
+               ("FD/FAVÖK", "Geçerli değil" if favoksuz else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
                ("Piyasa değeri", _buyuk_tl(o["piyasa_degeri"])),
                ("Defter değeri", _sayi_tr(o["defter_degeri_hisse"], 2) if o["defter_degeri_hisse"] else "–"),
                ("Ödenmiş sermaye", _buyuk_tl(o["odenmis_sermaye"])),
@@ -4213,8 +4257,8 @@ def temel_bolumu(kod: str, banka: bool) -> None:
     st.markdown('<div class="kutular">' + "".join(
         f'<div class="kutu"><div class="ad">{a}</div><div class="deger">{d}</div></div>' for a, d in kutular)
         + "</div>", unsafe_allow_html=True)
-    st.caption("Defter değeri ve hisse başı kâr pay başınadır (TL); hisse başı kâr son 4 çeyreğin toplamıdır."
-               + (" Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz." if banka else ""))
+    st.caption(to.kontrol_notu(o) + " Defter değeri ve hisse başı kâr pay başınadır (TL); hisse başı kâr son 4 çeyreğin toplamıdır."
+               + to.favok_notu(banka, sektor))
 
     gs = to.gelir_serileri(v["gelir"])
     st.markdown("**Gelir tablosu**")

@@ -138,10 +138,24 @@ def akis(gelir_q: pd.DataFrame | None) -> list[dict]:
 
 # ---------------------------------------------------------------- özet kart
 
+def _tam_kalem(df: pd.DataFrame | None, ad: str) -> float | None:
+    """Yalnız tam eşleşme (başlayan eşleşme 'Özkaynak Yöntemine Göre...' gibi satırları yakalardı)."""
+    from src.sirket_raporu import normalize
+
+    if df is None or df.empty:
+        return None
+    n = normalize(ad)
+    for i, satir in enumerate(df.index):
+        if normalize(str(satir)) == n:
+            return _sayi(df.iloc[i, 0])
+    return None
+
+
 def ozet(info: dict | None, bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFrame | None) -> dict:
     info = dict(info or {})
     sermaye = kalem(bilanco_q, "Ödenmiş Sermaye")
-    ana_ozkaynak = kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
+    ana_ozkaynak = (kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
+                    or _tam_kalem(bilanco_q, "Özkaynak"))   # katılım bankası (ALBRK) toplam satırı
     net_ttm = _son12(gelir_q, NET_KAR)
     dolasim = _sayi(info.get("floatShares"))
     if dolasim is not None and dolasim > 1:  # yüzde olarak gelmiş
@@ -161,6 +175,84 @@ def ozet(info: dict | None, bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFram
         "yil_yuksek": _sayi(info.get("fiftyTwoWeekHigh")),
         "yil_dusuk": _sayi(info.get("fiftyTwoWeekLow")),
     }
+
+
+def _hucre(satir, ad: str) -> float | None:
+    return _sayi(_deger_al(satir, ad)) if satir is not None else None
+
+
+def kendi_hesabimizla(o: dict, satir) -> dict:
+    """Temel kartı değerlerini bizim hesabımızla (src/oranlar.py, evren satırı) değiştirir.
+
+    satir: evren satırı (dict ya da Series). oran_kaynak == 'hesap' ise F/K, PD/DD, FD/FAVÖK bizim TTM hesabımız;
+    defter değeri = özkaynak / ödenmiş sermaye, hisse başı kâr = son 12 ay net kâr / ödenmiş sermaye (pay başı
+    nominal 1 TL). İş Yatırım (_isy) ve Yahoo (_yahoo) değerleri yalnız kontrol için 'kontrol' altında kalır.
+    Hesap yoksa kart değerleri olduğu gibi döner (kaynak 'İş Yatırım')."""
+    o = dict(o)
+    o["kaynak"] = "İş Yatırım"
+    if satir is None or str(_deger_al(satir, "oran_kaynak")) != "hesap":
+        return o
+    o["kaynak"] = "kendi hesabımız"
+    o["son_ceyrek"] = _deger_al(satir, "son_ceyrek")
+    for k in ("fk", "pddd", "fd_favok"):
+        o[k] = _hucre(satir, k)
+    if o.get("piyasa_degeri") is None and _hucre(satir, "piyasa_degeri_mn_tl") is not None:
+        o["piyasa_degeri"] = _hucre(satir, "piyasa_degeri_mn_tl") * 1e6   # kartın kaynağı yanıt vermezse evren
+    sermaye = o.get("odenmis_sermaye")
+    net, oz = _hucre(satir, "net_soy"), _hucre(satir, "ozkaynak")
+    if sermaye:
+        if oz is not None:
+            o["defter_degeri_hisse"] = _bol(oz, sermaye)
+        if net is not None:
+            o["hbk"] = _bol(net, sermaye)
+        elif o.get("hbk") is None and o.get("fk") and o["fk"] > 0 and o.get("piyasa_degeri"):
+            o["hbk"] = _bol(_bol(o["piyasa_degeri"], o["fk"]), sermaye)   # F/K'dan geri hesap
+    if net is None and o.get("fk") is not None:
+        o["fk_kaynagi"] = "İş Yatırım"   # son 12 ay kârımız kurulamadı (eksik çeyrek)
+    o["kontrol"] = {k: {"isy": _hucre(satir, f"{k}_isy"), "yahoo": _hucre(satir, f"{k}_yahoo")}
+                    for k in ("fk", "pddd")}
+    return o
+
+
+def _deger_al(satir, ad: str):
+    try:
+        v = satir.get(ad)
+    except Exception:
+        return None
+    return None if v is None or (isinstance(v, float) and v != v) else v
+
+
+def favok_notu(banka: bool, sektor: str | None) -> str:
+    """Temel kartında FD/FAVÖK "Geçerli değil" yazıyorsa nedeni."""
+    if banka or sektor in ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring", "Yatırım ortaklığı"):
+        return " Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz."
+    if sektor == "Holding":
+        return (" Holdingde FAVÖK banka, sanayi ve enerji iştiraklerinin karışımıdır; FD/FAVÖK yorumlanmaz, "
+                "değerleme PD/DD ve iştirak değeriyle yapılır.")
+    if sektor == "GYO":
+        return " GYO'da kâr büyük ölçüde gayrimenkul değer artışıdır; FD/FAVÖK yorumlanmaz, PD/DD esastır."
+    return ""
+
+
+def kontrol_notu(o: dict, esik: float = 0.10) -> str:
+    """Kart altındaki kaynak notu: bizim değer ile İş Yatırım / Yahoo arasında %10'dan büyük fark varsa yazar."""
+    if o.get("kaynak") != "kendi hesabımız":
+        return "F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için yok)."
+    q = o.get("son_ceyrek")
+    parca = [f"F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız"
+             + (f" ({q} bilançosu, son 4 çeyrek kâr)" if q else "") + "."]
+    for k, ad in (("fk", "F/K"), ("pddd", "PD/DD")):
+        biz = o.get(k)
+        for kaynak, kad in (("isy", "İş Yatırım"), ("yahoo", "Yahoo")):
+            v = (o.get("kontrol") or {}).get(k, {}).get(kaynak)
+            if biz and v and biz > 0 and v > 0 and abs(biz - v) / abs(v) > esik:
+                parca.append(f"{ad} {kad}'da {v:.2f}".replace(".", ","))
+    if o.get("fk_kaynagi"):
+        parca[0] = parca[0].replace("F/K, PD/DD", "PD/DD") + (" F/K İş Yatırım'dan: kaynakta bir yıl önceki çeyrek "
+                                                             "eksik olduğu için son 12 ay kârını kuramadık.")
+    if len(parca) > 1:
+        parca[1] = "Kontrol: " + parca[1]
+    return " ".join(parca[:1]) + (" " + ", ".join(parca[1:]) + " (dönem ya da kâr tanımı farkı)." if len(parca) > 1 else "")
 
 
 # ---------------------------------------------------------------- karne
