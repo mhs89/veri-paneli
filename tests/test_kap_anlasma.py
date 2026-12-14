@@ -122,3 +122,5 @@ def test_fiyat_onbellegi_eskiyince_yenilenir(tmp_path, monkeypatch):
     monkeypatch.setattr(veri, "kurumsal_islem_duzelt", lambda df, kod="": df)
     assert len(veri.fiyat_gecmisi("ABC", "1y")) == 1                      # varsayılan: gün içi önbellek
     assert len(veri.fiyat_gecmisi("ABC", "1y", azami_yas_dk=15)) == 2     # eskimiş: yeniden indirilir
+    os.utime(yol, (0, 0))
+    assert veri.onbellek_tazele("ABC", "1y", 15) and not yol.exists()

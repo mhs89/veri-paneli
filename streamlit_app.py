@@ -1761,7 +1761,8 @@ FIYAT_ONBELLEK_DK = 15  # günlük fiyat dosyası en çok 15 dk eski kalır (sea
 @st.cache_data(ttl=900, show_spinner=False)
 def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
     from src import veri
-    df = veri.fiyat_gecmisi(kod, "1y", azami_yas_dk=FIYAT_ONBELLEK_DK)
+    veri.onbellek_tazele(kod, "1y", FIYAT_ONBELLEK_DK)
+    df = veri.fiyat_gecmisi(kod, "1y")
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 
@@ -1769,7 +1770,8 @@ def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
 def fiyat_gecmisi_2y(kod: str) -> pd.DataFrame | None:
     """Fiyat grafiği için 2 yıl: son 1 yılın her gününde 200 günlük ortalama hesaplanabilsin."""
     from src import veri
-    df = veri.fiyat_gecmisi(kod, "2y", azami_yas_dk=FIYAT_ONBELLEK_DK)
+    veri.onbellek_tazele(kod, "2y", FIYAT_ONBELLEK_DK)
+    df = veri.fiyat_gecmisi(kod, "2y")
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 

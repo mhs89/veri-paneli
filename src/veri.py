@@ -19,6 +19,18 @@ def _onbellek_yolu(kod: str, periyot: str) -> Path:
     return ONBELLEK / f"{kod}_{periyot}_{date.today().isoformat()}.parquet"
 
 
+def onbellek_tazele(kod: str, periyot: str, azami_yas_dk: float) -> bool:
+    """Günün önbellek dosyası azami_yas_dk'dan eskiyse siler (sonraki fiyat_gecmisi yeniden indirir)."""
+    yol = _onbellek_yolu(kod, periyot)
+    try:
+        if yol.exists() and time.time() - yol.stat().st_mtime >= azami_yas_dk * 60:
+            yol.unlink()
+            return True
+    except OSError:
+        pass
+    return False
+
+
 def fiyat_gecmisi(kod: str, periyot: str = "5y", onbellek: bool = True,
                   azami_yas_dk: float | None = None) -> pd.DataFrame:
     """Günlük OHLCV. Aynı gün içinde tekrar istenirse önbellekten okunur.
