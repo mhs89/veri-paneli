@@ -58,3 +58,18 @@ def test_bos_satir_atlanir_ve_piyasa_degeri_evrenden():
     o = dict(_o(), piyasa_degeri=None)
     o = to.kendi_hesabimizla(o, {"oran_kaynak": "hesap", "fk": 1.8, "piyasa_degeri_mn_tl": 17500.0})
     assert o["piyasa_degeri"] == 17.5e9
+
+
+def test_ttm_kurulamazsa_fk_is_yatirimdan():
+    import pandas as pd
+    from src import oranlar
+    ev = pd.DataFrame({"fk": [2.30, 5.0], "pddd": [0.6, 1.0], "piyasa_degeri_mn_tl": [17500, 1000]},
+                      index=["ALBRK", "THYAO"])
+    h = pd.DataFrame({"fk": [None, 4.0], "pddd": [0.58, 1.1], "son_ceyrek": ["2026Q3", "2026Q3"],
+                      "fd_favok": [None, None]}, index=["ALBRK", "THYAO"])
+    e = oranlar.evrene_uygula(ev, h)
+    assert e.at["ALBRK", "fk"] == 2.30 and e.at["THYAO", "fk"] == 4.0 and e.at["ALBRK", "pddd"] == 0.58
+    o = to.kendi_hesabimizla(dict(_o(), piyasa_degeri=17.5e9),
+                             {"oran_kaynak": "hesap", "fk": 2.30, "pddd": 0.58, "ozkaynak": 30e9, "fk_isy": 2.30})
+    assert o["fk_kaynagi"] == "İş Yatırım" and abs(o["hbk"] - 17.5e9 / 2.30 / 2.5e9) < 1e-9
+    assert "F/K İş Yatırım'dan" in to.kontrol_notu(o)

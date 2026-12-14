@@ -579,7 +579,12 @@ def evrene_uygula(ev: pd.DataFrame, hesap: pd.DataFrame | None) -> pd.DataFrame:
         if o in h:
             yeni = pd.to_numeric(h[o], errors="coerce")
             # hesaplandıysa (finans şirketinde tanımsız = boş dahil) bizim değer; hesaplanamadıysa İş Yatırım
-            ev[o] = yeni.where(hesaplandi, pd.to_numeric(ev[o], errors="coerce"))
+            isy = pd.to_numeric(ev[o], errors="coerce")
+            ev[o] = yeni.where(hesaplandi, isy)
+            if o in ("fk", "pddd", "roe"):
+                # Bizim hesap var ama son 12 ay kâr/özkaynak kurulamadıysa (ALBRK: bir yıl önceki çeyrek kaynakta
+                # yok, 14.12.2026) boş bırakmak yerine İş Yatırım'ın değeri; tanımsız oranlar (FD/FAVÖK) boş kalır.
+                ev[o] = ev[o].where(ev[o].notna(), isy)
     ekler = EK_SUTUNLAR + [c for c in h.columns if c.endswith("_yahoo") or c.startswith("fark_")] + [
         "kaynak_durumu", "kaynak_uyarisi"]
     for c in ekler:

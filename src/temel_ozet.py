@@ -205,6 +205,10 @@ def kendi_hesabimizla(o: dict, satir) -> dict:
             o["defter_degeri_hisse"] = _bol(oz, sermaye)
         if net is not None:
             o["hbk"] = _bol(net, sermaye)
+        elif o.get("hbk") is None and o.get("fk") and o["fk"] > 0 and o.get("piyasa_degeri"):
+            o["hbk"] = _bol(_bol(o["piyasa_degeri"], o["fk"]), sermaye)   # F/K'dan geri hesap
+    if net is None and o.get("fk") is not None:
+        o["fk_kaynagi"] = "İş Yatırım"   # son 12 ay kârımız kurulamadı (eksik çeyrek)
     o["kontrol"] = {k: {"isy": _hucre(satir, f"{k}_isy"), "yahoo": _hucre(satir, f"{k}_yahoo")}
                     for k in ("fk", "pddd")}
     return o
@@ -243,6 +247,9 @@ def kontrol_notu(o: dict, esik: float = 0.10) -> str:
             v = (o.get("kontrol") or {}).get(k, {}).get(kaynak)
             if biz and v and biz > 0 and v > 0 and abs(biz - v) / abs(v) > esik:
                 parca.append(f"{ad} {kad}'da {v:.2f}".replace(".", ","))
+    if o.get("fk_kaynagi"):
+        parca[0] = parca[0].replace("F/K, PD/DD", "PD/DD") + (" F/K İş Yatırım'dan: kaynakta bir yıl önceki çeyrek "
+                                                             "eksik olduğu için son 12 ay kârını kuramadık.")
     if len(parca) > 1:
         parca[1] = "Kontrol: " + parca[1]
     return " ".join(parca[:1]) + (" " + ", ".join(parca[1:]) + " (dönem ya da kâr tanımı farkı)." if len(parca) > 1 else "")
