@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 13.12.2026 (dağılım 5 varlık testi, bilanço testi, EVDS verileri, hedef kaydı, küçük işler)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 14.12.2026 (finans adil değer, hareket yorumu, BIST 100 nedeni, emtia takılma)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,14 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 14.12.2026 (2) finans adil değer, hareket yorumu, BIST 100 nedeni (dal claude/finans-adil, canlıda DEĞİL)
+- **Takılma düzeltmesi (#67, dal claude/emtia-neden-takilma, ayrı onay):** Emtia "Neden düştü / yükseldi" Yahoo/FRED yavaşken "Etkenler hesaplanıyor…"da kalıyordu. `seriler_getir` kaynakları aynı anda ister, toplam 25 sn bekler; eksik sonuç önbelleğe girmez. Sayfanın altındaki soluk sepet yazısı Özet'ten kalan eski içerik (sayfa yenilenirken soluk gösterilir), yanlış yerde değil.
+- **KTLEV adil değeri neden boş:** tasarruf finansman "Finansal kiralama/faktoring" grubunda; grupta likit emsal yok denecek kadar az (PD/DD–ROE çalışmaz), F/K kendi geçmişine düşer; 2026 2. çeyrek tek seferlik kâr (menkul kıymet satış kârı ~23,6 mlr, net 19,7 mlr; diğer çeyrekler ~3,3 mlr) F/K'yı ~3'e, ROE'yi ~%87'ye çekiyor, modeller "aşırı uç" sayılıp eleniyor. Tanı Actions `finans_adil_tani.yml`.
+- **Finans adil değer (`src/finans_adil.py`, ön kayıt finans_adil):** banka, sigorta, kiralama/faktoring, aracı kurum için birleşik likit havuz (>= 5), tekrarlayan kârla PD/DD–ROE ve F/K. Tek seferlik çeyrek: önceki çeyrek ortancasının 2,5 katı ve fazlası yıllık kârın %25'i. Bankaların aralığı da bu yolla değişti (bilgi). Puan/liste/sepet değişmez.
+- **Hareket yorumu (`src/hareket_yorumu.py`, ön kayıt hareket_yorumu):** adil aralık bölümünde son 1 ay satırı + "satış zamanı söylemez" notu.
+- **BIST 100 "Neden düştü / yükseldi"** Özet'te piyasa sinyallerinin altında açılır bölüm: S&P 500, MSCI EM (EEM), Dolar/TL, VIX katkısı; bağlam: yabancı payı (BIST 100 ağırlıklı, 1 ay değişim), yabancı akışı (EVDS), CDS ücretsiz kaynak yok notu; dünya gecikme bulgusu notta.
+- **Petrol notu:** Emtia sayfasında "Petrol düşerse / yükselirse kim etkilenir?" açılır notu (Brent kutusu ve grafiği zaten vardı).
 
 ## 14.12.2026 (canlıda #66, 1870dbe, Mustafa "Canlıya al" 14.12.2026; ölçülemeyen kâr kuralı canlıda DEĞİL)
 - **Bankalarda solo okunuyordu (tanı `src/banka_tablo_tani.py`):** İş Yatırım'da "UFRS" = Konsolide Olmayan, "UFRS_K" = Konsolide UFRS (kart sayfası etiketi). Uygulama bankalarda UFRS okuyordu, sanayide XI_29 zaten konsolide. ALBRK konsolide 9A26 5,78 / 9A25 11,18 / 2025 15,02 mlr (solo 4,25 / 9,80 / 13,18); VAKBN konsolide ~%20, HALKB ~%3 yüksek; GARAN, AKBNK, YKBNK, TSKB ~aynı. Sigorta ANHYT'de UFRS_K var, AKGRT yalnız UFRS. Düzeltme: banka/sigorta önce UFRS_K, yoksa UFRS (dönemler karışmaz); `temel_test` arşivinde solo bankalar bir kez konsolide ile baştan çekilir (veri gelmezse eski korunur). Sabit veri kopyası (2026-12-13) bankalarda hâlâ solo. Seçim farkı ölçümü `secim_farki.yml` (bu dal).

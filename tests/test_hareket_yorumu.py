@@ -1,0 +1,37 @@
+import pandas as pd
+
+from src import hareket_yorumu as hy
+
+
+def _seri(bas, son, n=40):
+    on = [bas] * (n - hy.GUN - 1)
+    yol = [bas + (son - bas) * i / hy.GUN for i in range(hy.GUN + 1)]
+    return pd.Series(on + yol, dtype=float)
+
+
+def test_altindan_yaklasan_ederine_gidiyor():
+    y = hy.yorumla(_seri(6.0, 8.5), alt=9.0, ust=11.0)
+    assert y["etiket"] == "Ederine gidiyor" and "yaklaşıyor" in y["metin"]
+
+
+def test_ustunden_dusup_aralige_giren_de_ederine_gidiyor():
+    assert hy.yorumla(_seri(15.0, 10.5), alt=9.0, ust=11.0)["etiket"] == "Ederine gidiyor"
+
+
+def test_ustte_hizli_kopus_rsi_hacim_yuksek_haber_yok_spekulatif():
+    y = hy.yorumla(_seri(13.0, 18.0), alt=9.0, ust=11.0, rsi=82, hacim_orani=2.4, kap=[])
+    assert y["etiket"] == "Spekülatif olabilir"
+
+
+def test_haber_varsa_spekulatif_denmez():
+    kap = [{"tur": "kap", "onem": 100, "etiket": "Finansal rapor", "sonuc": False}]
+    y = hy.yorumla(_seri(13.0, 18.0), alt=9.0, ust=11.0, rsi=82, hacim_orani=2.4, kap=kap)
+    assert y["etiket"] == "Belirsiz" and "KAP" in y["metin"]
+    tedbir = [{"tur": "kap", "onem": 76, "etiket": "Borsa tedbiri", "sonuc": False}]
+    assert hy.yorumla(_seri(13.0, 18.0), 9.0, 11.0, 82, 2.4, tedbir)["etiket"] == "Spekülatif olabilir"
+
+
+def test_hacim_dusukse_belirsiz_ve_araliksizsa_belirsiz():
+    assert hy.yorumla(_seri(13.0, 18.0), 9.0, 11.0, rsi=82, hacim_orani=1.1)["etiket"] == "Belirsiz"
+    assert hy.yorumla(_seri(13.0, 18.0), None, None)["etiket"] == "Belirsiz"
+    assert hy.yorumla(pd.Series([1.0, 2.0]), 9.0, 11.0)["etiket"] == "Belirsiz"
