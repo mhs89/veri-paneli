@@ -135,9 +135,9 @@ def _yeniden(is_, deneme: int = 4, bekle: float = 2.0):
             time.sleep(bekle * 2 ** i)
 
 
-def _getir(no: str, istemci=None) -> str:
+def _getir(no: str, istemci=None, deneme: int = 4) -> str:
     import httpx
-    c = istemci or httpx.Client(headers=BASLIK, timeout=25, follow_redirects=True)
+    c = istemci or httpx.Client(headers=BASLIK, timeout=10 if deneme == 1 else 25, follow_redirects=True)
 
     def al():
         r = c.get(KAP_URL.format(no=no))
@@ -145,7 +145,7 @@ def _getir(no: str, istemci=None) -> str:
         if "oda_" not in r.text:  # hata sayfası 200 dönebilir
             raise RuntimeError("bildirim metni yok")
         return r.text
-    return _yeniden(al)
+    return _yeniden(al, deneme=deneme)
 
 
 def kurlar(baslangic: pd.Timestamp, paralar: tuple[str, ...] = ("USD", "EUR", "GBP")) -> dict[str, pd.Series]:
@@ -222,7 +222,7 @@ def canli(no: str, kod: str, baslik: str, zaman: datetime, pd_mn_simdi: float | 
           fiyat: pd.Series | None) -> dict:
     """Kayda henüz girmemiş tek bildirim (uygulamada, son günler için): sayfayı okur, yalnız gereken kuru alır."""
     try:
-        metin = bildirim_metni(_getir(no))
+        metin = bildirim_metni(_getir(no, deneme=1))  # uygulamada tek deneme: sayfa beklemesin
     except Exception:
         metin = ""
     bulunan = tutar_bul(metin)
