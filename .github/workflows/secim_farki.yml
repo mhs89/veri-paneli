@@ -4,6 +4,9 @@ name: Seçim farkı (veri düzeltmesi, tek sefer)
 # takip listesi, sepet ve banka skor bileşenleri yan yana. Yalnız özet gizli depoya yazılır; canlı veri değişmez.
 on:
   workflow_dispatch: {}
+  push:
+    branches: [claude/fk-kendi]
+    paths: ["src/secim_farki.py", ".github/workflows/secim_farki.yml"]
 
 permissions:
   contents: write
