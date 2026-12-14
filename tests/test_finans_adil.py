@@ -35,20 +35,76 @@ def test_duzenli_kar_tek_seferlik_sayilmaz():
     assert fa.tek_seferlik(pd.Series([1.0, 2.0])) is None
 
 
-def test_likit_olmayan_alt_grupta_birlesik_finans_havuzu():
+VARSAYIM = fa.varsayimlar(tahvil=28.0, enf_bekl=22.0)   # k %33, g %22
+
+
+def _evren_banka_disi():
     ev = _evren()
-    assert "FKT" not in fa.havuz(ev, "KTL") and "SGR" in fa.havuz(ev, "KTL")
-    s = aa.hesapla("KTL", ev, 14.5, alt={}, tekrar=fa.tek_seferlik(CEYREK))
+    for i, (p, r, fk) in enumerate([(1.6, 0.30, 6.5), (2.2, 0.40, 7.0), (1.1, 0.20, 8.0), (3.0, 0.45, 9.0)]):
+        ev.loc[f"ARK{i}"] = dict(sektor="Aracı kurum", pddd=p, roe=r, fk=fk, piyasa_degeri_mn_tl=2e4,
+                                 hacim_3a_mn_usd=5)
+    return ev.infer_objects()
+
+
+def test_varsayimlar_ve_gerekceli_pddd():
+    assert abs(VARSAYIM["k"] - 0.33) < 1e-9 and abs(VARSAYIM["g"] - 0.22) < 1e-9
+    assert abs(fa.gerekceli_pddd(0.50, 0.33, 0.22) - 0.28 / 0.11) < 1e-9
+    assert fa.gerekceli_pddd(0.20, 0.33, 0.22) is None            # ROE büyümenin altında: model yok
+    v = fa.varsayimlar(tahvil=0.21, enf_bekl=0.24)                 # k − g en az 4 puan
+    assert abs(v["k"] - v["g"] - fa.MIN_FARK) < 1e-9 and "çekildi" in v["g_metin"]
+    assert fa.varsayimlar(politika=38.0, tufe=31.0)["k_metin"].startswith("politika")
+    assert fa.varsayimlar() is None
+
+
+def test_banka_disi_finans_bankalarla_kiyaslanmaz():
+    ev = _evren_banka_disi()
+    ev.loc["KTL", "pddd"] = 1.3   # gerekçeli PD/DD aşırı uçta kalmasın
+    h = fa.havuz(ev, "KTL")
+    assert not any(k.startswith("BNK") for k in h) and "SGR" in h and "FKT" not in h
+    assert fa.havuz(ev, "BNK0") and all(k.startswith("BNK") for k in fa.havuz(ev, "BNK0"))
+    s = aa.hesapla("KTL", ev, 14.5, alt={}, tekrar=fa.tek_seferlik(CEYREK), varsayim=VARSAYIM)
     adlar = {m["model"] for m in s["modeller"]}
-    assert adlar == {"PD/DD–ROE", "F/K (tekrarlayan kâr)"}
-    assert s["alt"] is not None and s["alt"] < 14.5   # tekrarlayan kârla fiyat aralığın üstünde
+    assert adlar == {"Gerekçeli PD/DD", "F/K (tekrarlayan kâr)"}
+    m = next(x for x in s["modeller"] if x["model"] == "Gerekçeli PD/DD")
+    assert m["bant"][0] < m["bant"][1] < m["bant"][2]
+    assert "banka dışı" in next(x for x in s["modeller"] if x["model"].startswith("F/K"))["kaynak"]
     assert s["tek_seferlik"] and "2026/6" in s["tek_seferlik"]
-    assert "tek seferlik kâr hariç" in aa.ozet_metni(s, 14.5)
+    assert m["kullanildi"] and s["alt"] is not None
+    metin = aa.ozet_metni(s, 14.5)
+    assert "tek seferlik kâr hariç" in metin and "hak ediyor" in metin
+    assert s["belirsizlik"] == "yüksek"   # tek seferlik + varsayıma dayalı model: iki kademe
+
+
+def test_varsayim_yoksa_gerekceli_model_yok_bankalar_degismez():
+    ev = _evren_banka_disi()
+    s = aa.hesapla("KTL", ev, 14.5, alt={}, tekrar=fa.tek_seferlik(CEYREK))
+    assert "Gerekçeli PD/DD" not in {m["model"] for m in s["modeller"]}
+    b = aa.hesapla("BNK0", ev, 30.0, alt={})
+    assert {m["model"] for m in b["modeller"]} == {"PD/DD–ROE", "F/K (tekrarlayan kâr)"}
+
+
+def test_tarama_fiyati_bugunku_fiyata_olceklenir():
+    ev = _evren_banka_disi()
+    ev.loc["KTL", "hedef_isy"], ev.loc["KTL", "potansiyel_isy"] = 13.2, 0.0   # tarama fiyatı 13,2
+    a = aa.hesapla("KTL", ev, 13.2, alt={}, varsayim=VARSAYIM)
+    b = aa.hesapla("KTL", ev, 14.5, alt={}, varsayim=VARSAYIM)
+    fa_ = lambda s: [round(x, 6) for m in s["modeller"] for x in m["fiyatlar"]]
+    assert fa_(a) == fa_(b)   # değer fiyattan bağımsız; yalnız çarpan bugünkü fiyata göre
+
+
+def test_eski_yontem_birlesik_havuz():
+    ev = _evren_banka_disi()
+    fa.GEREKCELI = False
+    try:
+        assert any(k.startswith("BNK") for k in fa.havuz(ev, "KTL"))
+    finally:
+        fa.GEREKCELI = True
 
 
 def test_tek_seferlik_ayiklanmazsa_ucuz_gorunur():
     ev = _evren()
-    tam = aa.hesapla("KTL", ev, 14.5, alt={})
-    ayik = aa.hesapla("KTL", ev, 14.5, alt={}, tekrar=fa.tek_seferlik(CEYREK))
+    ev = _evren_banka_disi()
+    tam = aa.hesapla("KTL", ev, 14.5, alt={}, varsayim=VARSAYIM)
+    ayik = aa.hesapla("KTL", ev, 14.5, alt={}, tekrar=fa.tek_seferlik(CEYREK), varsayim=VARSAYIM)
     orta = lambda s: max(m["fiyatlar"][1] for m in s["modeller"])
     assert orta(tam) > orta(ayik)

@@ -36,48 +36,61 @@ def _kisa(s: dict, fiyat: float) -> str:
     return f"BOŞ [{m or 'model yok'}] {(s.get('neden') or '')[:70]}"
 
 
+def _hareket(kod: str, alt, ust) -> str:
+    from src import hareket_analizi as ha
+    from src import hareket_yorumu as hy
+    from src import teknik
+    from src import veri
+    try:
+        df = veri.fiyat_gecmisi(kod, "2y")
+        k = pd.to_numeric(df["Close"], errors="coerce").dropna()
+        rsi = float(teknik.rsi(k).dropna().iloc[-1])
+        hac = ha.hacim_orani(df, hy.GUN)
+        y = hy.yorumla(k, alt, ust, rsi, hac, [])
+        return f"{y['etiket']} (KAP bakılmadı): {y['metin']}"
+    except Exception as e:
+        return f"hareket hesaplanamadı: {e}"
+
+
 def main() -> int:
+    """finans_adil_gerekceli tanısı: eski (birleşik havuz, emsal PD/DD bandı) ve yeni yöntem yan yana."""
     from src import evren as evm
+    from src import veri
     ev = evm.evren_verisi(tanilama=False)
     alt = aa.alt_sektor_haritasi()
     ev["sektor"] = ev.index.to_series().map(alt).fillna(ev["sektor"])
-    from src import veri
-    satir = [f"Finans adil tanı {pd.Timestamp.now():%Y-%m-%d %H:%M} · kaynak İş Yatırım tarama + kendi oranlar "
-             f"({len(ev)} hisse); havuz {len(fa.havuz(ev, 'XXXX'))} likit finans şirketi"]
-    kodlar = ["KTLEV"] + [k for k in fa.havuz(ev, "KTLEV") if k != "KTLEV"][:14]
-    bos_once = bos_sonra = 0
+    v = fa.varsayimlari_getir()
+    satir = [f"Finans gerekçeli tanı {pd.Timestamp.now():%Y-%m-%d %H:%M} · İş Yatırım tarama ({len(ev)} hisse)",
+             "Varsayım: " + (f"k %{v['k'] * 100:.1f} ({v['k_metin']}), g %{v['g'] * 100:.1f} ({v['g_metin']})"
+                             if v else "ALINAMADI")]
+    disi = fa.havuz(ev, "KTLEV")
+    satir.append(f"KTLEV havuzu (banka dışı likit): {len(disi)} {disi[:12]}")
+    finans = [k for k in ev.index if ev["sektor"].get(k) in fa.FINANS_GRUPLARI]
+    banka = [k for k in fa.havuz(ev, "GARAN")][:4]
+    kodlar = ["KTLEV"] + [k for k in finans if k != "KTLEV" and ev["sektor"].get(k) != fa.BANKA
+                          and pd.to_numeric(ev.loc[k].get("hacim_3a_mn_usd"), errors="coerce") >= 1][:7] + banka
     for kod in kodlar:
-        if kod not in ev.index:
-            satir.append(f"{kod}: evrende yok")
-            continue
         try:
             fiyat = float(veri.fiyat_gecmisi(kod, "1mo")["Close"].dropna().iloc[-1])
         except Exception:
             satir.append(f"{kod}: fiyat yok")
             continue
         r = ev.loc[kod]
-        gercek = fa.finans_mi
-        fa.finans_mi = lambda g: False          # eski yöntem
-        try:
-            eski = aa.hesapla(kod, ev, fiyat, alt=alt)
-        finally:
-            fa.finans_mi = gercek
         t = _tekrar(kod)
-        yeni = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t)
-        bos_once += eski.get("alt") is None
-        bos_sonra += yeni.get("alt") is None
-        ek = f" tek seferlik oran {t['oran']:.2f} {[c[0] for c in t['ceyrekler']]}" if t and t["ceyrekler"] else ""
-        satir.append(f"{kod} ({r.get('sektor')}) fiyat {fiyat:.2f} F/K {r.get('fk'):.1f} PD/DD {r.get('pddd'):.2f} "
-                     f"ROE {r.get('roe', float('nan')):.0%}{ek}\n  eski: {_kisa(eski, fiyat)}\n  yeni: {_kisa(yeni, fiyat)}")
+        fa.GEREKCELI = False
+        try:
+            eski = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t)
+        finally:
+            fa.GEREKCELI = True
+        yeni = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t, varsayim=v)
+        tf = fa.tarama_fiyati(r)
+        m = "; ".join(f"{x['model']} {x['fiyatlar'][0]:.2f}-{x['fiyatlar'][2]:.2f}{'' if x.get('kullanildi') else '*'}"
+                      for x in yeni["modeller"])
+        satir.append(f"{kod} ({r.get('sektor')}) fiyat {fiyat:.2f} tarama {tf if tf is None else round(tf, 2)} "
+                     f"PD/DD {r.get('pddd'):.2f} ROE {r.get('roe', float('nan')):.0%} oran "
+                     f"{(t or {}).get('oran', 1):.2f}\n  eski: {_kisa(eski, fiyat)}\n  yeni: {_kisa(yeni, fiyat)} [{m}]")
         if kod == "KTLEV":
-            c = ad.canli_adil_deger(kod, ev, fiyat=fiyat)
-            satir.append("  diğer modeller: " + (", ".join(f"{m['model']} {m['potansiyel']:+.0%}"
-                                                          f"{'' if m['kullanildi'] else '*'}" for m in c["modeller"])
-                                                 or "yok") + f" · {c.get('neden') or ''}")
-            grup, uy = aa.grup_uyeleri(kod, ev, alt)
-            h = pd.to_numeric(ev["hacim_3a_mn_usd"], errors="coerce")
-            satir.append(f"  alt grup '{grup}': {len(uy)} üye, likit (>=1 mn $) {int((h.reindex(uy) >= 1).sum())}")
-    satir.append(f"Aralığı boş kalan: eski {bos_once}, yeni {bos_sonra} / {len(kodlar)} (* = aşırı uç, kullanılmadı)")
+            satir.append("  hareket: " + _hareket(kod, yeni.get("alt"), yeni.get("ust")))
     metin = "\n".join(satir)
     CIKTI.parent.mkdir(parents=True, exist_ok=True)
     CIKTI.write_text(metin + "\n", encoding="utf-8")

@@ -13,6 +13,9 @@ Eşikler 14.12.2026'da sonuçlara bakmadan sabitlendi (config/on_kayit.yaml, har
     bir KAP bildirimi yok (finansal rapor, sermaye artırımı, kâr payı, geri alım, birleşme/devralma, yeni iş,
     özel durum, ortak işlemi).
   - Diğer her durum "Belirsiz" (nedeniyle).
+Değişiklik (ön kayıt hareket_yorumu_duzeltme, 14.12.2026): "Spekülatif olabilir" için 1 ay önce aralığın üstünde
+olmak artık şart değil; şimdi üstünde, >= %20 yükselmiş ve ya 1 ay önce üstünde değildi ya da daha da uzaklaştı.
+Belirsiz satırı eksik şartları adıyla yazar.
 """
 from __future__ import annotations
 
@@ -69,7 +72,7 @@ def yorumla(kapanis: pd.Series | None, alt: float | None, ust: float | None, rsi
     durum = f"{bas}; fiyat 1 ay önce {yer[t0]}, şimdi {yer[t1]}"
     if t0 != 0 and u1 <= u0 - YAKLASMA and t1 != -t0:
         return {"etiket": "Ederine gidiyor", "metin": f"{durum}: adil değere yaklaşıyor.", "getiri": getiri}
-    if t0 == 1 and getiri >= SPEK_GETIRI and u1 > u0:
+    if t1 == 1 and getiri >= SPEK_GETIRI and (t0 != 1 or u1 > u0):
         eksik = []
         if rsi is None or rsi < RSI_ESIK:
             eksik.append(f"RSI {rsi:.0f}" if rsi is not None else "RSI bilinmiyor")
@@ -85,5 +88,11 @@ def yorumla(kapanis: pd.Series | None, alt: float | None, ust: float | None, rsi
                     "metin": f"{durum} ve hızla uzaklaşıyor; RSI {rsi:.0f}, hacim olağanın {hacim_orani:.1f} katı, "
                              "arkasında önemli bir KAP bildirimi yok."}
         return {"etiket": "Belirsiz", "getiri": getiri,
-                "metin": f"{durum} ve uzaklaşıyor, ama aşırılık işaretleri tam değil ({', '.join(eksik)})."}
-    return {"etiket": "Belirsiz", "metin": f"{durum}.", "getiri": getiri}
+                "metin": f"{durum} ve uzaklaşıyor, ama aşırılık işaretleri tam değil ({', '.join(eksik)}; "
+                         f"şart RSI >= {RSI_ESIK:.0f} ve hacim >= {HACIM_ESIK:.1f} kat)."}
+    neden = ""
+    if t1 == 1 and getiri < SPEK_GETIRI:
+        neden = f" (spekülatif sayılmak için 1 ayda en az %{SPEK_GETIRI * 100:.0f} yükseliş gerekir)"
+    elif t1 == 1 and t0 == 1 and u1 <= u0:
+        neden = " ve aralıktan uzaklaşmıyor"
+    return {"etiket": "Belirsiz", "metin": f"{durum}{neden}.", "getiri": getiri}

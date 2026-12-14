@@ -2243,12 +2243,28 @@ def adil_deger_duzelt(s: dict, fiyat: float | None, sektor: str | None = None) -
     return s
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def finans_varsayimlari() -> dict | None:
+    """Gerekçeli PD/DD için özkaynak maliyeti ve büyüme (10 yıllık tahvil, enflasyon beklentisi)."""
+    from src import finans_adil
+    return finans_adil.varsayimlari_getir()
+
+
+def bolum_fiyati(kod: str, r) -> float | None:
+    """Başlıktaki anlık fiyat (son_fiyat); alınamazsa rapordaki kapanış (finans_adil_gerekceli: tutarlı fiyat)."""
+    try:
+        f = son_fiyat(kod)[0]
+    except Exception:
+        f = None
+    return f or r.metrik.get("kapanis")
+
+
 def adil_aralik_bolumu(kod: str, r, ev) -> None:
     """Sektöre göre adil değer aralığı (iş modeline göre benzerler, marj ve son 3 bilanço)."""
     from src import adil_aralik as aa
     from src import temel_ozet as to
 
-    fiyat = r.metrik.get("kapanis")
+    fiyat = bolum_fiyati(kod, r)
     from src import finans_adil
 
     nb = (r.bilanco or {}).get("net_borc") if not r.banka else None
@@ -2263,7 +2279,13 @@ def adil_aralik_bolumu(kod: str, r, ev) -> None:
             nb = (tv.get("info") or {}).get("netDebt")
     except Exception:
         pass
-    s = aa.hesapla(kod, ev, fiyat, nb, trend, tekrar=tekrar)
+    varsayim = None
+    try:
+        if ev is not None and "sektor" in ev and finans_adil.finans_mi(ev["sektor"].get(kod)):
+            varsayim = finans_varsayimlari()
+    except Exception:
+        pass
+    s = aa.hesapla(kod, ev, fiyat, nb, trend, tekrar=tekrar, varsayim=varsayim)
     st.markdown("**Sektöre göre adil aralık**")
     if s.get("tek_seferlik"):
         st.warning(s["tek_seferlik"], icon="⚠️")
