@@ -227,7 +227,7 @@ def _fred(kod: str, yil: int = 3) -> pd.Series | None:
     import io
     import urllib.request
     istek = urllib.request.Request(FRED_CSV.format(kod=kod), headers={"User-Agent": "Mozilla/5.0 (veri-paneli)"})
-    with urllib.request.urlopen(istek, timeout=20) as yanit:
+    with urllib.request.urlopen(istek, timeout=10) as yanit:
         df = pd.read_csv(io.BytesIO(yanit.read()))
     df.columns = ["tarih", "deger"]
     s = pd.Series(pd.to_numeric(df["deger"], errors="coerce").to_numpy(), index=pd.to_datetime(df["tarih"])).dropna()
@@ -238,7 +238,8 @@ def _yf(semboller: list[str], donem: str = "2y") -> dict[str, pd.Series]:
     import yfinance as yf
     sonuc: dict[str, pd.Series] = {}
     try:
-        df = yf.download(semboller, period=donem, progress=False, auto_adjust=False, group_by="column", threads=False)
+        df = yf.download(semboller, period=donem, progress=False, auto_adjust=False, group_by="column", threads=False,
+                         timeout=10)
         kapanis = df["Close"] if "Close" in df else None
         if isinstance(kapanis, pd.Series):
             kapanis = kapanis.to_frame(semboller[0])
@@ -251,7 +252,7 @@ def _yf(semboller: list[str], donem: str = "2y") -> dict[str, pd.Series]:
         if s in sonuc:
             continue
         try:
-            h = yf.Ticker(s).history(period=donem, auto_adjust=False)["Close"].dropna()
+            h = yf.Ticker(s).history(period=donem, auto_adjust=False, timeout=10)["Close"].dropna()
             if h.size:
                 sonuc[s] = h
         except Exception:
@@ -259,15 +260,52 @@ def _yf(semboller: list[str], donem: str = "2y") -> dict[str, pd.Series]:
     return {k: _tz_siz(v) for k, v in sonuc.items()}
 
 
-def seriler_getir(anahtarlar: list[str], ayar: dict | None = None, yf_getir=None, fred_getir=None) -> dict[str, dict]:
-    """Faktör anahtarlarından {anahtar: {seri, tur, ad, birim}}. Alınamayan faktör sessizce atlanır."""
+# Toplam bekleme sınırı (14.12.2026, canlıda "Etkenler hesaplanıyor…" takılı kaldı): Yahoo ve FRED aynı anda
+# istenir; süre dolunca gelen kadarıyla devam edilir, gelmeyen faktör atlanır. İş parçacıkları beklenmez.
+TOPLAM_SURE = 25
+_HAVUZ = None
+
+
+def _havuz():
+    global _HAVUZ
+    if _HAVUZ is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _HAVUZ = ThreadPoolExecutor(max_workers=6, thread_name_prefix="faktor")
+    return _HAVUZ
+
+
+def seriler_getir(anahtarlar: list[str], ayar: dict | None = None, yf_getir=None, fred_getir=None,
+                  sure: float | None = TOPLAM_SURE) -> dict[str, dict]:
+    """Faktör anahtarlarından {anahtar: {seri, tur, ad, birim}}. Alınamayan ya da süresinde gelmeyen faktör
+    sessizce atlanır (sure: toplam bekleme, saniye; None = sınırsız)."""
+    from concurrent.futures import wait
     ayar = ayar if ayar is not None else ayarlari_oku()
     tanimlar = ayar.get("seriler") or {}
     yf_getir = yf_getir or _yf
     fred_getir = fred_getir or _fred
     gereken = {s for a in anahtarlar for s in ([tanimlar.get(a, {}).get("yf")] + list((tanimlar.get(a, {}).get("formul") or {})))
                if s}
-    ham = yf_getir(sorted(gereken)) if gereken else {}
+    havuz = _havuz()
+    isler = {}
+    if gereken:
+        isler["yf"] = havuz.submit(yf_getir, sorted(gereken))
+    for a in anahtarlar:
+        t = tanimlar.get(a) or {}
+        if t.get("fred") and not t.get("yf") and not t.get("formul"):
+            isler[("fred", a)] = havuz.submit(fred_getir, t["fred"])
+    if isler:
+        wait(list(isler.values()), timeout=sure)
+
+    def sonucu(anahtar):
+        f = isler.get(anahtar)
+        if f is None or not f.done():
+            return None
+        try:
+            return f.result()
+        except Exception:
+            return None
+
+    ham = sonucu("yf") or {}
     sonuc = {}
     for a in anahtarlar:
         t = tanimlar.get(a)
@@ -280,7 +318,7 @@ def seriler_getir(anahtarlar: list[str], ayar: dict | None = None, yf_getir=None
             elif t.get("yf"):
                 seri = ham.get(t["yf"])
             elif t.get("fred"):
-                seri = fred_getir(t["fred"])
+                seri = sonucu(("fred", a))
         except Exception:
             seri = None
         if seri is not None and not seri.dropna().empty:

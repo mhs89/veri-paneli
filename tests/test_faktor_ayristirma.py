@@ -179,3 +179,11 @@ def test_eksik_bos_none_veriler_cokertmez():
     assert kisa["toplam"] is None
     assert fa.ayristir(pd.Series(dtype=float), endeks, {"brent": _f(brent)}, hisse.index[0], hisse.index[-1]) is None
     assert fa.emtia_aciklamasi("Ons altın", {"ons_altin": _f(pd.Series(dtype=float))}, 30) is None
+
+
+def test_yavas_kaynak_bolumu_kilitlemez():
+    import time
+    t = time.time()
+    s = fa.seriler_getir(["ons_altin", "abd_2y"], yf_getir=lambda x: (time.sleep(3), {})[1],
+                         fred_getir=lambda k: (time.sleep(3), None)[1], sure=0.5)
+    assert s == {} and time.time() - t < 2
