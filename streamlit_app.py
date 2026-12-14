@@ -3524,6 +3524,17 @@ def elektrik_nabzi_satiri() -> str | None:
             "TEİAŞ/TCMB). Yalnız bilgi; dağılımı değiştirmez.")
 
 
+def piyasa_sinyalleri_bolumu() -> None:
+    from src import piyasa_sinyalleri as ps
+    satirlar = ps.sinyaller(endeks_1y("XU100"))
+    if not satirlar:
+        return
+    with st.expander("Piyasa sinyalleri (yalnız bilgi)"):
+        for x in satirlar:
+            st.markdown(f"**{x['ad']}:** {x['deger']}  \n{x['aciklama']} _{x['test']}_")
+        st.caption("BIST 100 günlük kapanışından, her gün yeniden hesaplanır. " + ps.ALT_SATIR)
+
+
 def karar_karti(pv: dict | None = None) -> None:
     """Açılış ekranının tek karar kartı (11.12.2026 tasarımı): bugün ne yapılacağı, hedef dağılım, sonraki
     dengeleme, piyasa kapısı ve verinin saati. Yalnız bugün var olan kurallardan (birleşik strateji + kapı)."""
@@ -3607,6 +3618,10 @@ def karar_karti(pv: dict | None = None) -> None:
             st.caption(satir)
     except Exception as e:
         print(f"[uyari] elektrik nabzı: {type(e).__name__}: {e}", file=sys.stderr)
+    try:   # piyasa sinyalleri (14.12.2026, Mustafa): yalnız bilgi, dağılımı değiştirmez
+        piyasa_sinyalleri_bolumu()
+    except Exception as e:
+        print(f"[uyari] piyasa sinyalleri: {type(e).__name__}: {e}", file=sys.stderr)
 
     with st.expander("Kapı ve dağılım nasıl hesaplanıyor"):
         satirlar = []
