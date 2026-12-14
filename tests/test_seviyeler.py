@@ -60,14 +60,13 @@ def _s(fiyat, ort40h, destek=None):
             "destekler": [{"seviye": destek, "test": 2, "uzaklik": destek / fiyat - 1}] if destek else []}
 
 
-def test_giris_zamani_piyasa_kapisi_kapali():
+def test_giris_zamani_piyasa_kapisi_yalniz_bilgi():
     g = seviyeler.giris_zamani(_s(423, 421, 409), "dusus")
-    assert g["durum"] == "bekle" and "piyasa kapısı" in g["baslik"]
+    # Kapı testte elendi: alımı durdurmaz, yalnız bilgi notu ekler
+    assert g["durum"] == "uygun" and "piyasa kapısı" not in g["baslik"]
     assert g["giris_alt"] == 409 and g["giris_ust"] == round(409 * 1.04, 2)
-    assert "409.00" in g["aciklama"]
-    # Kapı kapalıyken seviye "giriş bölgesi" diye değil, koşullu seviye diye yazılır
-    assert g["kosullu"] and "Kapı açılırsa izlenecek koşullu seviye" in g["aciklama"]
-    assert "Giriş bölgesi" not in g["aciklama"]
+    assert "Giriş bölgesi 409.00" in g["aciklama"] and "yalnız bilgidir" in g["aciklama"]
+    assert "yalnız bilgidir" not in seviyeler.giris_zamani(_s(423, 421, 409), "yukselis")["aciklama"]
 
 
 def test_giris_zamani_teknik_toparlanma_bekleniyor():
