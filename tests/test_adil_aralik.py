@@ -81,7 +81,7 @@ def test_alt_sektor_dosyasi_okunur():
 def test_pddd_roe_modeli_bankada():
     satirlar = {f"BNK{i}": dict(sektor="Banka", fk=5.0, pddd=p, roe=r, fk_tarihsel_ort=5.0, net_marj=0.3,
                                 piyasa_degeri_mn_tl=1e5, hacim_3a_mn_usd=50)
-                for i, (p, r) in enumerate([(0.8, 0.30), (1.0, 0.40), (0.6, 0.20), (0.9, 0.30)])}
+                for i, (p, r) in enumerate([(0.8, 0.30), (1.0, 0.40), (0.6, 0.20), (0.9, 0.30), (0.75, 0.30)])}
     satirlar["HEDEF"] = dict(sektor="Banka", fk=4.0, pddd=0.7, roe=0.40, fk_tarihsel_ort=5.0, net_marj=0.3,
                              piyasa_degeri_mn_tl=1e5, hacim_3a_mn_usd=50)
     ev = pd.DataFrame(satirlar).T.infer_objects()

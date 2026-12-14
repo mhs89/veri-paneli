@@ -19,6 +19,9 @@ seriler:
   abd_2y:         {ad: "ABD 2 yıllık faiz (Fed beklentisi)", birim: "puan", tur: fark, fred: DGS2}
   vix:            {ad: "Korku endeksi (VIX)", birim: "puan", tur: fark, yf: "^VIX"}
   usdtry:         {ad: "Dolar/TL", birim: "TL", tur: getiri, yf: "TRY=X"}
+  xu100:          {ad: "BIST 100", birim: "", tur: getiri, yf: "XU100.IS"}
+  sp500:          {ad: "ABD borsası (S&P 500)", birim: "", tur: getiri, yf: "^GSPC"}
+  eem:            {ad: "Gelişen piyasalar (MSCI EM fonu)", birim: "$", tur: getiri, yf: "EEM"}
 
 # Hangi hisseye hangi faktörler: önce kod, sonra iş modeli grubu (config/alt_sektor.yaml), sonra BIST sektörü.
 # En fazla 2 faktör: 52 haftalık veride daha fazlası rastlantısal uyum üretir.
@@ -61,3 +64,9 @@ emtia:
     faktorler: [dolar_endeksi, vix]
     beklenen: {dolar_endeksi: 1, vix: 1}
     not: "Dolar/TL büyük ölçüde TCMB'nin kontrollü kur politikasıyla yavaş ve düzenli artar; dış etkenlerle açıklanan kısım genelde küçüktür."
+  # BIST 100 (Mustafa 14.12.2026, "Neden düştü / yükseldi" Özet sayfasında). Yalnız bilgi, al-sat işareti değil.
+  BIST 100:
+    hedef: xu100
+    faktorler: [sp500, eem, usdtry, vix]
+    beklenen: {sp500: 1, eem: 1, vix: -1}
+    not: "BIST dünyadaki harekete ertesi sabah açılışta tepki verir, gecikme yok (2005-2026 günlük veri; bağ 2016 sonrası zayıfladı). Haftalık ölçümde bu tepki aynı haftaya düşer. Yerel siyaset, faiz kararları ve yabancı akışı açıklanamayan kısmın içindedir."

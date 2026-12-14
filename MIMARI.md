@@ -1,6 +1,6 @@
 # Uygulama mimarisi (kısa harita)
 
-Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 13.12.2026
+Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 14.12.2026
 
 ## Arayüz: `streamlit_app.py` (~4800 satır, tek dosya)
 - Açılışta `src_modullerini_tazele()` (satır ~30-70): kod güncellenince `src` modüllerini yeniden yükler.
@@ -24,9 +24,9 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 ## Hisse raporu ve bilgi ekranları (puanı etkilemez)
 - `src/sirket_raporu.py`: `Rapor` sınıfı, `olustur`, sektör kıyası (oranlar, medyan, sektör tablosu, sıra), özet cümle.
 - `src/oranlar.py`: oranları mali tablolardan kendimiz hesaplar; Temel kartı da bunları kullanır (`temel_ozet.kendi_hesabimizla`). Denetim: `src/oran_denetimi.py` (kaynaklarla fark), `src/temel_bos_denetimi.py` (kartta boş alan), `src/secim_farki.py` (seçimlere etkisi); iş `oran_denetimi.yml`, `secim_farki.yml`. `src/tms29.py`, `src/birim_kesfi.py`: enflasyon muhasebesi.
-- `src/adil_deger.py`, `src/adil_aralik.py`: adil değer ve aralığı. `src/bilanco.py`: kalite ölçütleri.
+- `src/adil_deger.py`, `src/adil_aralik.py`: adil değer ve aralığı. Finans şirketleri (banka, sigorta, kiralama/faktoring/tasarruf finansman, aracı kurum) `src/finans_adil.py`: birleşik likit finans havuzu, tekrarlayan kârla PD/DD–ROE ve F/K, tek seferlik çeyrek ayıklama (tanı `finans_adil_tani.py`). Raporda son 1 ay yorumu ("Ederine gidiyor / Spekülatif olabilir / Belirsiz") `src/hareket_yorumu.py` + `hareket_yorumu_satiri` (adil aralık bölümünde). `src/bilanco.py`: kalite ölçütleri.
 - `src/temel_ozet.py`: karne, sektör içi sıra ekranı. `src/seviyeler.py`, `src/teknik*.py`: teknik.
-- `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi".
+- `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi" (Yahoo/FRED toplam 25 sn sınır, `seriler_getir`). BIST 100 için Özet'te `emtia_neden_bolumu(["BIST 100"], anahtar="bist")` + `bist_baglam_bolumu` (`src/bist_baglam.py`: yabancı payı, CDS notu). Emtia sayfasında `PETROL_NOTU`.
 - `src/getiri.py`, `src/kurum_tahmin.py`, `src/kurum_raporlari.py`: kurum hedefleri.
 
 ## Sektör grupları (üç katman)

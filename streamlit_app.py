@@ -2249,24 +2249,33 @@ def adil_aralik_bolumu(kod: str, r, ev) -> None:
     from src import temel_ozet as to
 
     fiyat = r.metrik.get("kapanis")
+    from src import finans_adil
+
     nb = (r.bilanco or {}).get("net_borc") if not r.banka else None
-    trend = None
+    trend = tekrar = None
     try:
         tv = temel_veri(kod, r.banka)
-        trend = aa.marj_trendi(to.gelir_serileri(tv.get("gelir")))
+        gs = to.gelir_serileri(tv.get("gelir"))
+        trend = aa.marj_trendi(gs)
+        if "net_kar" in gs:
+            tekrar = finans_adil.tek_seferlik(gs["net_kar"])
         if nb is None and not r.banka:
             nb = (tv.get("info") or {}).get("netDebt")
     except Exception:
         pass
-    s = aa.hesapla(kod, ev, fiyat, nb, trend)
+    s = aa.hesapla(kod, ev, fiyat, nb, trend, tekrar=tekrar)
     st.markdown("**Sektöre göre adil aralık**")
+    if s.get("tek_seferlik"):
+        st.warning(s["tek_seferlik"], icon="⚠️")
     if not s["modeller"]:
         st.markdown(s["neden"] or "Aralık verilemiyor.")
+        hareket_yorumu_satiri(kod, None, None)
         return
     if s.get("alt") is None:
         st.markdown(f"**Belirsiz.** {s['neden']}")
     else:
         _adil_aralik_ozeti(s, fiyat)
+    hareket_yorumu_satiri(kod, s.get("alt"), s.get("ust"))
     satirlar = []
     for m in s["modeller"]:
         a, o, u = m["bant"]
@@ -2277,6 +2286,50 @@ def adil_aralik_bolumu(kod: str, r, ev) -> None:
                         f"hedef {_fmt(m['hedef'])}, şu an {_fmt(m['simdi'])} · {m['kaynak']}{ek}</span></div>")
     st.markdown("".join(satirlar), unsafe_allow_html=True)
     st.caption(f"Benzer şirketler: {', '.join(s['uyeler'][:12])}. {s['yontem']}")
+
+
+def hareket_yorumu_verisi(kod: str, alt: float | None, ust: float | None) -> dict:
+    from src import hareket_analizi as ha
+    from src import hareket_yorumu as hy
+    from src import teknik
+
+    df = fiyat_gecmisi_2y(kod)
+    if df is None or "Close" not in df:
+        return hy.yorumla(None, alt, ust)
+    kapanis = pd.to_numeric(df["Close"], errors="coerce").dropna()
+    rsi = hacim = None
+    try:
+        rsi = float(teknik.rsi(kapanis).dropna().iloc[-1])
+    except Exception:
+        pass
+    try:
+        hacim = ha.hacim_orani(df, hy.GUN)
+    except Exception:
+        pass
+    kap = []
+    try:
+        if len(kapanis) > hy.GUN:
+            bas = pd.Timestamp(kapanis.index[-1 - hy.GUN]).tz_localize(None) if getattr(
+                kapanis.index, "tz", None) else pd.Timestamp(kapanis.index[-1 - hy.GUN])
+            kap = [ha.olay_siniflandir({**b, "tur": "kap"}) for b in kap_bildirim_listesi(kod)
+                   if b.get("tarih") is not None and pd.Timestamp(b["tarih"]) >= bas]
+    except Exception:
+        pass
+    return hy.yorumla(kapanis, alt, ust, rsi, hacim, kap)
+
+
+def hareket_yorumu_satiri(kod: str, alt: float | None, ust: float | None) -> None:
+    """Son 1 ayın hareketi: ederine mi gidiyor, spekülatif mi (yalnız bilgi, eşikler src/hareket_yorumu.py)."""
+    from src import hareket_yorumu as hy
+    try:
+        y = hareket_yorumu_verisi(kod, alt, ust)
+    except Exception as e:
+        st.caption(f"Son 1 ayın hareket yorumu hesaplanamadı: {e}")
+        return
+    renk = {"Ederine gidiyor": "#1f9d55", "Spekülatif olabilir": "#d64545"}.get(y["etiket"], "#8a8f98")
+    st.markdown(f"<div class='madde'><b style='color:{renk}'>{y['etiket']}</b> · {y['metin']}</div>",
+                unsafe_allow_html=True)
+    st.caption(hy.NOT)
 
 
 def _adil_aralik_ozeti(s: dict, fiyat: float | None) -> None:
@@ -3622,6 +3675,12 @@ def karar_karti(pv: dict | None = None) -> None:
         piyasa_sinyalleri_bolumu()
     except Exception as e:
         print(f"[uyari] piyasa sinyalleri: {type(e).__name__}: {e}", file=sys.stderr)
+    try:   # BIST 100 neden düştü/yükseldi + bağlam (14.12.2026, Mustafa): yalnız bilgi
+        with st.expander("🔍 BIST 100: neden düştü / yükseldi? (yalnız bilgi)"):
+            emtia_neden_bolumu(["BIST 100"], anahtar="bist", baslik=False, aciklanamayan=BIST_ACIKLANAMAYAN)
+            bist_baglam_bolumu()
+    except Exception as e:
+        print(f"[uyari] BIST 100 neden: {type(e).__name__}: {e}", file=sys.stderr)
 
     with st.expander("Kapı ve dağılım nasıl hesaplanıyor"):
         satirlar = []
@@ -3780,6 +3839,8 @@ def sekme_emtia_doviz() -> None:
         st.caption(f"Piyasa verisi alınamadı: {e}")
         pv = {}
     piyasa_kutulari(pv, yalniz=EMTIA_DOVIZ, grafik="emtia")
+    with st.expander("🛢️ Petrol düşerse / yükselirse kim etkilenir? (bilgi)"):
+        st.markdown(PETROL_NOTU)
     emtia_neden_bolumu(EMTIA_NEDEN)
     st.markdown("##### Dağılımda altın ve döviz")
     emtia_dagilim_bilgisi()
@@ -4787,6 +4848,17 @@ HABER_TURLERI = ["KAP", "Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse
 # Emtia ve Döviz sayfasındaki "Neden düştü / yükseldi?" varlıkları (config/faktorler.yaml 'emtia');
 # Mustafa 14.12.2026: Haberler'den buraya taşındı.
 EMTIA_NEDEN = ["Ons altın", "Ons gümüş", "Dolar/TL"]
+AYRISMA_ACIKLANAMAYAN = ("haberler, merkez bankası alımları, fon akışları, spekülatif pozisyonlar gibi ölçülemeyen "
+                         "etkenler")
+BIST_ACIKLANAMAYAN = "yerel siyaset, faiz kararları, yabancı akışı, şirket haberleri gibi ölçülemeyen etkenler"
+PETROL_NOTU = (
+    "**Petrol düşerse / yükselirse kim etkilenir?** Türkiye petrolü dışarıdan aldığı için petrol düşüşü genelde "
+    "ülkeye yarar: cari açık, enflasyon ve kur üzerindeki baskı azalır; yükseliş tersini yapar.\n"
+    "- **Düşüşten kazananlar:** havayolları (THYAO, PGSUS; yakıt en büyük giderleri), kimya ve plastik (PETKM; "
+    "ucuz girdi), taşımacılık.\n"
+    "- **Karışık:** Tüpraş (elindeki stok değer kaybeder, asıl kazanç rafineri marjından gelir).\n"
+    "- **Düşüşten kaybedenler:** petrol arama ve üretim şirketleri.\n\n"
+    "Genel ilişkiyi anlatan bilgi notudur, al-sat işareti değildir. Yatırım tavsiyesi değildir.")
 EMTIA_DONEMLER = {"Haftalık": 7, "Aylık": 30, "3 Aylık": 91, "6 Aylık": 182, "1 Yıllık": 365}
 
 
@@ -4801,15 +4873,39 @@ def emtia_aciklama_verisi(varlik: str, gun: int) -> dict | None:
     return fa.emtia_aciklamasi(varlik, seriler, gun, ayar)
 
 
-def emtia_neden_bolumu(varliklar: list[str]) -> None:
-    """Altın, gümüş, dolar için 'Neden düştü / yükseldi?': etkenlerin ölçülen katkısı ve açıklanamayan kısım."""
+def bist_baglam_bolumu() -> None:
+    """BIST 100 için bilgi amaçlı bağlam: yabancı payı ve akışı, CDS notu (Dolar/TL ve dünya endeksleri yukarıda)."""
+    from src import bist_baglam as bb
+    from src import sektor_bilgi
+
+    satirlar = []
+    try:
+        satirlar.append(bb.yabanci_payi_metni(bb.yabanci_payi(evren())))
+    except Exception as e:
+        print(f"[uyari] yabancı payı: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        satirlar.append(sektor_bilgi.yabanci_akis_satiri())
+    except Exception as e:
+        print(f"[uyari] yabancı akışı: {type(e).__name__}: {e}", file=sys.stderr)
+    satirlar.append(bb.CDS_NOTU)
+    st.markdown("**Bağlam göstergeleri (yalnız bilgi)**")
+    st.markdown("\n".join(f"- {m}" for m in satirlar if m))
+    st.caption("Dolar/TL, ABD borsası ve gelişen piyasalar yukarıdaki etken satırlarında. Bu göstergeler al-sat "
+               "işareti değildir.")
+
+
+def emtia_neden_bolumu(varliklar: list[str], anahtar: str = "emtia", baslik: bool = True,
+                       aciklanamayan: str = AYRISMA_ACIKLANAMAYAN) -> None:
+    """Altın, gümüş, dolar (ve BIST 100) için 'Neden düştü / yükseldi?': etkenlerin ölçülen katkısı ve
+    açıklanamayan kısım."""
     from src import faktor_ayristirma as fa
-    st.markdown("##### 🔍 Neden düştü / yükseldi?")
+    if baslik:
+        st.markdown("##### 🔍 Neden düştü / yükseldi?")
     varlik = varliklar[0]
     if len(varliklar) > 1:
-        varlik = st.segmented_control("Varlık", varliklar, default=varliklar[0], key="emtia_neden_varlik",
+        varlik = st.segmented_control("Varlık", varliklar, default=varliklar[0], key=f"{anahtar}_neden_varlik",
                                       label_visibility="collapsed") or varliklar[0]
-    donem = st.segmented_control("Dönem", list(EMTIA_DONEMLER), default="Aylık", key="emtia_neden_donem",
+    donem = st.segmented_control("Dönem", list(EMTIA_DONEMLER), default="Aylık", key=f"{anahtar}_neden_donem",
                                  label_visibility="collapsed") or "Aylık"
     try:
         with st.spinner("Etkenler hesaplanıyor…"):
@@ -4833,8 +4929,7 @@ def emtia_neden_bolumu(varliklar: list[str]) -> None:
                         f"<b style='color:{renk}'>{olculen}</b></div>")
     if r.get("aciklanamayan") is not None:
         satirlar.append(f"<div class='madde'><b>Açıklanamayan</b><br><span class='kucuk'>"
-                        f"{fa._yuzde(r['aciklanamayan'])}: haberler, merkez bankası alımları, fon akışları, "
-                        f"spekülatif pozisyonlar gibi ölçülemeyen etkenler</span></div>")
+                        f"{fa._yuzde(r['aciklanamayan'])}: {aciklanamayan}</span></div>")
     st.markdown("".join(satirlar), unsafe_allow_html=True)
     if r.get("not"):
         st.caption(r["not"])

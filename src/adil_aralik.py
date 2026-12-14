@@ -35,6 +35,8 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from src import finans_adil
+
 KOK = Path(__file__).resolve().parents[1]
 ALT_SEKTOR_DOSYASI = KOK / "config" / "alt_sektor.yaml"
 GRUP_MIN = 3
@@ -109,7 +111,8 @@ def marj_trendi(gelir_serileri: pd.DataFrame | None, ceyrek: int = 3) -> dict | 
 
 
 def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_tl: float | None = None,
-            trend: dict | None = None, alt: dict[str, str] | None = None) -> dict:
+            trend: dict | None = None, alt: dict[str, str] | None = None, tekrar: dict | None = None) -> dict:
+    """tekrar: finans_adil.tek_seferlik çıktısı (finans şirketlerinde tekrarlayan kâr oranı)."""
     kod = kod.upper()
     sonuc = {"kod": kod, "modeller": [], "alt": None, "ust": None, "orta": None, "gerekceler": [],
              "belirsizlik": None, "grup": None, "uyeler": [], "neden": None, "yontem": BENZER_YONTEM}
@@ -123,6 +126,16 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
     hacim = pd.to_numeric(evren.get("hacim_3a_mn_usd"), errors="coerce") if "hacim_3a_mn_usd" in evren else None
     likit = [u for u in uyeler if u == kod or hacim is None or (pd.notna(hacim.get(u)) and hacim.get(u) >= LIKIT_MIN_MN_USD)]
     sonuc["uyeler"] = likit
+    if finans_adil.finans_mi(grup):
+        # Finans şirketleri (14.12.2026): birleşik finans havuzu + tekrarlayan kâr (src/finans_adil.py)
+        sonuc["modeller"], sonuc["uyeler"] = finans_adil.modeller(kod, evren, fiyat, (tekrar or {}).get("oran", 1.0))
+        sonuc["uyeler"] = [kod] + sonuc["uyeler"]
+        sonuc["tek_seferlik"] = finans_adil.tek_seferlik_metni(tekrar)
+        sonuc["genislik_tabani"] = "orta"
+        sonuc["yontem"] = ("Finans şirketlerinde FAVÖK anlamlı olmadığı için değer özkaynak kârlılığı ve defter değerine "
+                           "(hak edilen PD/DD) ve tekrarlayan kâra göre F/K'ya dayanır; emsaller tüm likit finans "
+                           "şirketleridir (banka, sigorta, kiralama/faktoring/tasarruf finansman, aracı kurum).")
+        return _topla(sonuc, fiyat, r)
 
     # Bant içindeki yer: marj ve son 3 bilanço gidişatı
     yer = 0.5
@@ -228,6 +241,10 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
                 "fiyatlar": [fiyat * h / pddd for h in hedefler], "roe": roe,
                 "kaynak": f"{grup}: {len(oranlar)} şirketin bugünkü PD/DD'si ve özkaynak kârlılığı",
                 "sektor_simdi": None})
+    return _topla(sonuc, fiyat, r)
+
+
+def _topla(sonuc: dict, fiyat: float, r) -> dict:
     if not sonuc["modeller"]:
         sonuc["neden"] = ("Şirketin F/K, FD/FAVÖK ya da PD/DD'si hesap için uygun değil (ör. zarar ediyor, FAVÖK yok "
                           "ya da geçmiş ortalaması bilinmiyor); aralık verilemiyor.")
@@ -249,7 +266,8 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
     ortalar = [x["fiyatlar"][1] for x in m]
     ayrisma = (max(ortalar) - min(ortalar)) / fiyat
     sonuc["ayrisma"] = ayrisma
-    sonuc["genislik"] = (sonuc["ust"] - sonuc["alt"]) / fiyat
+    taban = sonuc["orta"] if sonuc.get("genislik_tabani") == "orta" else fiyat
+    sonuc["genislik"] = (sonuc["ust"] - sonuc["alt"]) / taban
     if ayrisma > AYRISMA_MAX or sonuc["genislik"] > GENISLIK_MAX:
         sonuc["belirsizlik"] = "çok yüksek"
         sonuc["neden"] = ayrisma_nedeni(m, fiyat, r)
@@ -278,7 +296,7 @@ def ayrisma_nedeni(modeller: list[dict], fiyat: float, r) -> str:
         else:
             metin += (" Şirket net kârına göre ucuz, FAVÖK'üne göre pahalı görünüyor: net kâr esas faaliyet dışı "
                       f"gelirlerle şişmiş olabilir{ek}; düzeltilmiş F/K'ya bakın.")
-    elif "PD/DD–ROE" in adlar or "PD/DD" in adlar:
+    elif "PD/DD–ROE" in adlar or "PD/DD" in adlar or "F/K (tekrarlayan kâr)" in adlar:
         metin += " Özkaynağa göre değer ile kâra göre değer ayrışıyor; özkaynak kârlılığı geçici olarak yüksek ya da düşük olabilir."
     return metin
 
@@ -308,6 +326,15 @@ def ozet_metni(s: dict, fiyat: float | None) -> str:
             parcalar.append(f"{s['grup']} şirketleri bugün genelde {_sayi_tr(a, 2)}–{_sayi_tr(u, 2)} PD/DD ile "
                             f"fiyatlanıyor ({s['kod']} şu an {_sayi_tr(m['simdi'], 2)}); GYO'larda kâr, değerleme "
                             "kazancıyla oynadığı için yalnızca PD/DD kullanılır")
+        elif m["model"] == "F/K (tekrarlayan kâr)":
+            parcalar.append(f"{m['kaynak'].split(':')[0].capitalize()} bugün genelde {_sayi_tr(a)}–{_sayi_tr(u)} F/K ile işlem görüyor "
+                            f"({s['kod']} tekrarlayan kârla {_sayi_tr(m['simdi'])})")
+        elif m["model"] == "PD/DD–ROE" and finans_adil.finans_mi(s.get("grup")):
+            roe_ek = (f" (tek seferlik kâr hariç; dahil {_yuzde(m['roe_ham'])})"
+                      if m.get("roe_ham") and abs(m["roe_ham"] - m["roe"]) > 0.005 else "")
+            parcalar.append(f"Özkaynak kârlılığı {_yuzde(m['roe'])}{roe_ek}; {m['kaynak'].split(':')[0]} arasında bu kârlılık bugün "
+                            f"genelde {_sayi_tr(a, 2)}–{_sayi_tr(u, 2)} PD/DD ile fiyatlanıyor ({s['kod']} şu an "
+                            f"{_sayi_tr(m['simdi'], 2)})")
         elif m["model"] == "PD/DD–ROE":
             parcalar.append(f"Özkaynak kârlılığı {_yuzde(m['roe'])}; {s['grup']} grubunda bu kârlılık bugün genelde "
                             f"{_sayi_tr(a, 2)}–{_sayi_tr(u, 2)} PD/DD ile fiyatlanıyor ({s['kod']} şu an "
