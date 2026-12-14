@@ -125,7 +125,8 @@ KALEMLER = {
         "esas_gelir": ["i. esas faaliyet gelirleri"],
     },
     "banka": {       # UFRS banka
-        "ana_net": ["23.1 grubun karı", "xxiii. net dönem karı", "xxv. net dönem karı"],
+        "ana_net": ["23.1 grubun karı", "xxiii. net dönem karı", "xxv. net dönem karı",
+                    "xviii. net dönem karı"],   # katılım bankası (ALBRK)
         "vergi_oncesi": ["xv. sürdürülen faaliyetler vergi öncesi k/z"],
         # Katılım bankası (ALBRK) bilançosunda toplam satırı tekil "ÖZKAYNAK" (tanı 14.12.2026); en sona
         "ozkaynak_ana": ["xvi. özkaynaklar", "özkaynaklar", "özkaynak"],
@@ -168,7 +169,10 @@ def kalemleri_ayikla(df: pd.DataFrame, tur: str) -> dict[str, dict[str, float]]:
                 continue
             satirlar = df.iloc[idx if ad in TOPLA else idx[:1]].apply(pd.to_numeric, errors="coerce")
             deger = satirlar.sum(min_count=1) if ad in TOPLA else satirlar.iloc[0]
-            sonuc[ad] = {str(k): float(v) for k, v in deger.dropna().items()}
+            degerler = {str(k): float(v) for k, v in deger.dropna().items()}
+            if not degerler:   # satır var ama boş (ALBRK'de "23.1 Grubun Karı"): sıradaki adaya geç
+                continue
+            sonuc[ad] = degerler
             break
     return sonuc
 

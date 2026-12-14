@@ -47,3 +47,14 @@ def test_katilim_bankasi_tekil_ozkaynak():
                        index=["8.1 Özkaynak Yöntemine Göre Muhasebeleştirilenler", "ÖZKAYNAK", "16.1 Ödenmiş Sermaye"])
     o = to.ozet({}, bil, None)
     assert o["defter_degeri_hisse"] == 12.0
+
+
+def test_bos_satir_atlanir_ve_piyasa_degeri_evrenden():
+    import pandas as pd
+    from src import oranlar
+    df = pd.DataFrame({"2026Q3": [None, 4e9, 30e9]},
+                      index=["23.1 Grubun Karı/Zararı", "XVIII. NET DÖNEM KARI/ZARARI (XVII+XXII)", "ÖZKAYNAK"])
+    assert oranlar.kalemleri_ayikla(df, "banka")["ana_net"]["2026Q3"] == 4e9
+    o = dict(_o(), piyasa_degeri=None)
+    o = to.kendi_hesabimizla(o, {"oran_kaynak": "hesap", "fk": 1.8, "piyasa_degeri_mn_tl": 17500.0})
+    assert o["piyasa_degeri"] == 17.5e9

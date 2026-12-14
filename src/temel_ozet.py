@@ -196,6 +196,8 @@ def kendi_hesabimizla(o: dict, satir) -> dict:
     o["son_ceyrek"] = _deger_al(satir, "son_ceyrek")
     for k in ("fk", "pddd", "fd_favok"):
         o[k] = _hucre(satir, k)
+    if o.get("piyasa_degeri") is None and _hucre(satir, "piyasa_degeri_mn_tl") is not None:
+        o["piyasa_degeri"] = _hucre(satir, "piyasa_degeri_mn_tl") * 1e6   # kartın kaynağı yanıt vermezse evren
     sermaye = o.get("odenmis_sermaye")
     net, oz = _hucre(satir, "net_soy"), _hucre(satir, "ozkaynak")
     if sermaye:
