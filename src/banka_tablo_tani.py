@@ -1,0 +1,68 @@
+"""Bankalarda İş Yatırım mali tablo formatı tanısı (tek seferlik, Mustafa 14.12.2026).
+
+Soru: uygulama bankalarda solo mu konsolide mi kâr okuyor? Her finans grubu kodu için birkaç bankanın net kâr
+satırlarını ve şirket kartı sayfasındaki format seçeneklerini kısa bir özete yazar
+(raporlar/banka_tablo_tani_ozet.txt). Ağ isteği yalnız Actions'ta çalışır.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import requests
+
+BASE = "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/Common/Data.aspx/MaliTablo"
+KART = "https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/sirket-karti.aspx?hisse={}"
+GRUPLAR = ["UFRS", "UFRS_K", "UFRS_S", "XI_29", "XI_29K", "IFRS", "BDDK", "1", "2", "3"]
+BANKALAR = ["ALBRK", "GARAN", "AKBNK", "VAKBN", "TSKB"]
+DONEM = [(2026, 9), (2025, 9), (2025, 12), (2024, 12)]
+H = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.isyatirim.com.tr/"}
+KAR = re.compile(r"(net d[öo]nem|d[öo]nem net|ana ortakl|kontrol g[üu]c[üu] olmayan|az[ıi]nl[ıi]k)", re.I)
+
+
+def tablo(kod: str, grup: str) -> list[dict]:
+    p = {"companyCode": kod, "exchange": "TRY", "financialGroup": grup}
+    for i, (y, a) in enumerate(DONEM, 1):
+        p[f"year{i}"], p[f"period{i}"] = y, a
+    try:
+        r = requests.get(BASE, params=p, headers=H, timeout=40)
+        return r.json().get("value") or []
+    except Exception:
+        return []
+
+
+def mlr(x) -> str:
+    try:
+        return f"{float(x) / 1e9:.2f}"
+    except (TypeError, ValueError):
+        return "-"
+
+
+def main() -> None:
+    satir = ["Banka mali tablo formatı tanısı (İş Yatırım MaliTablo). Dönemler: 9A26 | 9A25 | 2025 | 2024, milyar TL"]
+    try:
+        html = requests.get(KART.format("ALBRK"), headers=H, timeout=40).text
+        secenek = sorted(set(re.findall(r'value="((?:UFRS|XI_29|IFRS)[A-Z_]*)"', html)))
+        etiket = re.findall(r'<option[^>]*value="((?:UFRS|XI_29|IFRS)[A-Z_]*)"[^>]*>([^<]{0,40})<', html)
+        satir.append(f"Kart sayfası format seçenekleri: {secenek or 'bulunamadı'} {etiket[:6]}")
+    except Exception as e:
+        satir.append(f"Kart sayfası okunamadı: {type(e).__name__}")
+    for kod in BANKALAR:
+        dolu = []
+        for g in GRUPLAR:
+            v = tablo(kod, g)
+            if not v:
+                continue
+            dolu.append(g)
+            for r in v:
+                ad = str(r.get("itemDescTr", ""))
+                if KAR.search(ad):
+                    satir.append(f"{kod} {g} [{r.get('itemCode')}] {ad.strip()[:45]}: "
+                                 f"{mlr(r.get('value1'))} | {mlr(r.get('value2'))} | {mlr(r.get('value3'))} | {mlr(r.get('value4'))}")
+        satir.append(f"{kod}: veri dönen formatlar {dolu}")
+    Path("raporlar").mkdir(exist_ok=True)
+    Path("raporlar/banka_tablo_tani_ozet.txt").write_text("\n".join(satir) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
