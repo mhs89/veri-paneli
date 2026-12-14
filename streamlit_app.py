@@ -4206,9 +4206,12 @@ def temel_bolumu(kod: str, banka: bool) -> None:
         o = to.kendi_hesabimizla(o, ev_df.loc[kod] if ev_df is not None and kod in ev_df.index else None)
     except Exception:
         pass
+    sektor = hisse_sektoru(kod)
+    # Holding ve GYO'da da FD/FAVÖK yorumlanmaz (sr.FAVOKSUZ_SEKTORLER; adil aralıkla aynı kural): boş değil "Geçerli değil"
+    favoksuz = banka or sektor in sr.FAVOKSUZ_SEKTORLER
     zararda = (o["fk"] is not None and o["fk"] <= 0) or (not o["fk"] and o.get("hbk") is not None and o["hbk"] < 0)
     kutular = [("F/K", "Zararda" if zararda else (_sayi_tr(o["fk"], 2) if o["fk"] else "–")), ("PD/DD", _sayi_tr(o["pddd"], 2) if o["pddd"] else "–"),
-               ("FD/FAVÖK", "Geçerli değil" if banka else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
+               ("FD/FAVÖK", "Geçerli değil" if favoksuz else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
                ("Piyasa değeri", _buyuk_tl(o["piyasa_degeri"])),
                ("Defter değeri", _sayi_tr(o["defter_degeri_hisse"], 2) if o["defter_degeri_hisse"] else "–"),
                ("Ödenmiş sermaye", _buyuk_tl(o["odenmis_sermaye"])),
@@ -4219,7 +4222,7 @@ def temel_bolumu(kod: str, banka: bool) -> None:
         f'<div class="kutu"><div class="ad">{a}</div><div class="deger">{d}</div></div>' for a, d in kutular)
         + "</div>", unsafe_allow_html=True)
     st.caption(to.kontrol_notu(o) + " Defter değeri ve hisse başı kâr pay başınadır (TL); hisse başı kâr son 4 çeyreğin toplamıdır."
-               + (" Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz." if banka else ""))
+               + to.favok_notu(banka, sektor))
 
     gs = to.gelir_serileri(v["gelir"])
     st.markdown("**Gelir tablosu**")

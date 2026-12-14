@@ -14,12 +14,12 @@ from datetime import date
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
-ALANLAR = ("fk", "pddd", "piyasa_degeri", "odenmis_sermaye", "defter_degeri_hisse", "fiili_dolasim", "hbk")
+ALANLAR = ("fk", "pddd", "fd_favok", "piyasa_degeri", "odenmis_sermaye", "defter_degeri_hisse", "fiili_dolasim", "hbk")
 ANAHTAR = ("özkaynak", "ozkaynak", "özsermaye", "kar", "kâr", "zarar")
 
 
 def grup_adi(sektor: str | None, kod: str, bankalar: set[str]) -> str:
-    s = (sektor or "").lower()
+    s = sektor.lower() if isinstance(sektor, str) else ""
     if kod in bankalar or "banka" in s:
         return "banka"
     if "sigorta" in s or "emeklilik" in s:
@@ -33,8 +33,11 @@ def grup_adi(sektor: str | None, kod: str, bankalar: set[str]) -> str:
     return "sanayi"
 
 
-def bos_alanlar(oz: dict) -> list[str]:
-    return [a for a in ALANLAR if oz.get(a) is None]
+FAVOK_YOK = {"banka", "sigorta", "finansman", "holding", "gyo"}   # kartta "Geçerli değil" (nedeniyle), boş sayılmaz
+
+
+def bos_alanlar(oz: dict, grup: str = "sanayi") -> list[str]:
+    return [a for a in ALANLAR if oz.get(a) is None and not (a == "fd_favok" and grup in FAVOK_YOK)]
 
 
 def ornek_sec(ev, bankalar: set[str], sanayi_sayisi: int = 40, tohum: int = 1) -> dict[str, str]:
@@ -56,45 +59,50 @@ def satir_adlari(df, adet: int = 6) -> str:
 def main() -> int:
     from src import evren, metrikler, sirket_raporu as sr, temel_ozet
 
-    ev = evren.evren_verisi(tanilama=False, hesap_oranlar=False)
+    ev = evren.evren_verisi(tanilama=False)   # data/oranlar.csv varsa bizim hesap uygulanır (düzeltilmiş yol)
     secim = ornek_sec(ev, set(metrikler.BANKALAR))
+    secim.setdefault("ALBRK", "banka")
 
     def bir(kod):
         banka = secim[kod] == "banka"
         try:
             t = sr.temel_tablolar(kod, banka)
             oz = temel_ozet.ozet(t.get("info"), t.get("bilanco"), t.get("gelir"))
-            return kod, t, bos_alanlar(oz)
+            yeni = temel_ozet.kendi_hesabimizla(oz, ev.loc[kod] if kod in ev.index else None)
+            not_ = ev.loc[kod].get("oran_notu") if kod in ev.index and "oran_notu" in ev else None
+            not_ = not_ if isinstance(not_, str) else None
+            return kod, t, (bos_alanlar(oz, secim[kod]), bos_alanlar(yeni, secim[kod]), not_)
         except Exception as e:
-            return kod, None, [f"hata {type(e).__name__}"]
+            h = [f"hata {type(e).__name__}"]
+            return kod, None, (h, h, None)
 
     with ThreadPoolExecutor(max_workers=6) as h:
         sonuc = list(h.map(bir, sorted(secim)))
-    sayac: dict[str, Counter] = {}
     toplam = Counter(secim.values())
-    tani = []
-    for kod, t, bos in sonuc:
-        g = secim[kod]
-        c = sayac.setdefault(g, Counter())
-        if bos:
-            c["hisse"] += 1
-        for a in bos:
-            c[a] += 1
-        if bos and t is not None and len(tani) < 3 and g in ("banka", "sigorta") and (
-                "defter_degeri_hisse" in bos or "hbk" in bos):
-            tani.append(f"{kod} ({t.get('format')}): bilanço [{satir_adlari(t.get('bilanco'))}]; "
-                        f"gelir [{satir_adlari(t.get('gelir'))}]")
+    tani, sat = [], []
     tarih = date.today().isoformat()
-    sat = [f"Temel kartı boş alan denetimi ({tarih}): {len(secim)} hisse ({', '.join(f'{g} {n}' for g, n in toplam.items())})."]
+    sat.append(f"Temel kartı boş alan denetimi ({tarih}): {len(secim)} hisse "
+               f"({', '.join(f'{g} {n}' for g, n in toplam.items())}); şimdiki yol -> düzeltilmiş yol (kendi hesabımız).")
     for g in ("banka", "sigorta", "finansman", "gyo", "holding", "sanayi"):
-        c = sayac.get(g, Counter())
-        alan = ", ".join(f"{a} {c[a]}" for a in ALANLAR if c[a]) or "yok"
-        hata = sum(v for k, v in c.items() if k.startswith("hata"))
-        sat.append(f"{g}: boş alanı olan {c['hisse']}/{toplam.get(g, 0)}; alan bazında: {alan}"
-                   + (f"; hata {hata}" if hata else ""))
-    ornek = [f"{k}: {', '.join(b)}" for k, _, b in sonuc if b][:8]
-    sat.append("Örnek: " + (" | ".join(ornek) or "yok"))
-    sat += tani
+        parca = []
+        for yol in (0, 1):
+            c = Counter()
+            for kod, _, b in sonuc:
+                if secim[kod] == g and b[yol]:
+                    c["hisse"] += 1
+                    c.update(b[yol])
+            alan = ", ".join(f"{a} {c[a]}" for a in ALANLAR if c[a]) or "yok"
+            parca.append(f"{c['hisse']}/{toplam.get(g, 0)} ({alan})")
+        sat.append(f"{g}: boş alanı olan {parca[0]} -> {parca[1]}")
+    kalan = [f"{k}: {', '.join(b[1])}" + (f" [{b[2]}]" if b[2] else "") for k, _, b in sonuc if b[1]][:10]
+    sat.append("Düzeltilmiş yolda hâlâ boş: " + (" | ".join(kalan) or "yok"))
+    for kod, t, b in sonuc:
+        if kod == "ALBRK" or (t is not None and len(tani) < 2 and secim[kod] in ("banka", "sigorta")
+                              and ("defter_degeri_hisse" in b[0] or "hbk" in b[0])):
+            if t is not None and (b[0] or kod == "ALBRK"):
+                tani.append(f"{kod} ({t.get('format')}) şimdiki boş: {', '.join(b[0]) or 'yok'}; bilanço "
+                            f"[{satir_adlari(t.get('bilanco'))}]; gelir [{satir_adlari(t.get('gelir'))}]")
+    sat += tani[:3]
     sat.append("Yatırım tavsiyesi değildir.")
     yol = KOK / "raporlar" / f"temel_bos_ozet_{tarih}.txt"
     yol.parent.mkdir(parents=True, exist_ok=True)

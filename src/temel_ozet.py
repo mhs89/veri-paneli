@@ -202,6 +202,18 @@ def _deger_al(satir, ad: str):
     return None if v is None or (isinstance(v, float) and v != v) else v
 
 
+def favok_notu(banka: bool, sektor: str | None) -> str:
+    """Temel kartında FD/FAVÖK "Geçerli değil" yazıyorsa nedeni."""
+    if banka or sektor in ("Banka", "Sigorta", "Aracı kurum", "Finansal kiralama/faktoring", "Yatırım ortaklığı"):
+        return " Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz."
+    if sektor == "Holding":
+        return (" Holdingde FAVÖK banka, sanayi ve enerji iştiraklerinin karışımıdır; FD/FAVÖK yorumlanmaz, "
+                "değerleme PD/DD ve iştirak değeriyle yapılır.")
+    if sektor == "GYO":
+        return " GYO'da kâr büyük ölçüde gayrimenkul değer artışıdır; FD/FAVÖK yorumlanmaz, PD/DD esastır."
+    return ""
+
+
 def kontrol_notu(o: dict, esik: float = 0.10) -> str:
     """Kart altındaki kaynak notu: bizim değer ile İş Yatırım / Yahoo arasında %10'dan büyük fark varsa yazar."""
     if o.get("kaynak") != "kendi hesabımız":

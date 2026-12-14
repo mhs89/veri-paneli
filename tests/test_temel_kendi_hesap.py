@@ -28,3 +28,9 @@ def test_temel_kartinda_bos_alan_kalmaz():
     satir = {"oran_kaynak": "hesap", "fk": 5.0, "pddd": 1.0, "net_soy": 1e9, "ozkaynak": 5e9}
     o = to.kendi_hesabimizla(_o(), satir)
     assert all(o[a] is not None for a in ("fk", "pddd", "defter_degeri_hisse", "hbk", "odenmis_sermaye"))
+
+
+def test_favok_notu_holding_ve_banka():
+    assert "Holdingde" in to.favok_notu(False, "Holding")
+    assert "Banka" in to.favok_notu(True, None)
+    assert to.favok_notu(False, "Enerji") == ""
