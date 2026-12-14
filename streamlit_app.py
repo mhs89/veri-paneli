@@ -4201,6 +4201,11 @@ def temel_bolumu(kod: str, banka: bool) -> None:
         return
     banka = banka or v.get("finans_formati", False) or hisse_sektoru(kod) in sr.FINANS_SEKTORLERI
     o = to.ozet(v["info"], v["bilanco"], v["gelir"])
+    try:   # F/K, PD/DD, defter değeri, HBK: kendi hesabımız; İş Yatırım ve Yahoo yalnız kontrol (14.12.2026)
+        ev_df = evren()
+        o = to.kendi_hesabimizla(o, ev_df.loc[kod] if ev_df is not None and kod in ev_df.index else None)
+    except Exception:
+        pass
     zararda = (o["fk"] is not None and o["fk"] <= 0) or (not o["fk"] and o.get("hbk") is not None and o["hbk"] < 0)
     kutular = [("F/K", "Zararda" if zararda else (_sayi_tr(o["fk"], 2) if o["fk"] else "–")), ("PD/DD", _sayi_tr(o["pddd"], 2) if o["pddd"] else "–"),
                ("FD/FAVÖK", "Geçerli değil" if banka else (_sayi_tr(o["fd_favok"], 2) if o["fd_favok"] else "–")),
@@ -4213,7 +4218,7 @@ def temel_bolumu(kod: str, banka: bool) -> None:
     st.markdown('<div class="kutular">' + "".join(
         f'<div class="kutu"><div class="ad">{a}</div><div class="deger">{d}</div></div>' for a, d in kutular)
         + "</div>", unsafe_allow_html=True)
-    st.caption("Defter değeri ve hisse başı kâr pay başınadır (TL); hisse başı kâr son 4 çeyreğin toplamıdır."
+    st.caption(to.kontrol_notu(o) + " Defter değeri ve hisse başı kâr pay başınadır (TL); hisse başı kâr son 4 çeyreğin toplamıdır."
                + (" Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz." if banka else ""))
 
     gs = to.gelir_serileri(v["gelir"])

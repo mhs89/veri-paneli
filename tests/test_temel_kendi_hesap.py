@@ -1,0 +1,30 @@
+from src import temel_ozet as to
+
+
+def _o():
+    return {"fk": 2.30, "pddd": 0.60, "fd_favok": None, "odenmis_sermaye": 2.5e9,
+            "defter_degeri_hisse": None, "hbk": None}
+
+
+def test_kendi_hesap_bos_alanlari_doldurur():
+    satir = {"oran_kaynak": "hesap", "son_ceyrek": "2026Q3", "fk": 1.82, "pddd": 0.58, "fd_favok": None,
+             "net_soy": 9.6e9, "ozkaynak": 30e9, "fk_isy": 2.30, "fk_yahoo": 1.82, "pddd_isy": 0.60}
+    o = to.kendi_hesabimizla(_o(), satir)
+    assert o["fk"] == 1.82 and o["kaynak"] == "kendi hesabımız"
+    assert abs(o["defter_degeri_hisse"] - 12.0) < 1e-9 and abs(o["hbk"] - 3.84) < 1e-9
+    notu = to.kontrol_notu(o)
+    assert "2026Q3" in notu and "İş Yatırım'da 2,30" in notu
+
+
+def test_hesap_yoksa_kart_degismez():
+    o = to.kendi_hesabimizla(_o(), {"oran_kaynak": "isy", "fk": 9.0})
+    assert o["fk"] == 2.30 and o["kaynak"] == "İş Yatırım"
+    assert "hazır değeri" in to.kontrol_notu(o)
+    assert to.kendi_hesabimizla(_o(), None)["fk"] == 2.30
+
+
+def test_temel_kartinda_bos_alan_kalmaz():
+    """Bankada da (UFRS) kendi hesabı varsa kartın sayısal alanlarından hiçbiri boş kalmaz."""
+    satir = {"oran_kaynak": "hesap", "fk": 5.0, "pddd": 1.0, "net_soy": 1e9, "ozkaynak": 5e9}
+    o = to.kendi_hesabimizla(_o(), satir)
+    assert all(o[a] is not None for a in ("fk", "pddd", "defter_degeri_hisse", "hbk", "odenmis_sermaye"))
