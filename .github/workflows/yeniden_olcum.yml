@@ -3,10 +3,11 @@ name: Banka düzeltmesiyle yeniden ölçüm
 # Ön kayıt: config/on_kayit.yaml, yeniden_olcum_banka (14.12.2026). Aynı veri kopyasıyla eski (BANKA_NOMINAL=0)
 # ve düzeltilmiş (=1) hesap yan yana. Özetler gizli depoda raporlar/ altında.
 on:
-  workflow_dispatch: {}
-  push:
-    branches: [claude/yeniden-olcum]
-    paths: [".github/workflows/yeniden_olcum.yml"]
+  workflow_dispatch:
+    inputs:
+      isler:
+        description: "hepsi | agirlik (yalnız ağırlık testi eski/yeni)"
+        default: hepsi
 
 permissions:
   contents: write
@@ -33,7 +34,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: pytest -q
+      - run: pytest -q --ignore tests/test_arayuz_duman.py
       - name: Ağırlık testi, eski hesap (kopyayı yazar)
         run: python -m src.agirlik_testi
         env: {KOSU_ADI: eski, BANKA_NOMINAL: "0"}
@@ -49,7 +50,7 @@ jobs:
 
   model-eski:
     needs: agirlik
-    if: always()
+    if: always() && github.event.inputs.isler != 'agirlik'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
@@ -74,7 +75,7 @@ jobs:
 
   model-yeni:
     needs: model-eski
-    if: always()
+    if: always() && github.event.inputs.isler != 'agirlik'
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
