@@ -2243,12 +2243,28 @@ def adil_deger_duzelt(s: dict, fiyat: float | None, sektor: str | None = None) -
     return s
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def finans_varsayimlari() -> dict | None:
+    """Gerekçeli PD/DD için özkaynak maliyeti ve büyüme (10 yıllık tahvil, enflasyon beklentisi)."""
+    from src import finans_adil
+    return finans_adil.varsayimlari_getir()
+
+
+def bolum_fiyati(kod: str, r) -> float | None:
+    """Başlıktaki anlık fiyat (son_fiyat); alınamazsa rapordaki kapanış (finans_adil_gerekceli: tutarlı fiyat)."""
+    try:
+        f = son_fiyat(kod)[0]
+    except Exception:
+        f = None
+    return f or r.metrik.get("kapanis")
+
+
 def adil_aralik_bolumu(kod: str, r, ev) -> None:
     """Sektöre göre adil değer aralığı (iş modeline göre benzerler, marj ve son 3 bilanço)."""
     from src import adil_aralik as aa
     from src import temel_ozet as to
 
-    fiyat = r.metrik.get("kapanis")
+    fiyat = bolum_fiyati(kod, r)
     from src import finans_adil
 
     nb = (r.bilanco or {}).get("net_borc") if not r.banka else None
@@ -2263,7 +2279,13 @@ def adil_aralik_bolumu(kod: str, r, ev) -> None:
             nb = (tv.get("info") or {}).get("netDebt")
     except Exception:
         pass
-    s = aa.hesapla(kod, ev, fiyat, nb, trend, tekrar=tekrar)
+    varsayim = None
+    try:
+        if ev is not None and "sektor" in ev and finans_adil.finans_mi(ev["sektor"].get(kod)):
+            varsayim = finans_varsayimlari()
+    except Exception:
+        pass
+    s = aa.hesapla(kod, ev, fiyat, nb, trend, tekrar=tekrar, varsayim=varsayim)
     st.markdown("**Sektöre göre adil aralık**")
     if s.get("tek_seferlik"):
         st.warning(s["tek_seferlik"], icon="⚠️")
@@ -2337,10 +2359,23 @@ def _adil_aralik_ozeti(s: dict, fiyat: float | None) -> None:
 
     c1, c2 = st.columns(2)
     c1.metric("Adil aralık", f"{_fmt(s['alt'])} – {_fmt(s['ust'])} TL")
-    pot = s["orta"] / fiyat - 1 if fiyat else None
-    c2.metric("Belirsizlik", s["belirsizlik"].capitalize(),
-              f"orta nokta {pot * 100:+.0f}%" if pot is not None else None, delta_color="off")
+    c2.metric("Belirsizlik", s["belirsizlik"].capitalize())
+    satir = orta_deger_satiri(s.get("orta"), fiyat)
+    if satir:
+        st.caption(satir)
     st.markdown(aa.ozet_metni(s, fiyat))
+
+
+def orta_deger_satiri(orta: float | None, fiyat: float | None) -> str | None:
+    """'Orta değer 0,75 TL; fiyat bunun %25 üstünde.' Ok ve işaret yok (eski 'orta nokta -20%' yukarı okla
+    karışık okunuyordu). Orta değer modellerin orta tahminidir, aralığın tam ortası değildir."""
+    if not orta or not fiyat:
+        return None
+    fark = fiyat / orta - 1
+    yer = "üstünde" if fark > 0.005 else "altında" if fark < -0.005 else "hizasında"
+    oran = f"%{abs(fark) * 100:.0f} " if yer != "hizasında" else ""
+    return (f"Orta değer {_fmt(orta)} TL (modellerin orta tahmini, aralığın tam ortası değil); "
+            f"fiyat bunun {oran}{yer}.")
 
 
 def adil_deger_bolumu(kod: str, r) -> None:

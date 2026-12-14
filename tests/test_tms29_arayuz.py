@@ -54,3 +54,11 @@ def test_veri_notlari_listesi():
     assert app.veri_notlari({"veri_notlari": "Negatif özkaynak: PD/DD puanlanmadı; Negatif FAVÖK: x"}) == [
         "Negatif özkaynak: PD/DD puanlanmadı", "Negatif FAVÖK: x"]
     assert app.veri_notlari({"veri_notlari": ""}) == [] and app.veri_notlari(None) == []
+
+
+def test_orta_deger_satiri_yon_ve_oran_acik():
+    import streamlit_app as app
+    s = app.orta_deger_satiri(0.75, 0.94)   # PEKGY: fiyat orta değerin %25 üstünde
+    assert "0,75" in s and "%25 üstünde" in s and "-" not in s.split("TL")[0]
+    assert "%20 altında" in app.orta_deger_satiri(10.0, 8.0)
+    assert app.orta_deger_satiri(None, 1.0) is None

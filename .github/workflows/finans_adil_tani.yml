@@ -3,8 +3,8 @@ name: Finans adil değer tanısı (tek seferlik)
 on:
   workflow_dispatch:
   push:
-    branches: [claude/finans-adil]
-    paths: ["src/finans_adil_tani.py", ".github/workflows/finans_adil_tani.yml"]
+    branches: [claude/finans-adil, claude/finans-gerekceli]
+    paths: ["src/finans_adil_tani.py", "src/finans_adil.py", ".github/workflows/finans_adil_tani.yml"]
 
 permissions:
   contents: write

@@ -20,6 +20,13 @@ Yöntem (bankacılık analistlerinin "hak edilen PD/DD" yaklaşımı, emsal çar
      fiyatın yarısı kadar düşük fiyat yüzünden aralık "fazla geniş" sayılıp siliniyordu).
   Banka grubu gibi kendi içinde en az 5 likit şirket olan grup kendi emsallerini kullanır.
 Eşikler 14.12.2026'da sonuçlara bakmadan sabitlendi (config/on_kayit.yaml, finans_adil).
+
+Değişiklik (ön kayıt finans_adil_gerekceli, 14.12.2026, Mustafa "Ktlevime az mı değer biçtin"):
+  - Kendi grubunda >= 5 likit emsali olmayan banka dışı finans şirketi (KTLEV) artık bankalarla kıyaslanmaz.
+    Emsal havuzu yalnız banka dışı finans; F/K bandı oradan (>= 5 değilse F/K yok).
+  - PD/DD: emsal bandı yerine şirketin kendi tekrarlayan ROE'siyle gerekçeli PD/DD = (ROE − g) / (k − g),
+    k = 10 yıllık tahvil + 5 puan, g = 12 ay enflasyon beklentisi; bant k ± 2 puan (`varsayimlar`).
+  - Tarama çarpanları tarama fiyatından bugünkü fiyata ölçeklenir (eski fiyatla aralık aşağı kayıyordu).
 """
 from __future__ import annotations
 
@@ -35,6 +42,11 @@ PDDD_UST = 10.0
 TEK_KAT = 2.5            # çeyrek kârı, önceki çeyreklerin ortancasının bu katını aşarsa ...
 TEK_PAY = 0.25           # ... ve fazlası yıllık kârın bu payından büyükse tek seferlik sayılır
 TEK_MIN_GECMIS = 3       # kıyas için en az bu kadar önceki çeyrek
+BANKA = "Banka"
+RISK_PRIMI = 0.05        # k = 10 yıllık tahvil + 5 puan
+K_BANT = 0.02            # bant: k + 2 / k / k − 2 puan
+MIN_FARK = 0.04          # k − g en az 4 puan
+GEREKCELI = True         # tanı için eski yönteme dönmek üzere kapatılabilir
 
 
 def _sayi(v) -> float | None:
@@ -76,35 +88,158 @@ def tek_seferlik(net_kar: pd.Series | list | None, son: int = 4) -> dict | None:
             "ceyrekler": isaretli}
 
 
-def havuz(evren: pd.DataFrame, kod: str) -> list[str]:
-    """Kendisi hariç likit emsaller: kendi grubunda en az 5 likit şirket varsa o grup (ör. bankalar), yoksa tüm
-    likit finans şirketleri (tanı 14.12.2026: birleşik havuz bankalarda bandı gereksiz genişletiyordu)."""
-    if "sektor" not in evren:
-        return []
+def _likit_finans(evren: pd.DataFrame, kod: str) -> list[str]:
     hacim = pd.to_numeric(evren.get("hacim_3a_mn_usd"), errors="coerce") if "hacim_3a_mn_usd" in evren else None
     uyeler = [k for k in evren.index[evren["sektor"].isin(FINANS_GRUPLARI)] if k != kod]
     if hacim is not None:
         uyeler = [k for k in uyeler if pd.notna(hacim.get(k)) and hacim.get(k) >= LIKIT_MIN_MN_USD]
+    return uyeler
+
+
+def kendi_grubu_yeter(evren: pd.DataFrame, kod: str) -> bool:
+    """Kendi grubunda >= 5 likit emsal var mı (ör. bankalar). Varsa emsal bandı yöntemi aynen kalır."""
+    if "sektor" not in evren:
+        return False
+    grup = evren["sektor"].get(kod) if kod in evren.index else None
+    return sum(evren["sektor"].get(k) == grup for k in _likit_finans(evren, kod)) >= HAVUZ_MIN
+
+
+def havuz(evren: pd.DataFrame, kod: str) -> list[str]:
+    """Kendisi hariç likit emsaller: kendi grubunda en az 5 likit şirket varsa o grup (ör. bankalar). Yoksa banka
+    dışı finans şirketi için yalnız likit banka dışı finans (finans_adil_gerekceli; eski kural: tüm likit finans)."""
+    if "sektor" not in evren:
+        return []
+    uyeler = _likit_finans(evren, kod)
     grup = evren["sektor"].get(kod) if kod in evren.index else None
     kendi = [k for k in uyeler if evren["sektor"].get(k) == grup]
-    return kendi if len(kendi) >= HAVUZ_MIN else uyeler
+    if len(kendi) >= HAVUZ_MIN:
+        return kendi
+    if GEREKCELI and grup != BANKA:
+        return [k for k in uyeler if evren["sektor"].get(k) != BANKA]
+    return uyeler
 
 
 def havuz_adi(evren: pd.DataFrame, kod: str, uyeler: list[str]) -> str:
     grup = evren["sektor"].get(kod) if kod in evren.index else None
-    return f"{grup} şirketleri" if uyeler and all(evren["sektor"].get(k) == grup for k in uyeler) else "finans şirketleri"
+    if uyeler and all(evren["sektor"].get(k) == grup for k in uyeler):
+        return f"{grup} şirketleri"
+    if uyeler and all(evren["sektor"].get(k) != BANKA for k in uyeler):
+        return "banka dışı finans şirketleri"
+    return "finans şirketleri"
 
 
-def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0) -> tuple[list[dict], list[str]]:
-    """adil_aralik biçiminde modeller ve havuz üyeleri. oran: tekrarlayan / son 12 ay kâr (tek seferlik yoksa 1)."""
+def tarama_fiyati(r) -> float | None:
+    """Tarama çarpanlarının hesaplandığı fiyat: İş Yatırım hedef fiyatı / (1 + potansiyel). Yoksa None."""
+    h, p = _sayi(r.get("hedef_isy")), _sayi(r.get("potansiyel_isy"))
+    if h and h > 0 and p is not None and p > -1:
+        return h / (1 + p)
+    return None
+
+
+def gerekceli_pddd(roe: float, k: float, g: float) -> float | None:
+    """(ROE − g) / (k − g); k − g en az MIN_FARK. ROE <= g ise None."""
+    g = min(g, k - MIN_FARK)
+    if roe <= g:
+        return None
+    return min((roe - g) / (k - g), PDDD_UST)
+
+
+def varsayimlar(tahvil: float | None = None, politika: float | None = None, enf_bekl: float | None = None,
+                tufe: float | None = None) -> dict | None:
+    """Özkaynak maliyeti k ve uzun vadeli büyüme g (oran, ör. 0.30). Girdiler yüzde ya da oran olabilir.
+    Dönüş {'k', 'g', 'k_metin', 'g_metin'} ya da gerekli veri yoksa None."""
+    def oran(v):
+        v = _sayi(v)
+        return None if v is None or v <= 0 else (v / 100 if v > 1.5 else v)
+    tahvil, politika, enf_bekl, tufe = oran(tahvil), oran(politika), oran(enf_bekl), oran(tufe)
+    if tahvil:
+        k, k_metin = tahvil + RISK_PRIMI, f"10 yıllık tahvil %{tahvil * 100:.1f} + {RISK_PRIMI * 100:.0f} puan risk primi"
+    elif politika:
+        k, k_metin = politika + RISK_PRIMI, f"politika faizi %{politika * 100:.1f} + {RISK_PRIMI * 100:.0f} puan risk primi"
+    else:
+        return None
+    if enf_bekl:
+        g, g_metin = enf_bekl, "12 ay enflasyon beklentisi (TCMB anketi)"
+    elif tufe:
+        g, g_metin = tufe, "son yıllık enflasyon"
+    else:
+        return None
+    if k - g < MIN_FARK:
+        g, g_metin = k - MIN_FARK, g_metin + f", özkaynak maliyetinin en az {MIN_FARK * 100:.0f} puan altına çekildi"
+    return {"k": k, "g": g, "k_metin": k_metin, "g_metin": g_metin}
+
+
+def varsayimlari_getir() -> dict | None:
+    """Canlı: borsapy tahvil tablosu ve politika faizi, EVDS dosyasındaki 12 ay enflasyon beklentisi (ağ çağrısı)."""
+    import sys
+    tahvil = politika = enf = tufe = None
+    try:
+        import borsapy as bp
+        for _, r in bp.bonds().iterrows():
+            if str(r.get("maturity", "")).upper() == "10Y":
+                tahvil = pd.to_numeric(r.get("yield"), errors="coerce")
+    except Exception as e:
+        print(f"[uyari] tahvil: {e}", file=sys.stderr)
+    if not _sayi(tahvil):
+        try:
+            # EVDS ağırlıklı ortalama fonlama maliyeti (dosya; yoksa borsapy geçmiş serisi). bp.TCMB().policy_rate
+            # tanıda %7 gibi yanlış bir değer döndürdü (14.12.2026), kullanılmaz.
+            from src import evds
+            p = evds.politika_faizi()
+            politika = float(p.dropna().iloc[-1]) if p is not None and len(p.dropna()) else None
+        except Exception as e:
+            print(f"[uyari] politika: {e}", file=sys.stderr)
+    try:
+        from src import evds
+        if evds.EK_DOSYA.exists():
+            d = pd.read_csv(evds.EK_DOSYA, index_col=0)
+            if "enf_bekl_12a" in d:
+                enf = d["enf_bekl_12a"].dropna().iloc[-1]
+    except Exception as e:
+        print(f"[uyari] enflasyon beklentisi: {e}", file=sys.stderr)
+    if not _sayi(enf):
+        try:
+            import borsapy as bp
+            t = bp.Inflation().tufe(start=(pd.Timestamp.today() - pd.Timedelta(days=400)).date().isoformat())
+            tufe = pd.to_numeric(t.sort_index()["YearlyInflation"], errors="coerce").dropna().iloc[-1]
+        except Exception as e:
+            print(f"[uyari] tüfe: {e}", file=sys.stderr)
+    v = varsayimlar(tahvil, politika, enf, tufe)
+    if v:
+        v["ham"] = {"tahvil": _sayi(tahvil), "politika": _sayi(politika), "enf_bekl": _sayi(enf), "tufe": _sayi(tufe)}
+    return v
+
+
+def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0,
+             varsayim: dict | None = None) -> tuple[list[dict], list[str]]:
+    """adil_aralik biçiminde modeller ve havuz üyeleri. oran: tekrarlayan / son 12 ay kâr (tek seferlik yoksa 1).
+    varsayim: `varsayimlar` çıktısı (k, g); kendi grubu yetmeyen banka dışı finans şirketinde gerekçeli PD/DD için."""
     r = evren.loc[kod]
     uyeler = havuz(evren, kod)
     ad = havuz_adi(evren, kod, uyeler)
     sonuc = []
     oran = oran if oran and oran > 0 else None
     pddd, roe, fk = _sayi(r.get("pddd")), _sayi(r.get("roe")), _sayi(r.get("fk"))
+    # Tarama çarpanları tarama fiyatıyla hesaplı; bugünkü fiyata ölçekle (yoksa olduğu gibi)
+    tf = tarama_fiyati(r) if GEREKCELI else None
+    olcek = fiyat / tf if tf and fiyat else 1.0
+    pddd = pddd * olcek if pddd else pddd
+    fk = fk * olcek if fk else fk
     roe_t = roe * oran if roe is not None and oran else None
-    if pddd and pddd > 0 and roe_t and roe_t >= ROE_MIN:
+    gerekceli = GEREKCELI and evren["sektor"].get(kod) != BANKA and not kendi_grubu_yeter(evren, kod)
+    if gerekceli:
+        if pddd and pddd > 0 and roe_t and varsayim:
+            k, g = varsayim["k"], varsayim["g"]
+            bant = [gerekceli_pddd(roe_t, kk, g) for kk in (k + K_BANT, k, k - K_BANT)]
+            if all(bant):
+                sonuc.append({"model": "Gerekçeli PD/DD", "simdi": pddd, "bant": tuple(bant), "hedef": bant[1],
+                              "fiyatlar": [fiyat * h / pddd for h in bant], "roe": roe_t, "roe_ham": roe,
+                              "varsayim": varsayim,
+                              "kaynak": (f"şirketin kendi özkaynak kârlılığı; (ROE − g) / (k − g), özkaynak maliyeti k "
+                                         f"%{k * 100:.1f} ({varsayim['k_metin']}), büyüme g %{min(g, k - MIN_FARK) * 100:.1f} "
+                                         f"({varsayim['g_metin']}); bant k ± {K_BANT * 100:.0f} puan"),
+                              "sektor_simdi": None})
+    elif pddd and pddd > 0 and roe_t and roe_t >= ROE_MIN:
         oranlar = []
         for u in uyeler:
             pu, ru = _sayi(evren.loc[u].get("pddd")), _sayi(evren.loc[u].get("roe"))

@@ -93,9 +93,23 @@ def _kucuk(metin: str) -> str:
     return str(metin or "").replace("İ", "i").replace("I", "ı").lower()
 
 
+# Haber değil, sıradan fiyat/grafik/yorum sayfası başlıkları (Mustafa 14.12.2026, KTLEV "hisse fiyatı bugün |
+# KTLEV/TRY canlı grafik ve haberler" olay sayılıyordu). Küçük harfle aranır; eşleşen haber olaya girmez.
+FIYAT_SAYFASI = ("fiyatı bugün", "fiyati bugün", "canlı grafik", "canli grafik", "hisse yorum",
+                 "hisse senedi fiyatı", "fiyat ve grafik", "fiyatı ve grafiği", "anlık fiyat", "fiyatı ne kadar",
+                 "hisse analizi ve yorum", "teknik analiz ve yorum", "stock price today", "live chart")
+
+
+def fiyat_sayfasi_mi(baslik: str | None) -> bool:
+    b = _kucuk(baslik) + " "
+    return any(i in b for i in FIYAT_SAYFASI)
+
+
 def olay_siniflandir(o: dict) -> dict:
     """Olaya önem puanı, kısa ad ve 'sonuç' (otomatik bildirim) işareti ekler."""
     baslik = _kucuk(o.get("baslik"))
+    if o.get("tur") != "kap" and fiyat_sayfasi_mi(o.get("baslik")):
+        return {**o, "onem": 0, "etiket": "Fiyat sayfası", "sonuc": True}
     if o.get("tur") == "kap":
         if any(i in baslik for i in SONUC_IFADELERI):
             return {**o, "onem": 0, "etiket": "Devre kesici", "sonuc": True}
