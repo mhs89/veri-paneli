@@ -102,3 +102,23 @@ def test_ihale_olumsuz():
     b = {"no": "3", "kod": "ABC", "baslik": "İhale Süreci / Sonucu", "zaman": datetime(2026, 12, 2, 10, 0)}
     k = ka.hesapla(b, "ihale Şirketimiz uhdesinde kalmamıştır. Toplam 16.200.000.000 TL", {}, None, None)
     assert k["durum"] == "ihale_olumsuz" and ka.satir_metni(k) is None
+
+
+def test_fiyat_onbellegi_eskiyince_yenilenir(tmp_path, monkeypatch):
+    """14.12.2026: sabah yazılan günlük önbellek gün boyu önceki kapanışı gösteriyordu."""
+    pytest.importorskip("pyarrow")
+    import os
+    import sys
+    import types
+    from src import veri
+    monkeypatch.setattr(veri, "ONBELLEK", tmp_path)
+    eski = pd.DataFrame({"Close": [1.0]}, index=pd.to_datetime(["2026-12-11"]))
+    yol = veri._onbellek_yolu("ABC", "1y")
+    eski.to_parquet(yol)
+    os.utime(yol, (0, 0))
+    yeni = pd.DataFrame({"Close": [1.0, 2.0]}, index=pd.to_datetime(["2026-12-11", "2026-12-14"]))
+    sahte = types.SimpleNamespace(Ticker=lambda kod: types.SimpleNamespace(history=lambda **k: yeni))
+    monkeypatch.setitem(sys.modules, "borsapy", sahte)
+    monkeypatch.setattr(veri, "kurumsal_islem_duzelt", lambda df, kod="": df)
+    assert len(veri.fiyat_gecmisi("ABC", "1y")) == 1                      # varsayılan: gün içi önbellek
+    assert len(veri.fiyat_gecmisi("ABC", "1y", azami_yas_dk=15)) == 2     # eskimiş: yeniden indirilir

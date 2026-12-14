@@ -8,6 +8,7 @@ from __future__ import annotations
 import sys
 from datetime import date
 from pathlib import Path
+import time
 
 import pandas as pd
 
@@ -18,10 +19,15 @@ def _onbellek_yolu(kod: str, periyot: str) -> Path:
     return ONBELLEK / f"{kod}_{periyot}_{date.today().isoformat()}.parquet"
 
 
-def fiyat_gecmisi(kod: str, periyot: str = "5y", onbellek: bool = True) -> pd.DataFrame:
-    """Günlük OHLCV. Aynı gün içinde tekrar istenirse önbellekten okunur."""
+def fiyat_gecmisi(kod: str, periyot: str = "5y", onbellek: bool = True,
+                  azami_yas_dk: float | None = None) -> pd.DataFrame:
+    """Günlük OHLCV. Aynı gün içinde tekrar istenirse önbellekten okunur.
+
+    azami_yas_dk: önbellek dosyası bundan eskiyse yeniden indirilir (uygulama: seans içinde günün fiyatı
+    güncel kalsın; 14.12.2026'da sabah yazılan dosya gün boyu cuma kapanışını gösteriyordu)."""
     yol = _onbellek_yolu(kod, periyot)
-    if onbellek and yol.exists():
+    if onbellek and yol.exists() and (azami_yas_dk is None
+                                      or time.time() - yol.stat().st_mtime < azami_yas_dk * 60):
         return pd.read_parquet(yol)
 
     import borsapy as bp

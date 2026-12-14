@@ -1755,10 +1755,13 @@ def kurum_raporlari(kod: str) -> dict | None:
     return kr.liste(kod)
 
 
+FIYAT_ONBELLEK_DK = 15  # günlük fiyat dosyası en çok 15 dk eski kalır (seans içi değişim güncel olsun)
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
     from src import veri
-    df = veri.fiyat_gecmisi(kod, "1y")
+    df = veri.fiyat_gecmisi(kod, "1y", azami_yas_dk=FIYAT_ONBELLEK_DK)
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 
@@ -1766,7 +1769,7 @@ def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
 def fiyat_gecmisi_2y(kod: str) -> pd.DataFrame | None:
     """Fiyat grafiği için 2 yıl: son 1 yılın her gününde 200 günlük ortalama hesaplanabilsin."""
     from src import veri
-    df = veri.fiyat_gecmisi(kod, "2y")
+    df = veri.fiyat_gecmisi(kod, "2y", azami_yas_dk=FIYAT_ONBELLEK_DK)
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 
@@ -3943,7 +3946,7 @@ EMSAL_MAX = 6
 EMSAL_MIN_BOYUT = 0.10  # emsalin piyasa değeri en az hissenin bu oranı kadar olmalı
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def endeks_1y(kod: str = "XU100") -> pd.DataFrame | None:
     from src import veri
     df = veri.endeks_gecmisi(kod, "1y")
@@ -4239,6 +4242,13 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     toplam = s["toplam"]
     sinif = "veri_yok" if toplam is None else ("uygun" if toplam > 0 else "uygun_degil")
     kart(sinif, f"{donem}: {ha._yuzde(toplam)}", s["ozet"])
+    try:
+        son_gun = hisse.index[-1]
+        st.caption(f"Son fiyat günü: {son_gun:%d.%m.%Y}, kapanış {_sayi_tr(float(hisse['Close'].iloc[-1]), 2)} TL"
+                   + (f" · BIST 100 verisi {endeks.index[-1]:%d.%m.%Y} (gün farkı var)"
+                      if endeks is not None and len(endeks) and endeks.index[-1] != son_gun else ""))
+    except Exception:
+        pass
     if toplam is None:
         return
     satirlar = []
