@@ -81,3 +81,23 @@ def test_dogrudan_rss_kelimeyle_suzulur_ve_kategoriye_eklenir(monkeypatch):
     assert basliklar == {"OPEC üretimi", "Brent petrol 90 doların altında"}
     assert sg.faktor_haberleri(["brent", "yok"], gun=30)[0]["tur"] == "baglam"
     assert sg.faktor_haberleri(["yok"]) == []
+
+
+def test_hisse_haberleri_ek_rss_ve_araci_sorgusu(monkeypatch):
+    from datetime import datetime, timezone
+    from src import sektor_gelismeleri as sg
+    simdi = datetime.now(timezone.utc)
+    sorgular = []
+    monkeypatch.setattr(sg, "_getir", lambda sorgu, gun: sorgular.append(sorgu) or [
+        {"baslik": "THYAO'da BofA alımı", "link": "https://g/1", "kaynak": "G", "tarih": simdi}])
+    sg._RSS_ONBELLEK.clear()
+    monkeypatch.setattr(sg, "_oku", lambda url: [
+        {"baslik": "THYAO en çok alan kurumlar", "link": url, "kaynak": "–", "tarih": simdi},
+        {"baslik": "Altın rekor kırdı", "link": url, "kaynak": "–", "tarih": simdi}])
+    sonuc = sg.hisse("THYAO", "Türk Hava Yolları", gun=7)
+    assert any("BofA" in q for q in sorgular)
+    basliklar = [k["baslik"] for k in sonuc]
+    assert "Altın rekor kırdı" not in basliklar
+    assert "THYAO en çok alan kurumlar" in basliklar and len(basliklar) == 2   # üç akışta aynı başlık bir kez
+    assert {k["kaynak"] for k in sonuc} >= {"G"}
+    sg._RSS_ONBELLEK.clear()

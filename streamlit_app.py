@@ -3140,6 +3140,12 @@ def kuresel_karti() -> None:
         if not veri:
             st.caption("Küresel piyasa verisi şu an alınamadı; birkaç dakika sonra sayfayı yenileyin.")
             return
+        try:
+            from src.kuresel import risk_havasi
+            if (hava := risk_havasi(veri)):
+                st.markdown(f"**Genel hava (yalnız bilgi):** {hava}")
+        except Exception as e:
+            print(f"[uyari] risk havası: {type(e).__name__}: {e}", file=sys.stderr)
         parca = []
         for grup in GRUPLAR:
             satirlar = [k for k in veri if k.get("grup") == grup]
@@ -4162,13 +4168,16 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     if baglam:
         with st.expander(f"Emtia ve sektör başlıkları ({len(baglam)}; bağlam, neden sayılmaz)"):
             haber_listesi(baglam[:15])
+    def _etiketli(o: dict) -> dict:
+        ek = "Aracı kurum alımı: kısa vadeli işlem olabilir" if o.get("kisa_vade") else o.get("etiket")
+        return {**o, "kaynak": f"{o.get('kaynak') or ''} · {ek}"} if ek else o
+
     if s.get("onemli"):
         st.markdown("**Dönemin önemli olayları**")
-        haber_listesi([{**o, "kaynak": f"{o.get('kaynak') or ''} · {o['etiket']}" if o.get("etiket") else o.get("kaynak")}
-                       for o in s["onemli"]])
+        haber_listesi([_etiketli(o) for o in s["onemli"]])
     if s["olaylar"]:
         with st.expander(f"Dönemdeki tüm olaylar ({len(s['olaylar'])}, önem sırasıyla)"):
-            haber_listesi(s["olaylar"][:20])
+            haber_listesi([_etiketli(o) for o in s["olaylar"][:20]])
     st.caption("Kurallarla hesaplanır: piyasa payı = beta × BIST 100; sektör payı = benzer hisselerin ortancası − "
                "BIST 100 (en az 3 emsal; piyasa değeri hissenin %10'undan küçük olanlar alınmaz; borsada gerçek emsali "
                "olmayan şirkette hesaplanmaz); emtia/makro payı = son 1 yılın haftalık verisiyle ölçülen duyarlılık × "
@@ -4908,6 +4917,19 @@ def emtia_aciklama_verisi(varlik: str, gun: int) -> dict | None:
     return fa.emtia_aciklamasi(varlik, seriler, gun, ayar)
 
 
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
+def mkk_yatirimci() -> list:
+    """MKK aylık pay senedi yatırımcı sayısı (son 12 ay); alınamazsa boş liste (12 saat bellekte)."""
+    from src import bist_baglam as bb
+    if "pytest" in sys.modules:
+        return []
+    try:
+        return bb.yatirimci_oku()
+    except Exception as e:
+        print(f"[uyari] MKK yatırımcı: {type(e).__name__}: {e}", file=sys.stderr)
+        return []
+
+
 def bist_baglam_bolumu() -> None:
     """BIST 100 için bilgi amaçlı bağlam: yabancı payı ve akışı, CDS notu (Dolar/TL ve dünya endeksleri yukarıda)."""
     from src import bist_baglam as bb
@@ -4922,6 +4944,14 @@ def bist_baglam_bolumu() -> None:
         satirlar.append(sektor_bilgi.yabanci_akis_satiri())
     except Exception as e:
         print(f"[uyari] yabancı akışı: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        satirlar.append(bb.tahvil_satiri(kuresel_veri(bekle=0)[0]))
+    except Exception as e:
+        print(f"[uyari] tahvil satırı: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        satirlar.append(bb.yatirimci_satiri(mkk_yatirimci()))
+    except Exception as e:
+        print(f"[uyari] yatırımcı sayısı: {type(e).__name__}: {e}", file=sys.stderr)
     satirlar.append(bb.CDS_NOTU)
     st.markdown("**Bağlam göstergeleri (yalnız bilgi)**")
     st.markdown("\n".join(f"- {m}" for m in satirlar if m))
