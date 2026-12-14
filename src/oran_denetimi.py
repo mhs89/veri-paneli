@@ -76,6 +76,12 @@ def ozet(df: pd.DataFrame, bugun: date) -> list[str]:
                      f"%{fark[kod]*100:.0f}; neden: {neden(r, en_yeni)}")
     sayac = pd.Series([neden(df.loc[k], en_yeni).split(" (")[0] for k in fark[fark > ESIK].index]).value_counts()
     satir.append("Fark nedenleri (eşik üstü): " + ", ".join(f"{k} {v}" for k, v in sayac.items()))
+    bank = [k for k in hes.index if grup[k] == "banka"]
+    if bank:
+        g = lambda v: "–" if pd.isna(pd.to_numeric(v, errors="coerce")) else f"{float(v):.2f}"
+        satir.append("Bankalar F/K bizim/İş Y./Yahoo (çeyrek): " + "; ".join(
+            f"{k} {g(df.loc[k].get('fk'))}/{g(df.loc[k].get('fk_isy'))}/{g(df.loc[k].get('fk_yahoo'))} "
+            f"({df.loc[k].get('son_ceyrek')})" for k in sorted(bank)))
     satir.append("Temettü verimi ve borç oranlarında ikinci kaynak yok; karşılaştırılmadı. Yatırım tavsiyesi değildir.")
     return satir
 

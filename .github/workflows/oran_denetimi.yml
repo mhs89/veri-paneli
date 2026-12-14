@@ -3,10 +3,14 @@ name: Oran denetimi (tüm hisseler)
 # Mustafa 14.12.2026: bizim oranlar ile İş Yatırım ve Yahoo tüm hisselerde; yalnız kısa özet gizli depoya yazılır.
 # data/oranlar.csv bu işte KAYDEDİLMEZ (canlı veri dal kodundan değişmesin).
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      isler:
+        description: "hepsi | temel (yalnız Temel kartı boş alan denetimi)"
+        default: hepsi
   push:
     branches: [claude/fk-kendi]
-    paths: ["src/oran_denetimi.py", "src/oranlar.py", ".github/workflows/oran_denetimi.yml"]
+    paths: ["src/oran_denetimi.py", "src/oranlar.py", "src/temel_bos_denetimi.py", "src/temel_ozet.py", ".github/workflows/oran_denetimi.yml"]
 
 permissions:
   contents: write
@@ -34,13 +38,19 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Oranları hesapla
+        if: github.event.inputs.isler != 'temel'
         run: python -m src.oranlar
         timeout-minutes: 40
       - name: Özet
+        if: github.event.inputs.isler != 'temel'
         run: python -m src.oran_denetimi
+      - name: Temel kartı boş alanlar
+        if: always()
+        run: python -m src.temel_bos_denetimi
+        timeout-minutes: 30
       - name: Özeti gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "raporlar/oran_denetimi_ozet_*.txt"
+          yollar: "raporlar/oran_denetimi_ozet_*.txt raporlar/temel_bos_ozet_*.txt"
           mesaj: "Oran denetimi"
