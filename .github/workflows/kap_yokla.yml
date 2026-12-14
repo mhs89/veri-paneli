@@ -1,0 +1,20 @@
+name: KAP tutar yoklaması (geçici)
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/kap-tutar]
+    paths: [scripts/kap_yokla.py, .github/workflows/kap_yokla.yml]
+permissions:
+  contents: read
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: PYTHONPATH=vendor/borsapy:. python scripts/kap_yokla.py
