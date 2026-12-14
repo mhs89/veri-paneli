@@ -297,6 +297,7 @@ def no_bul(url: str | None) -> str | None:
 # ---------------------------------------------------------------- toplu iş (Actions)
 
 SAYAC: dict[str, int] = {}
+PARCA = 150
 
 
 def _say(ad: str) -> None:
@@ -317,14 +318,14 @@ def _liste_tam(kodlar: list[str]) -> list[dict]:
             _say("liste_hatasi")
             return []
         finally:
-            time.sleep(0.5)
+            time.sleep(1.0)
         if df.empty:
             _say("liste_bos")
         return [{"kod": kod, "baslik": r["Title"], "url": r["URL"], "tarih_saat": str(r["Date"])}
                 for _, r in df.iterrows()]
 
-    with ThreadPoolExecutor(max_workers=2) as h:
-        return [x for liste in h.map(al, kodlar) for x in liste]
+    # KAP hızlı istekte bağlantı kesiyor (14.12.2026 ilk tam taramada 215 hisse listesi alınamadı): tek tek, yavaş
+    return [x for kod in kodlar for x in al(kod)]
 
 
 def _liste_gunluk(gun: int) -> list[dict]:
@@ -364,7 +365,6 @@ def _piyasa_degerleri() -> dict[str, float]:
 
 
 def calistir(gun: int = 3, tam: bool = False, yeniden: bool = False) -> dict:
-    import httpx
     from src.veri import fiyat_gecmisi
 
     eski = oku()
@@ -389,20 +389,23 @@ def calistir(gun: int = 3, tam: bool = False, yeniden: bool = False) -> dict:
             fiyatlar[kod] = fiyat_gecmisi(kod, "2y")["Close"]
         except Exception:
             fiyatlar[kod] = None
-    istemci = httpx.Client(headers=BASLIK, timeout=25, follow_redirects=True)
-
     def isle(b):
         try:
-            metin = bildirim_metni(_getir(b["no"], istemci))
+            metin = bildirim_metni(_getir(b["no"]))  # her istek yeni bağlantı: ortak bağlantı kopuyordu
         except Exception as e:
             _say(f"sayfa_{type(e).__name__}")
             metin = ""
-        time.sleep(0.5)
+        time.sleep(1.0)
         return hesapla(b, metin, kur, pdler.get(b["kod"]), fiyatlar.get(b["kod"]))
 
+    yeni: list[dict] = []
     with ThreadPoolExecutor(max_workers=2) as h:
-        yeni = list(h.map(isle, liste))
-    df = kaydet(yeni)
+        for i in range(0, len(liste), PARCA):  # parça parça kaydet: iş yarıda kesilse de okunan kalır
+            parca = list(h.map(isle, liste[i:i + PARCA]))
+            yeni += parca
+            kaydet(parca)
+            print(f"{min(i + PARCA, len(liste))}/{len(liste)} bildirim işlendi")
+    df = oku()
     return ozet_yaz(df, len(yeni), len(ham), tam)
 
 

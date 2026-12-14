@@ -29,7 +29,7 @@ defaults:
 jobs:
   kayit:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -44,10 +44,10 @@ jobs:
       - name: Kaydı güncelle
         env:
           KIP: ${{ inputs.kip }}
-        timeout-minutes: 75
+        timeout-minutes: 170
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ] || [ "$KIP" = tam ] || [ "$(TZ=Europe/Istanbul date +%u)" = 6 ]; then
-            if [ "$GITHUB_EVENT_NAME" = push ]; then python -m src.kap_anlasma --tam --yeniden; else python -m src.kap_anlasma --tam; fi
+            python -m src.kap_anlasma --tam
           else
             python -m src.kap_anlasma --gun 3
           fi
@@ -73,7 +73,7 @@ jobs:
               print(f"BUYUK {r['tur']} {r['para']} {r['tutar']:.0f} oran={r['oran']:.3f} | {str(r['baglam'])[:120]}")
           PY
       - name: Gizli repoya kaydet
-        if: env.KISISEL_REPO != ''
+        if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
           yollar: "data/kap_anlasma.csv raporlar/kap_anlasma_ozet.txt"
