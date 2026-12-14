@@ -142,19 +142,6 @@ def haber() -> list[str]:
 def dogrula() -> list[str]:
     from src import bist_baglam as bb, hareket_analizi as ha, sektor_gelismeleri as sg, tahvil as th
     s = [f"tahvil.oku: {th.oku()}"]
-    kod, b = al(bb.MKK_LISTE)
-    linkler = [l for l in re.findall(r'href="([^"]+?\.pdf)"', b.decode("utf-8", "ignore")) if "SYSTEM_STATISTICS" in l.upper()]
-    s.append(f"MKK linkler: {linkler[:4]}")
-    if linkler:
-        from pypdf import PdfReader
-        url = linkler[0] if linkler[0].startswith("http") else "https://www.mkk.com.tr" + linkler[0]
-        k2, pb = al(url)
-        metin = " ".join(pg.extract_text() or "" for pg in PdfReader(io.BytesIO(pb)).pages) if pb[:4] == b"%PDF" else ""
-        i = metin.find("6.505.013")
-        if i < 0:
-            i = metin.find("Equities")
-        s.append(f"SAYILAR: {re.findall(r'[0-9][0-9.,]*', metin)[:80]}")
-        s.append(f"PDF {k2} {len(pb)}; başlık: {metin[:300]!r}; Equities çevresi: {metin[max(0, i - 150):i + 250]!r}")
     seri = bb.yatirimci_oku()
     s.append(f"MKK: {len(seri)} ay; {bb.yatirimci_satiri(seri)}")
     for kod, ad in (("THYAO", "Türk Hava Yolları"), ("KTLEV", "Katılımevim"), ("ASELS", "Aselsan")):

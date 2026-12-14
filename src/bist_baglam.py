@@ -78,16 +78,30 @@ AYLAR_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "A
 
 
 def yatirimci_ayristir(metin: str) -> list[tuple[str, int]]:
-    """PDF metninden [('2026-11', 6505013), ...] (eskiden yeniye). Okunamazsa boş liste."""
+    """PDF metninden [('2026-11', 6505013), ...] (eskiden yeniye). Okunamazsa boş liste.
+
+    PDF'te önce satır adları (1, 2, 3, 3.1 ...), sonra her satırın 12 aylık değerleri ayrı bir satır olarak gelir;
+    "Balance in Equities" adının sırası değer satırının sırasıdır. Ad ve değer yan yanaysa doğrudan okunur."""
     import re
     aylar = [f"{y}-{AYLAR_EN.index(a) + 1:02d}" for y, a in
              re.findall(r"(20\d\d)\s*-\s*(" + "|".join(AYLAR_EN) + r")\b", metin)]
-    m = re.search(r"Balance\s+in\s+Equities", metin)
-    if not aylar or not m:
+    if not aylar:
         return []
-    sayilar = [int(x.replace(".", "")) for x in re.findall(r"\d{1,3}(?:\.\d{3}){2}", metin[m.end():m.end() + 600])]
-    sayilar = sayilar[:len(aylar)]
-    if len(sayilar) < 2:
+    sayi = r"\d{1,3}(?:\.\d{3})+"
+    sayilar: list[int] = []
+    etiketler = list(re.finditer(r"(?m)^\s*\d+(?:\.\d+)?\s*-\s", metin))
+    sira = next((i for i, m in enumerate(etiketler)
+                 if re.search(r"Balance\s+in\s+Equities",
+                              metin[m.end():etiketler[i + 1].start() if i + 1 < len(etiketler) else m.end() + 200])),
+                None)
+    satirlar = [ln.split() for ln in metin.splitlines()
+                if ln.split() and len(ln.split()) == len(aylar) and all(re.fullmatch(sayi, t) for t in ln.split())]
+    if sira is not None and sira < len(satirlar):
+        sayilar = [int(t.replace(".", "")) for t in satirlar[sira]]
+    m = re.search(r"Balance\s+in\s+Equities", metin)
+    if not (sayilar and 1_000_000 <= sayilar[-1] <= 60_000_000) and m:
+        sayilar = [int(x.replace(".", "")) for x in re.findall(sayi, metin[m.end():m.end() + 600])][:len(aylar)]
+    if len(sayilar) < 2 or not 1_000_000 <= sayilar[-1] <= 60_000_000:
         return []
     return list(zip(aylar[:len(sayilar)], sayilar))
 

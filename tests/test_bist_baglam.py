@@ -36,3 +36,13 @@ def test_tahvil_satiri():
     s = bb.tahvil_satiri([{"ad": "TR 2 yıllık tahvil", "deger": 41.81, "degisim_bp": -21.7}])
     assert "%41,81" in s and "-22 bp" in s
     assert bb.tahvil_satiri([]) is None
+
+
+def test_yatirimci_sayisi_ayri_deger_satirlari():
+    from src import bist_baglam as bb
+    metin = ("MKK SYSTEM STATISTICS\n2026 - SEPTEMBER 2026 - OCTOBER 2026 - NOVEMBER\n1 - Number of Accounts Opened\n"
+             "Monthly\n2 - Number of Investors\n3 - Number of Investors with Securities\nHoldings\n"
+             "3.1 -  Number of Investors with\nBalance in Equities\n3.2 - Number of Investors with Balance\nin Funds\n"
+             "649.523 552.992 377.362\n39.001.729 39.129.437 39.225.441\n11.016.033 10.924.993 10.795.069\n"
+             "6.806.877 6.702.785 6.551.215\n32.162 34.270 31.354\n")
+    assert bb.yatirimci_ayristir(metin) == [("2026-09", 6806877), ("2026-10", 6702785), ("2026-11", 6551215)]
