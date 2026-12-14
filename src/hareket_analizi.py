@@ -105,11 +105,30 @@ def fiyat_sayfasi_mi(baslik: str | None) -> bool:
     return any(i in b for i in FIYAT_SAYFASI)
 
 
+# Aracı kurum akışı başlıkları (Mustafa 14.12.2026): "BofA aldı", "en çok alan kurum" gibi haberlerle gelen
+# yükseliş kısa vadeli işlem olabilir. Yalnız etiket; AKD verisi lisanslı olduğu için geçmiş testi yapılmadı.
+ARACI_KURUMLAR = ("bofa", "bank of america", "merrill", "citi", "morgan stanley", "jp morgan", "jpmorgan", "goldman",
+                  "deutsche", "hsbc", "ubs", "barclays", "wood", "yabancı kurum", "yabancı aracı", "aracı kurum")
+ALIM_IFADELERI = ("aldı", "alım", "topladı", "net alıcı", "alıcı oldu", "alıcı tarafta", "ekledi")
+ARACI_KALIP = ("en çok alan", "en çok alım yapan", "en fazla alan", "akd", "aracı kurum dağılımı", "takas analizi",
+               "net alıcı kurum")
+KISA_VADE_NOTU = "kısa vadeli işlem olabilir"
+
+
+def araci_kurum_basligi_mi(baslik: str | None) -> bool:
+    b = " " + _kucuk(baslik) + " "
+    if any(k in b for k in ARACI_KALIP):
+        return True
+    return any(k in b for k in ARACI_KURUMLAR) and any(a in b for a in ALIM_IFADELERI)
+
+
 def olay_siniflandir(o: dict) -> dict:
     """Olaya önem puanı, kısa ad ve 'sonuç' (otomatik bildirim) işareti ekler."""
     baslik = _kucuk(o.get("baslik"))
     if o.get("tur") != "kap" and fiyat_sayfasi_mi(o.get("baslik")):
         return {**o, "onem": 0, "etiket": "Fiyat sayfası", "sonuc": True}
+    if o.get("tur") == "haber" and araci_kurum_basligi_mi(o.get("baslik")):
+        return {**o, "onem": TUR_ONEM["haber"], "etiket": None, "sonuc": False, "kisa_vade": True}
     if o.get("tur") == "kap":
         if any(i in baslik for i in SONUC_IFADELERI):
             return {**o, "onem": 0, "etiket": "Devre kesici", "sonuc": True}
@@ -150,7 +169,15 @@ def _olay_metni(o: dict) -> str:
     baslik = str(o.get("baslik", "")).rstrip(".")
     if baslik.startswith("KAP: "):
         baslik = baslik[5:]
-    return f"{tarih}{baslik}"
+    return f"{tarih}{baslik}" + (f" ({KISA_VADE_NOTU})" if o.get("kisa_vade") else "")
+
+
+def kisa_vade_notu(olaylar: list[dict], toplam: float) -> str:
+    """Yükselişte aracı kurum alımı başlığı varsa tek cümlelik uyarı (bilgi, test edilmedi)."""
+    if toplam <= 0 or not any(o.get("kisa_vade") for o in olaylar):
+        return ""
+    return (" Dönemde aracı kurum alımı haberi var; bu tür alımlarla gelen yükseliş kısa vadeli işlem olabilir "
+            "(geçmişte ölçülmedi, yalnız bilgi).")
 
 
 def _getiri(kapanis: pd.Series, gun: int) -> float | None:
@@ -414,6 +441,8 @@ def ozet_cumlesi(toplam: float, parcalar: list[dict], dis: list[dict], hacim: fl
                 cumle = (f"{hareketin} ({_yuzde(toplam)}) {nicelik} şirkete özel; bu dönemde hareketi açıklayan "
                          "KAP bildirimi veya haber bulunamadı.")
             cumle += kurum_notu(olaylar, toplam)
+            if not any(o.get("kisa_vade") for o in onemli):
+                cumle += kisa_vade_notu([o if "onem" in o else olay_siniflandir(o) for o in olaylar], toplam)
         elif baskin["ad"] == "Emtia/makro":
             cumle = f"{hareketin} ({_yuzde(toplam)}) {nicelik} emtia/makro kaynaklı ({baskin['kisa']})."
         elif baskin["ad"] == "Piyasa":

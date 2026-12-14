@@ -44,6 +44,10 @@ def tahvil() -> list[str]:
                  "Referer": "https://www.ziraatbank.com.tr/tr/bireysel/yatirim/hazine-bonosu-ve-devlet-tahvili"})
     metin = b.decode("utf-8", "ignore")
     s.append(f"Ziraat bono/tahvil: HTTP {kod}, {len(metin)} bayt, TRT ISIN {len(set(re.findall(r'TRT[0-9]{6}[A-Z0-9]{3}', metin)))}")
+    for ad, url in (("doviz.com ham", "https://www.doviz.com/tahvil"), ("BloombergHT", "https://www.bloomberght.com/tahvil")):
+        kod, b = al(url)
+        m = re.findall(r"(?:2 Y[ıi]ll[ıi]k|TR2YT|Gösterge)[^0-9%]{0,200}?(\d{2}[.,]\d{1,2})", b.decode("utf-8", "ignore"))
+        s.append(f"{ad}: HTTP {kod}, {len(b)} bayt, aday değerler {m[:3]}")
     import os
     k = os.environ.get("EVDS_API_KEY", "").strip()
     if not k:
@@ -52,15 +56,21 @@ def tahvil() -> list[str]:
     bulunan = []
     for taban in ("https://evds2.tcmb.gov.tr/service/evds/", "https://evds3.tcmb.gov.tr/igmevdsms-dis/"):
         kod, b = al(taban + "categories/type=json", baslik={"key": k})
-        if kod != 200 or not b:
-            s.append(f"EVDS kategori {taban.split('/')[2]}: HTTP {kod}")
+        try:
+            kategoriler = json.loads(b)
+        except Exception:
+            s.append(f"EVDS kategori {taban.split('/')[2]}: HTTP {kod}, JSON değil: {b[:60]!r}")
             continue
-        for kat in json.loads(b):
+        for kat in kategoriler:
             kid = kat.get("CATEGORY_ID")
             kod2, b2 = al(taban + f"datagroups/mode=2&code={kid}&type=json", baslik={"key": k})
             if kod2 != 200 or not b2:
                 continue
-            for g in json.loads(b2):
+            try:
+                gruplar = json.loads(b2)
+            except Exception:
+                continue
+            for g in gruplar:
                 ad = f"{g.get('DATAGROUP_NAME', '')} {g.get('DATAGROUP_NAME_ENG', '')}"
                 if re.search(r"DİBS|Gösterge|Tahvil|Government Bond|Benchmark", ad, re.I):
                     bulunan.append(f"{g.get('DATAGROUP_CODE')}={g.get('DATAGROUP_NAME_ENG') or g.get('DATAGROUP_NAME')}"
@@ -73,6 +83,18 @@ def tahvil() -> list[str]:
 def mkk() -> list[str]:
     from pypdf import PdfReader
     s, bugun = [], date.today()
+    for liste in ("https://www.mkk.com.tr/tr/veri-hizmetleri/sistem-istatistikleri",
+                  "https://www.mkk.com.tr/en/data-services/system-statistics"):
+        kod, b = al(liste)
+        linkler = sorted(set(re.findall(r'href="([^"]+?\.pdf)"', b.decode("utf-8", "ignore"))), reverse=True)
+        s.append(f"MKK liste {liste.split('/')[-1]}: HTTP {kod}, {len(linkler)} pdf; ilk: {[urllib.parse.unquote(x)[-60:] for x in linkler[:3]]}")
+        for l in linkler[:1]:
+            url = l if l.startswith("http") else "https://www.mkk.com.tr" + l
+            kod, pb = al(url)
+            if kod == 200 and pb[:4] == b"%PDF":
+                metin = " ".join(pg.extract_text() or "" for pg in PdfReader(io.BytesIO(pb)).pages)
+                m = re.search(r"(?:Pay Senetleri Bakiyeli Yat[ıi]r[ıi]mc[ıi] Say[ıi]s[ıi]|Equities[^0-9]{0,40}Balance[^0-9]{0,40})([\s0-9.,]+)", metin)
+                s.append(f"  PDF okundu; satır: {m.group(0)[:200] if m else metin[:200]!r}")
     for geri in range(1, 5):
         ay = (bugun.month - geri - 1) % 12 + 1
         yil = bugun.year if bugun.month - geri >= 1 else bugun.year - 1

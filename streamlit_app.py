@@ -4162,13 +4162,16 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     if baglam:
         with st.expander(f"Emtia ve sektör başlıkları ({len(baglam)}; bağlam, neden sayılmaz)"):
             haber_listesi(baglam[:15])
+    def _etiketli(o: dict) -> dict:
+        ek = "Aracı kurum alımı: kısa vadeli işlem olabilir" if o.get("kisa_vade") else o.get("etiket")
+        return {**o, "kaynak": f"{o.get('kaynak') or ''} · {ek}"} if ek else o
+
     if s.get("onemli"):
         st.markdown("**Dönemin önemli olayları**")
-        haber_listesi([{**o, "kaynak": f"{o.get('kaynak') or ''} · {o['etiket']}" if o.get("etiket") else o.get("kaynak")}
-                       for o in s["onemli"]])
+        haber_listesi([_etiketli(o) for o in s["onemli"]])
     if s["olaylar"]:
         with st.expander(f"Dönemdeki tüm olaylar ({len(s['olaylar'])}, önem sırasıyla)"):
-            haber_listesi(s["olaylar"][:20])
+            haber_listesi([_etiketli(o) for o in s["olaylar"][:20]])
     st.caption("Kurallarla hesaplanır: piyasa payı = beta × BIST 100; sektör payı = benzer hisselerin ortancası − "
                "BIST 100 (en az 3 emsal; piyasa değeri hissenin %10'undan küçük olanlar alınmaz; borsada gerçek emsali "
                "olmayan şirkette hesaplanmaz); emtia/makro payı = son 1 yılın haftalık verisiyle ölçülen duyarlılık × "
