@@ -23,7 +23,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 
 ## Hisse raporu ve bilgi ekranları (puanı etkilemez)
 - `src/sirket_raporu.py`: `Rapor` sınıfı, `olustur`, sektör kıyası (oranlar, medyan, sektör tablosu, sıra), özet cümle.
-- `src/oranlar.py`: oranları mali tablolardan kendimiz hesaplar. `src/tms29.py`, `src/birim_kesfi.py`: enflasyon muhasebesi.
+- `src/oranlar.py`: oranları mali tablolardan kendimiz hesaplar; Temel kartı da bunları kullanır (`temel_ozet.kendi_hesabimizla`). Denetim: `src/oran_denetimi.py` (kaynaklarla fark), `src/temel_bos_denetimi.py` (kartta boş alan), `src/secim_farki.py` (seçimlere etkisi); iş `oran_denetimi.yml`, `secim_farki.yml`. `src/tms29.py`, `src/birim_kesfi.py`: enflasyon muhasebesi.
 - `src/adil_deger.py`, `src/adil_aralik.py`: adil değer ve aralığı. `src/bilanco.py`: kalite ölçütleri.
 - `src/temel_ozet.py`: karne, sektör içi sıra ekranı. `src/seviyeler.py`, `src/teknik*.py`: teknik.
 - `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi".
