@@ -151,7 +151,7 @@ def tablo_turu(df: pd.DataFrame, grup: str | None) -> str:
         return "finansman"
     if any(_norm("sigortacılık teknik karşılıkları") in a or a == _norm("özsermaye toplamı") for a in adlar):
         return "sigorta"
-    if grup == "UFRS" or any(a.startswith(_norm("i. mevduat")) for a in adlar):
+    if grup in ("UFRS", "UFRS_K") or any(a.startswith(_norm("i. mevduat")) for a in adlar):
         return "banka"
     return "sanayi"
 
@@ -445,10 +445,10 @@ def _grup_sirasi(sektor: str | None) -> tuple[str, ...]:
 
     s = _norm(sektor or "")
     if "banka" in s or "sigorta" in s:
-        return (sr.GRUP_FINANS, sr.GRUP_FINANS_DIGER, sr.GRUP_SANAYI)
+        return (sr.GRUP_FINANS_K, sr.GRUP_FINANS, sr.GRUP_FINANS_DIGER, sr.GRUP_SANAYI)
     if "kiralama" in s or "faktoring" in s:
-        return (sr.GRUP_FINANS_DIGER, sr.GRUP_SANAYI, sr.GRUP_FINANS)
-    return (sr.GRUP_SANAYI, sr.GRUP_FINANS_DIGER, sr.GRUP_FINANS)
+        return (sr.GRUP_FINANS_DIGER, sr.GRUP_SANAYI, sr.GRUP_FINANS_K, sr.GRUP_FINANS)
+    return (sr.GRUP_SANAYI, sr.GRUP_FINANS_DIGER, sr.GRUP_FINANS_K, sr.GRUP_FINANS)
 
 
 def tablo_al(kod: str, sektor: str | None = None, adet: int = 12) -> tuple[pd.DataFrame, str | None]:

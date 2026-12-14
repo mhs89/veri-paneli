@@ -295,7 +295,11 @@ def bilanco_ozeti(bilanco: pd.DataFrame, gelir_yillik: pd.DataFrame | None = Non
 
 
 GRUP_SANAYI, GRUP_FINANS, GRUP_FINANS_DIGER = "XI_29", "UFRS", "XI_29K"
-FINANS_GRUPLARI = (GRUP_FINANS, GRUP_FINANS_DIGER)
+# İş Yatırım'da "UFRS" = konsolide OLMAYAN (solo), "UFRS_K" = konsolide UFRS (kart sayfası etiketi, tanı 14.12.2026).
+# Diğer hisseler gibi bankalar/sigortalar da önce konsolide; yoksa (ör. VAKBN) solo.
+GRUP_FINANS_K = "UFRS_K"
+BANKA_GRUPLARI = (GRUP_FINANS_K, GRUP_FINANS)
+FINANS_GRUPLARI = (GRUP_FINANS_K, GRUP_FINANS, GRUP_FINANS_DIGER)
 CEYREK_ADEDI = 12
 _UZUN_ONBELLEK: dict = {}
 _UZUN_SURE = 6 * 3600
@@ -331,8 +335,8 @@ def _grup_hatasi_kaydet(kod: str | None, grup: str, hata: Exception, saat=None) 
 
 
 def _grup_sirasi(banka: bool) -> tuple[str, ...]:
-    return ((GRUP_FINANS, GRUP_SANAYI, GRUP_FINANS_DIGER) if banka
-            else (GRUP_SANAYI, GRUP_FINANS, GRUP_FINANS_DIGER))
+    return ((GRUP_FINANS_K, GRUP_FINANS, GRUP_SANAYI, GRUP_FINANS_DIGER) if banka
+            else (GRUP_SANAYI, GRUP_FINANS_K, GRUP_FINANS, GRUP_FINANS_DIGER))
 
 
 def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFrame:
@@ -366,14 +370,20 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
                 _grup_hatasi_kaydet(kod, grup, e)
                 raise
             break
-        if df is None or df.empty or (parcalar and list(df.index) != list(parcalar[0].index)):
+        if df is None or df.empty:
             break
         parcalar.append(df)
     if not parcalar:
         sonuc = pd.DataFrame()
     else:
-        # Aynı adlı kalemler (kısa/uzun vadeli 'Finansal Borçlar') olduğu için sıra ile birleştirilir.
-        sonuc = pd.concat([d.reset_index(drop=True) for d in parcalar], axis=1)
+        # Aynı adlı kalemler (kısa/uzun vadeli 'Finansal Borçlar') olduğu için ad + kaçıncı tekrar ile eşlenir.
+        # Kalem listesi yıldan yıla değişse de (katılım bankası ALBRK, tanı 14.12.2026) eski dönemler kaybolmaz;
+        # önceden liste farklıysa ilk 4 çeyrekte kalınıyor, reel kâr büyümesi hesaplanamıyordu.
+        def _anahtarli(d):
+            ad = pd.Series([str(i) for i in d.index])
+            return d.set_axis(pd.MultiIndex.from_arrays([ad, ad.groupby(ad).cumcount()]), axis=0)
+        ilk = _anahtarli(parcalar[0])
+        sonuc = pd.concat([ilk] + [_anahtarli(d).reindex(ilk.index) for d in parcalar[1:]], axis=1)
         sonuc.index = parcalar[0].index
         sonuc = sonuc.loc[:, ~sonuc.columns.duplicated()].dropna(axis=1, how="all")
     _UZUN_ONBELLEK[anahtar] = (time.time(), sonuc)
@@ -383,7 +393,7 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
 def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.DataFrame, str | None, str | None]:
     """Mali tabloyu getirir; bir tablo formatı boş dönerse sıradakini dener.
 
-    İş Yatırım'da sanayi şirketleri XI_29, bankalar UFRS, diğer finans şirketleri (katılım/tasarruf finansman,
+    İş Yatırım'da sanayi şirketleri XI_29, bankalar UFRS_K (konsolide; yoksa UFRS solo), diğer finans şirketleri (katılım/tasarruf finansman,
     faktoring, leasing…) XI_29K formatındadır. Çeyreklikte 12 çeyrek istenir (kaynak birikimli verir;
     çeyreğe çevirmek için `ceyreklestir`). Dönüş: (tablo, kullanılan_format, hata_metni).
     """

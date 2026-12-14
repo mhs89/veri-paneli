@@ -150,6 +150,7 @@ def kesit_skor(t, evren: list[str], mali: dict, pay: dict, kapanis: pd.DataFrame
     out["bicak"] = ((gg < 0) & (ort == 0) & (kar < 0)).fillna(False)
     out["spek"] = ((gg > 1.0) & ((out["skor"] < 3) | out["deger_tuzagi"].astype(bool))).fillna(False)
     out["gg26"] = gg
+    out["kar_olcumsuz"] = kar.reindex(out.index).isna()   # ön kayıt olcumsuz_kar (14.12.2026)
     for c in ("fk", "pddd", "roe"):
         out[c] = pd.to_numeric(df[c], errors="coerce") if c in df else np.nan
     out["sektor"] = [harita.get(k) for k in out.index] if "sektor" not in out else out["sektor"]
@@ -723,6 +724,87 @@ def _faiz_fon_altin(bp, kural) -> tuple:
     return faiz, fon_kod, fon, altin
 
 
+
+def olcumsuz_testi(a_sonuc, a_tar, a_secim, K, ev100, calis, tufe, rastgele, rng, ozet) -> int:
+    """Ön kayıt olcumsuz_kar (14.12.2026): reel kâr değişimi hesaplanamayan hisse takip listesine girmez."""
+    from src import dogruluk as dg
+    from src import veri_kopyasi as vk
+
+    satir = []
+    if not dg.kayitli_mi("olcumsuz_kar"):
+        satir.append("Ölçülemeyen kâr testi: ön kayıt yok, koşulmadı.")
+    elif not a_sonuc:
+        satir.append("Ölçülemeyen kâr testi: A için yetersiz veri, sonuç yok.")
+    else:
+        def k_al(t):
+            return K[t].loc[[x for x in ev100[t] if x in K[t].index]]
+
+        def sec(t, k):
+            return sepet(k, K[t]["skor"], ESIK_CANLI, SEPET_CANLI, ev100[t][:LIKIT30])
+
+        u_secim, n_cik, farkli = {}, {}, 0
+        for t in a_tar:
+            k = k_al(t)
+            uy = uygun_liste(k, K[t]["skor"], ESIK_CANLI)
+            cik = [x for x in uy.index if bool(k.at[x, "kar_olcumsuz"])]
+            n_cik[t] = len(cik)
+            u_secim[t] = sec(t, k.drop(index=cik))
+            farkli += set(u_secim[t]) != set(a_secim[t])
+        bas = a_tar[0]
+        dilim = (("tüm", bas, BIT), ("seçim", bas, SECIM_BIT), ("sınav", SINAV_BAS, BIT))
+        s_u = calis(u_secim)
+        oa = {ad: at.olc(a_sonuc["seri"], tufe, b, e) for ad, b, e in dilim}
+        ou = {ad: at.olc(s_u, tufe, b, e) for ad, b, e in dilim}
+        cikan = [t for t in a_tar if n_cik[t]]
+        satir.append(f"Ölçülemeyen kâr testi (ön kayıt olcumsuz_kar, {bas.date()}-2025, {len(a_tar)} karar): "
+                     f"uygun listeden çıkarılan ort. {np.mean(list(n_cik.values())):.1f} hisse "
+                     f"({len(cikan)} karar gününde en az 1), sepeti değişen karar {farkli}.")
+        for ad, _, _ in dilim:
+            satir.append(f"  {ad}: A yıllık {_y(oa[ad]['yillik'])}, U {_y(ou[ad]['yillik'])}; "
+                         f"en büyük düşüş A {_y(oa[ad]['dusus'])}, U {_y(ou[ad]['dusus'])}")
+        if not farkli:
+            satir.append("SONUÇ: ETKİSİZ (U hiçbir karar gününde farklı sepet kurmadı); kural değişmez.")
+        else:
+            def ge(a, b, pay=0.0):
+                return a is not None and b is not None and a >= b - pay - 1e-12
+            s1 = ge(ou["tüm"]["yillik"], oa["tüm"]["yillik"])
+            s2 = ge(ou["sınav"]["yillik"], oa["sınav"]["yillik"])
+            s3 = ge(ou["tüm"]["dusus"], oa["tüm"]["dusus"], 0.02)
+            yr = []
+            for _ in range(at.RASTGELE_ADET):
+                sc = {}
+                for t in a_tar:
+                    k = k_al(t)
+                    uy = uygun_liste(k, K[t]["skor"], ESIK_CANLI)
+                    cik = list(rng.choice(list(uy.index), size=min(n_cik[t], len(uy)), replace=False)) if n_cik[t] else []
+                    sc[t] = sec(t, k.drop(index=cik))
+                y = at.olc(calis(sc), tufe, bas, BIT)["yillik"]
+                if y is not None:
+                    yr.append(y)
+            yzd = float((np.array(yr) < ou["tüm"]["yillik"]).mean()) if yr and ou["tüm"]["yillik"] is not None else None
+            bec = at.beceri(s_u, rastgele(u_secim, {t: ev100[t] for t in a_tar}), bas, BIT, esik=BECERI_A)
+            if not (s1 and s2 and s3):
+                sonuc = "ELENDİ (şart tutmadı)"
+            elif yzd is not None and yzd >= 0.95:
+                sonuc = "CANLIYA ADAY"
+            elif yzd is not None and yzd >= 0.90:
+                sonuc = "İZLEMEDE"
+            else:
+                sonuc = "ELENDİ"
+            satir.append(f"  Şartlar: (1) tüm dönem getiri A'dan düşük değil {'evet' if s1 else 'hayır'}; "
+                         f"(2) sınav {'evet' if s2 else 'hayır'}; (3) düşüş en çok 2 puan kötü {'evet' if s3 else 'hayır'}")
+            satir.append(f"  Rastgele çıkarma yüzdeliği {_y(yzd, False) if yzd is not None else '–'} ({len(yr)} çekiliş); "
+                         f"bilgi: olağan rastgele sepet yüzdeliği U {_y(bec['yuzdelik'], False) if bec else '–'}, "
+                         f"A {_y(a_sonuc['bec']['yuzdelik'], False) if a_sonuc.get('bec') else '–'}")
+            satir.append(f"SONUÇ: {sonuc}. Varyant denenmez.")
+    satir += [ozet[0] if ozet else "", vk.satir(), "Yatırım tavsiyesi değildir."]
+    (KOK / "raporlar").mkdir(exist_ok=True)
+    (KOK / "raporlar" / f"olcumsuz_kar_ozet_{date.today().isoformat()}.txt").write_text("\n".join(satir) + "\n",
+                                                                                      encoding="utf-8")
+    print("\n".join(satir))
+    return 0
+
+
 def main() -> int:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -886,6 +968,8 @@ def main() -> int:
                               "Katılım fonu": kf}, hk, bec, ""))
     else:
         ozet.append(f"A canlı skor: yetersiz veri ({len(a_tar)} karar günü skor kapsamı %70'in üstünde)")
+    if os.environ.get("SADECE") == "OLCUMSUZ":
+        return olcumsuz_testi(a_sonuc, a_tar, a_secim, K, ev100, calis, tufe, rastgele, rng, ozet)
     if os.environ.get("SADECE") == "A":
         # Veri kopyası kontrolü: yalnız canlı kural A (ön kayıt veri_kopyasi).
         if a_sonuc:

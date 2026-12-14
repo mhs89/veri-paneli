@@ -61,12 +61,12 @@ ETIKETLER = {
 
 
 def _net_serisi(v: dict) -> dict:
-    """Net kâr serisi. Bankalar (UFRS grubu) TMS 29 uygulamaz: rakamları nominaldir, yeniden yazılmış sayılmaz
+    """Net kâr serisi. Bankalar (UFRS / UFRS_K grubu) TMS 29 uygulamaz: rakamları nominaldir, yeniden yazılmış sayılmaz
     (13.12.2026 etiket denetimi: GARAN reel kârı +%12 çıkıyordu, doğrusu yaklaşık −%9)."""
     from src import temel_test as tt
 
     s = tt._seri(v, "net")
-    if v.get("_grup") == "UFRS":
+    if v.get("_grup") in ("UFRS", "UFRS_K"):
         s["_nominal"] = True
     return s
 
