@@ -219,7 +219,8 @@ def kendi_biriminde(seri: dict, y: int, c: int, endeks: dict[str, float] | None 
     a = _al(seri, y, c)
     if a is None:
         return None
-    return _cevir(a, (y, c), (y, c), endeks, kayit_birimi(y, c, _cekim(seri, y, c, cekim)))
+    birim = (y, c) if seri.get("_nominal") else kayit_birimi(y, c, _cekim(seri, y, c, cekim))
+    return _cevir(a, (y, c), (y, c), endeks, birim)
 
 
 def _bilesen(seri, hedef, kaynak, endeks, cekim):

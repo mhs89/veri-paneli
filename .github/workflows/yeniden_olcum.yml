@@ -1,0 +1,98 @@
+name: Banka düzeltmesiyle yeniden ölçüm
+
+# Ön kayıt: config/on_kayit.yaml, yeniden_olcum_banka (14.12.2026). Aynı veri kopyasıyla eski (BANKA_NOMINAL=0)
+# ve düzeltilmiş (=1) hesap yan yana. Özetler gizli depoda raporlar/ altında.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/yeniden-olcum]
+    paths: [".github/workflows/yeniden_olcum.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  agirlik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Ağırlık testi, eski hesap (kopyayı yazar)
+        run: python -m src.agirlik_testi
+        env: {KOSU_ADI: eski, BANKA_NOMINAL: "0"}
+      - name: Ağırlık testi, banka nominal
+        run: python -m src.agirlik_testi
+        env: {KOSU_ADI: yeni, BANKA_NOMINAL: "1"}
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/kopya/"
+          mesaj: "Yeniden ölçüm: ağırlık testi"
+
+  model-eski:
+    needs: agirlik
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Model testi, eski hesap
+        run: python -m src.model_testi
+        env: {KOSU_ADI: eski, BANKA_NOMINAL: "0"}
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "Yeniden ölçüm: model testi eski"
+
+  model-yeni:
+    needs: model-eski
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Model testi, banka nominal
+        run: python -m src.model_testi
+        env: {KOSU_ADI: yeni, BANKA_NOMINAL: "1"}
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "Yeniden ölçüm: model testi banka nominal"

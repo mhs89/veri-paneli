@@ -1222,7 +1222,7 @@ def main() -> int:
              "- Sektörler bugünkü BIST sektör endekslerinden. Sektör rotasyonunda çıkış kontrolü 4 haftada bir; kalan hisseler eşit paya dengelenir.\n\n"
              "Bilgi amaçlıdır, yatırım tavsiyesi değildir.\n")
     (KOK / "raporlar").mkdir(exist_ok=True)
-    ek_ad = f"_gecikme{gecikme_ek}" if gecikme_ek else ""
+    ek_ad = (f"_gecikme{gecikme_ek}" if gecikme_ek else "") + (f"_{os.environ['KOSU_ADI']}" if os.environ.get("KOSU_ADI") else "")
     (KOK / "raporlar" / f"model_testi{ek_ad}_{date.today().isoformat()}.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / f"model_testi{ek_ad}_ozet_{date.today().isoformat()}.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))

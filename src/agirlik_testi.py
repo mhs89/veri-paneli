@@ -25,6 +25,7 @@ Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 """
 from __future__ import annotations
 
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -225,8 +226,12 @@ def main() -> int:
     except Exception as e:
         print(f"[uyari] TMS 29: {type(e).__name__}", file=sys.stderr)
     kural = kurallari_oku()["geri_test"]
-    evren_tum = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
-    fiyatlar, endeks_tam, enflasyon, katki_tam, bilgi = tg.uzun_veri_toplam(evren_tum, "2016-01-01")
+    from src import veri_kopyasi as vk
+
+    def _fiyat_indir():
+        evren = [c["symbol"] for c in bp.Index(kural.get("evren_endeks", "XUTUM")).components]
+        return tg.uzun_veri_toplam(evren, "2016-01-01")
+    (fiyatlar, endeks_tam, enflasyon, katki_tam, bilgi), _ = vk.al("agirlik_fiyat", _fiyat_indir)
     fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
     idx_tam = endeks_tam.index
     kapanis_tam = pd.DataFrame({k: v["Close"] for k, v in fiyatlar.items()}).reindex(idx_tam)
@@ -248,22 +253,26 @@ def main() -> int:
     tufe = enflasyon.reindex(idx, method="ffill")
     tutar_ort = tutar_ort_tam.loc[idx]
 
-    faiz = None
-    try:
-        f = bp.TCMB().history("policy", period="max")
-        sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
-        faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna()
-        faiz.index = pd.to_datetime(faiz.index).tz_localize(None)
-        faiz = faiz.sort_index()
-    except Exception as e:
-        print(f"[uyari] politika faizi: {e}", file=sys.stderr)
-    fon_kod, fon = katilim_fonu.seri(kural.get("nakit_fon_kodu") or "otomatik", "2016-01-01")
+    def _diger_indir():
+        faiz = None
+        try:
+            f = bp.TCMB().history("policy", period="max")
+            sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
+            faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna()
+            faiz.index = pd.to_datetime(faiz.index).tz_localize(None)
+            faiz = faiz.sort_index()
+        except Exception as e:
+            print(f"[uyari] politika faizi: {e}", file=sys.stderr)
+        fon_kod, fon = katilim_fonu.seri(kural.get("nakit_fon_kodu") or "otomatik", "2016-01-01")
+        altin = None
+        try:
+            altin = at._gunluk_haftalik(bp.FX("gram-altin").history(start="2016-01-01")["Close"])
+        except Exception as e:
+            print(f"[uyari] gram altın: {e}", file=sys.stderr)
+        return faiz, fon_kod, fon, altin
+    (faiz, fon_kod, fon, altin), _ = vk.al("agirlik_diger", _diger_indir)
     fon_r = at.nakit_getirisi(idx, faiz, at._gunluk_haftalik(fon) if fon is not None else None, vergi.fon_orani())
-    altin = None
-    try:
-        altin = at._gunluk_haftalik(bp.FX("gram-altin").history(start="2016-01-01")["Close"]).reindex(idx, method="ffill")
-    except Exception as e:
-        print(f"[uyari] gram altın: {e}", file=sys.stderr)
+    altin = altin.reindex(idx, method="ffill") if altin is not None else None
 
     R = at.tutma_getirisi(toplam, dict(st.CIKISLAR), fon_r)
     w_end = pd.DataFrame(0.0, index=idx, columns=kapanis.columns)
@@ -421,9 +430,16 @@ Takip listesi için seçilen: **{secilen or 'yok (liste değişmez)'}**.
 
 Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 """
-    yol = KOK / "raporlar" / f"agirlik_testi_{date.today().isoformat()}.md"
+    ek = f"_{os.environ['KOSU_ADI']}" if os.environ.get("KOSU_ADI") else ""
+    yol = KOK / "raporlar" / f"agirlik_testi{ek}_{date.today().isoformat()}.md"
     yol.parent.mkdir(exist_ok=True)
     yol.write_text(metin, encoding="utf-8")
+    kisa = [f"Ağırlık testi ({date.today()}{', banka nominal' if os.environ.get('BANKA_NOMINAL') == '1' else ''}):"]
+    kisa += [f"{r['Karışım']}: {r['Sonuç']}; yıllık {r['Yıllık']}, rastgele yüzdelik {r['Rastgele yüzdelik']}" for r in ozet]
+    kisa += [f"Bilgi {r['Seri']}: yıllık {r['Yıllık']}, düşüş {r['En büyük düşüş']}" for r in bilgi_satir]
+    kisa += [vk.satir(), "Yatırım tavsiyesi değildir."]
+    (KOK / "raporlar" / f"agirlik_testi{ek}_ozet_{date.today().isoformat()}.txt").write_text("\n".join(kisa) + "\n",
+                                                                                           encoding="utf-8")
     print(metin)
     return 0
 

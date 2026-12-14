@@ -27,6 +27,7 @@ Bileşik skorlar (önceden tanımlı, ikisi de raporlanır):
 from __future__ import annotations
 
 import json
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -228,8 +229,13 @@ ESKI_ARSIV_CEKIM = date(2026, 12, 9)   # "_cekim" kaydı olmayan (eski) arşiv r
 
 
 def _seri(v: dict, kalem: str) -> dict:
-    """Kalemin dönem değerleri + hangi gün çekildikleri (kayıt birimi için, src/tms29.py)."""
-    return {**(v.get(kalem) or {}), "_cekim": v.get("_cekim") or {}}
+    """Kalemin dönem değerleri + hangi gün çekildikleri (kayıt birimi için, src/tms29.py).
+    BANKA_NOMINAL=1 ortam değişkeniyle bankalar (UFRS) TMS 29'suz, nominal sayılır. Yalnız yeniden ölçüm testi için
+    (14.12.2026); canlı skor onaysız değişmesin diye varsayılan kapalı."""
+    s = {**(v.get(kalem) or {}), "_cekim": v.get("_cekim") or {}}
+    if v.get("_grup") == "UFRS" and os.environ.get("BANKA_NOMINAL") == "1":
+        s["_nominal"] = True
+    return s
 
 
 def _deger(v: dict, kalem: str, y: int, c: int):
