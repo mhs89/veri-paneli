@@ -1,0 +1,63 @@
+name: KAP anlaşma kaydı (günlük, puana girmez)
+
+# Yeni iş ilişkisi / sözleşme / ihale bildirimlerindeki tutarı piyasa değerine oranlar (src/kap_anlasma.py),
+# data/kap_anlasma.csv'ye ekler (gizli repo). Hafta içi akşam son 3 gün; cumartesi ve elle "tam": tüm BIST
+# hisselerinin KAP listesi (yaklaşık son 1 yıl), kayıtta olmayanlar. Yalnız bilgi; puan, liste, sepet değişmez.
+on:
+  # Saat: zamanlayici.yml başlatır
+  workflow_dispatch:
+    inputs:
+      kip:
+        description: "gunluk ya da tam"
+        required: false
+        default: gunluk
+  push:
+    branches: [claude/kap-tutar]
+    paths: [src/kap_anlasma.py, .github/workflows/kap_anlasma.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  kayit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests/test_kap_anlasma.py
+      - name: Kaydı güncelle
+        env:
+          KIP: ${{ inputs.kip }}
+        timeout-minutes: 75
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "$KIP" = tam ] || [ "$(TZ=Europe/Istanbul date +%u)" = 6 ]; then
+            python -m src.kap_anlasma --tam
+          else
+            python -m src.kap_anlasma --gun 3
+          fi
+      - name: Özet (yalnız sayılar, hisse adı yok)
+        if: always()
+        shell: bash
+        run: head -n 5 raporlar/kap_anlasma_ozet.txt 2>/dev/null | tail -n 4 || true
+      - name: Gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "data/kap_anlasma.csv raporlar/kap_anlasma_ozet.txt"
+          mesaj: "KAP anlaşma kaydı"

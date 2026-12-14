@@ -1,0 +1,393 @@
+"""KAP anlaşma büyüklüğü: yeni iş ilişkisi / sözleşme / ihale bildirimlerindeki tutarın piyasa değerine oranı.
+
+Mustafa'nın isteği (14.12.2026, "KAP tutar oranını ekle"). YALNIZ BİLGİ: puan, takip listesi, sepet değişmez;
+fiyat etkisi henüz test edilmedi. Kayıt ileride ön kayıtlı fiyat etkisi testi için tutulur.
+
+    from src import kap_anlasma as ka
+    ka.tutar_bul("... 58.600.000 ABD doları tutarında ...")  # (58600000.0, "USD", "…bağlam…")
+    ka.oku()                                                # data/kap_anlasma.csv (gizli repo)
+    ka.satir_metni(r)                                       # "Anlaşma tutarı = piyasa değerinin %2,1'i …"
+
+Kaynak: KAP'ın herkese açık bildirim sayfaları (kap.org.tr/tr/Bildirim/<no>), yalnız okuma, düşük hızla.
+Hisse bildirim listesi KAP'ta yaklaşık son 1 yılı gösterir; geriye doldurma bu kadar gider.
+Komut: python -m src.kap_anlasma [--gun 3 | --tam]   (--tam: tüm BIST hisseleri, kayıtta olmayanlar)
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import re
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+KOK = Path(__file__).resolve().parent.parent
+DOSYA = KOK / "data" / "kap_anlasma.csv"
+OZET = KOK / "raporlar" / "kap_anlasma_ozet.txt"
+SUTUNLAR = ["no", "tarih", "saat", "kod", "baslik", "tur", "tutar", "para", "kur", "tutar_tl",
+            "piyasa_degeri_mn_tl", "oran", "kapanis_once", "kapanis_tarihi", "durum", "baglam"]
+KAP_URL = "https://www.kap.org.tr/tr/Bildirim/{no}"
+BASLIK = {"User-Agent": "Mozilla/5.0"}
+
+# Başlığa göre tür; sıra önemli (özelden genele). "Özel Durum Açıklaması (Genel)" alınmaz: çoğu anlaşma değildir.
+TURLER = [("Yeni iş ilişkisi", ["yeni iş ilişkisi"]), ("İhale", ["ihale"]), ("Sözleşme", ["sözleşme", "sipariş"])]
+
+_PARA = [  # (kod, desen) sıra önemli: "ABD Doları" "Dolar"dan önce
+    ("USD", r"ABD\s+Dolar[ıi]?|Amerikan\s+Dolar[ıi]?|USD|US\$|Dolar[ıi]?|\$"),
+    ("EUR", r"Avro|Euro|EUR|€"),
+    ("GBP", r"İngiliz\s+Sterlini|Sterlin|GBP|£"),
+    ("TL", r"Türk\s+Liras[ıi]|TRY|TL|₺"),
+]
+_PARA_DESEN = "|".join(f"(?P<{k}>{d})" for k, d in _PARA)
+_SAYI = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
+_OLCEK = r"milyar|milyon|bin"
+_ONCE_SAYI = re.compile(rf"(?<![\d.,])(?P<sayi>{_SAYI})\s*(?P<olcek>{_OLCEK})?\s*(?:{_PARA_DESEN})(?![A-Za-zçğıöşüÇĞİÖŞÜ])",
+                        re.IGNORECASE)
+_ONCE_PARA = re.compile(rf"(?<![A-Za-zçğıöşüÇĞİÖŞÜ])(?:{_PARA_DESEN})\s*(?P<sayi>{_SAYI})(?![\d])\s*(?P<olcek>{_OLCEK})?",
+                        re.IGNORECASE)
+_CARPAN = {"milyar": 1e9, "milyon": 1e6, "bin": 1e3}
+EN_AZ_TUTAR_TL = 100_000   # bundan küçük "tutar" yanlış okumadır (ör. sayfa numarası)
+
+
+def _kucuk(m: str) -> str:
+    return (m or "").replace("İ", "i").replace("I", "ı").lower()
+
+
+def tur(baslik: str) -> str | None:
+    b = _kucuk(baslik)
+    if "özel durum açıklaması" in b:
+        return None
+    for ad, anahtarlar in TURLER:
+        if any(a in b for a in anahtarlar):
+            return ad
+    return None
+
+
+def _sayi(metin: str) -> float:
+    return float(metin.replace(".", "").replace(",", "."))
+
+
+def _para(m: re.Match) -> str | None:
+    return next((k for k, _ in _PARA if m.group(k)), None)
+
+
+def tutar_bul(metin: str) -> tuple[float, str, str] | None:
+    """Bildirim metnindeki ilk para tutarı: (tutar, para kodu, kısa bağlam). Yoksa None.
+
+    İlk tutar alınır: bildirimlerde Türkçe metin önce gelir ve ilk tutar çoğunlukla anlaşmanın kendisidir."""
+    if not metin:
+        return None
+    adaylar = []
+    for desen in (_ONCE_SAYI, _ONCE_PARA):
+        for m in desen.finditer(metin):
+            para = _para(m)
+            if not para:
+                continue
+            try:
+                deger = _sayi(m.group("sayi")) * _CARPAN.get(_kucuk(m.group("olcek") or ""), 1)
+            except ValueError:
+                continue
+            if deger <= 0:
+                continue
+            adaylar.append((m.start(), deger, para))
+    if not adaylar:
+        return None
+    bas, deger, para = min(adaylar)
+    baglam = re.sub(r"\s+", " ", metin[max(0, bas - 80): bas + 60]).strip()
+    return deger, para, baglam
+
+
+def _temizle(t: str) -> str:
+    t = (t.replace('\\"', '"').replace("\\n", " ").replace("\\r", " ").replace("\\u003c", "<")
+         .replace("\\u003e", ">").replace("\\u0026", "&"))
+    t = re.sub(r"<[^>]+>", " ", t)
+    return re.sub(r"\s+", " ", html.unescape(t))
+
+
+def bildirim_metni(sayfa: str) -> str:
+    """Bildirim sayfasından form ve açıklama metni (Türkçe + İngilizce). Bulunamazsa boş."""
+    d = _temizle(sayfa)
+    bas = d.find("oda_")
+    if bas < 0:
+        return ""
+    son = re.search(r'\s\d{1,3}:\["\$"', d[bas:])
+    return d[bas: bas + (son.start() if son else 8000)][:8000]
+
+
+def _getir(no: str, istemci=None) -> str:
+    import httpx
+    c = istemci or httpx.Client(headers=BASLIK, timeout=25, follow_redirects=True)
+    r = c.get(KAP_URL.format(no=no))
+    r.raise_for_status()
+    return r.text
+
+
+def kurlar(baslangic: pd.Timestamp, paralar: tuple[str, ...] = ("USD", "EUR", "GBP")) -> dict[str, pd.Series]:
+    """Günlük döviz/TL kapanışları (Yahoo). TL için kur 1."""
+    import yfinance as yf
+    sonuc = {}
+    for para, sembol in (("USD", "USDTRY=X"), ("EUR", "EURTRY=X"), ("GBP", "GBPTRY=X")):
+        if para not in paralar:
+            continue
+        try:
+            df = yf.download(sembol, start=(baslangic - pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
+                             progress=False, auto_adjust=False)
+            s = df["Close"]
+            s = s.iloc[:, 0] if isinstance(s, pd.DataFrame) else s
+            s.index = pd.to_datetime(s.index).tz_localize(None)
+            sonuc[para] = s.dropna()
+        except Exception as e:
+            print(f"[uyari] kur {para}: {type(e).__name__}: {e}", file=sys.stderr)
+    return sonuc
+
+
+def _son_deger(seri: pd.Series | None, an: pd.Timestamp) -> tuple[float | None, pd.Timestamp | None]:
+    if seri is None or seri.empty:
+        return None, None
+    s = seri[seri.index <= an]
+    return (float(s.iloc[-1]), s.index[-1]) if len(s) else (None, None)
+
+
+def kapanis_once(fiyat: pd.Series | None, zaman: datetime) -> tuple[float | None, pd.Timestamp | None]:
+    """Bildirimden önceki son kapanış: seans kapanışından (18:00) önceki bildirimde bir önceki günün kapanışı."""
+    if fiyat is None or fiyat.empty:
+        return None, None
+    gun = pd.Timestamp(zaman.date())
+    sinir = gun if zaman.hour >= 18 else gun - pd.Timedelta(days=1)
+    return _son_deger(fiyat, sinir)
+
+
+def hesapla(b: dict, metin: str, kur: dict[str, pd.Series], pd_mn_simdi: float | None,
+            fiyat: pd.Series | None) -> dict:
+    """Tek bildirimin kaydı. b: {no, kod, baslik, zaman(datetime)}.
+
+    Piyasa değeri (bildirimden önceki kapanışta) = bugünkü piyasa değeri × kapanış_önce / son kapanış
+    (düzeltilmiş fiyatla; bedelsiz bölünmeyi hesaba katar, bedelli artırımdaki pay sayısı değişimini katmaz)."""
+    z = b["zaman"]
+    kayit = {"no": str(b["no"]), "tarih": z.strftime("%Y-%m-%d"), "saat": z.strftime("%H:%M"), "kod": b["kod"],
+             "baslik": b["baslik"], "tur": tur(b["baslik"]), "durum": "tamam"}
+    if not metin:
+        return {**kayit, "durum": "sayfa_okunamadi"}
+    bulunan = tutar_bul(metin)
+    if not bulunan:
+        return {**kayit, "durum": "tutar_yok"}
+    tutar, para, baglam = bulunan
+    kayit.update(tutar=tutar, para=para, baglam=baglam[:150])
+    kur_deger = 1.0 if para == "TL" else _son_deger(kur.get(para), pd.Timestamp(z.date()))[0]
+    if kur_deger is None:
+        return {**kayit, "durum": "kur_yok"}
+    tutar_tl = tutar * kur_deger
+    kayit.update(kur=round(kur_deger, 4), tutar_tl=round(tutar_tl))
+    if tutar_tl < EN_AZ_TUTAR_TL:
+        return {**kayit, "durum": "tutar_supheli"}
+    once, once_t = kapanis_once(fiyat, z)
+    if once is not None:
+        kayit.update(kapanis_once=round(once, 4), kapanis_tarihi=once_t.strftime("%Y-%m-%d"))
+    if pd_mn_simdi is None or once is None or fiyat is None or fiyat.empty:
+        return {**kayit, "durum": "pd_yok"}
+    pd_mn = pd_mn_simdi * once / float(fiyat.iloc[-1])
+    kayit.update(piyasa_degeri_mn_tl=round(pd_mn, 1), oran=round(tutar_tl / (pd_mn * 1e6), 6))
+    return kayit
+
+
+def canli(no: str, kod: str, baslik: str, zaman: datetime, pd_mn_simdi: float | None,
+          fiyat: pd.Series | None) -> dict:
+    """Kayda henüz girmemiş tek bildirim (uygulamada, son günler için): sayfayı okur, yalnız gereken kuru alır."""
+    try:
+        metin = bildirim_metni(_getir(no))
+    except Exception:
+        metin = ""
+    bulunan = tutar_bul(metin)
+    kur = kurlar(pd.Timestamp(zaman.date()), (bulunan[1],)) if bulunan and bulunan[1] != "TL" else {}
+    return hesapla({"no": no, "kod": kod, "baslik": baslik, "zaman": zaman}, metin, kur, pd_mn_simdi, fiyat)
+
+
+# ---------------------------------------------------------------- kayıt dosyası
+
+def oku(yol: Path = DOSYA) -> pd.DataFrame:
+    if not yol.exists():
+        return pd.DataFrame(columns=SUTUNLAR)
+    return pd.read_csv(yol, dtype={"no": str, "kod": str})
+
+
+def kaydet(yeni: list[dict], yol: Path = DOSYA) -> pd.DataFrame:
+    """Eskiyle birleştirir; aynı bildirim no varsa yenisi geçerli. Tarihe göre sıralı yazar."""
+    eski = oku(yol)
+    df = pd.concat([eski, pd.DataFrame(yeni, columns=SUTUNLAR)], ignore_index=True) if yeni else eski
+    df = df.drop_duplicates("no", keep="last").sort_values(["tarih", "saat", "no"]).reindex(columns=SUTUNLAR)
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(yol, index=False)
+    return df
+
+
+# ---------------------------------------------------------------- gösterim
+
+def _tr(x: float, basamak: int = 1) -> str:
+    return f"{x:,.{basamak}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def tutar_metni(tutar: float, para: str) -> str:
+    for esik, ek in ((1e9, "mlr"), (1e6, "mn")):
+        if tutar >= esik:
+            return f"{_tr(tutar / esik, 1)} {ek} {para}"
+    return f"{_tr(tutar, 0)} {para}"
+
+
+def oran_metni(oran: float) -> str:
+    return f"%{_tr(oran * 100, 2 if oran < 0.01 else 1)}"
+
+
+def satir_metni(r) -> str | None:
+    """'Anlaşma tutarı = piyasa değerinin %2,1 (58,6 mn USD ≈ 2,5 mlr TL)'. Oran yoksa nedenini söyler."""
+    get = r.get if isinstance(r, dict) else (lambda k, v=None: r[k] if k in r and pd.notna(r[k]) else v)
+    oran, tutar, para = get("oran"), get("tutar"), get("para")
+    if oran is not None and pd.notna(oran):
+        ek = f" ({tutar_metni(tutar, para)}" + (f" ≈ {tutar_metni(get('tutar_tl'), 'TL')})" if para != "TL" else ")")
+        return f"Anlaşma tutarı = piyasa değerinin {oran_metni(oran)}{ek}"
+    durum = get("durum")
+    if durum == "tutar_yok":
+        return "Anlaşma tutarı bildirimde okunamadı"
+    if tutar is not None and pd.notna(tutar):
+        return f"Anlaşma tutarı {tutar_metni(tutar, para)} (piyasa değerine oranlanamadı)"
+    return None
+
+
+def hisse_kayitlari(df: pd.DataFrame, kod: str, gun: int = 365) -> pd.DataFrame:
+    if df is None or df.empty:
+        return pd.DataFrame(columns=SUTUNLAR)
+    sinir = (pd.Timestamp.today() - pd.Timedelta(days=gun)).strftime("%Y-%m-%d")
+    s = df[(df["kod"] == kod) & (df["tarih"] >= sinir)]
+    return s.sort_values(["tarih", "saat"], ascending=False)
+
+
+def no_bul(url: str | None) -> str | None:
+    m = re.search(r"/Bildirim/(\d+)", url or "")
+    return m.group(1) if m else None
+
+
+# ---------------------------------------------------------------- toplu iş (Actions)
+
+def _liste_tam(kodlar: list[str]) -> list[dict]:
+    from borsapy._providers.kap import get_kap_provider
+    kp = get_kap_provider()
+
+    def al(kod):
+        try:
+            df = kp.get_disclosures(kod, limit=2000)
+        except Exception as e:
+            print(f"[uyari] {kod} KAP listesi: {type(e).__name__}", file=sys.stderr)
+            return []
+        time.sleep(0.3)
+        return [{"kod": kod, "baslik": r["Title"], "url": r["URL"], "tarih_saat": str(r["Date"])}
+                for _, r in df.iterrows()]
+
+    with ThreadPoolExecutor(max_workers=4) as h:
+        return [x for liste in h.map(al, kodlar) for x in liste]
+
+
+def _liste_gunluk(gun: int) -> list[dict]:
+    from src import kap_akisi
+    return [{"kod": b["kod"], "baslik": b["baslik"], "url": b["url"], "tarih_saat": f"{b['tarih']} {b['saat']}:00"}
+            for b in kap_akisi.son(gun=gun)]
+
+
+def _zaman(s: str) -> datetime | None:
+    for bicim in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M"):
+        try:
+            return datetime.strptime(s[:19].strip(), bicim)
+        except ValueError:
+            continue
+    return None
+
+
+def adaylar(ham: list[dict], bilinen: set[str]) -> list[dict]:
+    sonuc, gorulen = [], set()
+    for x in ham:
+        no, z = no_bul(x.get("url")), _zaman(x.get("tarih_saat") or "")
+        if not no or not z or no in bilinen or no in gorulen or not tur(x.get("baslik")):
+            continue
+        gorulen.add(no)
+        sonuc.append({"no": no, "kod": x["kod"], "baslik": x["baslik"], "zaman": z})
+    return sonuc
+
+
+def _piyasa_degerleri() -> dict[str, float]:
+    from src.evren import _ekran
+    ham = _ekran("market_cap")
+    from borsapy._providers.isyatirim_screener import get_screener_provider
+    kimlik = get_screener_provider().CRITERIA_MAP.get("market_cap")
+    sutun = next(c for c in (f"criteria_{kimlik}", "market_cap") if c in ham.columns)
+    s = pd.to_numeric(ham.set_index("symbol")[sutun], errors="coerce").dropna()
+    return s[~s.index.duplicated()].to_dict()
+
+
+def calistir(gun: int = 3, tam: bool = False) -> dict:
+    import httpx
+    from src.veri import fiyat_gecmisi
+
+    eski = oku()
+    pdler = _piyasa_degerleri()
+    ham = _liste_tam(sorted(pdler)) if tam else _liste_gunluk(gun)
+    liste = adaylar(ham, set(eski["no"].astype(str)))
+    print(f"aday bildirim: {len(liste)} (taranan {len(ham)})")
+    if not liste:
+        df = kaydet([])
+        return ozet_yaz(df, 0, len(ham), tam)
+    kur = kurlar(pd.Timestamp(min(b["zaman"] for b in liste).date()))
+    fiyatlar = {}
+    for kod in sorted({b["kod"] for b in liste}):
+        try:
+            fiyatlar[kod] = fiyat_gecmisi(kod, "2y")["Close"]
+        except Exception:
+            fiyatlar[kod] = None
+    istemci = httpx.Client(headers=BASLIK, timeout=25, follow_redirects=True)
+
+    def isle(b):
+        try:
+            metin = bildirim_metni(_getir(b["no"], istemci))
+        except Exception:
+            metin = ""
+        time.sleep(0.3)
+        return hesapla(b, metin, kur, pdler.get(b["kod"]), fiyatlar.get(b["kod"]))
+
+    with ThreadPoolExecutor(max_workers=4) as h:
+        yeni = list(h.map(isle, liste))
+    df = kaydet(yeni)
+    return ozet_yaz(df, len(yeni), len(ham), tam)
+
+
+def ozet_yaz(df: pd.DataFrame, yeni: int, taranan: int, tam: bool) -> dict:
+    durum = df["durum"].value_counts().to_dict() if len(df) else {}
+    oran = pd.to_numeric(df.get("oran"), errors="coerce").dropna() if len(df) else pd.Series(dtype=float)
+    o = {"toplam": len(df), "yeni": yeni, "taranan": taranan, "durum": durum,
+         "tur": df["tur"].value_counts().to_dict() if len(df) else {},
+         "oran_ortanca": float(oran.median()) if len(oran) else None,
+         "oran_5_ustu": int((oran >= 0.05).sum()), "oran_20_ustu": int((oran >= 0.20).sum()),
+         "ilk_tarih": df["tarih"].min() if len(df) else None}
+    satirlar = [
+        f"KAP anlaşma kaydı ({datetime.now():%d.%m.%Y %H:%M}, {'tam tarama' if tam else 'günlük'}). Kaynak: kap.org.tr "
+        f"bildirim sayfaları; kur Yahoo; piyasa değeri İş Yatırım × fiyat oranı.",
+        f"Kayıtta {o['toplam']} bildirim (ilk {o['ilk_tarih']}); bu koşuda yeni {yeni}, taranan bildirim {taranan}.",
+        f"Tür: {o['tur']}",
+        f"Durum: {durum} (tutar_yok = metinde tutar okunamadı)",
+        f"Oran ortancası: {oran_metni(o['oran_ortanca']) if o['oran_ortanca'] is not None else '-'}; "
+        f"%5 ve üstü {o['oran_5_ustu']}, %20 ve üstü {o['oran_20_ustu']}.",
+        "Yalnız bilgi; puan/takip listesi/sepet değişmez. Fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.",
+        "Yatırım tavsiyesi değildir.",
+    ]
+    OZET.parent.mkdir(parents=True, exist_ok=True)
+    OZET.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+    print("\n".join(satirlar))
+    return o
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--gun", type=int, default=3)
+    a.add_argument("--tam", action="store_true")
+    g = a.parse_args()
+    calistir(gun=g.gun, tam=g.tam)
