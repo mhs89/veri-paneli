@@ -1,0 +1,35 @@
+name: Uzun düşüş sonrası toparlanma analizi
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/finans-adil]
+    paths: ["src/dusus_toparlanma.py", ".github/workflows/dusus_toparlanma.yml"]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  analiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m src.dusus_toparlanma
+      - name: Özeti gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/dusus_toparlanma_ozet.txt"
+          mesaj: "Uzun düşüş sonrası toparlanma"

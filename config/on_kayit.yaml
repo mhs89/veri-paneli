@@ -224,3 +224,8 @@ kayitlar:
     hipotez: "Hisse raporunda son 1 ayın hareketi adil aralığa göre 'Ederine gidiyor / Spekülatif olabilir / Belirsiz' diye etiketlenir. Yalnız bilgi; satış/alış zamanı söylemez, puan/liste/sepet değişmez."
     kural: "src/hareket_yorumu.py 14.12.2026: pencere 21 işlem günü, bugünkü adil aralık. Ederine gidiyor: 1 ay önce aralık dışında, uzaklık >= 5 puan azaldı, öbür tarafa geçmedi. Spekülatif olabilir: 1 ay önce aralığın üstünde, getiri >= %20, uzaklaştı, RSI(14) >= 70 ve 21 gün ort. hacim önceki dönemin >= 1,5 katı, önemli KAP bildirimi yok (önem >= 60, borsa tedbiri hariç). Diğerleri Belirsiz."
     olcut: "Eşikler sonuca bakmadan sabittir, sonradan değiştirilmez."
+  - tarih: 2026-12-14
+    test: dusus_toparlanma
+    hipotez: "Uzun süre kötü giden BIST 100 (dolar bazında) sonraki 12-24 ayda ortalamadan fazla getiri verir mi? Yalnız analiz, kural değil; uygulama değişmez."
+    kural: "src/dusus_toparlanma.py: ay sonu BIST 100 / USDTRY (Yahoo, en uzun geçmiş). Kötü ay = son 24 ay getirisi <= 0 veya önceki zirveden >= %40 aşağı. Art arda kötü aylar bir dönem; ilk kötü aydan sonraki 12 ve 24 ay getirisi, sonraki 24 ayda dibin kaçıncı ayda geldiği. Kötü ayların ortalama sonraki getirisi tüm aylarla karşılaştırılır."
+    olcut: "Tanımlar sonuca bakmadan sabittir. Az bağımsız dönem olduğu için hiçbir sonuç kural olmaz."
