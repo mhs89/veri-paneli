@@ -89,7 +89,7 @@ def yatirimci_ayristir(metin: str) -> list[tuple[str, int]]:
         return []
     sayi = r"\d{1,3}(?:\.\d{3})+"
     sayilar: list[int] = []
-    etiketler = list(re.finditer(r"(?m)^\s*\d+(?:\.\d+)?\s*-\s", metin))
+    etiketler = list(re.finditer(r"(?m)^[ \t]*\d{1,2}(?:\.\d+)?[ \t]*-\s", metin))   # "2026 - MAY" başlığı değil
     sira = next((i for i, m in enumerate(etiketler)
                  if re.search(r"Balance\s+in\s+Equities",
                               metin[m.end():etiketler[i + 1].start() if i + 1 < len(etiketler) else m.end() + 200])),
