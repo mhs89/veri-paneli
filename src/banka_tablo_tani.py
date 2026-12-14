@@ -13,8 +13,9 @@ import requests
 
 BASE = "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/Common/Data.aspx/MaliTablo"
 KART = "https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/sirket-karti.aspx?hisse={}"
-GRUPLAR = ["UFRS", "UFRS_K", "UFRS_S", "XI_29", "XI_29K", "IFRS", "BDDK", "1", "2", "3"]
-BANKALAR = ["ALBRK", "GARAN", "AKBNK", "VAKBN", "TSKB"]
+GRUPLAR = ["XI_29", "XI_29K", "UFRS", "UFRS_K"]
+# 2. koşu: sanayi, holding, sigorta, faktoring ve UFRS_K vermeyen banka
+BANKALAR = ["THYAO", "KCHOL", "ARCLK", "ANHYT", "AKGRT", "GARFA", "VAKBN", "HALKB", "YKBNK"]
 DONEM = [(2026, 9), (2025, 9), (2025, 12), (2024, 12)]
 H = {"User-Agent": "Mozilla/5.0", "Referer": "https://www.isyatirim.com.tr/"}
 KAR = re.compile(r"(net d[öo]nem|d[öo]nem net|ana ortakl|kontrol g[üu]c[üu] olmayan|az[ıi]nl[ıi]k)", re.I)
@@ -40,13 +41,13 @@ def mlr(x) -> str:
 
 def main() -> None:
     satir = ["Banka mali tablo formatı tanısı (İş Yatırım MaliTablo). Dönemler: 9A26 | 9A25 | 2025 | 2024, milyar TL"]
-    try:
-        html = requests.get(KART.format("ALBRK"), headers=H, timeout=40).text
-        secenek = sorted(set(re.findall(r'value="((?:UFRS|XI_29|IFRS)[A-Z_]*)"', html)))
-        etiket = re.findall(r'<option[^>]*value="((?:UFRS|XI_29|IFRS)[A-Z_]*)"[^>]*>([^<]{0,40})<', html)
-        satir.append(f"Kart sayfası format seçenekleri: {secenek or 'bulunamadı'} {etiket[:6]}")
-    except Exception as e:
-        satir.append(f"Kart sayfası okunamadı: {type(e).__name__}")
+    for kod in ("THYAO", "ANHYT", "GARFA", "VAKBN"):
+        try:
+            html = requests.get(KART.format(kod), headers=H, timeout=40).text
+            etiket = re.findall(r'<option[^>]*value="((?:UFRS|XI_29|IFRS)[A-Z_]*)"[^>]*>([^<]{0,40})<', html)
+            satir.append(f"{kod} kart sayfası format seçenekleri: {etiket[:6] or 'bulunamadı'}")
+        except Exception as e:
+            satir.append(f"{kod} kart sayfası okunamadı: {type(e).__name__}")
     for kod in BANKALAR:
         dolu = []
         for g in GRUPLAR:
@@ -56,7 +57,7 @@ def main() -> None:
             dolu.append(g)
             for r in v:
                 ad = str(r.get("itemDescTr", ""))
-                if KAR.search(ad):
+                if KAR.search(ad) and str(r.get("itemCode", "")).startswith("3"):
                     satir.append(f"{kod} {g} [{r.get('itemCode')}] {ad.strip()[:45]}: "
                                  f"{mlr(r.get('value1'))} | {mlr(r.get('value2'))} | {mlr(r.get('value3'))} | {mlr(r.get('value4'))}")
         satir.append(f"{kod}: veri dönen formatlar {dolu}")
