@@ -90,3 +90,15 @@ def test_metinler():
     assert ka.tutar_metni(58_600_000, "USD") == "58,6 mn USD"
     assert ka.tutar_metni(1_281_101_744, "EUR") == "1,3 mlr EUR"
     assert ka.oran_metni(0.0034) == "%0,34"
+
+
+def test_birim_fiyat_ve_haric():
+    assert ka.tutar_bul("baz LME bakır fiyatının 13.750 USD/ton olması esas alınarak 7.160.000 USD tutarında")[0] == 7_160_000
+    assert ka.tur("Esas Sözleşme Tadili") is None
+    assert ka.tur("Sermaye Artırımı - Azaltımı İşlemlerine İlişkin Bildirim") is None
+
+
+def test_ihale_olumsuz():
+    b = {"no": "3", "kod": "ABC", "baslik": "İhale Süreci / Sonucu", "zaman": datetime(2026, 12, 2, 10, 0)}
+    k = ka.hesapla(b, "ihale Şirketimiz uhdesinde kalmamıştır. Toplam 16.200.000.000 TL", {}, None, None)
+    assert k["durum"] == "ihale_olumsuz" and ka.satir_metni(k) is None

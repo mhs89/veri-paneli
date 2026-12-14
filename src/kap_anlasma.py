@@ -45,7 +45,7 @@ _PARA = [  # (kod, desen) sıra önemli: "ABD Doları" "Dolar"dan önce
 _PARA_DESEN = "|".join(f"(?P<{k}>{d})" for k, d in _PARA)
 _SAYI = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
 _OLCEK = r"milyar|milyon|bin"
-_ONCE_SAYI = re.compile(rf"(?<![\d.,])(?P<sayi>{_SAYI})\s*(?P<olcek>{_OLCEK})?\s*(?:{_PARA_DESEN})(?![A-Za-zçğıöşüÇĞİÖŞÜ])",
+_ONCE_SAYI = re.compile(rf"(?<![\d.,])(?P<sayi>{_SAYI})\s*(?P<olcek>{_OLCEK})?\s*(?:{_PARA_DESEN})(?![A-Za-zçğıöşüÇĞİÖŞÜ])(?!\s*/)",
                         re.IGNORECASE)
 _ONCE_PARA = re.compile(rf"(?<![A-Za-zçğıöşüÇĞİÖŞÜ])(?:{_PARA_DESEN})\s*(?P<sayi>{_SAYI})(?![\d])\s*(?P<olcek>{_OLCEK})?",
                         re.IGNORECASE)
@@ -57,9 +57,15 @@ def _kucuk(m: str) -> str:
     return (m or "").replace("İ", "i").replace("I", "ı").lower()
 
 
+HARIC = ["özel durum açıklaması", "esas sözleşme", "sermaye", "halka arz", "genel kurul", "ana sözleşme"]
+# İhale sonucu şirkette kalmadıysa (ya da iptal) anlaşma yoktur
+IHALE_OLUMSUZ = ["uhdesinde kalmamış", "uhdesinde kalmadı", "uhdemizde kalmamış", "kazanılamamış", "kazanamamış",
+                 "ihale iptal", "iptal edilmiştir", "iptal edildiği"]
+
+
 def tur(baslik: str) -> str | None:
     b = _kucuk(baslik)
-    if "özel durum açıklaması" in b:
+    if any(h in b for h in HARIC):
         return None
     for ad, anahtarlar in TURLER:
         if any(a in b for a in anahtarlar):
@@ -118,12 +124,28 @@ def bildirim_metni(sayfa: str) -> str:
     return d[bas: bas + (son.start() if son else 8000)][:8000]
 
 
+def _yeniden(is_, deneme: int = 4, bekle: float = 2.0):
+    """KAP yoğunlukta istek reddedebilir: artan beklemeyle yeniden dener; son hatayı yükseltir."""
+    for i in range(deneme):
+        try:
+            return is_()
+        except Exception:
+            if i == deneme - 1:
+                raise
+            time.sleep(bekle * 2 ** i)
+
+
 def _getir(no: str, istemci=None) -> str:
     import httpx
     c = istemci or httpx.Client(headers=BASLIK, timeout=25, follow_redirects=True)
-    r = c.get(KAP_URL.format(no=no))
-    r.raise_for_status()
-    return r.text
+
+    def al():
+        r = c.get(KAP_URL.format(no=no))
+        r.raise_for_status()
+        if "oda_" not in r.text:  # hata sayfası 200 dönebilir
+            raise RuntimeError("bildirim metni yok")
+        return r.text
+    return _yeniden(al)
 
 
 def kurlar(baslangic: pd.Timestamp, paralar: tuple[str, ...] = ("USD", "EUR", "GBP")) -> dict[str, pd.Series]:
@@ -172,6 +194,8 @@ def hesapla(b: dict, metin: str, kur: dict[str, pd.Series], pd_mn_simdi: float |
              "baslik": b["baslik"], "tur": tur(b["baslik"]), "durum": "tamam"}
     if not metin:
         return {**kayit, "durum": "sayfa_okunamadi"}
+    if kayit["tur"] == "İhale" and any(a in _kucuk(metin) for a in IHALE_OLUMSUZ):
+        return {**kayit, "durum": "ihale_olumsuz"}
     bulunan = tutar_bul(metin)
     if not bulunan:
         return {**kayit, "durum": "tutar_yok"}
@@ -261,6 +285,7 @@ def hisse_kayitlari(df: pd.DataFrame, kod: str, gun: int = 365) -> pd.DataFrame:
         return pd.DataFrame(columns=SUTUNLAR)
     sinir = (pd.Timestamp.today() - pd.Timedelta(days=gun)).strftime("%Y-%m-%d")
     s = df[(df["kod"] == kod) & (df["tarih"] >= sinir)]
+    s = s[s["baslik"].map(lambda b: tur(b) is not None) & (s["durum"] != "ihale_olumsuz")]
     return s.sort_values(["tarih", "saat"], ascending=False)
 
 
@@ -271,21 +296,34 @@ def no_bul(url: str | None) -> str | None:
 
 # ---------------------------------------------------------------- toplu iş (Actions)
 
+SAYAC: dict[str, int] = {}
+
+
+def _say(ad: str) -> None:
+    SAYAC[ad] = SAYAC.get(ad, 0) + 1
+
+
 def _liste_tam(kodlar: list[str]) -> list[dict]:
     from borsapy._providers.kap import get_kap_provider
     kp = get_kap_provider()
+    if not _yeniden(lambda: kp.get_member_oid("THYAO")):
+        raise RuntimeError("KAP şirket listesi alınamadı")
 
     def al(kod):
         try:
-            df = kp.get_disclosures(kod, limit=2000)
+            df = _yeniden(lambda: kp.get_disclosures(kod, limit=2000))
         except Exception as e:
             print(f"[uyari] {kod} KAP listesi: {type(e).__name__}", file=sys.stderr)
+            _say("liste_hatasi")
             return []
-        time.sleep(0.3)
+        finally:
+            time.sleep(0.5)
+        if df.empty:
+            _say("liste_bos")
         return [{"kod": kod, "baslik": r["Title"], "url": r["URL"], "tarih_saat": str(r["Date"])}
                 for _, r in df.iterrows()]
 
-    with ThreadPoolExecutor(max_workers=4) as h:
+    with ThreadPoolExecutor(max_workers=2) as h:
         return [x for liste in h.map(al, kodlar) for x in liste]
 
 
@@ -325,14 +363,21 @@ def _piyasa_degerleri() -> dict[str, float]:
     return s[~s.index.duplicated()].to_dict()
 
 
-def calistir(gun: int = 3, tam: bool = False) -> dict:
+def calistir(gun: int = 3, tam: bool = False, yeniden: bool = False) -> dict:
     import httpx
     from src.veri import fiyat_gecmisi
 
     eski = oku()
+    gecerli = eski["baslik"].map(lambda b: tur(b) is not None) if len(eski) else pd.Series(dtype=bool)
+    if len(eski) and not gecerli.all():  # tür kuralı daraldıysa eski satırları ayıkla
+        eski = eski[gecerli]
+        eski.to_csv(DOSYA, index=False)
+    if yeniden:
+        eski = eski.iloc[0:0]
     pdler = _piyasa_degerleri()
     ham = _liste_tam(sorted(pdler)) if tam else _liste_gunluk(gun)
-    liste = adaylar(ham, set(eski["no"].astype(str)))
+    bilinen = set(eski.loc[eski["durum"] != "sayfa_okunamadi", "no"].astype(str))
+    liste = adaylar(ham, bilinen)
     print(f"aday bildirim: {len(liste)} (taranan {len(ham)})")
     if not liste:
         df = kaydet([])
@@ -349,12 +394,13 @@ def calistir(gun: int = 3, tam: bool = False) -> dict:
     def isle(b):
         try:
             metin = bildirim_metni(_getir(b["no"], istemci))
-        except Exception:
+        except Exception as e:
+            _say(f"sayfa_{type(e).__name__}")
             metin = ""
-        time.sleep(0.3)
+        time.sleep(0.5)
         return hesapla(b, metin, kur, pdler.get(b["kod"]), fiyatlar.get(b["kod"]))
 
-    with ThreadPoolExecutor(max_workers=4) as h:
+    with ThreadPoolExecutor(max_workers=2) as h:
         yeni = list(h.map(isle, liste))
     df = kaydet(yeni)
     return ozet_yaz(df, len(yeni), len(ham), tam)
@@ -373,7 +419,7 @@ def ozet_yaz(df: pd.DataFrame, yeni: int, taranan: int, tam: bool) -> dict:
         f"bildirim sayfaları; kur Yahoo; piyasa değeri İş Yatırım × fiyat oranı.",
         f"Kayıtta {o['toplam']} bildirim (ilk {o['ilk_tarih']}); bu koşuda yeni {yeni}, taranan bildirim {taranan}.",
         f"Tür: {o['tur']}",
-        f"Durum: {durum} (tutar_yok = metinde tutar okunamadı)",
+        f"Durum: {durum} (tutar_yok = metinde tutar okunamadı). Erişim: {SAYAC or 'hatasız'}",
         f"Oran ortancası: {oran_metni(o['oran_ortanca']) if o['oran_ortanca'] is not None else '-'}; "
         f"%5 ve üstü {o['oran_5_ustu']}, %20 ve üstü {o['oran_20_ustu']}.",
         "Yalnız bilgi; puan/takip listesi/sepet değişmez. Fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.",
@@ -389,5 +435,6 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--gun", type=int, default=3)
     a.add_argument("--tam", action="store_true")
+    a.add_argument("--yeniden", action="store_true", help="kayıttakileri de yeniden oku (kural değişince)")
     g = a.parse_args()
-    calistir(gun=g.gun, tam=g.tam)
+    calistir(gun=g.gun, tam=g.tam, yeniden=g.yeniden)

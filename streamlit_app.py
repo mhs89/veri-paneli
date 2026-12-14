@@ -4066,7 +4066,7 @@ def kap_anlasmalari(kod: str, takvim_gun: int) -> dict[str, dict]:
             continue
         sayi += 1
         k = kap_anlasma_canli(no, kod.upper(), b.get("baslik") or "", t.isoformat())
-        if k:
+        if k and k.get("durum") != "ihale_olumsuz":
             sonuc[no] = k
     return sonuc
 

@@ -47,7 +47,7 @@ jobs:
         timeout-minutes: 75
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ] || [ "$KIP" = tam ] || [ "$(TZ=Europe/Istanbul date +%u)" = 6 ]; then
-            python -m src.kap_anlasma --tam
+            if [ "$GITHUB_EVENT_NAME" = push ]; then python -m src.kap_anlasma --tam --yeniden; else python -m src.kap_anlasma --tam; fi
           else
             python -m src.kap_anlasma --gun 3
           fi
