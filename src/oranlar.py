@@ -162,7 +162,10 @@ def kalemleri_ayikla(df: pd.DataFrame, tur: str) -> dict[str, dict[str, float]]:
     if df is None or df.empty:
         return sonuc
     adlar = [_norm(i) for i in df.index]
+    donemler = [q for q in (_q(c) for c in df.columns) if q]
+    en_yeni = _anahtar(max(donemler)) if donemler else None
     for ad, adaylar in KALEMLER[tur].items():
+        yedek = None
         for aday in adaylar:
             idx = [i for i, a in enumerate(adlar) if a.startswith(_norm(aday))]
             if not idx:
@@ -170,10 +173,16 @@ def kalemleri_ayikla(df: pd.DataFrame, tur: str) -> dict[str, dict[str, float]]:
             satirlar = df.iloc[idx if ad in TOPLA else idx[:1]].apply(pd.to_numeric, errors="coerce")
             deger = satirlar.sum(min_count=1) if ad in TOPLA else satirlar.iloc[0]
             degerler = {str(k): float(v) for k, v in deger.dropna().items()}
-            if not degerler:   # satır var ama boş (ALBRK'de "23.1 Grubun Karı"): sıradaki adaya geç
-                continue
-            sonuc[ad] = degerler
-            break
+            # Satır var ama boş ya da en yeni çeyrekte boşsa (ALBRK'de "23.1 Grubun Karı", 14.12.2026) sıradaki
+            # adaya bakılır; hiçbiri en yeni çeyreği taşımıyorsa ilk dolu satır kalır (eski davranış).
+            if degerler and (en_yeni is None or en_yeni in degerler):
+                yedek = None
+                sonuc[ad] = degerler
+                break
+            if degerler and yedek is None:
+                yedek = degerler
+        if yedek is not None and ad not in sonuc:
+            sonuc[ad] = yedek
     return sonuc
 
 

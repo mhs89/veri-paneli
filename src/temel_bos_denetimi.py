@@ -108,11 +108,19 @@ def main() -> int:
                 tani.append(f"{kod} ({t.get('format')}) şimdiki boş: {', '.join(b[0]) or 'yok'}; bilanço "
                             f"[{satir_adlari(t.get('bilanco'))}]; gelir [{satir_adlari(t.get('gelir'))}]")
     sat += tani[:3]
-    for kod in os.environ.get("TANI_KOD", "AKBNK,QUICK").split(","):
+    for kod, t, b in sonuc:   # net kâr satırlarının son dönemleri (ALBRK, QNBTR F/K boşluğu tanısı)
+        if kod in ("ALBRK", "QNBTR") and t is not None and t.get("gelir") is not None:
+            g = t["gelir"]
+            for i, ad in enumerate(g.index):
+                n = str(ad).lower()
+                if any(a in n for a in ("grubun kar", "net dönem kar", "net dönem karı")) and "14.4" not in n:
+                    deg = ", ".join(f"{c}:{v}" for c, v in list(g.iloc[i].items())[:5])
+                    sat.append(f"{kod} satır '{str(ad).strip()[:40]}': {deg}")
+    for kod in os.environ.get("TANI_KOD", "ALBRK,QNBTR").split(","):
         if kod in ev.index:
             r = ev.loc[kod]
             sat.append(f"{kod} evren: kaynak {r.get('oran_kaynak')}, fk {r.get('fk')}, fk_isy {r.get('fk_isy')}, "
-                       f"çeyrek {r.get('son_ceyrek')}, not {r.get('oran_notu')}")
+                       f"çeyrek {r.get('son_ceyrek')}, net_soy {r.get('net_soy')}, not {r.get('oran_notu')}")
     sat.append("Yatırım tavsiyesi değildir.")
     yol = KOK / "raporlar" / f"temel_bos_ozet_{tarih}.txt"
     yol.parent.mkdir(parents=True, exist_ok=True)
