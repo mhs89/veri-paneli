@@ -15,7 +15,10 @@ Yöntem (bankacılık analistlerinin "hak edilen PD/DD" yaklaşımı, emsal çar
   3. PD/DD–ROE: havuzun bugünkü "PD/DD ÷ ROE" oranlarının %25–%50–%75'i × şirketin TEKRARLAYAN ROE'si.
   4. F/K (tekrarlayan kârla): havuzun bugünkü F/K'larının %25–%50–%75'i; şirketin F/K'sı tekrarlayan kârla
      yeniden hesaplanır (F/K ÷ oran).
-  5. Toplama ve "aşırı uç / ayrışma" kuralları adil_aralik.hesapla ile aynı.
+  5. Toplama ve "aşırı uç / ayrışma" kuralları adil_aralik.hesapla ile aynı; yalnız aralık genişliği fiyata değil
+     orta noktaya oranlanır (tanı 14.12.2026: ALBRK, TSKB gibi ucuz bankalarda iki model aynı fiyatı verdiği halde
+     fiyatın yarısı kadar düşük fiyat yüzünden aralık "fazla geniş" sayılıp siliniyordu).
+  Banka grubu gibi kendi içinde en az 5 likit şirket olan grup kendi emsallerini kullanır.
 Eşikler 14.12.2026'da sonuçlara bakmadan sabitlendi (config/on_kayit.yaml, finans_adil).
 """
 from __future__ import annotations
@@ -74,20 +77,29 @@ def tek_seferlik(net_kar: pd.Series | list | None, son: int = 4) -> dict | None:
 
 
 def havuz(evren: pd.DataFrame, kod: str) -> list[str]:
-    """Kendisi hariç likit finans şirketleri."""
+    """Kendisi hariç likit emsaller: kendi grubunda en az 5 likit şirket varsa o grup (ör. bankalar), yoksa tüm
+    likit finans şirketleri (tanı 14.12.2026: birleşik havuz bankalarda bandı gereksiz genişletiyordu)."""
     if "sektor" not in evren:
         return []
     hacim = pd.to_numeric(evren.get("hacim_3a_mn_usd"), errors="coerce") if "hacim_3a_mn_usd" in evren else None
     uyeler = [k for k in evren.index[evren["sektor"].isin(FINANS_GRUPLARI)] if k != kod]
     if hacim is not None:
         uyeler = [k for k in uyeler if pd.notna(hacim.get(k)) and hacim.get(k) >= LIKIT_MIN_MN_USD]
-    return uyeler
+    grup = evren["sektor"].get(kod) if kod in evren.index else None
+    kendi = [k for k in uyeler if evren["sektor"].get(k) == grup]
+    return kendi if len(kendi) >= HAVUZ_MIN else uyeler
+
+
+def havuz_adi(evren: pd.DataFrame, kod: str, uyeler: list[str]) -> str:
+    grup = evren["sektor"].get(kod) if kod in evren.index else None
+    return f"{grup} şirketleri" if uyeler and all(evren["sektor"].get(k) == grup for k in uyeler) else "finans şirketleri"
 
 
 def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0) -> tuple[list[dict], list[str]]:
     """adil_aralik biçiminde modeller ve havuz üyeleri. oran: tekrarlayan / son 12 ay kâr (tek seferlik yoksa 1)."""
     r = evren.loc[kod]
     uyeler = havuz(evren, kod)
+    ad = havuz_adi(evren, kod, uyeler)
     sonuc = []
     oran = oran if oran and oran > 0 else None
     pddd, roe, fk = _sayi(r.get("pddd")), _sayi(r.get("roe")), _sayi(r.get("fk"))
@@ -102,7 +114,7 @@ def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0) -> 
             a, o, u_ = (float(np.percentile(oranlar, q)) * roe_t for q in (25, 50, 75))
             sonuc.append({"model": "PD/DD–ROE", "simdi": pddd, "bant": (a, o, u_), "hedef": o,
                           "fiyatlar": [fiyat * h / pddd for h in (a, o, u_)], "roe": roe_t, "roe_ham": roe,
-                          "kaynak": f"finans şirketleri: {len(oranlar)} şirketin bugünkü PD/DD'si ve özkaynak kârlılığı",
+                          "kaynak": f"{ad}: {len(oranlar)} şirketin bugünkü PD/DD'si ve özkaynak kârlılığı",
                           "sektor_simdi": None})
     fk_t = fk / oran if fk and fk > 0 and oran else None
     if fk_t and fk_t <= FK_UST * 3:
@@ -112,7 +124,7 @@ def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0) -> 
             a, o, u_ = (float(np.percentile(es, q)) for q in (25, 50, 75))
             sonuc.append({"model": "F/K (tekrarlayan kâr)", "simdi": fk_t, "bant": (a, o, u_), "hedef": o,
                           "fiyatlar": [fiyat * h / fk_t for h in (a, o, u_)],
-                          "kaynak": f"finans şirketleri: {len(es)} şirketin bugünkü F/K'sı", "sektor_simdi": None})
+                          "kaynak": f"{ad}: {len(es)} şirketin bugünkü F/K'sı", "sektor_simdi": None})
     return sonuc, uyeler
 
 

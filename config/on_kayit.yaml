@@ -215,6 +215,11 @@ kayitlar:
     kural: "src/finans_adil.py 14.12.2026: havuz >= 5 likit (>= 1 mn $) finans şirketi, kendisi hariç; bant %25-%50-%75; ROE >= %3; F/K <= 40, PD/DD <= 10; tek seferlik çeyrek = önceki çeyreklerin (en çok 8, en az 3) ortancasının 2,5 katını aşan ve fazlası yıllık kârın %25'inden büyük çeyrek; aşırı uç ve ayrışma kuralları adil_aralik ile aynı."
     olcut: "Eşikler sonuca bakmadan sabittir, sonradan değiştirilmez."
   - tarih: 2026-12-14
+    test: finans_adil_duzeltme
+    hipotez: "finans_adil kaydının DEĞİŞİKLİĞİDİR, açıkça yazılır. Tanı (finans_adil_tani, canlıya almadan önce) birleşik finans havuzunun bankalarda bandı gereksiz genişlettiğini ve ucuz bankalarda (ALBRK, TSKB, SKBNK) iki model aynı fiyatı verdiği halde aralığın 'fazla geniş' sayılıp silindiğini gösterdi. Önceki kural yukarıda olduğu gibi durur."
+    kural: "Kendi grubunda >= 5 likit şirket varsa havuz o gruptur (ör. bankalar), yoksa tüm likit finans şirketleri; finans şirketlerinde aralık genişliği fiyata değil aralığın ortasına oranlanır. Diğer eşikler aynı."
+    olcut: "Bu değişiklikten sonra eşikler değiştirilmez. Yalnız gösterim; puan/liste/sepet değişmez."
+  - tarih: 2026-12-14
     test: hareket_yorumu
     hipotez: "Hisse raporunda son 1 ayın hareketi adil aralığa göre 'Ederine gidiyor / Spekülatif olabilir / Belirsiz' diye etiketlenir. Yalnız bilgi; satış/alış zamanı söylemez, puan/liste/sepet değişmez."
     kural: "src/hareket_yorumu.py 14.12.2026: pencere 21 işlem günü, bugünkü adil aralık. Ederine gidiyor: 1 ay önce aralık dışında, uzaklık >= 5 puan azaldı, öbür tarafa geçmedi. Spekülatif olabilir: 1 ay önce aralığın üstünde, getiri >= %20, uzaklaştı, RSI(14) >= 70 ve 21 gün ort. hacim önceki dönemin >= 1,5 katı, önemli KAP bildirimi yok (önem >= 60, borsa tedbiri hariç). Diğerleri Belirsiz."
