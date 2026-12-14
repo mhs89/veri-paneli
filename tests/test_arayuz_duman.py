@@ -590,10 +590,16 @@ def test_haberler_sayfasi_kategoriler(sahte_veri):
         at.segmented_control(key="haber_turu").set_value(tur).run()
         assert not at.exception, [e.message for e in at.exception]
         assert f"{tur} haberleri" in _sayfa_metni(at) and "example.com/h" in _sayfa_metni(at)
-        if tur in ("Altın", "Döviz"):
-            assert "Neden düştü / yükseldi?" in _sayfa_metni(at)
-    at.segmented_control(key="haber_turu").set_value("Altın").run()
-    for varlik in ("Ons altın", "Ons gümüş"):
+        assert "Neden düştü / yükseldi?" not in _sayfa_metni(at)  # Emtia ve Döviz'e taşındı (14.12.2026)
+
+
+def test_emtia_doviz_neden_bolumu(sahte_veri):
+    """'Neden düştü / yükseldi?' Emtia ve Döviz sayfasında: ons altın, ons gümüş ve dolar (Mustafa 14.12.2026)."""
+    at = _uygulama("💱 Emtia ve Döviz", google=False)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "Neden düştü / yükseldi?" in _sayfa_metni(at)
+    for varlik in ("Ons altın", "Ons gümüş", "Dolar/TL"):
         at.segmented_control(key="emtia_neden_varlik").set_value(varlik).run()
         for donem in ("Haftalık", "1 Yıllık"):
             at.segmented_control(key="emtia_neden_donem").set_value(donem).run()

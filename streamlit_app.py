@@ -3780,6 +3780,7 @@ def sekme_emtia_doviz() -> None:
         st.caption(f"Piyasa verisi alınamadı: {e}")
         pv = {}
     piyasa_kutulari(pv, yalniz=EMTIA_DOVIZ, grafik="emtia")
+    emtia_neden_bolumu(EMTIA_NEDEN)
     st.markdown("##### Dağılımda altın ve döviz")
     emtia_dagilim_bilgisi()
 
@@ -4766,8 +4767,9 @@ def kap_listesi(gun: int) -> list[dict] | None:
 
 
 HABER_TURLERI = ["KAP", "Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse"]
-# Haber türü -> üstünde gösterilen "Neden düştü / yükseldi?" varlıkları (config/faktorler.yaml 'emtia')
-HABER_NEDEN = {"Altın": ["Ons altın", "Ons gümüş"], "Döviz": ["Dolar/TL"]}
+# Emtia ve Döviz sayfasındaki "Neden düştü / yükseldi?" varlıkları (config/faktorler.yaml 'emtia');
+# Mustafa 14.12.2026: Haberler'den buraya taşındı.
+EMTIA_NEDEN = ["Ons altın", "Ons gümüş", "Dolar/TL"]
 EMTIA_DONEMLER = {"Haftalık": 7, "Aylık": 30, "3 Aylık": 91, "6 Aylık": 182, "1 Yıllık": 365}
 
 
@@ -4888,8 +4890,6 @@ def sekme_haberler() -> None:
     if tur == "KAP":
         sekme_kap()
         return
-    if tur in HABER_NEDEN:
-        emtia_neden_bolumu(HABER_NEDEN[tur])
     st.subheader(f"{tur} haberleri")
     st.caption("Yalnızca başlık ve bağlantı; haberi kaynağında okuyun. Google Haberler (birçok yayın) ile AA Ekonomi ve "
                "Bloomberg HT akışları; son 2 gün, 15 dakikada bir yenilenir.")
