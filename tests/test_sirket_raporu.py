@@ -301,3 +301,29 @@ def test_tek_kaynak_tarama_ile_ayni_oran():
     assert o.at["AAA", "fk"] == 5.0 and o.at["AAA", "roe"] == pytest.approx(30.0)
     assert o.at["BBB", "fk"] == 12.0 and o.at["BBB", "roe"] == 10.0
     assert sr.tek_kaynak(isy, None) is isy
+
+
+def test_uzun_ceyrekler_kalem_listesi_degisse_de_eski_donemler_kalir(monkeypatch):
+    """ALBRK (14.12.2026): ikinci 4'lü istekte kalem listesi farklıydı, eski çeyrekler atılıyor ve
+    reel kâr büyümesi hesaplanamıyordu. Ad + tekrar sırasıyla eşlenir."""
+    import borsapy._providers.isyatirim as iy
+    from src import sirket_raporu as sr
+
+    class P:
+        def _get_periods(self, yil, ceyrek, count=5):
+            return [(2026, 9), (2026, 6), (2026, 3), (2025, 12), (2025, 9), (2025, 6), (2025, 3), (2024, 12)]
+
+        def _fetch_financial_table(self, symbol, table_name, financial_group, periods):
+            yeni = periods[0][0] == 2026
+            ad = ["Net Kar", "Borç", "Borç"] + (["Yeni Kalem"] if yeni else ["Eski Kalem"])
+            return pd.DataFrame({f"{y}Q{a // 3}": [float(y), 1.0, 2.0, 3.0] for y, a in periods}, index=ad)
+
+    sr._UZUN_ONBELLEK.clear()
+    sr._GRUP_HATA.clear()
+    monkeypatch.setattr(iy, "get_isyatirim_provider", lambda: P())
+    df = sr.uzun_ceyrekler("ZZZZ", "UFRS_K", adet=8)
+    assert list(df.columns)[-1] == "2024Q4" and len(df.columns) == 8
+    assert df.loc["Net Kar", "2025Q3"] == 2025.0
+    assert list(df.loc["Borç", "2025Q3"]) == [1.0, 2.0]
+    assert pd.isna(df.loc["Yeni Kalem", "2025Q3"])
+    sr._UZUN_ONBELLEK.clear()

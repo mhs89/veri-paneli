@@ -370,14 +370,20 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
                 _grup_hatasi_kaydet(kod, grup, e)
                 raise
             break
-        if df is None or df.empty or (parcalar and list(df.index) != list(parcalar[0].index)):
+        if df is None or df.empty:
             break
         parcalar.append(df)
     if not parcalar:
         sonuc = pd.DataFrame()
     else:
-        # Aynı adlı kalemler (kısa/uzun vadeli 'Finansal Borçlar') olduğu için sıra ile birleştirilir.
-        sonuc = pd.concat([d.reset_index(drop=True) for d in parcalar], axis=1)
+        # Aynı adlı kalemler (kısa/uzun vadeli 'Finansal Borçlar') olduğu için ad + kaçıncı tekrar ile eşlenir.
+        # Kalem listesi yıldan yıla değişse de (katılım bankası ALBRK, tanı 14.12.2026) eski dönemler kaybolmaz;
+        # önceden liste farklıysa ilk 4 çeyrekte kalınıyor, reel kâr büyümesi hesaplanamıyordu.
+        def _anahtarli(d):
+            ad = pd.Series([str(i) for i in d.index])
+            return d.set_axis(pd.MultiIndex.from_arrays([ad, ad.groupby(ad).cumcount()]), axis=0)
+        ilk = _anahtarli(parcalar[0])
+        sonuc = pd.concat([ilk] + [_anahtarli(d).reindex(ilk.index) for d in parcalar[1:]], axis=1)
         sonuc.index = parcalar[0].index
         sonuc = sonuc.loc[:, ~sonuc.columns.duplicated()].dropna(axis=1, how="all")
     _UZUN_ONBELLEK[anahtar] = (time.time(), sonuc)

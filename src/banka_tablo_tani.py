@@ -66,7 +66,7 @@ def main() -> None:
 
 
 def oran_tanisi() -> None:
-    """3. koşu: uygulamanın kendi hattıyla (oranlar.hesapla) solo ve konsolide F/K, ROE, reel kâr büyümesi."""
+    """3-4. koşu (4: kalem listesi değişen çeyrekler birleştirildi): uygulamanın kendi hattıyla (oranlar.hesapla) solo ve konsolide F/K, ROE, reel kâr büyümesi."""
     import borsapy as bp
 
     from src import oranlar, tms29
@@ -76,7 +76,7 @@ def oran_tanisi() -> None:
     satir = ["Oran tanısı (oranlar.hesapla, 12 çeyrek): kod format: son çeyrek, çeyrek sayısı, F/K, ROE, reel kâr büyümesi"]
     for kod in ("ALBRK", "VAKBN", "ISCTR", "GARAN", "HALKB"):
         try:
-            pdg = bp.Ticker(kod).fast_info.get("market_cap") or bp.Ticker(kod).info.get("marketCap")
+            pdg = bp.Ticker(kod).info.get("marketCap")
         except Exception:
             pdg = None
         for g in ("UFRS", "UFRS_K"):
