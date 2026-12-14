@@ -15,6 +15,8 @@ from pathlib import Path
 import pandas as pd
 
 KOK = Path(__file__).resolve().parent.parent
+# 14.12.2026 konsolide geçişi: sigortalar da UFRS_K okur
+SIGORTA = {"ANHYT", "AKGRT", "ANSGR", "TURSG", "AGESA", "RAYSG"}
 ARA = KOK / ".cache" / "secim_eski.pkl"
 OZET = KOK / "raporlar" / "secim_farki_ozet.txt"
 BILESEN = ("p_degerleme", "p_kalite", "p_bilanco", "p_trend_goreceli_guc", "p_makro_sektor")
@@ -71,14 +73,14 @@ def ozet(e: pd.DataFrame, y: pd.DataFrame, te: list[str], ty: list[str], se: lis
     deg = fark[fark.abs() >= 0.05].sort_values()
     uc = list(deg.items())[:4] + list(deg.items())[-4:] if len(deg) > 8 else list(deg.items())
     sat = [
-        "Seçim farkı (14.12.2026): aynı gün, aynı kural; eski = canlının kayıtlı oranları, yeni = düzeltilmiş güncel oranlar.",
+        f"Seçim farkı ({os.environ.get('SECIM_BASLIK', 'veri düzeltmesi')}): aynı gün, aynı kural; eski = canlının kayıtlı oranları, yeni = dal kodunun güncel oranları.",
         f"Puanlanan {len(ortak)}; skoru 0,05+ değişen {len(deg)}: " + (", ".join(f"{k} {v:+.2f}" for k, v in uc) or "–"),
         f"Takip listesi eski ({len(te)}): {', '.join(te) or '–'}",
         f"Takip listesi yeni ({len(ty)}): {', '.join(ty) or '–'}",
         f"Giren: {', '.join(k for k in ty if k not in te) or '–'}; çıkan: {', '.join(k for k in te if k not in ty) or '–'}",
         f"Sepet (sonraki dengeleme) eski: {', '.join(se) or '–'}",
         f"Sepet yeni: {', '.join(sy) or '–'}",
-        "Bankalar skor [bileşenler; F/K; reel kâr büyümesi] eski -> yeni:",
+        "Banka ve sigortalar skor [bileşenler; F/K; reel kâr büyümesi] eski -> yeni:",
     ]
     sat += [banka_satiri(k, e, y) for k in bankalar if k in e.index or k in y.index]
     sat.append("Düşüşte dayananlar yalnız fiyatla seçilir; mali tablo düzeltmesinden etkilenmez. "
@@ -100,7 +102,7 @@ def main() -> int:
     eski = pd.read_pickle(ARA)
     te_df, ty_df = takip(eski), takip(df)
     te, ty = list(te_df["kod"]), list(ty_df["kod"])
-    sat = ozet(eski, df, te, ty, sepet(te_df), sepet(ty_df), sorted(metrikler.BANKALAR))
+    sat = ozet(eski, df, te, ty, sepet(te_df), sepet(ty_df), sorted(metrikler.BANKALAR | SIGORTA))
     OZET.parent.mkdir(parents=True, exist_ok=True)
     OZET.write_text("\n".join(sat) + "\n", encoding="utf-8")
     print("\n".join(sat))

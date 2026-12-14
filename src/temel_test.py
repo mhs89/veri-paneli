@@ -167,6 +167,12 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
     (İş Yatırım istek başına en çok 4 dönem döndürür)."""
     yol = arsiv / f"{kod}.json"
     veri = json.loads(yol.read_text(encoding="utf-8")) if yol.exists() else {}
+    if veri.get("_grup") == "UFRS" and not veri.get("_konsolide_denendi"):
+        # Arşivdeki banka/sigorta rakamları solo (UFRS) idi: bir kez konsolide (UFRS_K) ile baştan çekilir,
+        # dönemler karışmasın (14.12.2026). Konsolide yoksa yine solo gelir.
+        yedek, veri = dict(veri, _konsolide_denendi=True), {"_konsolide_denendi": True}
+    else:
+        yedek = None
     var = set(veri.get("_ceyrekler", []))
     if veri.get("_surum", 1) < ARSIV_SURUM:
         # Eski sürüm 5'li istiyordu, kaynak 4 dönem döndürünce 5. çeyrek "denendi" diye işaretleniyordu.
@@ -183,9 +189,9 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
             def getir(kod, donemler, grup):
                 return p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
                                                 periods=donemler)
-            gruplar = (p.FINANCIAL_GROUP_INDUSTRIAL, p.FINANCIAL_GROUP_BANK, "XI_29K")
+            gruplar = (p.FINANCIAL_GROUP_INDUSTRIAL, "UFRS_K", p.FINANCIAL_GROUP_BANK, "XI_29K")
         else:
-            gruplar = ("XI_29", "UFRS", "XI_29K")
+            gruplar = ("XI_29", "UFRS_K", "UFRS", "XI_29K")
         eksik = sorted(eksik, reverse=True)
         alinan = set()
         for grup in gruplar:
@@ -213,6 +219,11 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
             if alinan:
                 veri["_grup"] = grup
                 break
+        if yedek is not None and not alinan:
+            # Ağ hatası vb.: hiç veri gelmediyse eski (solo) arşiv korunur, bir dahaki çekimde yine denenmez
+            arsiv.mkdir(parents=True, exist_ok=True)
+            yol.write_text(json.dumps(yedek, ensure_ascii=False), encoding="utf-8")
+            return yedek
         # Hiç veri gelmeyen geçmiş çeyrekler de "denendi" sayılır (tekrar tekrar istenmesin), son 2 çeyrek hariç
         son_iki = set(sorted(ceyrekler)[-2:])
         veri["_surum"] = ARSIV_SURUM

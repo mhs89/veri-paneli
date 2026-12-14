@@ -5,7 +5,7 @@ name: Seçim farkı (veri düzeltmesi, tek sefer)
 on:
   workflow_dispatch: {}
   push:
-    branches: [claude/fk-kendi]
+    branches: [claude/banka-konsolide]   # 14.12.2026: bankalarda solo -> konsolide (UFRS_K) farkı
     paths: ["src/secim_farki.py", ".github/workflows/secim_farki.yml"]
 
 permissions:
@@ -45,6 +45,7 @@ jobs:
         run: python -m src.secim_farki
         env:
           SECIM_ASAMA: yeni
+          SECIM_BASLIK: "bankalar ve sigortalar solo -> konsolide, 14.12.2026"
       - name: Özeti gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet

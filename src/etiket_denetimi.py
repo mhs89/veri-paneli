@@ -128,7 +128,7 @@ def kaynak_tanisi(kod: str, q) -> str:
     except Exception as e:
         return f"sağlayıcı yok ({type(e).__name__})"
     sonuc = []
-    for grup in ("UFRS", "XI_29"):
+    for grup in ("UFRS_K", "UFRS", "XI_29"):
         for donem in ([(q[0], q[1] * 3)], [(q[0], q[1] * 3), (q[0], q[1] * 3 - 3)]):
             try:
                 df = p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
@@ -184,7 +184,7 @@ def main() -> int:
             atla.append(f"{kod} (yfinance fiyatı yok)")
             continue
         f = bagimsiz_fiyat(k, ey)
-        banka = v.get("_grup") == "UFRS"
+        banka = v.get("_grup") in ("UFRS", "UFRS_K")
         if q and (banka or not tms29.tms29_mu(*q)):
             kar_b, sp_b = reel_kar(v, *q, tufe), surpriz(v, *q)
         else:

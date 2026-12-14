@@ -295,7 +295,11 @@ def bilanco_ozeti(bilanco: pd.DataFrame, gelir_yillik: pd.DataFrame | None = Non
 
 
 GRUP_SANAYI, GRUP_FINANS, GRUP_FINANS_DIGER = "XI_29", "UFRS", "XI_29K"
-FINANS_GRUPLARI = (GRUP_FINANS, GRUP_FINANS_DIGER)
+# İş Yatırım'da "UFRS" = konsolide OLMAYAN (solo), "UFRS_K" = konsolide UFRS (kart sayfası etiketi, tanı 14.12.2026).
+# Diğer hisseler gibi bankalar/sigortalar da önce konsolide; yoksa (ör. VAKBN) solo.
+GRUP_FINANS_K = "UFRS_K"
+BANKA_GRUPLARI = (GRUP_FINANS_K, GRUP_FINANS)
+FINANS_GRUPLARI = (GRUP_FINANS_K, GRUP_FINANS, GRUP_FINANS_DIGER)
 CEYREK_ADEDI = 12
 _UZUN_ONBELLEK: dict = {}
 _UZUN_SURE = 6 * 3600
@@ -331,8 +335,8 @@ def _grup_hatasi_kaydet(kod: str | None, grup: str, hata: Exception, saat=None) 
 
 
 def _grup_sirasi(banka: bool) -> tuple[str, ...]:
-    return ((GRUP_FINANS, GRUP_SANAYI, GRUP_FINANS_DIGER) if banka
-            else (GRUP_SANAYI, GRUP_FINANS, GRUP_FINANS_DIGER))
+    return ((GRUP_FINANS_K, GRUP_FINANS, GRUP_SANAYI, GRUP_FINANS_DIGER) if banka
+            else (GRUP_SANAYI, GRUP_FINANS_K, GRUP_FINANS, GRUP_FINANS_DIGER))
 
 
 def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFrame:
@@ -383,7 +387,7 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
 def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.DataFrame, str | None, str | None]:
     """Mali tabloyu getirir; bir tablo formatı boş dönerse sıradakini dener.
 
-    İş Yatırım'da sanayi şirketleri XI_29, bankalar UFRS, diğer finans şirketleri (katılım/tasarruf finansman,
+    İş Yatırım'da sanayi şirketleri XI_29, bankalar UFRS_K (konsolide; yoksa UFRS solo), diğer finans şirketleri (katılım/tasarruf finansman,
     faktoring, leasing…) XI_29K formatındadır. Çeyreklikte 12 çeyrek istenir (kaynak birikimli verir;
     çeyreğe çevirmek için `ceyreklestir`). Dönüş: (tablo, kullanılan_format, hata_metni).
     """

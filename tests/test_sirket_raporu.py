@@ -269,7 +269,7 @@ def test_hata_veren_mali_tablo_formati_bir_sure_yeniden_denenmez(monkeypatch):
     df, grup, hata = sr.tablo_getir(Ticker(), "bilanco", True, False)
     assert df.empty and grup is None and hata
     ilk = len(cagri)
-    assert ilk == 6  # 3 format x (uzun yol + borsapy yolu)
+    assert ilk == 8  # 4 format (UFRS_K dahil) x (uzun yol + borsapy yolu)
     df, grup, hata = sr.tablo_getir(Ticker(), "bilanco", True, False)
     assert len(cagri) == ilk and "önbellekte" in hata  # ikinci kez hiç istek yok
     # süre dolunca yeniden denenir
