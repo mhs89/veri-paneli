@@ -55,6 +55,23 @@ jobs:
         if: always()
         shell: bash
         run: head -n 5 raporlar/kap_anlasma_ozet.txt 2>/dev/null | tail -n 4 || true
+      - name: Okuma kalitesi örneği (yalnız test dalında; KAP'ın herkese açık metni)
+        if: always() && github.event_name == 'push'
+        shell: bash
+        run: |
+          python - <<'PY' || true
+          import pandas as pd
+          df = pd.read_csv("data/kap_anlasma.csv", dtype={"no": str})
+          print(df["durum"].value_counts().to_string())
+          ok = df[df["durum"] == "tamam"].sample(min(12, (df["durum"] == "tamam").sum()), random_state=1)
+          for _, r in ok.iterrows():
+              print(f"OK {r['tur']} {r['para']} {r['tutar']:.0f} oran={r['oran']:.4f} | {str(r['baglam'])[:120]}")
+          for _, r in df[df["durum"] != "tamam"].head(8).iterrows():
+              print(f"{r['durum']} {r['tur']} no={r['no']} | {str(r['baglam'])[:100]}")
+          b = df[df["durum"] == "tamam"].nlargest(5, "oran")
+          for _, r in b.iterrows():
+              print(f"BUYUK {r['tur']} {r['para']} {r['tutar']:.0f} oran={r['oran']:.3f} | {str(r['baglam'])[:120]}")
+          PY
       - name: Gizli repoya kaydet
         if: env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
