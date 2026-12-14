@@ -16,7 +16,7 @@ defaults:
 jobs:
   tani:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -25,11 +25,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests
+      - run: pip install -r requirements.txt
       - run: python -m src.banka_tablo_tani
+        env: {TANI: oran}
       - name: Özeti gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "raporlar/banka_tablo_tani_ozet.txt"
+          yollar: "raporlar/banka_tablo_tani_ozet.txt raporlar/banka_oran_tani_ozet.txt"
           mesaj: "Banka tablo tanısı"

@@ -65,5 +65,36 @@ def main() -> None:
     Path("raporlar/banka_tablo_tani_ozet.txt").write_text("\n".join(satir) + "\n", encoding="utf-8")
 
 
+def oran_tanisi() -> None:
+    """3. koşu: uygulamanın kendi hattıyla (oranlar.hesapla) solo ve konsolide F/K, ROE, reel kâr büyümesi."""
+    import borsapy as bp
+
+    from src import oranlar, tms29
+    from src import sirket_raporu as sr
+
+    tms29.yukle()
+    satir = ["Oran tanısı (oranlar.hesapla, 12 çeyrek): kod format: son çeyrek, çeyrek sayısı, F/K, ROE, reel kâr büyümesi"]
+    for kod in ("ALBRK", "VAKBN", "ISCTR", "GARAN", "HALKB"):
+        try:
+            pdg = bp.Ticker(kod).fast_info.get("market_cap") or bp.Ticker(kod).info.get("marketCap")
+        except Exception:
+            pdg = None
+        for g in ("UFRS", "UFRS_K"):
+            try:
+                df = sr.uzun_ceyrekler(kod, g, adet=12)
+                tur = oranlar.tablo_turu(df, g)
+                k = oranlar.kalemleri_ayikla(df, tur)
+                r = oranlar.hesapla(k, tur, pdg, "banka")
+                n = len(k.get("ana_net", {}))
+                satir.append(f"{kod} {g}: {r.get('son_ceyrek')}, {n} çeyrek, F/K {r.get('fk')}, ROE {r.get('roe')}, "
+                             f"büyüme {r.get('net_kar_buyume_reel')}; not {str(r.get('oran_notu') or '')[:80]}")
+            except Exception as e:
+                satir.append(f"{kod} {g}: hata {type(e).__name__}: {str(e)[:80]}")
+    Path("raporlar").mkdir(exist_ok=True)
+    Path("raporlar/banka_oran_tani_ozet.txt").write_text("\n".join(satir) + "\n", encoding="utf-8")
+
+
+
 if __name__ == "__main__":
-    main()
+    import os
+    oran_tanisi() if os.environ.get("TANI") == "oran" else main()
