@@ -34,3 +34,16 @@ def test_favok_notu_holding_ve_banka():
     assert "Holdingde" in to.favok_notu(False, "Holding")
     assert "Banka" in to.favok_notu(True, None)
     assert to.favok_notu(False, "Enerji") == ""
+
+
+def test_katilim_bankasi_tekil_ozkaynak():
+    import pandas as pd
+    from src import oranlar
+    df = pd.DataFrame({"2026Q3": [5.0, 30e9, 4.0e9]},
+                      index=["8.1 Özkaynak Yöntemine Göre Muhasebeleştirilenler", "ÖZKAYNAK", "23.1 Grubun Karı/Zararı"])
+    k = oranlar.kalemleri_ayikla(df, "banka")
+    assert k["ozkaynak"]["2026Q3"] == 30e9 and k["ana_net"]["2026Q3"] == 4.0e9
+    bil = pd.DataFrame({"2026Q3": [5.0, 30e9, 2.5e9]},
+                       index=["8.1 Özkaynak Yöntemine Göre Muhasebeleştirilenler", "ÖZKAYNAK", "16.1 Ödenmiş Sermaye"])
+    o = to.ozet({}, bil, None)
+    assert o["defter_degeri_hisse"] == 12.0

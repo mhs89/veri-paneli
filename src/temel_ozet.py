@@ -138,10 +138,24 @@ def akis(gelir_q: pd.DataFrame | None) -> list[dict]:
 
 # ---------------------------------------------------------------- özet kart
 
+def _tam_kalem(df: pd.DataFrame | None, ad: str) -> float | None:
+    """Yalnız tam eşleşme (başlayan eşleşme 'Özkaynak Yöntemine Göre...' gibi satırları yakalardı)."""
+    from src.sirket_raporu import normalize
+
+    if df is None or df.empty:
+        return None
+    n = normalize(ad)
+    for i, satir in enumerate(df.index):
+        if normalize(str(satir)) == n:
+            return _sayi(df.iloc[i, 0])
+    return None
+
+
 def ozet(info: dict | None, bilanco_q: pd.DataFrame | None, gelir_q: pd.DataFrame | None) -> dict:
     info = dict(info or {})
     sermaye = kalem(bilanco_q, "Ödenmiş Sermaye")
-    ana_ozkaynak = kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
+    ana_ozkaynak = (kalem(bilanco_q, "Ana Ortaklığa Ait Özkaynaklar") or kalem(bilanco_q, *OZKAYNAK)
+                    or _tam_kalem(bilanco_q, "Özkaynak"))   # katılım bankası (ALBRK) toplam satırı
     net_ttm = _son12(gelir_q, NET_KAR)
     dolasim = _sayi(info.get("floatShares"))
     if dolasim is not None and dolasim > 1:  # yüzde olarak gelmiş

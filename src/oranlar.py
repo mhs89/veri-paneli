@@ -127,8 +127,9 @@ KALEMLER = {
     "banka": {       # UFRS banka
         "ana_net": ["23.1 grubun karı", "xxiii. net dönem karı", "xxv. net dönem karı"],
         "vergi_oncesi": ["xv. sürdürülen faaliyetler vergi öncesi k/z"],
-        "ozkaynak_ana": ["xvi. özkaynaklar", "özkaynaklar"],
-        "ozkaynak": ["xvi. özkaynaklar", "özkaynaklar"],
+        # Katılım bankası (ALBRK) bilançosunda toplam satırı tekil "ÖZKAYNAK" (tanı 14.12.2026); en sona
+        "ozkaynak_ana": ["xvi. özkaynaklar", "özkaynaklar", "özkaynak"],
+        "ozkaynak": ["xvi. özkaynaklar", "özkaynaklar", "özkaynak"],
     },
     "sigorta": {     # UFRS sigorta / emeklilik
         "ana_net": ["n- dönem net karı veya zararı", "3- dönem net kar veya zararı", "dönem net karı"],
