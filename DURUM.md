@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 14.12.2026 (4) Bilgi satırları (dal `claude/bilgi-satirlari`, testler geçti; canlıya alma Mustafa'nın onayını bekliyor)
+## 14.12.2026 (4) Bilgi satırları (canlıda: PR #70, 914ee7e, 14.12.2026 23:57 Mustafa "Canlıya al" onayıyla)
 Hepsi yalnız bilgi; puan, takip listesi, sepet değişmez. Kaynaklar Actions'ta yoklandı ve canlı okundu (14.12.2026).
 - **Yatırımcı sayısı:** Özet > BIST 100 bağlamında "Pay senedi yatırımcı sayısı (bakiyeli, MKK): 6,51 milyon (Kasım 2026); bir ayda −46 bin, Aralık 2025'ten beri −9 bin". Kaynak MKK İngilizce "System Statistics" sayfasındaki en yeni aylık PDF (`bist_baglam.yatirimci_oku`, 12 saat bellekte). Türkçe sayfa adresi 404, dosya adları tutarsız; İngilizce liste sayfası güvenilir. Hisse bazında sayı ücretsiz yok (MKK/Matriks ücretli). Yabancı payı satırı zaten vardı (1 aylık değişimle); haftalık yabancı payı serisi için ücretsiz temiz kaynak bulunamadı.
 - **Aracı kurum etiketi:** "Neden düştü/yükseldi" olaylarında "BofA aldı", "en çok alan kurumlar", "yabancı kurum net alıcı" türü başlıklar "Aracı kurum alımı: kısa vadeli işlem olabilir" diye işaretlenir; yükselişte özet cümlesine tek uyarı eklenir (`hareket_analizi.araci_kurum_basligi_mi`, `kisa_vade_notu`). AKD lisanslı, geçmiş testi yok. Canlı yoklamada THYAO 2, KTLEV 3, ASELS 3 başlık etiketlendi.
