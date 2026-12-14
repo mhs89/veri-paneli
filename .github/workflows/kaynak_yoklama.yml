@@ -1,0 +1,24 @@
+name: Kaynak yoklaması (tek seferlik)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/bilgi-satirlari]
+    paths: ["src/kaynak_yoklama.py", ".github/workflows/kaynak_yoklama.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m src.kaynak_yoklama
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
