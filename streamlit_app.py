@@ -2359,10 +2359,23 @@ def _adil_aralik_ozeti(s: dict, fiyat: float | None) -> None:
 
     c1, c2 = st.columns(2)
     c1.metric("Adil aralık", f"{_fmt(s['alt'])} – {_fmt(s['ust'])} TL")
-    pot = s["orta"] / fiyat - 1 if fiyat else None
-    c2.metric("Belirsizlik", s["belirsizlik"].capitalize(),
-              f"orta nokta {pot * 100:+.0f}%" if pot is not None else None, delta_color="off")
+    c2.metric("Belirsizlik", s["belirsizlik"].capitalize())
+    satir = orta_deger_satiri(s.get("orta"), fiyat)
+    if satir:
+        st.caption(satir)
     st.markdown(aa.ozet_metni(s, fiyat))
+
+
+def orta_deger_satiri(orta: float | None, fiyat: float | None) -> str | None:
+    """'Orta değer 0,75 TL; fiyat bunun %25 üstünde.' Ok ve işaret yok (eski 'orta nokta -20%' yukarı okla
+    karışık okunuyordu). Orta değer modellerin orta tahminidir, aralığın tam ortası değildir."""
+    if not orta or not fiyat:
+        return None
+    fark = fiyat / orta - 1
+    yer = "üstünde" if fark > 0.005 else "altında" if fark < -0.005 else "hizasında"
+    oran = f"%{abs(fark) * 100:.0f} " if yer != "hizasında" else ""
+    return (f"Orta değer {_fmt(orta)} TL (modellerin orta tahmini, aralığın tam ortası değil); "
+            f"fiyat bunun {oran}{yer}.")
 
 
 def adil_deger_bolumu(kod: str, r) -> None:
