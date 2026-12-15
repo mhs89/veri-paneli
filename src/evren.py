@@ -21,6 +21,7 @@ OLCUTLER = {
     "foreign_ratio": ("yabanci_payi", 0.01), "foreign_ratio_1m_change": ("yabanci_degisim_1a_puan", 1),  # göreli % (yüzde puan değil; tarama.yabanci_degisim_puan)
     "target_price": ("hedef_isy", 1), "upside_potential": ("potansiyel_isy", 0.01),
     "return_1y": ("getiri_1y_goreceli", 0.01),
+    "price": ("kapanis_isy", 1),   # eder_denetimi 15.12.2026: çarpanların ve piyasa değerinin fiyatı (src/fiyat_olcek.py)
     "market_cap": ("piyasa_degeri_mn_tl", 1), "volume_3m": ("hacim_3a_mn_usd", 1),
     "pe_hist_avg": ("fk_tarihsel_ort", 1), "ev_ebitda_hist_avg": ("fd_favok_tarihsel_ort", 1),
 }
@@ -104,7 +105,7 @@ def _ekran(olcut: str | None = None) -> pd.DataFrame:
 
     sc = Screener()
     sc.add_filter("price", min=0, max=100000)
-    if olcut:
+    if olcut and olcut != "price":
         sc.add_filter(olcut, min=-1e9, max=1e9)
     return sc.run()
 

@@ -2370,14 +2370,14 @@ def hareket_yorumu_verisi(kod: str, alt: float | None, ust: float | None) -> dic
 
 
 def hareket_yorumu_satiri(kod: str, alt: float | None, ust: float | None) -> None:
-    """Son 1 ayın hareketi: ederine mi gidiyor, spekülatif mi (yalnız bilgi, eşikler src/hareket_yorumu.py)."""
+    """Son 1 ayın hareketi: adil aralığa mı yaklaşıyor, spekülatif mi (yalnız bilgi, eşikler src/hareket_yorumu.py)."""
     from src import hareket_yorumu as hy
     try:
         y = hareket_yorumu_verisi(kod, alt, ust)
     except Exception as e:
         st.caption(f"Son 1 ayın hareket yorumu hesaplanamadı: {e}")
         return
-    renk = {"Ederine gidiyor": "#1f9d55", "Spekülatif olabilir": "#d64545"}.get(y["etiket"], "#8a8f98")
+    renk = {hy.YAKLASIYOR: "#1f9d55", "Spekülatif olabilir": "#d64545"}.get(y["etiket"], "#8a8f98")
     st.markdown(f"<div class='madde'><b style='color:{renk}'>{y['etiket']}</b> · {y['metin']}</div>",
                 unsafe_allow_html=True)
     st.caption(hy.NOT)
@@ -2431,8 +2431,8 @@ def adil_deger_bolumu(kod: str, r) -> None:
         st.caption(f"Adil aralık hesaplanamadı: {e}")
     try:
         sektor = ev["sektor"].get(kod) if ev is not None and "sektor" in ev else None
-        s = adil_deger_duzelt(canli_adil_deger(kod, ev, fiyat=r.metrik.get("kapanis"), net_borc_tl=nb),
-                              r.metrik.get("kapanis"), sektor)
+        fiyat = bolum_fiyati(kod, r)   # aralıkla aynı (başlıktaki) fiyat; eder_denetimi 15.12.2026
+        s = adil_deger_duzelt(canli_adil_deger(kod, ev, fiyat=fiyat, net_borc_tl=nb), fiyat, sektor)
     except Exception as e:
         st.info(f"Adil değer hesaplanamadı: {e}")
         return
@@ -5041,7 +5041,7 @@ def mkk_yatirimci() -> list:
 
 
 def bist_baglam_bolumu() -> None:
-    """BIST 100 için bilgi amaçlı bağlam: yabancı payı ve akışı, CDS notu (Dolar/TL ve dünya endeksleri yukarıda)."""
+    """BIST 100 için bilgi amaçlı bağlam: piyasa geneli F/K ve PD/DD, yabancı payı ve akışı, CDS notu (Dolar/TL ve dünya endeksleri yukarıda)."""
     from src import bist_baglam as bb
     from src import sektor_bilgi
 
@@ -5062,6 +5062,13 @@ def bist_baglam_bolumu() -> None:
         satirlar.append(bb.yatirimci_satiri(mkk_yatirimci()))
     except Exception as e:
         print(f"[uyari] yatırımcı sayısı: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        from src import piyasa_degerleme as pdeg
+        dosya = RAPORLAR / "piyasa_degerleme.json"
+        if dosya.exists():
+            satirlar.insert(0, pdeg.satir(json.loads(dosya.read_text(encoding="utf-8"))))
+    except Exception as e:
+        print(f"[uyari] piyasa değerlemesi: {type(e).__name__}: {e}", file=sys.stderr)
     satirlar.append(bb.CDS_NOTU)
     st.markdown("**Bağlam göstergeleri (yalnız bilgi)**")
     st.markdown("\n".join(f"- {m}" for m in satirlar if m))

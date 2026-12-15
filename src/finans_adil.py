@@ -33,6 +33,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from src import fiyat_olcek
+
 FINANS_GRUPLARI = ("Banka", "Sigorta", "Finansal kiralama/faktoring", "Aracı kurum")
 HAVUZ_MIN = 5
 LIKIT_MIN_MN_USD = 1.0
@@ -47,6 +49,10 @@ RISK_PRIMI = 0.05        # k = 10 yıllık tahvil + 5 puan
 K_BANT = 0.02            # bant: k + 2 / k / k − 2 puan
 MIN_FARK = 0.04          # k − g en az 4 puan
 GEREKCELI = True         # tanı için eski yönteme dönmek üzere kapatılabilir
+# finans_adil_reel (15.12.2026): TMS 29 (enflasyon muhasebesi) uygulayan finans grubu. Aracı kurumlar SPK'ya bağlı,
+# TMS 29 uygular; bankalar, kiralama/faktoring/tasarruf finansman (BDDK) ve sigorta (SEDDK) uygulamaz (nominal).
+REEL_GRUPLAR = ("Aracı kurum",)
+REEL = True              # tanı için kapatılabilir
 
 
 def _sayi(v) -> float | None:
@@ -144,6 +150,18 @@ def gerekceli_pddd(roe: float, k: float, g: float) -> float | None:
     return min((roe - g) / (k - g), PDDD_UST)
 
 
+def reel_k(k: float, enf: float) -> float:
+    """Nominal özkaynak maliyetinden reel: (1 + k) / (1 + enflasyon) − 1."""
+    return (1 + k) / (1 + enf) - 1
+
+
+def reel_pddd(roe_reel: float, k_reel: float) -> float | None:
+    """Reel büyüme 0 iken gerekçeli PD/DD = reel ROE / reel k; reel k en az MIN_FARK. ROE < ROE_MIN ise None."""
+    if roe_reel < ROE_MIN:
+        return None
+    return min(roe_reel / max(k_reel, MIN_FARK), PDDD_UST)
+
+
 def varsayimlar(tahvil: float | None = None, politika: float | None = None, enf_bekl: float | None = None,
                 tufe: float | None = None) -> dict | None:
     """Özkaynak maliyeti k ve uzun vadeli büyüme g (oran, ör. 0.30). Girdiler yüzde ya da oran olabilir.
@@ -220,15 +238,30 @@ def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0,
     sonuc = []
     oran = oran if oran and oran > 0 else None
     pddd, roe, fk = _sayi(r.get("pddd")), _sayi(r.get("roe")), _sayi(r.get("fk"))
-    # Tarama çarpanları tarama fiyatıyla hesaplı; bugünkü fiyata ölçekle (yoksa olduğu gibi)
-    tf = tarama_fiyati(r) if GEREKCELI else None
-    olcek = fiyat / tf if tf and fiyat else 1.0
+    # Çarpanlar kendi hesap fiyatıyla; bugünkü fiyata ölçekle (eder_denetimi 15.12.2026: bizim hesapladığımız oranda
+    # sabah koşusunun piyasa değeri, yoksa tarama ekranı fiyatı; src/fiyat_olcek.py)
+    olcek = fiyat_olcek.olcekler(r, fiyat)[0] if GEREKCELI else 1.0
     pddd = pddd * olcek if pddd else pddd
     fk = fk * olcek if fk else fk
     roe_t = roe * oran if roe is not None and oran else None
     gerekceli = GEREKCELI and evren["sektor"].get(kod) != BANKA and not kendi_grubu_yeter(evren, kod)
     if gerekceli:
-        if pddd and pddd > 0 and roe_t and varsayim:
+        reel = REEL and evren["sektor"].get(kod) in REEL_GRUPLAR
+        if reel and pddd and pddd > 0 and roe_t and roe_t >= ROE_MIN and varsayim:
+            # finans_adil_reel: TMS 29 uygulayan şirkette ROE enflasyondan arındırılmıştır; reel k ile, reel büyüme 0
+            k, g = varsayim["k"], varsayim["g"]
+            kr = [reel_k(kk, g) for kk in (k + K_BANT, k, k - K_BANT)]
+            bant = [reel_pddd(roe_t, x) for x in kr]
+            if all(bant):
+                sonuc.append({"model": "Gerekçeli PD/DD (reel)", "simdi": pddd, "bant": tuple(bant), "hedef": bant[1],
+                              "fiyatlar": [fiyat * h / pddd for h in bant], "roe": roe_t, "roe_ham": roe,
+                              "varsayim": varsayim,
+                              "kaynak": (f"şirketin kendi özkaynak kârlılığı (enflasyon muhasebeli, reel) %{roe_t * 100:.0f}; "
+                                         f"PD/DD = ROE / reel özkaynak maliyeti, reel k %{kr[1] * 100:.1f} = "
+                                         f"(1 + k %{k * 100:.1f}) / (1 + enflasyon %{g * 100:.1f}) − 1 ({varsayim['k_metin']}; "
+                                         f"{varsayim['g_metin']}), reel büyüme 0; bant k ± {K_BANT * 100:.0f} puan"),
+                              "sektor_simdi": None})
+        elif pddd and pddd > 0 and roe_t and varsayim:
             k, g = varsayim["k"], varsayim["g"]
             bant = [gerekceli_pddd(roe_t, kk, g) for kk in (k + K_BANT, k, k - K_BANT)]
             if all(bant):

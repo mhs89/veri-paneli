@@ -1,0 +1,42 @@
+name: Piyasa degerlemesi
+
+# src/piyasa_degerleme.py: en likit 100 hissenin toplam F/K ve PD/DD'si, son 10 yıla göre -> raporlar/piyasa_degerleme.json
+# (uygulamada Özet > BIST 100 bağlam satırı). Yalnız bilgi, puana girmez.
+on:
+  workflow_dispatch: {}   # hafta içi 18:30 zamanlayici.yml başlatır
+  push:
+    paths: ["src/piyasa_degerleme.py", ".github/workflows/piyasa_degerleme.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  calis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Piyasa degerlemesi
+        run: python -m src.piyasa_degerleme
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/piyasa_degerleme.json raporlar/piyasa_degerleme_ozet.txt"
+          mesaj: "Piyasa degerlemesi"

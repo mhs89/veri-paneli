@@ -108,3 +108,22 @@ def test_tek_seferlik_ayiklanmazsa_ucuz_gorunur():
     ayik = aa.hesapla("KTL", ev, 14.5, alt={}, tekrar=fa.tek_seferlik(CEYREK), varsayim=VARSAYIM)
     orta = lambda s: max(m["fiyatlar"][1] for m in s["modeller"])
     assert orta(tam) > orta(ayik)
+
+
+def test_aracı_kurum_reel_gerekceli_pddd():
+    """finans_adil_reel: TMS 29 uygulayan aracı kurumda ROE reeldir; ROE enflasyonun altında olsa da model çıkar
+    (ISMEN, 15.12.2026: ROE %23 < enflasyon %24, eski formülde PD/DD modeli yoktu)."""
+    ev = _evren_banka_disi()
+    ev.loc["ISM"] = dict(sektor="Aracı kurum", pddd=1.3, roe=0.23, fk=6.0, piyasa_degeri_mn_tl=3e4, hacim_3a_mn_usd=20)
+    ev = ev.infer_objects()
+    v = fa.varsayimlar(tahvil=0.39, enf_bekl=0.241)
+    m, _ = fa.modeller("ISM", ev, 40.0, 1.0, v)
+    reel = next(x for x in m if x["model"] == "Gerekçeli PD/DD (reel)")
+    kr = fa.reel_k(v["k"], v["g"])
+    assert abs(reel["bant"][1] - 0.23 / kr) < 1e-9 and reel["bant"][0] < reel["bant"][1] < reel["bant"][2]
+    assert not any(x["model"] == "Gerekçeli PD/DD" for x in m)
+    s = aa.hesapla("ISM", ev, 40.0, alt={}, varsayim=v)
+    assert "reel" in aa.ozet_metni(s, 40.0) or s.get("alt") is None
+    # Kiralama/faktoring (BDDK, nominal) eski formülde kalır
+    m2, _ = fa.modeller("KTL", ev, 14.0, 1.0, v)
+    assert not any(x["model"] == "Gerekçeli PD/DD (reel)" for x in m2)
