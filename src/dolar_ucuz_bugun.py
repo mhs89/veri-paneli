@@ -44,10 +44,13 @@ def main() -> None:
         hk[k] = d[["Close", "Volume"]].resample("W-FRI").last()
     kapanis = pd.DataFrame({k: v["Close"] for k, v in hk.items()})
     tutar = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in hk.items()})
-    usd = bp.FX("USD").history(period="10y")["Close"]
+    usd = bp.FX("USD").history(start="2015-01-01")["Close"]
     usd.index = pd.to_datetime(usd.index).tz_localize(None)
     usd = usd.resample("W-FRI").last().reindex(kapanis.index).ffill()
-    t = kapanis.index[-1]
+    dolu = kapanis.notna().sum(axis=1)
+    t = dolu[dolu >= 0.8 * dolu.max()].index[-1]
+    tani = (f"tanı: hafta {len(kapanis)}, ilk {kapanis.index[0]:%Y-%m}, USD dolu {int(usd.notna().sum())}, "
+            f"t'de fiyat {int(dolu.loc[t])}, uzunluk ortancası {int(kapanis.notna().sum().median())} hafta")
     p = kapanis.div(usd, axis=0)
     o = (p / p.shift(1).rolling(PENCERE, min_periods=MIN_HAFTA).mean()).loc[t]
     likit = tutar.rolling(26, min_periods=13).mean().loc[t].dropna()
@@ -59,7 +62,7 @@ def main() -> None:
         print(f"[uyari] puan: {e}")
         sk = pd.DataFrame()
     sat = [f"Dolar ucuz 10 hisse, {t:%d.%m.%Y} haftası (likit 100 içinde {int(o.reindex(likit).notna().sum())} hissenin oranı var; "
-           f"fiyat verisi {len(fiy)}/{len(kodlar)}). Sütunlar: oran (dolar fiyat / 5 yıllık ort.), skor, F/K, PD/DD, ROE, reel kâr değişimi, net borç/FAVÖK."]
+           f"fiyat verisi {len(fiy)}/{len(kodlar)}; {tani}). Sütunlar: oran (dolar fiyat / 5 yıllık ort.), skor, F/K, PD/DD, ROE, reel kâr değişimi, net borç/FAVÖK."]
     for k, r in sec.items():
         x = oran.loc[k] if k in oran.index else pd.Series(dtype=float)
         s = sk.loc[k] if k in sk.index else pd.Series(dtype=object)
