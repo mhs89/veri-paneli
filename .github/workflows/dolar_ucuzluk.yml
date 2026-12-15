@@ -1,0 +1,43 @@
+name: Dolar ucuzluk testi
+
+# BIST 100 ve hisselerin dolar bazlı ucuzluk testi (src/dolar_ucuzluk_testi.py), ön kayıt dolar_ucuzluk_endeks/_hisse.
+# Test dalına itilince ya da elle çalışır. Veri sabit kopyadan (gizli depo). Yalnız rapor.
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["src/dolar_ucuzluk_testi.py", ".github/workflows/dolar_ucuzluk.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  dolar-ucuzluk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Dolar ucuzluk testi
+        run: python -m src.dolar_ucuzluk_testi
+      - name: Çıktıları gizli repoya kaydet
+        if: env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/"
+          mesaj: "Dolar ucuzluk testi raporu"
