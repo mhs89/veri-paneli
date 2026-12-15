@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar işareti + faiz notu + finans adil değer olağan faiz PR açık, onay bekliyor; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 15.12.2026 Dolar işareti, endeks kutuları, faiz notu, finans adil değer olağan faiz (PR açık, Mustafa'nın onayını bekliyor)
+## 15.12.2026 Dolar işareti, endeks kutuları, faiz notu, finans adil değer olağan faiz (PR #76 canlıda, 0a9e7d3, Mustafa'nın onayıyla)
 Yalnız gösterim; puan, liste, sepet, dağılım değişmez.
 - **$ işareti:** Streamlit iki $ arasını LaTeX matematik çiziyordu ("Diğer göstergeler: Ons altın ($), ..., Ons gümüş ($)" bozuk). `streamlit_app.dolar_kacir` + uygulama başında st.markdown/caption/expander/info/warning/success/error/subheader/toast sarılır: $ düz yazı (HTML'de &#36;, kod parçaları dokunulmaz). Yabancı akış satırı ("milyon $" iki kez) ve "$/varil" satırları da aynı hatadan kurtuldu.
 - **Endeks kutuları:** hata yok. 15.12 kapanış XU100 +%0,076, XU030 +%0,081, XYLDZ +%0,075 (TradingView ve Yahoo aynı); iki basamakta üçü de +%0,08.
