@@ -87,9 +87,20 @@ def _pdf_metin(no: str, url: str | None = None) -> str:
     r = httpx.get(url or f"https://www.kap.org.tr/tr/api/BildirimPdf/{no}", headers=ka.BASLIK, timeout=90,
                   follow_redirects=True)
     r.raise_for_status()
-    if not r.content.startswith(b"%PDF"):
-        raise RuntimeError(f"PDF değil ({r.headers.get('content-type')})")
-    return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(r.content)).pages)
+    icerik = r.content
+    if icerik[:2] == b"PK":   # zip içinde PDF'ler
+        import zipfile
+        z = zipfile.ZipFile(io.BytesIO(icerik))
+        return "\n".join(_pdf_yazi(z.read(a)) for a in z.namelist() if a.lower().endswith(".pdf"))
+    bas = icerik.find(b"%PDF", 0, 4096)
+    if bas < 0:
+        raise RuntimeError(f"PDF değil ({r.headers.get('content-type')}, ilk baytlar {icerik[:16]!r})")
+    return _pdf_yazi(icerik[bas:])
+
+
+def _pdf_yazi(icerik: bytes) -> str:
+    from pypdf import PdfReader
+    return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(icerik)).pages)
 
 
 def _alinti(metin: str, en_cok: int = 20) -> list[str]:
@@ -116,7 +127,7 @@ def kap(kod: str, satir: list[str], kap_satir: list[str]) -> None:
     kap_satir.append("Seçilen bildirimler: " + " | ".join(f"{r.Date} {r.Title} {r.URL}" for r in secim.head(25).itertuples()))
     alinan = 0
     from src import kap_anlasma as ka
-    rapor = secim[secim["Title"].astype(str).str.contains("Finansal Rapor|Faaliyet Raporu", regex=True)].head(6)
+    rapor = secim[secim["Title"].astype(str).str.contains("Finansal Rapor|Faaliyet Raporu", regex=True)].head(8)
     for r in rapor.itertuples():
         no = re.search(r"(\d{6,})", str(r.URL))
         if not no:
@@ -129,7 +140,7 @@ def kap(kod: str, satir: list[str], kap_satir: list[str]) -> None:
             ekler += sorted(set("https://www.kap.org.tr/tr/api/file/download/" + m.group(1)
                                 for m in re.finditer(r'download\\?/([0-9a-fA-F]{20,})', sayfa)))
             kap_satir.append(f"\n## {r.Date} {r.Title} ({no.group(1)}): {len(ekler)} ek bağlantı {ekler[:6]}")
-            for u in ekler[:4]:
+            for u in list(dict.fromkeys(ekler))[:4]:
                 u = u if u.startswith("http") else "https://www.kap.org.tr" + u
                 try:
                     m = _pdf_metin(no.group(1), u)
