@@ -170,5 +170,5 @@ def yabanci_akis_satiri(dosya: Path = EK_DOSYA) -> str | None:
 
 
 def bilgi_satirlari(kod: str, bist_sektor: str | None, alt_grup: str | None) -> list[str]:
-    return [m for m in (kko_satiri(kod, bist_sektor, alt_grup), oncu_satiri(kod, bist_sektor, alt_grup),
-                        yabanci_akis_satiri()) if m]
+    """Hisse sayfası bilgi satırları. Yabancı akışı BIST geneli olduğu için yalnız Özet'te (15.12.2026, Mustafa)."""
+    return [m for m in (kko_satiri(kod, bist_sektor, alt_grup), oncu_satiri(kod, bist_sektor, alt_grup)) if m]

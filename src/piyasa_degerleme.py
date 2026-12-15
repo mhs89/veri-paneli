@@ -359,6 +359,25 @@ def main() -> int:
     return 0 if bugun.get("fk") or bugun.get("pddd") else 1
 
 
+KISA_IFADE = {"geçmişine göre ucuz": "ucuz", "geçmişinin olağan aralığında": "olağan",
+              "geçmişine göre pahalı": "pahalı"}
+
+
+def kisa_baslik(o: dict | None) -> str | None:
+    """Özet'teki açılır bölümün başlığı: tek bakışta piyasa ucuz mu (ör. "Piyasa değerlemesi: F/K 8,8 olağan ·
+    PD/DD 0,99 ucuz"). Ayrıntı `satir` ve `kar_verimi_satiri`'nda."""
+    if not o or not o.get("bugun"):
+        return None
+    b, k = o["bugun"], o.get("kiyas") or {}
+    parca = []
+    for anahtar, ad, ondalik in (("fk", "F/K", 1), ("pddd", "PD/DD", 2)):
+        if not b.get(anahtar):
+            continue
+        ifade_ = KISA_IFADE.get((k.get(anahtar) or {}).get("ifade"), "")
+        parca.append(f"{ad} {_s(b[anahtar], ondalik)}" + (f" {ifade_}" if ifade_ else ""))
+    return ("Piyasa değerlemesi: " + " · ".join(parca)) if parca else None
+
+
 def satir(o: dict | None) -> str | None:
     """Uygulamadaki bağlam satırı (Özet > BIST 100). o: raporlar/piyasa_degerleme.json."""
     if not o or not o.get("bugun"):

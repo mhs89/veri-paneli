@@ -87,3 +87,13 @@ def test_evds_tufe_yedegi(tmp_path):
     finally:
         tms29.ayarla(None, "")
     assert not pdeg.evds_tufe_yukle(tmp_path / "yok.csv")
+
+
+def test_kisa_baslik():
+    o = {"bugun": {"fk": 8.8, "pddd": 0.99},
+         "kiyas": {"fk": {"ifade": "geçmişinin olağan aralığında"}, "pddd": {"ifade": "geçmişine göre ucuz"}}}
+    assert pdeg.kisa_baslik(o) == "Piyasa değerlemesi: F/K 8,8 olağan · PD/DD 0,99 ucuz"
+    o["bugun"]["fk"] = None
+    o["kiyas"]["pddd"]["ifade"] = "kıyas yok"
+    assert pdeg.kisa_baslik(o) == "Piyasa değerlemesi: PD/DD 0,99"
+    assert pdeg.kisa_baslik(None) is None and pdeg.kisa_baslik({"bugun": {}}) is None

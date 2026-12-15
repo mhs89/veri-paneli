@@ -25,3 +25,12 @@ def test_kucuk_harf_ve_bosluk():
     kume = {f"{k.lower()} " for k in _kume(400)} | {"thyao"}
     kalan, _ = hv.islem_gorenleri_suz([("THYAO", "THY")], kume)
     assert kalan == [("THYAO", "THY")]
+
+
+def test_islem_gormuyor():
+    kume = _kume(400) | {"THYAO"}
+    assert hv.islem_gormuyor("ADBNK", kume) and hv.islem_gormuyor(" adbnk ", kume)
+    assert not hv.islem_gormuyor("THYAO", kume) and not hv.islem_gormuyor("thyao", kume)
+    # küme alınamadıysa ya da küçükse engelleme yok
+    for k in (None, set(), {"THYAO"}):
+        assert not hv.islem_gormuyor("ADBNK", k)

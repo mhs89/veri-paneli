@@ -97,3 +97,11 @@ def test_okunur_tablo_oynaklik_yalniz_bilgi():
     assert tarama.OYNAKLIK_BASLIK in kol and kol.index(tarama.OYNAKLIK_BASLIK) == kol.index("Risk") + 1
     assert t[tarama.OYNAKLIK_BASLIK].iloc[0] == "%32"
     assert tarama.OYNAKLIK_BASLIK not in tarama.okunur_tablo(df.drop(columns="oynaklik")).columns
+
+
+def test_bilgi_satirlarinda_yabanci_akisi_yok(monkeypatch):
+    """Yabancı akışı BIST geneli: yalnız Özet'te, hisse sayfasında tekrar etmez (15.12.2026)."""
+    monkeypatch.setattr(sb, "kko_satiri", lambda *a: "kapasite")
+    monkeypatch.setattr(sb, "oncu_satiri", lambda *a: None)
+    monkeypatch.setattr(sb, "yabanci_akis_satiri", lambda *a, **k: "Yabancı yatırımcı hisse akışı ...")
+    assert sb.bilgi_satirlari("THYAO", "Ulaştırma", None) == ["kapasite"]
