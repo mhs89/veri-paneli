@@ -3,9 +3,6 @@ name: Adil yanlilik tanisi
 # src/adil_yanlilik_tani.py: adil aralık fiyatın altında mı (eski/yeni k, tek seferlik tanı) -> raporlar/adil_yanlilik_tani_ozet.txt
 on:
   workflow_dispatch: {}
-  push:
-    branches: [duzeltme/dolar-isareti]
-    paths: ["src/adil_yanlilik_tani.py", "src/finans_adil.py", ".github/workflows/adil_yanlilik_tani.yml"]
 
 permissions:
   contents: write
