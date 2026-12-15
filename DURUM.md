@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (KAP anlaşma tutarı / piyasa değeri; Neden kutusu eski fiyat düzeltmesi; PR #71 onay bekliyor)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (KAP anlaşma tutarı / piyasa değeri; Neden kutusu eski fiyat düzeltmesi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 15.12.2026 KAP anlaşma tutarı + Neden kutusu güncel fiyat (PR #71, dal claude/kap-tutar; canlı için Mustafa'nın onayı bekleniyor)
+## 15.12.2026 KAP anlaşma tutarı + Neden kutusu güncel fiyat (PR #71, 15.12.2026 canlı: Mustafa "Canlıya al")
 Mustafa: "KAP tutar oranını ekle" (14.12.2026). Yalnız bilgi; puan, takip listesi, sepet değişmez; fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.
 - **Hesap (`src/kap_anlasma.py`):** başlığı yeni iş ilişkisi / ihale / sözleşme olan bildirimler (esas sözleşme, sermaye, ÖDA genel hariç). Bildirim sayfasındaki ilk tutar (TL, USD, EUR, GBP; "milyon/milyar"; birim fiyat "USD/ton" hariç) → Yahoo kuruyla TL → bildirimden önceki kapanıştaki piyasa değeri (İş Yatırım bugünkü PD × kapanış_önce / son kapanış) → oran. Kaybedilen/iptal ihale ayıklanır.
 - **Kayıt:** `data/kap_anlasma.csv` (gizli repo): no, tarih, saat, kod, başlık, tür, tutar, para, kur, tutar_tl, PD, oran, kapanış_önce + tarihi, durum, bağlam. `kap_anlasma.yml`: hafta içi 18:30 son 3 gün, cumartesi 07:30 tüm BIST (KAP hisse listesi ~1 yıl geriye gider); okunamayan sayfalar sonraki koşuda yeniden denenir.
