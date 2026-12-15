@@ -5066,7 +5066,9 @@ def bist_baglam_bolumu() -> None:
         from src import piyasa_degerleme as pdeg
         dosya = RAPORLAR / "piyasa_degerleme.json"
         if dosya.exists():
-            satirlar.insert(0, pdeg.satir(json.loads(dosya.read_text(encoding="utf-8"))))
+            o_pdeg = json.loads(dosya.read_text(encoding="utf-8"))
+            satirlar.insert(0, pdeg.satir(o_pdeg))
+            satirlar.insert(1, pdeg.kar_verimi_satiri(o_pdeg))
     except Exception as e:
         print(f"[uyari] piyasa değerlemesi: {type(e).__name__}: {e}", file=sys.stderr)
     satirlar.append(bb.CDS_NOTU)
