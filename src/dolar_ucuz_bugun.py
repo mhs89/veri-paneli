@@ -30,7 +30,7 @@ def main() -> None:
             try:
                 d = veri.fiyat_gecmisi(k, p)
                 if d is not None and len(d):
-                    return k, d
+                    return k, veri.kurumsal_islem_duzelt(d, k)   # testteki gibi bölünme düzeltmesi
             except Exception:
                 continue
         return k, None
@@ -56,17 +56,19 @@ def main() -> None:
     likit = tutar.rolling(26, min_periods=13).mean().loc[t].dropna()
     likit = likit[kapanis.loc[t].reindex(likit.index).notna()].nlargest(100).index
     sec = o.reindex(likit).dropna().nsmallest(N_HISSE)
+    puan_notu = ""
     try:
         sk = tarama.puanla(list(sec.index)).set_index("kod")
+        puan_notu = f"puanlanan {int(sk['skor'].notna().sum())}/{len(sk)}"
     except Exception as e:
-        print(f"[uyari] puan: {e}")
+        puan_notu = f"puan hatası {type(e).__name__}: {str(e)[:120]}"
         sk = pd.DataFrame()
     sat = [f"Dolar ucuz 10 hisse, {t:%d.%m.%Y} haftası (likit 100 içinde {int(o.reindex(likit).notna().sum())} hissenin oranı var; "
-           f"fiyat verisi {len(fiy)}/{len(kodlar)}; {tani}). Sütunlar: oran (dolar fiyat / 5 yıllık ort.), skor, F/K, PD/DD, ROE, reel kâr değişimi, net borç/FAVÖK."]
+           f"fiyat verisi {len(fiy)}/{len(kodlar)}; {tani}; {puan_notu}). Sütunlar: oran (dolar fiyat / 5 yıllık ort.), skor, F/K, PD/DD, ROE, reel kâr değişimi, net borç/FAVÖK."]
     for k, r in sec.items():
         x = oran.loc[k] if k in oran.index else pd.Series(dtype=float)
         s = sk.loc[k] if k in sk.index else pd.Series(dtype=object)
-        bay = s.get("kirmizi_bayraklar")
+        bay = s.get("kirmizi_bayraklar") or s.get("neden") or s.get("on_filtre")
         sat.append(f"{k}: oran {_f(r, 2)}, skor {_f(s.get('skor'), 2)}, F/K {_f(x.get('fk'))}, PD/DD {_f(x.get('pddd'), 2)}, "
                    f"ROE {_f(x.get('roe', np.nan) * 100 if pd.notna(x.get('roe', np.nan)) else None, 0)}%, "
                    f"reel kâr {_f(x.get('net_kar_buyume_reel', np.nan) * 100 if pd.notna(x.get('net_kar_buyume_reel', np.nan)) else None, 0)}%, "
