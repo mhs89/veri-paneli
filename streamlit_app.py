@@ -77,6 +77,45 @@ KOK = Path(__file__).resolve().parent
 # Testler sahte rapor klasörü verebilsin (açık repoda raporlar/ yok; gizli depodan iner)
 RAPORLAR = Path(os.environ.get("RAPOR_KLASORU") or KOK / "raporlar")
 
+_KOD_PARCASI = re.compile(r"(`+[^`]*`+)")
+
+
+def dolar_kacir(metin, html: bool = False):
+    """Metindeki $ işaretlerini düz yazı yapar. Streamlit iki $ arasını LaTeX matematik olarak çiziyor
+    (15.12.2026: "Diğer göstergeler: Ons altın ($), Gram gümüş, Ons gümüş ($)" başlığı eğik ve bitişik çıktı).
+    html: HTML içeren markdown'da ters bölü görünür kalabileceği için &#36; kullanılır. Kod parçaları (`...`)
+    olduğu gibi kalır. Metin olmayan değer dokunulmadan döner."""
+    if not isinstance(metin, str) or "$" not in metin:
+        return metin
+    yerine = "&#36;" if html else r"\$"
+    parcalar = _KOD_PARCASI.split(metin)
+    for i in range(0, len(parcalar), 2):
+        parcalar[i] = re.sub(r"(?<!\\)\$", lambda _: yerine, parcalar[i])
+    return "".join(parcalar)
+
+
+def _dolar_kacan(islev, html_parametresi: bool = False):
+    def sarili(*a, **k):
+        html = html_parametresi and bool(k.get("unsafe_allow_html"))
+        if a:
+            a = (dolar_kacir(a[0], html=html), *a[1:])
+        for anahtar in ("body", "label"):
+            if anahtar in k:
+                k[anahtar] = dolar_kacir(k[anahtar], html=html)
+        return islev(*a, **k)
+
+    sarili._dolar_kacan = True
+    sarili.__doc__ = islev.__doc__
+    return sarili
+
+
+# Uygulamada matematik yazısı yok: yazı basan Streamlit işlevlerinde $ her zaman düz işaret olsun. Bir kez sarılır
+# (bu dosya her çalıştırmada baştan yürütülür).
+for _ad in ("markdown", "caption", "expander", "info", "warning", "success", "error", "subheader", "toast"):
+    _islev = getattr(st, _ad, None)
+    if _islev is not None and not getattr(_islev, "_dolar_kacan", False):
+        setattr(st, _ad, _dolar_kacan(_islev, html_parametresi=_ad in ("markdown", "caption")))
+
 st.set_page_config(page_title="Borsa Takip", page_icon="📈", layout="centered", initial_sidebar_state="collapsed")
 
 st.markdown(

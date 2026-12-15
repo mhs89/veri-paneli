@@ -169,6 +169,27 @@ def yabanci_akis_satiri(dosya: Path = EK_DOSYA) -> str | None:
     return metin + "."
 
 
+FAIZ_DOSYA = Path(__file__).resolve().parents[1] / "config" / "faiz_duyarlilik.yaml"
+FAIZ_YON = {"olumlu": "olumlu etkilenme eğiliminde", "olumsuz": "olumsuz etkilenme eğiliminde",
+            "karisik": "karışık etkilenir"}
+
+
+def faiz_satiri(kod: str, bist_sektor: str | None, alt_grup: str | None, dosya: Path = FAIZ_DOSYA) -> str | None:
+    """Faiz düşüşüne duyarlılık notu (Mustafa 15.12.2026). Öncelik hisse > alt grup > BIST sektörü; yalnız bilgi."""
+    try:
+        import yaml
+        d = yaml.safe_load(dosya.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return None
+    k = ((d.get("hisseler") or {}).get((kod or "").upper()) or (d.get("alt_gruplar") or {}).get(alt_grup or "")
+         or (d.get("sektorler") or {}).get(bist_sektor or ""))
+    if not k or k.get("yon") not in FAIZ_YON:
+        return None
+    return (f"Faiz düşüşünden {FAIZ_YON[k['yon']]}: {k.get('neden', '')}. Genel iş modeli eğilimi, "
+            "test edilmedi; puana girmez.")
+
+
 def bilgi_satirlari(kod: str, bist_sektor: str | None, alt_grup: str | None) -> list[str]:
     """Hisse sayfası bilgi satırları. Yabancı akışı BIST geneli olduğu için yalnız Özet'te (15.12.2026, Mustafa)."""
-    return [m for m in (kko_satiri(kod, bist_sektor, alt_grup), oncu_satiri(kod, bist_sektor, alt_grup)) if m]
+    return [m for m in (kko_satiri(kod, bist_sektor, alt_grup), oncu_satiri(kod, bist_sektor, alt_grup),
+                        faiz_satiri(kod, bist_sektor, alt_grup)) if m]

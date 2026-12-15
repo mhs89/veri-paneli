@@ -1832,7 +1832,7 @@ def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, saht
     assert not at.exception, [e.message for e in at.exception]
     etiketler = [e.label for e in at.expander]
     assert "📊 Piyasa değerlemesi: F/K 8,8 olağan · PD/DD 0,99 ucuz" in etiketler
-    assert any(e.startswith("Diğer göstergeler: Gram gümüş, Brent petrol ($)") for e in etiketler)
+    assert any(e.startswith(r"Diğer göstergeler: Gram gümüş, Brent petrol (\$)") for e in etiketler)
     assert any(e.startswith("🔄 Canlı liste") for e in etiketler)
     assert any(e.startswith("Sepet nasıl seçiliyor · sepete girmeyen 1 faktör") for e in etiketler)
     # sıra: değerleme ve sepet, Ayrıntılar başlığından önce; canlı liste ve BIST 100 nedeni sonra

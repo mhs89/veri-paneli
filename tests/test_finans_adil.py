@@ -29,13 +29,26 @@ def test_tek_seferlik_ceyrek_ayiklanir():
     assert "tek seferlik" in fa.tek_seferlik_metni(t)
 
 
+def test_olagan_ceyrek_son_dort_ceyrekten_ve_guncel_roe():
+    """finans_adil_k_olagan_ek: olağan çeyrek son 4 çeyreğin diğer üçü (2,5; 3,3; 3,4 -> 3,3); tekrarlayan ROE bugünkü
+    özkaynağa göre (piyasa değeri ÷ PD/DD)."""
+    t = fa.tek_seferlik(CEYREK)
+    assert abs(t["ceyrekler"][0][2] - 3.3e9) < 1 and abs(t["tekrarlayan"] - (28.9e9 - 16.4e9)) < 1e3
+    ev = _evren_banka_disi()
+    m, _ = fa.modeller("KTL", ev, 14.5, t["oran"], VARSAYIM, t)
+    g = next(x for x in m if x["model"] == "Gerekçeli PD/DD")
+    assert abs(g["roe"] - t["tekrarlayan"] / (9e4 * 1e6 / 2.8)) < 1e-9   # eski hesap: %87 × oran
+    m2, _ = fa.modeller("KTL", ev, 14.5, t["oran"], VARSAYIM)            # tekrar verilmezse eski davranış
+    assert abs(next(x for x in m2 if x["model"] == "Gerekçeli PD/DD")["roe"] - 0.87 * t["oran"]) < 1e-9
+
+
 def test_duzenli_kar_tek_seferlik_sayilmaz():
     t = fa.tek_seferlik(pd.Series([1.0, 1.1, 1.3, 1.2, 1.4, 1.5, 1.6]) * 1e9)
     assert t["oran"] == 1.0 and not t["ceyrekler"]
     assert fa.tek_seferlik(pd.Series([1.0, 2.0])) is None
 
 
-VARSAYIM = fa.varsayimlar(tahvil=28.0, enf_bekl=22.0)   # k %33, g %22
+VARSAYIM = fa.varsayimlar(tahvil=28.0, enf_bekl=22.0, olagan=False)   # k %33, g %22 (eski k kuralı)
 
 
 def _evren_banka_disi():
@@ -50,15 +63,29 @@ def test_varsayimlar_ve_gerekceli_pddd():
     assert abs(VARSAYIM["k"] - 0.33) < 1e-9 and abs(VARSAYIM["g"] - 0.22) < 1e-9
     assert abs(fa.gerekceli_pddd(0.50, 0.33, 0.22) - 0.28 / 0.11) < 1e-9
     assert fa.gerekceli_pddd(0.20, 0.33, 0.22) is None            # ROE büyümenin altında: model yok
-    v = fa.varsayimlar(tahvil=0.21, enf_bekl=0.24)                 # k − g en az 4 puan
+    v = fa.varsayimlar(tahvil=0.21, enf_bekl=0.24, olagan=False)   # k − g en az 4 puan
     assert abs(v["k"] - v["g"] - fa.MIN_FARK) < 1e-9 and "çekildi" in v["g_metin"]
-    assert fa.varsayimlar(politika=38.0, tufe=31.0)["k_metin"].startswith("politika")
+    assert fa.varsayimlar(politika=38.0, tufe=31.0, olagan=False)["k_metin"].startswith("politika")
     assert fa.varsayimlar() is None
+
+
+def test_olagan_ozkaynak_maliyeti():
+    """finans_adil_k_olagan: k = (1 + g)(1 + reel faiz) − 1 + risk primi; bugünkü politika faizi/tahvil girmez."""
+    v = fa.varsayimlar(politika=39.0, tahvil=37.4, enf_bekl=24.11)
+    assert abs(v["k"] - (1.2411 * 1.05 - 1 + 0.05)) < 1e-9 and abs(v["g"] - 0.2411) < 1e-9
+    assert "olağan faiz" in v["k_metin"] and "24,1" in v["k_metin"]
+    assert fa.varsayimlar(politika=39.0, tufe=31.0)["g_metin"] == "son yıllık enflasyon"
+    assert fa.varsayimlar(politika=39.0) is None                     # enflasyon yoksa varsayım yok
+    eski = fa.varsayimlar(politika=39.0, enf_bekl=24.11, olagan=False)
+    assert abs(eski["k"] - 0.44) < 1e-9
+    # Aynı ROE'de olağan k daha yüksek hak edilen PD/DD verir (KTLEV tipi: ROE %55)
+    assert fa.gerekceli_pddd(0.55, v["k"], v["g"]) > fa.gerekceli_pddd(0.55, eski["k"], eski["g"])
 
 
 def test_banka_disi_finans_bankalarla_kiyaslanmaz():
     ev = _evren_banka_disi()
     ev.loc["KTL", "pddd"] = 1.3   # gerekçeli PD/DD aşırı uçta kalmasın
+    ev.loc["KTL", "piyasa_degeri_mn_tl"] = 4e4   # bugünkü özkaynak ≈ 30,8 mlr, tekrarlayan ROE ≈ %41
     h = fa.havuz(ev, "KTL")
     assert not any(k.startswith("BNK") for k in h) and "SGR" in h and "FKT" not in h
     assert fa.havuz(ev, "BNK0") and all(k.startswith("BNK") for k in fa.havuz(ev, "BNK0"))

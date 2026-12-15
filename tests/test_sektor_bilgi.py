@@ -105,3 +105,12 @@ def test_bilgi_satirlarinda_yabanci_akisi_yok(monkeypatch):
     monkeypatch.setattr(sb, "oncu_satiri", lambda *a: None)
     monkeypatch.setattr(sb, "yabanci_akis_satiri", lambda *a, **k: "Yabancı yatırımcı hisse akışı ...")
     assert sb.bilgi_satirlari("THYAO", "Ulaştırma", None) == ["kapasite"]
+
+
+def test_faiz_satiri_oncelik():
+    """Hisse > alt grup > BIST sektörü; listede olmayana not yok (Mustafa 15.12.2026)."""
+    assert "olumsuz" in sb.faiz_satiri("KTLEV", "Finansal kiralama/faktoring", None)
+    assert "olumlu" in sb.faiz_satiri("GARAN", "Banka", None)
+    assert "olumlu" in sb.faiz_satiri("FROTO", "Metal eşya, makine", "Otomotiv üreticileri")
+    assert "karışık" in sb.faiz_satiri("ANSGR", "Sigorta", None)
+    assert sb.faiz_satiri("THYAO", "Ulaştırma", "Havayolu") is None

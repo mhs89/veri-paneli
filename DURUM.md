@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar işareti + faiz notu + finans adil değer olağan faiz PR açık, onay bekliyor; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,15 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 15.12.2026 Dolar işareti, endeks kutuları, faiz notu, finans adil değer olağan faiz (PR açık, Mustafa'nın onayını bekliyor)
+Yalnız gösterim; puan, liste, sepet, dağılım değişmez.
+- **$ işareti:** Streamlit iki $ arasını LaTeX matematik çiziyordu ("Diğer göstergeler: Ons altın ($), ..., Ons gümüş ($)" bozuk). `streamlit_app.dolar_kacir` + uygulama başında st.markdown/caption/expander/info/warning/success/error/subheader/toast sarılır: $ düz yazı (HTML'de &#36;, kod parçaları dokunulmaz). Yabancı akış satırı ("milyon $" iki kez) ve "$/varil" satırları da aynı hatadan kurtuldu.
+- **Endeks kutuları:** hata yok. 15.12 kapanış XU100 +%0,076, XU030 +%0,081, XYLDZ +%0,075 (TradingView ve Yahoo aynı); iki basamakta üçü de +%0,08.
+- **Faiz notu:** hisse sayfası bilgi satırlarında "Faiz düşüşünden olumlu/olumsuz/karışık etkilenme eğiliminde: neden" (`sektor_bilgi.faiz_satiri`, `config/faiz_duyarlilik.yaml`: hisse > alt grup > BIST sektörü; KTLEV olumsuz, banka/kiralama/aracı kurum/GYO/inşaat/holding/otomotiv/beyaz eşya olumlu, sigorta karışık). Test edilmedi, puana girmez.
+- **Finans adil değer (ön kayıt finans_adil_k_olagan + _ek):** gerekçeli PD/DD'de k = (1 + 12 ay enf. bekl.)(1 + %5 reel) − 1 + 5 puan (bugün %35,3; eski 10Y %37,4 + 5 = %42,4 ya da politika + 5 = %44). Tek seferlik kıyası son 4 çeyreğin diğer üçü (eski: son 8 ortancası, hızlı büyüyen KTLEV'de olağanı 1,4 mlr gösteriyordu, doğrusu 3,3). Tek seferlik varsa tekrarlayan ROE bugünkü özkaynakla (piyasa değeri ÷ PD/DD; KTLEV %55 değil ≈ %42). Doviz.com 10Y artık varsayıma bilgi olarak okunuyor (`src/tahvil.py`).
+- **Tanı (`src/adil_yanlilik_tani.py`, `adil_yanlilik_tani.yml` elle, gizli depoda `raporlar/adil_yanlilik_tani_ozet.txt`, 15.12 17:56):** finans dışı 125 hissede fiyat aralığın altında (ucuz) %48, içinde %22, üstünde %30: sistematik düşük adil değer yok (Mustafa'nın izlenimi KTLEV, ASELS gibi yükselmiş hisselerden). Model ortası fiyatın altında kalan pay: FD/FAVÖK %24, F/K %34, PD/DD–ROE %33. Finans (15 hisse): eski ucuz %33 / içinde %40 / pahalı %27 → yeni %36 / %36 / %29. KTLEV 13,11: eski 5,80–8,58 → yeni 5,85–9,50 (gerekçeli 6,38–9,16; banka dışı F/K 5,33–9,85, iki yöntem artık uyumlu). Yalnız k değişseydi KTLEV aralığı boşalıyordu (gerekçeli 10,9–15,7, şişkin ROE yüzünden). ANHYT eski 57,1–87,5 → boş (gerekçeli 91,7–131,5 ile F/K 54,6–100,9 ayrışıyor). ISMEN boş → 15,6–25,8. Bankalar ve finans dışı aynı.
+- **KTLEV fiyat serisi:** bedelsiz kayması yok. 52 hafta 3,33–69 hem uygulamada hem Yahoo'da; Ağustos 62,8 → Ekim 3,69 düşüşünde ±%10 sınırını aşan tek gün yok (gerçek düşüş), hisse sayısı 7 milyar.
 
 ## 15.12.2026 Telefon ekranı sadeleştirme + yabancı akış + ADBNK (PR #75, d0ad8d4, 15.12.2026 canlı: Mustafa "Canlıya al")
 Mustafa "İkisini de ekle" (15.12.2026), sıradaki iş 3. Yalnız gösterim; puan, liste, sepet, dağılım değişmez.

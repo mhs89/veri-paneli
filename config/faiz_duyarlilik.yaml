@@ -1,0 +1,37 @@
+# Faiz düşüşüne duyarlılık: hisse sayfasındaki kısa bilgi notu (Mustafa 15.12.2026 "Ekle").
+# Yalnız bilgi, genel iş modeli eğilimi; test edilmedi, puan/liste/sepet/adil değeri ETKİLEMEZ.
+# Öncelik: hisse > alt grup (config/alt_sektor.yaml) > BIST sektörü. Listede olmayanlara not çıkmaz.
+# yon: olumlu | olumsuz | karisik
+hisseler:
+  KTLEV:
+    yon: olumsuz
+    neden: "faizsiz ev/araç alım sistemi, faiz yüksekken banka kredisine göre cazip; faiz düşünce yeni üye talebi zayıflayabilir, üye birikimlerinden aldığı getiri de azalır"
+alt_gruplar:
+  Otomotiv üreticileri:
+    yon: olumlu
+    neden: "satışların büyük kısmı krediyle; taşıt kredisi ucuzlayınca talep artar"
+  Beyaz eşya ve elektronik:
+    yon: olumlu
+    neden: "taksitli/kredili satış payı yüksek; faiz düşünce talep ve finansman gideri iyileşir"
+sektorler:
+  Banka:
+    yon: olumlu
+    neden: "mevduat maliyeti kredi getirisinden hızlı düştüğü için faiz marjı genişler, kredi talebi artar"
+  Finansal kiralama/faktoring:
+    yon: olumlu
+    neden: "borçlanarak fon kullandırır; fon maliyeti düşer, talep artar"
+  Aracı kurum:
+    yon: olumlu
+    neden: "faiz düşünce hisse piyasasına ilgi ve işlem hacmi artma eğiliminde"
+  GYO:
+    yon: olumlu
+    neden: "konut kredisi ucuzlar, satışlar ve gayrimenkul değerleri desteklenir; borç maliyeti düşer"
+  İnşaat:
+    yon: olumlu
+    neden: "konut ve proje finansmanı ucuzlar"
+  Holding:
+    yon: olumlu
+    neden: "çoğunun içinde banka ve borçlu iştirakler var; finansman gideri düşer"
+  Sigorta:
+    yon: karisik
+    neden: "bilanço getirisinin önemli kısmı faiz gelirinden; faiz düşünce bu gelir azalır, ama poliçe satışı (ör. kasko, konut) artabilir"

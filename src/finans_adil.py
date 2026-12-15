@@ -53,6 +53,12 @@ GEREKCELI = True         # tanı için eski yönteme dönmek üzere kapatılabil
 # TMS 29 uygular; bankalar, kiralama/faktoring/tasarruf finansman (BDDK) ve sigorta (SEDDK) uygulamaz (nominal).
 REEL_GRUPLAR = ("Aracı kurum",)
 REEL = True              # tanı için kapatılabilir
+# finans_adil_k_olagan (15.12.2026): k bugünkü kısa vadeli faizle değil, enflasyon beklentisi + reel getiri + risk
+# primiyle (uzun vadeli, g ile tutarlı). Kapatılırsa eski davranış (10Y tahvil ya da politika faizi + 5 puan).
+K_OLAGAN = True
+REEL_FAIZ = 0.05         # olağan reel faiz
+OLAGAN_YAKIN = True      # tek seferlik kıyası son 4 çeyreğin diğer üçüyle (tanı için kapatılabilir)
+ROE_GUNCEL = True        # tek seferlik varken tekrarlayan ROE = tekrarlayan kâr / bugünkü özkaynak
 
 
 def _sayi(v) -> float | None:
@@ -81,8 +87,14 @@ def tek_seferlik(net_kar: pd.Series | list | None, son: int = 4) -> dict | None:
         return None
     fazla, isaretli = 0.0, []
     for i, (donem, deger) in enumerate(son4.items()):
-        diger = pd.concat([s.iloc[:len(s) - son], son4.drop(son4.index[i])]).tail(8)
-        diger = diger[diger > 0]
+        yakin = son4.drop(son4.index[i])
+        if OLAGAN_YAKIN and len(yakin[yakin > 0]) >= TEK_MIN_GECMIS:
+            # finans_adil_k_olagan ek (15.12.2026): olağan çeyrek = son 4 çeyreğin diğer üçü. Eski 8 çeyrek
+            # ortancası hızlı büyüyen şirkette (KTLEV: 0,5 -> 3,4 mlr) olağanı 1,4 mlr gösterip fazla kâr siliyordu.
+            diger = yakin[yakin > 0]
+        else:
+            diger = pd.concat([s.iloc[:len(s) - son], yakin]).tail(8)
+            diger = diger[diger > 0]
         if len(diger) < TEK_MIN_GECMIS:
             continue
         kiyas = float(diger.median())
@@ -163,14 +175,19 @@ def reel_pddd(roe_reel: float, k_reel: float) -> float | None:
 
 
 def varsayimlar(tahvil: float | None = None, politika: float | None = None, enf_bekl: float | None = None,
-                tufe: float | None = None) -> dict | None:
+                tufe: float | None = None, olagan: bool | None = None) -> dict | None:
     """Özkaynak maliyeti k ve uzun vadeli büyüme g (oran, ör. 0.30). Girdiler yüzde ya da oran olabilir.
     Dönüş {'k', 'g', 'k_metin', 'g_metin'} ya da gerekli veri yoksa None."""
     def oran(v):
         v = _sayi(v)
         return None if v is None or v <= 0 else (v / 100 if v > 1.5 else v)
     tahvil, politika, enf_bekl, tufe = oran(tahvil), oran(politika), oran(enf_bekl), oran(tufe)
-    if tahvil:
+    g0 = enf_bekl or tufe
+    if (K_OLAGAN if olagan is None else olagan) and g0:
+        k = (1 + g0) * (1 + REEL_FAIZ) - 1 + RISK_PRIMI
+        k_metin = (f"enflasyon beklentisi %{g0 * 100:.1f}".replace(".", ",") + f" + %{REEL_FAIZ * 100:.0f} reel faiz + "
+                   f"{RISK_PRIMI * 100:.0f} puan risk primi (bugünkü yüksek faiz yerine olağan faiz)")
+    elif tahvil:
         k, k_metin = tahvil + RISK_PRIMI, f"10 yıllık tahvil %{tahvil * 100:.1f} + {RISK_PRIMI * 100:.0f} puan risk primi"
     elif politika:
         k, k_metin = politika + RISK_PRIMI, f"politika faizi %{politika * 100:.1f} + {RISK_PRIMI * 100:.0f} puan risk primi"
@@ -198,6 +215,12 @@ def varsayimlari_getir() -> dict | None:
                 tahvil = pd.to_numeric(r.get("yield"), errors="coerce")
     except Exception as e:
         print(f"[uyari] tahvil: {e}", file=sys.stderr)
+    if not _sayi(tahvil):
+        try:  # doviz.com gösterge 10Y (src/tahvil.py); K_OLAGAN açıkken yalnız bilgi
+            from src import tahvil as th
+            tahvil = (th.oku().get("10Y") or (None,))[0]
+        except Exception as e:
+            print(f"[uyari] tahvil doviz.com: {e}", file=sys.stderr)
     if not _sayi(tahvil):
         try:
             # EVDS ağırlıklı ortalama fonlama maliyeti (dosya; yoksa borsapy geçmiş serisi). bp.TCMB().policy_rate
@@ -229,7 +252,7 @@ def varsayimlari_getir() -> dict | None:
 
 
 def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0,
-             varsayim: dict | None = None) -> tuple[list[dict], list[str]]:
+             varsayim: dict | None = None, tekrar: dict | None = None) -> tuple[list[dict], list[str]]:
     """adil_aralik biçiminde modeller ve havuz üyeleri. oran: tekrarlayan / son 12 ay kâr (tek seferlik yoksa 1).
     varsayim: `varsayimlar` çıktısı (k, g); kendi grubu yetmeyen banka dışı finans şirketinde gerekçeli PD/DD için."""
     r = evren.loc[kod]
@@ -244,6 +267,12 @@ def modeller(kod: str, evren: pd.DataFrame, fiyat: float, oran: float = 1.0,
     pddd = pddd * olcek if pddd else pddd
     fk = fk * olcek if fk else fk
     roe_t = roe * oran if roe is not None and oran else None
+    pdg = _sayi(r.get("piyasa_degeri_mn_tl"))
+    if ROE_GUNCEL and tekrar and tekrar.get("ceyrekler") and pdg and pdg > 0 and pddd and pddd > 0:
+        # finans_adil_k_olagan ek: tek seferlik kâr özkaynağı da büyüttü; ROE × oran ortalama (eski, küçük) özkaynağa
+        # göre kalıyordu (KTLEV %149 × 0,37 = %55, bugünkü özkaynağa göre ≈ %42). PD/DD ile aynı piyasa değeri.
+        ozk = pdg * 1e6 / (pddd / olcek if olcek else pddd)
+        roe_t = float(tekrar["tekrarlayan"]) / ozk if ozk > 0 else roe_t
     gerekceli = GEREKCELI and evren["sektor"].get(kod) != BANKA and not kendi_grubu_yeter(evren, kod)
     if gerekceli:
         reel = REEL and evren["sektor"].get(kod) in REEL_GRUPLAR
