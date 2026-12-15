@@ -1,0 +1,42 @@
+name: Adil yanlilik tanisi
+
+# src/adil_yanlilik_tani.py: adil aralık fiyatın altında mı (eski/yeni k, tek seferlik tanı) -> raporlar/adil_yanlilik_tani_ozet.txt
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [duzeltme/dolar-isareti]
+    paths: ["src/adil_yanlilik_tani.py", "src/finans_adil.py", ".github/workflows/adil_yanlilik_tani.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  calis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Adil yanlilik tanisi
+        run: python -m src.adil_yanlilik_tani
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/adil_yanlilik_tani_ozet.txt"
+          mesaj: "Adil yanlilik tanisi"
