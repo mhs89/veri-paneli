@@ -34,10 +34,7 @@ def main() -> None:
         denemeler = {
             "varsayılan": base,
             "fromDate/toDate ISO": base + "&fromDate=2016-01-01&toDate=2016-12-31",
-            "from/to nokta": base + "&from=01.01.2016&to=31.12.2016",
-            "srcbar from/to": base + "&srcbar=Y&from=01.01.2016&to=31.12.2016",
-            "fromDate nokta": base + "&fromDate=01.01.2016&toDate=31.12.2016",
-            "yil": base + "&year=2016",
+                                    "fromDate nokta": base + "&fromDate=01.01.2016&toDate=31.12.2016",
         }
         for ad, url in denemeler.items():
             try:
@@ -45,22 +42,32 @@ def main() -> None:
                 sat.append(f"  GET {ad}: {r.status_code}, {tarih_ozeti(r.text)}")
             except Exception as e:
                 sat.append(f"  GET {ad}: {type(e).__name__}")
-        govde = {"fromDate": "2016-01-01", "toDate": "2016-12-31", "memberType": "IGS",
-                 "mkkMemberOidList": [oid], "subjectList": [], "discIndex": [], "bdkMemberOidList": [],
-                 "inactiveMkkMemberOidList": [], "year": "", "prd": "", "term": "", "ruleType": "",
-                 "bdkReview": "", "disclosureClass": "", "index": "", "market": "", "isLate": "",
-                 "mainSector": "", "sector": "", "subSector": "", "fromSrc": "N", "srcCategory": ""}
-        for ad, url in {"memberDisclosureQuery": "https://www.kap.org.tr/tr/api/memberDisclosureQuery",
-                        "disclosure/members/byCriteria": "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria",
-                        "disclosure/list/main": "https://www.kap.org.tr/tr/api/disclosure/list/main"}.items():
-            for g in (govde, {**govde, "fromDate": "01.01.2016", "toDate": "31.12.2016"}):
-                try:
-                    r = c.post(url, json=g, timeout=30, headers={"Content-Type": "application/json",
-                                                                "Origin": "https://www.kap.org.tr",
-                                                                "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu"})
-                    sat.append(f"  POST {ad} ({g['fromDate']}): {r.status_code}, {tarih_ozeti(r.text)}")
-                except Exception as e:
-                    sat.append(f"  POST {ad}: {type(e).__name__}")
+        url = "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
+        temel = {"mkkMemberOidList": [oid], "inactiveMkkMemberOidList": [], "disclosureClass": "",
+                 "subjectList": [], "isLate": "", "mainSector": "", "sector": "", "subSector": "",
+                 "marketOidList": [], "index": "", "bdkReview": "", "bdkMemberOidList": [], "year": "",
+                 "term": "", "ruleType": "", "period": "", "fromSrc": False, "srcCategory": "", "discIndex": []}
+        govdeler = {
+            "yakın ISO": {**temel, "fromDate": "2026-12-01", "toDate": "2026-12-14", "memberType": "IGS"},
+            "2016 ISO": {**temel, "fromDate": "2016-01-01", "toDate": "2016-03-31", "memberType": "IGS"},
+            "2016 nokta": {**temel, "fromDate": "01.01.2016", "toDate": "31.03.2016", "memberType": "IGS"},
+            "2016 memberType yok": {**temel, "fromDate": "2016-01-01", "toDate": "2016-03-31"},
+            "yalın": {"fromDate": "2016-01-01", "toDate": "2016-03-31", "mkkMemberOidList": [oid]},
+        }
+        for ad, g in govdeler.items():
+            try:
+                r = c.post(url, json=g, timeout=40, headers={"Content-Type": "application/json", "Accept": "application/json",
+                                                             "Origin": "https://www.kap.org.tr",
+                                                             "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu"})
+                sat.append(f"  POST byCriteria {ad}: {r.status_code}, {tarih_ozeti(r.text)}")
+            except Exception as e:
+                sat.append(f"  POST byCriteria {ad}: {type(e).__name__}")
+        try:
+            r = c.get(f"https://www.kap.org.tr/tr/bildirim-sorgu?member={oid}", timeout=30)
+            yollar = sorted(set(re.findall(r'/tr/api/[A-Za-z0-9_/\-]+', r.text)))[:15]
+            sat.append(f"  sorgu sayfası {r.status_code}; api yolları: {yollar}")
+        except Exception as e:
+            sat.append(f"  sorgu sayfası: {type(e).__name__}")
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("\n".join(sat) + "\n", encoding="utf-8")
     print("\n".join(sat))
