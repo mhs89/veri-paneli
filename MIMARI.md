@@ -29,6 +29,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - `src/temel_ozet.py`: karne, sektör içi sıra ekranı. `src/seviyeler.py`, `src/teknik*.py`: teknik.
 - `src/hareket_analizi.py`, `src/faktor_ayristirma.py`: "neden düştü/yükseldi" (Yahoo/FRED toplam 25 sn sınır, `seriler_getir`). BIST 100 için Özet'te `emtia_neden_bolumu(["BIST 100"], anahtar="bist")` + `bist_baglam_bolumu` (`src/bist_baglam.py`: yabancı payı, TR tahvil satırı, MKK pay senedi yatırımcı sayısı `yatirimci_oku` (İngilizce System Statistics PDF), CDS notu). Aracı kurum alımı başlıkları `hareket_analizi.araci_kurum_basligi_mi` ile "kısa vadeli işlem olabilir" etiketi alır. Emtia sayfasında `PETROL_NOTU`.
 - `src/getiri.py`, `src/kurum_tahmin.py`, `src/kurum_raporlari.py`: kurum hedefleri.
+- `src/sirket_kutusu.py`: hisse sayfasındaki "Şirket ne iş yapıyor" kutusu (KAP faaliyet konusu, tek çeyrek satış ve brüt kâr yönü, brüt marj, aracı kurum kapsamı; elle doğrulanmış şirket notu `config/sirket_notlari.yaml`). Yalnız bilgi. Tek hisse veri tanısı: `src/hisse_veri_tani.py` (`hisse_veri_tani.yml`, elle, KOD girdisi; çeyrek ayrımı, bedelsiz düzeltmesi, ön eleme, KAP dipnot alıntıları).
 
 ## Sektör grupları (üç katman)
 - Resmi: `src/evren.py` (`SEKTOR_ENDEKSLERI`, `sektor_haritasi`) + `config/sektor_eslesme.yaml` + `src/sektor_eslesme.py`. Puan bunu kullanır.

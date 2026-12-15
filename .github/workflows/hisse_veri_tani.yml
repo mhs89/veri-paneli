@@ -6,9 +6,6 @@ on:
     inputs:
       kod:
         default: LINK
-  push:
-    branches: ["claude/link-sirket-kutusu"]
-    paths: ["src/hisse_veri_tani.py", ".github/workflows/hisse_veri_tani.yml"]
 
 permissions:
   contents: write
@@ -36,7 +33,9 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Hisse veri tanisi
-        run: KOD=${{ inputs.kod || 'LINK' }} BOLUMLER=kap python -m src.hisse_veri_tani
+        env:
+          KOD: ${{ inputs.kod || 'LINK' }}
+        run: python -m src.hisse_veri_tani
       - name: Çıktıları gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
