@@ -77,3 +77,54 @@ def test_aday_hisseleri_durum_ve_sira():
     assert [x["kural"] for x in a] == [ik.LISTELER[2], ik.LISTELER[5]]
     assert a[0]["durum"] == "İzlemede" and a[1]["durum"].startswith("Elendi")
     assert [h["kod"] for h in a[0]["hisseler"]] == ["B", "A"] and a[1]["tarih"] == "2026-12-11"
+
+
+def _donem_veri():
+    idx = pd.date_range("2026-12-04", periods=70, freq="W-FRI")
+    # A..L yükselişi artan; M..P düz
+    kol = {k: np.linspace(10, 10 * (1 + i / 10), 70) for i, k in enumerate("ABCDEFGHIJKL")}
+    kol.update({k: np.full(70, 10.0) for k in "MNOP"})
+    kap = pd.DataFrame(kol, index=idx)
+    return kap, pd.Series(np.linspace(100, 120, 70), index=idx), pd.Series(np.linspace(1, 1.3, 70), index=idx)
+
+
+def _kayit(tarih, hafta, kap, iyi):
+    sek = {k: ("S1" if k in "ABCDEFGH" else "S2") for k in kap.columns}
+    return {"tarih": tarih, "hafta": hafta, "evren": list(kap.columns), "sektor": sek,
+            "listeler": {ik.LISTELER[0]: ["A", "B"], ik.LISTELER[1]: ["A"], "M2 ilk 10": iyi,
+                         "L2 düşük oynaklık bileşeni": ["M", "N"], "Q istikrarlı kâr + düşen borç": []}}
+
+
+def test_donem_degerlendir_ara_ve_tam():
+    kap, endeks, tufe = _donem_veri()
+    ok = ik._on_kayit()
+    aylar = [*ok["karar_penceresi"]["ceyrek_aylari"], ok["karar_penceresi"]["bitis_ayi"]]
+    haftalar = ["2027-01-01", "2027-04-02", "2027-07-02", "2027-10-01", "2027-12-31"]
+    ks = [_kayit("2026-12-10", "2026-12-04", kap, ["A"])]   # ön kayıttan önce: karara girmez
+    ks += [_kayit(f"{a}-04", h, kap, ["K", "L"]) for a, h in zip(aylar[:2], haftalar[:2])]
+    ara = {d["kural"]: d for d in ik.donem_degerlendir(ks, kap, endeks, tufe, rng=np.random.default_rng(0))}
+    assert ara["M2 ilk 10"]["kademe"] == "Ara sonuç, karar değil" and ara["M2 ilk 10"]["donem"] == 2
+    assert ara[ik.LISTELER[0]]["kademe"] == "Kıyas (canlı)"
+    # Temmuz kaydı yok: Nisan listesi Ekim'e kadar tutulur; Ocak 2028 kaydıyla pencere tamam
+    ks += [_kayit(f"{a}-04", h, kap, ["K", "L"]) for a, h in zip([aylar[3], aylar[4]], [haftalar[3], haftalar[4]])]
+    ks.append(_kayit("2027-04-20", "2027-04-16", kap, ["M"]))  # aynı ayın sonraki kaydı sayılmaz
+    tam = {d["kural"]: d for d in ik.donem_degerlendir(ks, kap, endeks, tufe, rng=np.random.default_rng(0))}
+    m2 = tam["M2 ilk 10"]
+    assert m2["donem"] == 3 and m2["rastgele_yuzdelik"] > 0.95 and m2["sektor_yuzdelik"] > 0.95
+    assert m2["karar_yuzdeligi"] == min(m2["rastgele_yuzdelik"], m2["sektor_yuzdelik"])
+    assert m2["getiri"] > m2["canli_skor"] and m2["kademe"] == "Canlıya aday"
+    assert tam["L2 düşük oynaklık bileşeni"]["kademe"] == "Elenir"            # düz hisseler
+    q = tam["Q istikrarlı kâr + düşen borç"]
+    assert q["getiri"] == 0 and q["kademe"] == "Ölçülemedi"                  # hiç hisse seçilmedi
+
+
+def test_donem_degerlendir_kayit_yokken():
+    kap, endeks, tufe = _donem_veri()
+    d = ik.donem_degerlendir([_kayit("2026-12-10", "2026-12-04", kap, ["A"])], kap, endeks, tufe)
+    assert all(x["getiri"] is None for x in d)
+
+
+def test_sektor_esli_rastgele_ayni_sektorden():
+    sek = {"A": "S1", "B": "S1", "C": "S2", "D": "S2"}
+    r = ik._rastgele(np.random.default_rng(1), list("ABCD"), ["A", "C"], sek)
+    assert sek[r[0]] == "S1" and sek[r[1]] == "S2" and len(set(r)) == 2
