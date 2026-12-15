@@ -1,0 +1,43 @@
+name: Geri alim testi
+
+# KAP pay geri alım bildirimleri (2013-2025) sonrası 6/12 ay getirisi (src/geri_alim_testi.py), ön kayıt geri_alim.
+# Test dalına itilince ya da elle çalışır. KAP listesi data/geri_alim_kap.csv olarak gizli depoya kaydedilir. Yalnız rapor.
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["src/geri_alim_testi.py", ".github/workflows/geri_alim.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  geri-alim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Geri alim testi
+        run: python -m src.geri_alim_testi
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/geri_alim_kap.csv"
+          mesaj: "Geri alım testi raporu"
