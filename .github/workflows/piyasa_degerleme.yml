@@ -1,7 +1,7 @@
 name: Piyasa degerlemesi
 
 # src/piyasa_degerleme.py: en likit 100 hissenin toplam F/K ve PD/DD'si, son 10 yıla göre -> raporlar/piyasa_degerleme.json
-# + kâr verimi (1/F/K) ile 10 yıllık tahvil farkı (tahvil geçmişi FRED/OECD). Uygulamada Özet > BIST 100 bağlam satırları. Yalnız bilgi, puana girmez.
+# + kâr verimi (1/F/K) ile TCMB fonlama faizi farkı (EVDS). Uygulamada Özet > BIST 100 bağlam satırları. Yalnız bilgi, puana girmez.
 on:
   workflow_dispatch: {}   # hafta içi 18:30 zamanlayici.yml başlatır
   push:
@@ -38,5 +38,5 @@ jobs:
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "raporlar/piyasa_degerleme.json raporlar/piyasa_degerleme_ozet.txt data/tahvil_10y_aylik.csv"
+          yollar: "raporlar/piyasa_degerleme.json raporlar/piyasa_degerleme_ozet.txt"
           mesaj: "Piyasa degerlemesi"

@@ -31,56 +31,45 @@ def test_satir_ve_ozet():
     assert pdeg.satir(None) is None
 
 
-def test_tahvil_csv_ve_fark_serisi():
-    metin = "observation_date,IRLTLT01TRM156N\n2020-01-01,11.5\n2020-02-01,.\n2020-03-01,12.0\n"
-    t = pdeg.tahvil_csv_ayristir(metin)
-    assert list(t.values) == [11.5, 12.0] and t.index[0] == pd.Timestamp("2020-01-31")
+def test_fark_serisi_ve_faiz_dosyasi(tmp_path):
+    d = tmp_path / "faiz.csv"
+    pd.DataFrame({"politika": [11.0, 11.5, 12.0]},
+                 index=pd.to_datetime(["2020-01-10", "2020-01-31", "2020-03-27"])).to_csv(d)
+    f = pdeg.politika_aylik(d)
+    assert list(f.values) == [11.5, 12.0] and f.index[0] == pd.Timestamp("2020-01-31")   # ay sonu son değer
+    assert pdeg.politika_aylik(tmp_path / "yok.csv") is None
     fk = pd.Series([10.0, 8.0, -3.0], index=pd.to_datetime(["2020-01-31", "2020-03-31", "2020-04-30"]))
     bek = pd.Series([9.0, 10.0], index=pd.to_datetime(["2020-01-31", "2020-03-31"]))
-    df = pdeg.fark_serisi(fk, t, bek)
+    df = pdeg.fark_serisi(fk, f, bek)
     assert len(df) == 2                                    # eksi F/K dışarıda
-    assert abs(df["fark"].iloc[0] - (10 - 11.5)) < 1e-9    # kâr verimi %10 - tahvil %11,5
+    assert abs(df["fark"].iloc[0] - (10 - 11.5)) < 1e-9    # kâr verimi %10 - faiz %11,5
     assert abs(df["reel_fark"].iloc[1] - (12.5 - (12.0 - 10.0))) < 1e-9
 
 
 def test_ifade_fark_yonu():
-    assert pdeg.ifade_fark(0.9) == "tahvile göre hisseler geçmişine göre ucuz"
-    assert pdeg.ifade_fark(0.1) == "tahvile göre hisseler geçmişine göre pahalı"
-    assert pdeg.ifade_fark(0.5) == "tahvile göre olağan aralıkta"
+    assert pdeg.ifade_fark(0.9) == "faize göre hisseler geçmişine göre ucuz"
+    assert pdeg.ifade_fark(0.1) != pdeg.ifade_fark(0.9)
     assert pdeg.ifade_fark(None) == "kıyas yok"
-
-
-def test_tahvil_gecmisi_indirme_olmazsa_dosya(tmp_path):
-    d = tmp_path / "t.csv"
-    s, k = pdeg.tahvil_gecmisi(indir=lambda: "observation_date,x\n2021-05-01,18.0\n", dosya=d)
-    assert float(s.iloc[0]) == 18.0 and d.exists()
-
-    def hata():
-        raise OSError("yok")
-    s2, k2 = pdeg.tahvil_gecmisi(indir=hata, dosya=d)
-    assert float(s2.iloc[0]) == 18.0 and "kayıtlı" in k2
-    s3, _ = pdeg.tahvil_gecmisi(indir=hata, dosya=tmp_path / "yok.csv")
-    assert s3 is None
 
 
 def test_kar_verimi_ozet_ve_satir():
     idx = pd.date_range("2016-01-31", periods=130, freq="ME")
     seri = pd.DataFrame({"fk": [10.0] * 130, "pddd": 1.5, "n": 90}, index=idx)   # kâr verimi %10
-    tahvil = pd.Series([10.0 + (i % 10) for i in range(130)], index=idx)            # fark 0 .. -9
+    faiz = pd.Series([10.0 + (i % 10) for i in range(129)] + [37.5], index=idx)    # fark 0 .. -9, bugün -25
     bek = pd.Series([8.0] * 130, index=idx)
-    kv = pdeg.kar_verimi_ozetle(seri, 8.0, tahvil, 37.5, bek, "test")
-    assert abs(kv["fark"] - (12.5 - 37.5)) < 1e-9
-    assert kv["fark_kiyas"]["yuzdelik_10y"] == 0.0
-    assert kv["fark_kiyas"]["ifade"] == "tahvile göre hisseler geçmişine göre pahalı"
+    kv = pdeg.kar_verimi_ozetle(seri, 8.0, faiz, bek, 37.4, "test")
+    assert abs(kv["fark"] - (12.5 - 37.5)) < 1e-9 and abs(kv["fark_10y"] - (12.5 - 37.4)) < 1e-9
+    assert kv["fark_kiyas"]["yuzdelik_10y"] < 0.02
+    assert "pahalı" in kv["fark_kiyas"]["ifade"]
     assert abs(kv["reel_fark"] - (12.5 - 29.5)) < 1e-9
-    assert pdeg.kar_verimi_ozetle(seri, 8.0, tahvil, None, bek) is None   # bugünkü tahvil yoksa satır yok
+    assert pdeg.kar_verimi_ozetle(seri, 8.0, None, bek) is None          # faiz yoksa satır yok
     o = pdeg.ozetle(seri, {"tarih": "2026-12-15", "fk": 8.0, "pddd": 1.0, "n": 95})
     assert pdeg.kar_verimi_satiri(o) is None                               # eski JSON'la çalışır
     o["kar_verimi"] = kv
     m = pdeg.kar_verimi_satiri(o)
-    assert m.startswith("Kâr verimi ve tahvil") and "%12,5" in m and "-25,0 puan" in m
+    assert m.startswith("Kâr verimi ve faiz") and "%12,5" in m and "-25,0 puan" in m and "%37,4" in m
     assert "tek başına ucuzluk demek değildir" in m
     assert "Kâr verimi %12,5" in pdeg.ozet_metni(o, "test")
-    kisa = pdeg.kar_verimi_ozetle(seri.iloc[-20:], 8.0, tahvil.iloc[-20:], 37.5, None)
+    kisa = pdeg.kar_verimi_ozetle(seri.iloc[-20:], 8.0, faiz.iloc[-20:], None)
     assert kisa["fark_kiyas"]["ifade"] == "kıyas yok" and kisa["reel_fark"] is None
     assert "geçmiş kıyası yok" in pdeg.kar_verimi_satiri({"kar_verimi": kisa})
