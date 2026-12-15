@@ -19,6 +19,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
+## 15.12.2026 LINK veri kontrolü + "Şirket ne iş yapıyor" kutusu (dal claude/link-sirket-kutusu, PR onay bekliyor)
+- Veri hatası yok. LINK tek çeyrek ayrımı doğru (2026 satış 427/264/208 mn, net +180/+66/−115 mn). Son 12 ay net +334 mn (F/K 6,2; İş Yatırım 6,27); "−129 mn" iddiası yanlıştı. Tüm evrende F/K İş Yatırım'dan %15+ farklı 613'te 1, PD/DD 614'te 1: sistemik hata yok, tüm hisse taraması gerekmedi.
+- %4000 bedelsiz (16.03.2026) fiyat serisinde düzeltilmiş, sıçrama yok; Mart'tan beri düşüş gerçek.
+- Adil değer boş: F/K ve FD/FAVÖK modelleri fiyatın %225-360 üstünde, aşırı sayılıp dışlandı (tasarım; 12 ay kârın %30'u tek seferlik yatırım geliri). Takip listesinde değil: ön elemede düşük likidite (20 gün ort. hacim 16 mn TL) + düşen bıçak.
+- 9 ay yatırım gideri 241 mn TL (dipnot 12, "satış zararları ve gerçeğe uygun değer değişimi"): borsa hisseleri 420→80 mn TL (kalan pay Ufuk Yatırım %0,39); Abrakadabra %20 payı 321 mn TL'de değişmedi. Şirketin kâra geçiş beklentisi açıklaması yok (faaliyet raporu yalnız genel büyüme hedefi).
+- Kutu: Hisse raporunda "🏢 Şirket ne iş yapıyor" açılır kutusu (`src/sirket_kutusu.py`): faaliyet konusu, satış yönü (enflasyondan arındırılmış yıllık değişim, TÜFE yoksa nominal), son 4 çeyrek, brüt kâr ve marj, aracı kurum kapsamı/hedef; elle doğrulanmış not `config/sirket_notlari.yaml` (LINK). Puana, listeye, sepete girmez. 854 test + duman testi geçti. Canlıya almak Mustafa'nın onayını bekliyor.
+
 ## 15.12.2026 Zamanlanmış işler kontrolü (PR #77 canlıda, 5c7e6a4, Mustafa "Canlıya al" 15.12.2026)
 - Zamanlayıcı 11.12'den beri her saatte bir kez çalışıyor (eski "hiç kaydetmedi" sorunu bitti), ama GitHub 3-9 saat ERKEN başlatıyor: pazartesi 18:30 işi 15:09'da (borsa kapanmadan), cumartesi işleri cuma 22:25'te, pazartesi sabah işleri pazar akşamı. Başlatılan işlerin son koşuları başarılı.
 - Etki: hedef kaydı, KAP anlaşma, makro, piyasa değerlemesi ve akşam hazır veri paketi gün içi fiyatla çalıştı (hazır veriyi uygulama yedeği akşam yeniden başlatıyor; diğerlerinin yedeği yok). Sabah ve cumartesi işleri önceki akşam kapanıştan sonra çalışıyor, veri aynı.

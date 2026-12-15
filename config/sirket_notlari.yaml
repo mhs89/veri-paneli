@@ -1,0 +1,10 @@
+# Şirket kutusundaki "Şirketin açıklaması" satırı (yalnız bilgi; puana girmez).
+# Her not şirketin kendi KAP belgesinden elle doğrulanır, kaynak ve tarih yazılır.
+# Şirket bir beklenti açıklamadıysa bu da açıkça yazılır; tahmin eklenmez.
+LINK:
+  yatirim: >-
+    2026'nın ilk 9 ayındaki 241 mn TL yatırım gideri, elindeki borsada işlem gören
+    hisselerin satış zararı ve değer düşüşünden geliyor (bu kalem 420 mn TL'den 80 mn TL'ye
+    indi; 30.09 itibarıyla kalan pay Ufuk Yatırım). Abrakadabra'daki %20 pay 321 mn TL'de
+    değişmedi. Şirket bu yatırımların ne zaman kâra geçeceğine dair bir açıklama yapmadı.
+  kaynak: "KAP 9 aylık finansal rapor ve faaliyet raporu, 30.10.2026 (dipnot 4 ve 12)"
