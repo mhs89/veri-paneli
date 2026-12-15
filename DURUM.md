@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar ucuzluk testi aday; geri alım testi elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar ucuzluk testi aday; kalite filtreli sürüm ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -25,7 +25,7 @@ Mustafa 15.12.2026: dolar bazlı test ve "Geri alım testini ekle". Ön kayıtla
 - **B) Dolarda kendi 260 haftalık ortalamasına göre en ucuz 10 hisse (likit 100, çeyreklik): CANLIYA ADAY.** 2016-2025 yıllık +%55,7 (BIST 100 TG +%33,8, TÜFE +%29,1); rastgele %100, sektör eşli %100 (ortancalar +%34,5 / +%40,7). En büyük düşüş %-48,6 (BIST 100 %-29,8); dolar bazlı yıllık +%18,6. Bilgi 2013-07–2015 (hayatta kalma yanlılığı) yalnız +%0,5. 40 karar, ortalama evren 86. Son seçim (2025-10): TSPOR, VESTL, HEKTS, CANTE, ODAS, SASA, SISE, ARCLK, GSRAY, PETKM. Canlıya girmedi; onay ve ek sağlamlık kontrolü bekler.
 - **Geri alım:** KAP arama API'si (`tr/api/disclosure/members/byCriteria`, ISO tarih, tüm şirketler, sorgu başına en çok 2000 kayıt) 2013'ten geçmiş veriyor (borsapy listesi yalnız son 1 yıl). İlk koşu: 1583 pencerenin %12,3'ü alınamadı (eşik %5) -> VERİ HATASI, sonuç yok (10851 bildirim, 746 olay görüldü). Düzeltme: alınamayan pencereler artan beklemeyle yeniden denenir, ilerleme `data/geri_alim_kap*.csv`'ye kaydedilir; ölçüt aynı. İkinci koşu: alınamayan pencere 0, 12730 bildirim, 773 olay (582'si ana dönemde). Sonuç ELENDİ: 26 hafta ortalama %+40,9 (TÜFE %+16,8) ama rastgele yüzdelik %55, sektör eşli %86; 52 hafta (bilgi) rastgele %7. SPK izin dalgaları hariç rastgele %77. Geri alım duyurusu rastgele hisseden iyi değil.
 - **Bugünkü dolarda ucuz 10 (bilgi, `src/dolar_ucuz_bugun.py`, `dolar_ucuz_bugun.yml`, gizli depoda `raporlar/dolar_ucuz_bugun.txt`):** RALYH, HEKTS, MAGEN, LIDER, SASA, PEKGY, BJKAS, DAPGM, HEDEF, TEHOL. Hiçbiri puan 3,5'e yakın değil; 8'i zararda ya da kârı çökmüş, en sağlamı TEHOL; RALYH oranı 0,05 şüpheli (düzeltilmemiş kurumsal işlem olabilir). Kural kalite değil toparlanma seçiyor.
-- **Önerildi, cevap bekliyor:** ayrı ön kayıtlı test "dolarda ucuz + kârlı + puan >= 3" (iki aday yarıştığı için eşik %99). Yalnız Mustafa'nın evetiyle.
+- **Kalite filtreli sürüm (ön kayıt `dolar_ucuzluk_kalite`, Mustafa "Sıraya ekle" 15.12.2026; `src/dolar_kalite_testi.py`, `dolar_kalite.yml`, özet gizli depoda `raporlar/dolar_kalite_ozet_2026-12-15.txt`):** ELENDİ. Karar günü skor >= 3 ve F/K > 0 olanlardan dolarda en ucuz 10: 2016-2025 yıllık %+40,2 (BIST 100 TG %+33,8), rastgele yüzdelik %84, sektör eşli %96 (eşik %99). Kalite havuzundan rastgeleye göre %80: dolar ucuzluğu kaliteli hisselerde ek getiri sağlamıyor. En büyük düşüş %-37,8. Filtresiz kuralın fazlası çökmüş hisselerin toparlanmasından geliyor.
 
 ## 15.12.2026 KAP anlaşma tutarı + Neden kutusu güncel fiyat (PR #71, 15.12.2026 canlı: Mustafa "Canlıya al")
 Mustafa: "KAP tutar oranını ekle" (14.12.2026). Yalnız bilgi; puan, takip listesi, sepet değişmez; fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.
