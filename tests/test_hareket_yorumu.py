@@ -9,13 +9,14 @@ def _seri(bas, son, n=40):
     return pd.Series(on + yol, dtype=float)
 
 
-def test_altindan_yaklasan_ederine_gidiyor():
+def test_altindan_yaklasan_araliga_yaklasiyor():
     y = hy.yorumla(_seri(6.0, 8.5), alt=9.0, ust=11.0)
-    assert y["etiket"] == "Ederine gidiyor" and "yaklaşıyor" in y["metin"]
+    assert y["etiket"] == "Aralığa yaklaşıyor" and "yaklaştı" in y["metin"] and "aşağıdan" in y["metin"]
 
 
-def test_ustunden_dusup_aralige_giren_de_ederine_gidiyor():
-    assert hy.yorumla(_seri(15.0, 10.5), alt=9.0, ust=11.0)["etiket"] == "Ederine gidiyor"
+def test_ustunden_dusup_aralige_giren_de_aralige_yaklasiyor():
+    y = hy.yorumla(_seri(15.0, 10.5), alt=9.0, ust=11.0)
+    assert y["etiket"] == "Aralığa yaklaşıyor" and "yukarıdan" in y["metin"] and "Ederine" not in y["etiket"]
 
 
 def test_ustte_hizli_kopus_rsi_hacim_yuksek_haber_yok_spekulatif():

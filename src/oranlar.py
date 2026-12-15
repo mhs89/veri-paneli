@@ -590,6 +590,9 @@ def evrene_uygula(ev: pd.DataFrame, hesap: pd.DataFrame | None) -> pd.DataFrame:
     for c in ekler:
         if c in h:
             ev[c] = h[c]
+    if "piyasa_degeri" in h:
+        # Oranların hesaplandığı piyasa değeri (TL); adil değerde bugünkü fiyata ölçek için (src/fiyat_olcek.py)
+        ev["oran_pd_tl"] = pd.to_numeric(h["piyasa_degeri"], errors="coerce")
     ev["oran_kaynak"] = hesaplandi.map({True: "hesap", False: "isy"})
     if "tarih" in h:
         ev["oran_tarihi"] = h["tarih"]

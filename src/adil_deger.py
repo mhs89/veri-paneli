@@ -273,13 +273,17 @@ def canli_adil_deger(kod: str, evren: pd.DataFrame, fiyat: float | None = None,
     sayi = lambda k: (float(r[k]) if k in r and pd.notna(r[k]) else None)
     fk, pddd, fdf = sayi("fk"), sayi("pddd"), sayi("fd_favok")
     pdg = sayi("piyasa_degeri_mn_tl")
-    pdg = pdg * 1e6 if pdg else None
+    # Fiyat tutarlılığı (eder_denetimi 15.12.2026): çarpanlar ve piyasa değeri verilen fiyata ölçeklenir
+    from src import fiyat_olcek
+    c_olcek, p_olcek = fiyat_olcek.olcekler(r, fiyat)
+    fk, pddd = (fk * c_olcek if fk else fk), (pddd * c_olcek if pddd else pddd)
+    pdg = pdg * 1e6 * p_olcek if pdg else None
     nb = net_borc_tl
 
     def ev_potansiyel(hedef_carpan):
         if not (hedef_carpan and fdf and fdf > 0 and pdg and nb is not None):
             return None
-        favok = (pdg + nb) / fdf
+        favok = (pdg / c_olcek + nb) / fdf   # çarpanın hesaplandığı piyasa değeriyle
         adil = hedef_carpan * favok - nb
         return adil / pdg - 1 if adil > 0 else None
 

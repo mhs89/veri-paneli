@@ -36,6 +36,7 @@ import pandas as pd
 import yaml
 
 from src import finans_adil
+from src import fiyat_olcek
 
 KOK = Path(__file__).resolve().parents[1]
 ALT_SEKTOR_DOSYASI = KOK / "config" / "alt_sektor.yaml"
@@ -135,15 +136,18 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
         sonuc["uyeler"] = [kod] + sonuc["uyeler"]
         sonuc["tek_seferlik"] = finans_adil.tek_seferlik_metni(tekrar)
         sonuc["genislik_tabani"] = "orta"
-        gerekceli = any(m["model"] == "Gerekçeli PD/DD" for m in sonuc["modeller"])
+        gerekceli = any(m["model"].startswith("Gerekçeli PD/DD") for m in sonuc["modeller"])
         if finans_adil.GEREKCELI:
             # finans_adil_gerekceli: tek seferlik ayıklandıysa ve varsayıma dayalı model varsa belirsizlik artar
             sonuc["kademe"] = int(bool(tekrar and tekrar.get("ceyrekler"))) + int(gerekceli)
         if gerekceli or (finans_adil.GEREKCELI and grup != finans_adil.BANKA
                          and not finans_adil.kendi_grubu_yeter(evren, kod)):
+            formul = ("ROE / reel özkaynak maliyeti ile (enflasyon muhasebesi uyguladığı için kârlılık reel)"
+                      if any(m["model"] == "Gerekçeli PD/DD (reel)" for m in sonuc["modeller"])
+                      else "(ROE − g) / (k − g) ile")
             sonuc["yontem"] = ("Finans şirketlerinde FAVÖK anlamlı değil. Bu şirketin kendi grubunda yeterli emsal "
                                "olmadığı için bankalarla kıyaslanmaz: PD/DD şirketin kendi tekrarlayan özkaynak "
-                               "kârlılığından (ROE − g) / (k − g) ile, F/K banka dışı finans şirketlerinin bugünkü "
+                               f"kârlılığından {formul}, F/K banka dışı finans şirketlerinin bugünkü "
                                "F/K'sıyla hesaplanır. Model, bugünkü tekrarlayan kârlılığın sürdüğünü varsayar.")
         else:
             sonuc["yontem"] = ("Finans şirketlerinde FAVÖK anlamlı olmadığı için değer özkaynak kârlılığı ve defter "
@@ -183,14 +187,16 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
     yer_trend = 0.5 + (0.15 if trend and trend["degisim"] >= TREND_ESIK else
                        -0.15 if trend and trend["degisim"] <= -TREND_ESIK else 0.0)
 
+    # Fiyat tutarlılığı (eder_denetimi 15.12.2026): çarpanlar ve piyasa değeri bugünkü fiyata ölçeklenir
+    c_olcek, p_olcek = fiyat_olcek.olcekler(r, fiyat)
     pdg = _sayi(r, "piyasa_degeri_mn_tl")
-    pdg = pdg * 1e6 if pdg else None
+    pdg = pdg * 1e6 * p_olcek if pdg else None
     kendi_kullanildi = False
     for ad, sutun, tarihsel, ust_sinir in MODELLER:
         if grup in YALNIZ_PDDD or (ad == "FD/FAVÖK" and grup in FAVOKSUZ):
             continue
         simdi = _sayi(r, sutun)
-        if not simdi or simdi <= 0 or simdi > ust_sinir * 3:
+        if not simdi or simdi <= 0:
             continue
         # FD/FAVÖK: oranı hesapladığımız tanımla (src/oranlar.py: FD = PD + net borç + azınlık, FAVÖK son 12 ay)
         favok_h, nb_h, az_h = _sayi(r, "favok_soy"), _sayi(r, "net_borc"), _sayi(r, "azinlik") or 0.0
@@ -199,6 +205,17 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
         else:
             nb_model, az_model, favok_h = net_borc_tl, 0.0, None
         if ad == "FD/FAVÖK" and (nb_model is None or not pdg):
+            continue
+        if ad == "F/K":
+            simdi = simdi * c_olcek
+        else:
+            if favok_h is None:
+                # FAVÖK, çarpanın hesaplandığı piyasa değerinden geri bulunur
+                favok_h = (pdg / c_olcek + nb_model + az_model) / simdi
+            if favok_h <= 0:
+                continue
+            simdi = (pdg + nb_model + az_model) / favok_h
+        if simdi <= 0 or simdi > ust_sinir * 3:
             continue
         degerler = [_sayi(evren.loc[u], tarihsel) for u in likit]
         degerler = [v for v in degerler if v and 0 < v <= ust_sinir]
@@ -217,10 +234,7 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
         if ad == "F/K":
             fiyatlar = [fiyat * h / simdi for h in hedefler]
         else:
-            favok = favok_h if favok_h is not None else (pdg + nb_model + az_model) / simdi
-            if favok <= 0:
-                continue
-            fiyatlar = [fiyat * (h * favok - nb_model - az_model) / pdg for h in hedefler]
+            fiyatlar = [fiyat * (h * favok_h - nb_model - az_model) / pdg for h in hedefler]
         if fiyatlar[1] <= 0:
             continue
         sonuc["modeller"].append({"model": ad, "simdi": simdi, "bant": (alt_c, orta_c, ust_c), "hedef": hedefler[1],
@@ -228,6 +242,7 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
                                   "sektor_simdi": _sektor_simdi(evren, likit, sutun, kod, ust_sinir)})
     # PD/DD–ROE: ROE'ye göre hak edilen PD/DD (grubun bugünkü oranları)
     pddd, roe = _sayi(r, "pddd"), _sayi(r, "roe")
+    pddd = pddd * c_olcek if pddd else pddd
     if grup in YALNIZ_PDDD and pddd and pddd > 0:
         es = [_sayi(evren.loc[u], "pddd") for u in likit if u != kod]
         es = [v for v in es if v and 0 < v <= 10]
@@ -314,7 +329,7 @@ def ayrisma_nedeni(modeller: list[dict], fiyat: float, r) -> str:
         else:
             metin += (" Şirket net kârına göre ucuz, FAVÖK'üne göre pahalı görünüyor: net kâr esas faaliyet dışı "
                       f"gelirlerle şişmiş olabilir{ek}; düzeltilmiş F/K'ya bakın.")
-    elif adlar & {"PD/DD–ROE", "PD/DD", "F/K (tekrarlayan kâr)", "Gerekçeli PD/DD"}:
+    elif adlar & {"PD/DD–ROE", "PD/DD", "F/K (tekrarlayan kâr)", "Gerekçeli PD/DD", "Gerekçeli PD/DD (reel)"}:
         metin += " Özkaynağa göre değer ile kâra göre değer ayrışıyor; özkaynak kârlılığı geçici olarak yüksek ya da düşük olabilir."
     return metin
 
@@ -353,6 +368,14 @@ def ozet_metni(s: dict, fiyat: float | None) -> str:
                             f"({v['k_metin']}) ve uzun vadeli büyüme {_yuzde(g)} ({v['g_metin']}) varsayımıyla bu "
                             f"kârlılık {_sayi_tr(a, 2)}–{_sayi_tr(u, 2)} PD/DD'yi hak ediyor ({s['kod']} şu an "
                             f"{_sayi_tr(m['simdi'], 2)}); kârlılık düşerse değer de düşer")
+        elif m["model"] == "Gerekçeli PD/DD (reel)":
+            v = m["varsayim"]
+            kr = finans_adil.reel_k(v["k"], v["g"])
+            parcalar.append(f"Özkaynak kârlılığı {_yuzde(m['roe'])}; şirket enflasyon muhasebesi uyguladığı için bu "
+                            f"kârlılık enflasyondan arındırılmış (reel). Reel özkaynak maliyeti yaklaşık {_yuzde(kr)} "
+                            f"(özkaynak maliyeti {_yuzde(v['k'])}, enflasyon beklentisi {_yuzde(v['g'])}) ve reel büyüme "
+                            f"olmadığı varsayımıyla bu kârlılık {_sayi_tr(a, 2)}–{_sayi_tr(u, 2)} PD/DD'yi hak ediyor "
+                            f"({s['kod']} şu an {_sayi_tr(m['simdi'], 2)}); kârlılık düşerse değer de düşer")
         elif m["model"] == "F/K (tekrarlayan kâr)":
             parcalar.append(f"{m['kaynak'].split(':')[0].capitalize()} bugün genelde {_sayi_tr(a)}–{_sayi_tr(u)} F/K ile işlem görüyor "
                             f"({s['kod']} tekrarlayan kârla {_sayi_tr(m['simdi'])})")

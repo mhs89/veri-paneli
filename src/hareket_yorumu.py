@@ -6,7 +6,7 @@ puanı, takip listesini ve sepeti etkilemez, satış ya da alış zamanı söyle
 Eşikler 14.12.2026'da sonuçlara bakmadan sabitlendi (config/on_kayit.yaml, hareket_yorumu); sonradan değişmez.
   - Pencere: son 21 işlem günü (yaklaşık 1 ay). Adil aralık bugünkü aralıktır (bir ayda az değiştiği varsayılır).
   - Uzaklık: fiyat aralığın içindeyse 0; altındaysa (alt − fiyat) / alt; üstündeyse (fiyat − üst) / üst.
-  - "Ederine gidiyor": 1 ay önce aralığın dışındaydı, uzaklık en az 5 puan azaldı ve fiyat aralığın öbür
+  - "Aralığa yaklaşıyor" (15.12.2026'ya kadar adı "Ederine gidiyor"): 1 ay önce aralığın dışındaydı, uzaklık en az 5 puan azaldı ve fiyat aralığın öbür
     tarafına geçmedi.
   - "Spekülatif olabilir": 1 ay önce zaten aralığın üstündeydi, 1 ayda en az %20 yükseldi, aralıktan daha da
     uzaklaştı, RSI(14) >= 70 VE son 21 günün ortalama hacmi önceki dönemin en az 1,5 katı, ve bu sürede önemli
@@ -27,9 +27,11 @@ SPEK_GETIRI = 0.20
 RSI_ESIK = 70.0
 HACIM_ESIK = 1.5
 KAP_ONEM_MIN = 60
+# Etiket adı (15.12.2026, Mustafa): eski "Ederine gidiyor" "düşecek" diye okunuyordu; ölçüt aynı, yalnız ad değişti.
+YAKLASIYOR = "Aralığa yaklaşıyor"
 KAP_HARIC = ("Borsa tedbiri",)   # tedbir hareketin nedeni değil sonucudur
 NOT = ("Yalnız bilgi: bu satır satış ya da alış zamanı söylemez. Spekülatif yükselişler bazen uzun sürer; "
-       "ederine giden fiyat da aralığı aşabilir. Yatırım tavsiyesi değildir.")
+       "aralığa yaklaşan fiyat da aralığı aşabilir. Yatırım tavsiyesi değildir.")
 
 
 def uzaklik(fiyat: float, alt: float, ust: float) -> float:
@@ -56,7 +58,7 @@ def _yuzde(v: float) -> str:
 
 def yorumla(kapanis: pd.Series | None, alt: float | None, ust: float | None, rsi: float | None = None,
             hacim_orani: float | None = None, kap: list[dict] | None = None) -> dict:
-    """Dönüş: {'etiket': 'Ederine gidiyor' | 'Spekülatif olabilir' | 'Belirsiz', 'metin', 'getiri'}."""
+    """Dönüş: {'etiket': 'Aralığa yaklaşıyor' | 'Spekülatif olabilir' | 'Belirsiz', 'metin', 'getiri'}."""
     k = kapanis.dropna() if kapanis is not None else pd.Series(dtype=float)
     if len(k) <= GUN:
         return {"etiket": "Belirsiz", "metin": "Son 1 ayın fiyat verisi yok.", "getiri": None}
@@ -71,7 +73,10 @@ def yorumla(kapanis: pd.Series | None, alt: float | None, ust: float | None, rsi
     yer = {-1: "aralığın altında", 0: "aralığın içinde", 1: "aralığın üstünde"}
     durum = f"{bas}; fiyat 1 ay önce {yer[t0]}, şimdi {yer[t1]}"
     if t0 != 0 and u1 <= u0 - YAKLASMA and t1 != -t0:
-        return {"etiket": "Ederine gidiyor", "metin": f"{durum}: adil değere yaklaşıyor.", "getiri": getiri}
+        yon = "yukarıdan inerek" if t0 == 1 else "aşağıdan çıkarak"
+        return {"etiket": YAKLASIYOR, "getiri": getiri,
+                "metin": f"{durum}: son 1 ayda {yon} adil aralığa yaklaştı. Bu geçmiş hareketi anlatır, "
+                         "yönün süreceğini söylemez."}
     if t1 == 1 and getiri >= SPEK_GETIRI and (t0 != 1 or u1 > u0):
         eksik = []
         if rsi is None or rsi < RSI_ESIK:
