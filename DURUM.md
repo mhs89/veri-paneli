@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar ucuzluk testi aday; kalite filtreli sürüm ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (adil değer denetimi + piyasa değerlemesi PR #72, onay bekliyor; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,15 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 15.12.2026 Adil değer denetimi + piyasa değerlemesi (PR #72, dal `claude/eder-denetimi`, Mustafa'nın "Canlıya al" onayını bekliyor)
+Mustafa "Üçünü de sıraya al" (15.12.2026), iş 1. Ön kayıtlar `eder_tutarlilik`, `finans_adil_reel`, `piyasa_degerleme`. Yalnız gösterim; puan, takip listesi, sepet değişmez. 831 test + duman testi geçti.
+- **KTLEV tipi hata bütün finans dışı hisselerde vardı:** adil aralık (F/K, PD/DD, FD/FAVÖK) ve "Diğer modeller" çarpanları sabah/tarama fiyatıyla, aralığı bugünkü fiyatla kuruyordu. Düzeltme `src/fiyat_olcek.py` (tarama fiyatı = İş Yatırım `price`, çarpan fiyatı = oranlar piyasa değerinden). "Diğer modeller" artık başlıktaki anlık fiyatı kullanıyor (önce rapordaki eski kapanış).
+- **Denetim (`src/eder_denetimi.py`, `eder_denetimi.yml`, gizli depoda `raporlar/eder_denetimi_ozet.txt`, 15.12 13:37):** 350 likit hisse; bugünkü fiyat tarama fiyatından %3+ farklı 93; düzeltmeyle aralık ortası %3+ kayan 32/135 (BIGEN −9, PEKGY −9, NETGL −8, SOHOE −8, BRKVY +7). alt<=orta<=üst bozuk 0, hata 0. Aralık boş 214 (denetimde net borç verilmedi; emsal azlığı ayrı sayılmadı, bakılabilir). "Diğer modeller" ortadan %50+ ayrışan 8 (AGHOL, AHSGY, AKCNS, EBEBK, GEREL, INFO, TCKRC, UCAYM; bilgi). KTLEV etiketi "Finansal kiralama/faktoring" (doğru, nominal kalır).
+- **Aracı kurum reel PD/DD:** TMS 29 uyguladıkları için ROE reel; PD/DD = ROE / reel özkaynak maliyeti ((1+k)/(1+g)−1), bant k±2. Gruptakiler: A1CAP, GEDIK, GLBMD, INFO, ISMEN, OSMEN, OYYAT, SKYMD. ISMEN'de PD/DD boş kalıyordu (ROE %23 < g %24).
+- **Etiket:** "Ederine gidiyor" → "Aralığa yaklaşıyor" + yön (yukarıdan inerek / aşağıdan çıkarak) + "yönün süreceğini söylemez"; ölçüt aynı.
+- **Piyasa değerlemesi (`src/piyasa_degerleme.py`, `piyasa_degerleme.yml`, hafta içi 18:30; Özet > BIST 100 bağlam satırı):** en likit 100, toplam F/K ve PD/DD. 15.12: F/K 8,8 (son 10 yılın aylarının %34'ü daha düşük, ortanca 10,0: olağan), PD/DD 0,99 (%1, ortanca 1,54: ucuz). TMS 29 dönemi (2024-04+) F/K 6,9–16,1, PD/DD 0,99–2,08: PD/DD bu dönemin de en düşüğünde. Uyarı: 2024'ten beri özkaynak yeniden değerlendiği için PD/DD eski yıllardan düşük görünür.
+- **Öneri (test edilmedi):** F/K'yı kâr verimine çevirip (1/F/K ≈ %11) reel tahvil faiziyle kıyaslayan bilgi satırı.
 
 ## 15.12.2026 Dolar ucuzluk testi + geri alım testi (dal `claude/usd-geri-alim-testi`, birleşmedi; yalnız rapor)
 Mustafa 15.12.2026: dolar bazlı test ve "Geri alım testini ekle". Ön kayıtlar `dolar_ucuzluk_endeks`, `dolar_ucuzluk_hisse`, `geri_alim` (sonuçtan önce). Kod `src/dolar_ucuzluk_testi.py` (`dolar_ucuzluk.yml`), `src/geri_alim_testi.py` (`geri_alim.yml`); özetler gizli depoda `raporlar/dolar_ucuzluk_ozet_2026-12-15.txt`, `raporlar/geri_alim_ozet_<tarih>.txt`.
