@@ -19,11 +19,12 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 15.12.2026 Zamanlanmış işler kontrolü (dal `claude/zamanlayici-erken`, birleşmedi; Mustafa'nın onayını bekliyor)
+## 15.12.2026 Zamanlanmış işler kontrolü (PR #77 canlıda, 5c7e6a4, Mustafa "Canlıya al" 15.12.2026)
 - Zamanlayıcı 11.12'den beri her saatte bir kez çalışıyor (eski "hiç kaydetmedi" sorunu bitti), ama GitHub 3-9 saat ERKEN başlatıyor: pazartesi 18:30 işi 15:09'da (borsa kapanmadan), cumartesi işleri cuma 22:25'te, pazartesi sabah işleri pazar akşamı. Başlatılan işlerin son koşuları başarılı.
 - Etki: hedef kaydı, KAP anlaşma, makro, piyasa değerlemesi ve akşam hazır veri paketi gün içi fiyatla çalıştı (hazır veriyi uygulama yedeği akşam yeniden başlatıyor; diğerlerinin yedeği yok). Sabah ve cumartesi işleri önceki akşam kapanıştan sonra çalışıyor, veri aynı.
-- Düzeltme (dalda, 847 test + duman testi geçti): erken gelen 18:30/18:45 çalışması saatine kadar bekler (en çok 330 dk, daha erkense kendini yeniden başlatır); ileri kayıt için ayın 6'sı yedek saat.
-- 4 Ocak 2027 ilk ileri kayıt: kayıt aya göre tek (`ay_kayitli`), 3 Ocak akşamı erken gelse de Ocak kaydı olur, veri 31.12 kapanışı. Güvenli; yedek saat birleşirse 6 Ocak da tutar.
+- Düzeltme (canlıda, 847 test + duman testi geçti): erken gelen 18:30/18:45 çalışması saatine kadar bekler (en çok 330 dk, daha erkense kendini yeniden başlatır); ileri kayıt için ayın 6'sı yedek saat.
+- 4 Ocak 2027 ilk ileri kayıt: kayıt aya göre tek (`ay_kayitli`), 3 Ocak akşamı erken gelse de Ocak kaydı olur, veri 31.12 kapanışı. Güvenli; 6 Ocak yedek saati de tutar.
+- Kontrol edilecek: bir sonraki hafta içi akşam çalışmasının 18:30 TR'den sonra başlattığı (zamanlayıcı kaydında "Erken geldi" satırı).
 - Cumartesi EVDS (`faiz_verisi.yml`) zamanlayıcıya 13.12'de bağlandı, henüz cumartesi geçmedi; ilk zamanlı koşu 19.12 (muhtemelen 18.12 akşamı).
 
 ## 15.12.2026 Dolar işareti, endeks kutuları, faiz notu, finans adil değer olağan faiz (PR #76 canlıda, 0a9e7d3, Mustafa'nın onayıyla)
