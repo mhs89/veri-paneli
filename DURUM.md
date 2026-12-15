@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (KAP anlaşma tutarı / piyasa değeri; Neden kutusu eski fiyat düzeltmesi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar ucuzluk testi; geri alım testi koşuyor; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,12 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 15.12.2026 Dolar ucuzluk testi + geri alım testi (dal `claude/usd-geri-alim-testi`, birleşmedi; yalnız rapor)
+Mustafa 15.12.2026: dolar bazlı test ve "Geri alım testini ekle". Ön kayıtlar `dolar_ucuzluk_endeks`, `dolar_ucuzluk_hisse`, `geri_alim` (sonuçtan önce). Kod `src/dolar_ucuzluk_testi.py` (`dolar_ucuzluk.yml`), `src/geri_alim_testi.py` (`geri_alim.yml`); özetler gizli depoda `raporlar/dolar_ucuzluk_ozet_2026-12-15.txt`, `raporlar/geri_alim_ozet_<tarih>.txt`.
+- **A) BIST 100 dolarda ucuz (60 ay ort. %25+ altı) -> sonraki getiri: ELENDİ.** 24 ay farkı +8,8 puan ama rastgele kaydırma %64. Ucuz aydan sonra 12/24/36 ay dolar: +%9,8 / +%9,2 / +%15,6 (47 ay, 7 küme); tüm aylar +%6,7 / +%8,1 / +%7,1. Bilgi: zirvenin %50+ altı -> 24 ay +%37,8 (73 ay); 120 ay ort. %25+ altı -> +%24,6. Bugün (12/2026): 60 ay ort. −%16, 120 ay ort. −%6,5, zirveden −%57; sinyal kapalı. Yahoo 2005-2026.
+- **B) Dolarda kendi 260 haftalık ortalamasına göre en ucuz 10 hisse (likit 100, çeyreklik): CANLIYA ADAY.** 2016-2025 yıllık +%55,7 (BIST 100 TG +%33,8, TÜFE +%29,1); rastgele %100, sektör eşli %100 (ortancalar +%34,5 / +%40,7). En büyük düşüş %-48,6 (BIST 100 %-29,8); dolar bazlı yıllık +%18,6. Bilgi 2013-07–2015 (hayatta kalma yanlılığı) yalnız +%0,5. 40 karar, ortalama evren 86. Son seçim (2025-10): TSPOR, VESTL, HEKTS, CANTE, ODAS, SASA, SISE, ARCLK, GSRAY, PETKM. Canlıya girmedi; onay ve ek sağlamlık kontrolü bekler.
+- **Geri alım:** KAP arama API'si (`tr/api/disclosure/members/byCriteria`, ISO tarih, tüm şirketler, sorgu başına en çok 2000 kayıt) 2013'ten geçmiş veriyor (borsapy listesi yalnız son 1 yıl). İlk koşu: 1583 pencerenin %12,3'ü alınamadı (eşik %5) -> VERİ HATASI, sonuç yok (10851 bildirim, 746 olay görüldü). Düzeltme: alınamayan pencereler artan beklemeyle yeniden denenir, ilerleme `data/geri_alim_kap*.csv`'ye kaydedilir; ölçüt aynı. İkinci koşu sürüyor.
 
 ## 15.12.2026 KAP anlaşma tutarı + Neden kutusu güncel fiyat (PR #71, 15.12.2026 canlı: Mustafa "Canlıya al")
 Mustafa: "KAP tutar oranını ekle" (14.12.2026). Yalnız bilgi; puan, takip listesi, sepet değişmez; fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.
