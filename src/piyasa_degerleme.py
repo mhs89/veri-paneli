@@ -336,9 +336,13 @@ def main() -> int:
     from src import tms29
     from src import veri_kopyasi as vk
     try:
-        tms29.yukle()
+        tufe = tms29.yukle()
     except Exception as e:
         print(f"[uyari] TMS 29: {type(e).__name__}", file=sys.stderr)
+        tufe = False
+    if not tufe:   # TÜFE yoksa TMS 29 kârları düzeltilmez, F/K ve PD/DD sessizce değişir: eski sonuç korunur
+        print("[hata] TÜFE alınamadı; piyasa değerlemesi yazılmadı, önceki sonuç geçerli", file=sys.stderr)
+        return 1
     paket, mali, pay, _ = _kopya()
     seri, kapanis, tutar_ort = seri_hesapla(paket, mali, pay)
     t_son = kapanis.index[-1]
