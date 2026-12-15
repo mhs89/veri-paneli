@@ -53,9 +53,9 @@ def kayitlari_ayikla(liste: list[dict]) -> list[dict]:
     return out
 
 
-def _istek(c, a: date, b: date) -> list[dict] | None:
+def _istek(c, a: date, b: date, deneme_sayisi: int = 4) -> list[dict] | None:
     govde = {"fromDate": a.isoformat(), "toDate": b.isoformat(), "mkkMemberOidList": []}
-    for deneme in range(4):
+    for deneme in range(deneme_sayisi):
         try:
             r = c.post(URL, json=govde, timeout=60, headers={
                 "Content-Type": "application/json", "Accept": "application/json",
@@ -69,32 +69,64 @@ def _istek(c, a: date, b: date) -> list[dict] | None:
     return None
 
 
-def topla() -> tuple[pd.DataFrame, dict]:
+PENCERE_DOSYA = KOK / "data" / "geri_alim_kap_pencereler.csv"   # alınan pencereler: yeniden koşu yalnız eksikleri ister
+
+
+def _pencereler() -> list[tuple[date, date]]:
+    out, a = [], BAS_GUN
+    while a <= BIT_GUN:
+        out.append((a, min(a + timedelta(days=PENCERE_GUN - 1), BIT_GUN)))
+        a += timedelta(days=PENCERE_GUN)
+    return out
+
+
+def topla(gecis: int = 4) -> tuple[pd.DataFrame, dict]:
+    """Eksik pencereleri toplar; önceki koşuların kaydı (DOSYA + PENCERE_DOSYA) varsa üstüne ekler.
+    Başarısız pencereler artan beklemeyle `gecis` tur yeniden denenir."""
     from borsapy._providers.kap import get_kap_provider
     c = get_kap_provider()._client
+    tamam = set()
+    if PENCERE_DOSYA.exists():
+        tamam = set(pd.read_csv(PENCERE_DOSYA)["bas"].astype(str))
+    eski = pd.read_csv(DOSYA) if DOSYA.exists() and tamam else pd.DataFrame(columns=["kod", "tarih", "no", "konu", "ozet"])
     kayit, say = [], {"pencere": 0, "basarisiz": 0, "bolunen": 0}
-    yigin = []
-    a = BAS_GUN
-    while a <= BIT_GUN:
-        yigin.append((a, min(a + timedelta(days=PENCERE_GUN - 1), BIT_GUN)))
-        a += timedelta(days=PENCERE_GUN)
-    while yigin:
-        a, b = yigin.pop(0)
-        liste = _istek(c, a, b)
-        time.sleep(0.7)
-        if liste is None:
-            say["basarisiz"] += 1
-            say["pencere"] += 1
-            continue
-        if len(liste) >= SINIR and b > a:
-            say["bolunen"] += 1
-            orta = a + (b - a) // 2
-            yigin[:0] = [(a, orta), (orta + timedelta(days=1), b)]
-            continue
-        say["pencere"] += 1
-        kayit += kayitlari_ayikla(liste)
-    df = pd.DataFrame(kayit, columns=["kod", "tarih", "no", "konu", "ozet"]).drop_duplicates(["kod", "no"])
-    return df, say
+    yigin = [p for p in _pencereler() if p[0].isoformat() not in tamam]
+    say["onceden"] = len(tamam)
+    for tur in range(gecis):
+        kalan = []
+        while yigin:
+            a, b = yigin.pop(0)
+            liste = _istek(c, a, b, 2 if tur == 0 else 4)
+            time.sleep(0.7 + 2.0 * tur)
+            if liste is None:
+                kalan.append((a, b))
+                continue
+            if len(liste) >= SINIR and b > a:
+                say["bolunen"] += 1
+                orta = a + (b - a) // 2
+                yigin[:0] = [(a, orta), (orta + timedelta(days=1), b)]
+                continue
+            kayit += kayitlari_ayikla(liste)
+            tamam.add(a.isoformat())
+            if len(tamam) % 100 == 0:
+                _kaydet(eski, kayit, tamam)
+        if not kalan:
+            break
+        yigin = kalan
+        time.sleep(30)
+    tum = len(_pencereler())
+    eksik = [p for p in _pencereler() if p[0].isoformat() not in tamam]
+    say["pencere"], say["basarisiz"] = tum, len(eksik)
+    return _kaydet(eski, kayit, tamam), say
+
+
+def _kaydet(eski: pd.DataFrame, kayit: list[dict], tamam: set) -> pd.DataFrame:
+    df = pd.concat([eski, pd.DataFrame(kayit, columns=["kod", "tarih", "no", "konu", "ozet"])], ignore_index=True)
+    df = df.drop_duplicates(["kod", "no"])
+    DOSYA.parent.mkdir(exist_ok=True)
+    df.to_csv(DOSYA, index=False)
+    pd.DataFrame({"bas": sorted(tamam)}).to_csv(PENCERE_DOSYA, index=False)
+    return df
 
 
 def olaylar(df: pd.DataFrame, ara: int = ARA_GUN) -> pd.DataFrame:
@@ -168,14 +200,8 @@ def main() -> int:
     DOSYA.parent.mkdir(exist_ok=True)
     ozet: list[str] = []
 
-    if DOSYA.exists() and DOSYA.stat().st_size > 0 and "YENIDEN" not in __import__("os").environ:
-        ham = pd.read_csv(DOSYA)
-        say = {"pencere": "kayıttan", "basarisiz": 0, "bolunen": 0}
-    else:
-        ham, say = topla()
-        if say["pencere"] and say["basarisiz"] / say["pencere"] <= 0.05:
-            ham.to_csv(DOSYA, index=False)   # eksik toplama kaydedilmez, sonraki koşu yeniden toplar
-    oran_basarisiz = say["basarisiz"] / say["pencere"] if isinstance(say["pencere"], int) and say["pencere"] else 0.0
+    ham, say = topla()
+    oran_basarisiz = say["basarisiz"] / say["pencere"] if say["pencere"] else 1.0
     ol = olaylar(ham)
 
     kural = kurallari_oku()["geri_test"]
@@ -224,7 +250,7 @@ def main() -> int:
     b26 = fiyatli[(fiyatli["giris"] >= BILGI[0]) & (fiyatli["giris"] <= BILGI[1])]
     b26 = b26[[pd.notna(F26.iat[i, F26.columns.get_loc(k)]) for i, k in zip(b26["i"], b26["kod"])]]
 
-    veri = (f"Veri: KAP arama API'si 2013–2025, pencere {say['pencere']}, başarısız {say['basarisiz']} (%{oran_basarisiz*100:.1f}), "
+    veri = (f"Veri: KAP arama API'si 2013–2025, pencere {say['pencere']} (önceki koşulardan {say['onceden']}), alınamayan {say['basarisiz']} (%{oran_basarisiz*100:.1f}), "
             f"bölünen {say['bolunen']}; bildirim {len(ham)}, olay {len(ol)}, fiyatı olmayan {dusen}; fiyat sabit kopya, temettü dahil.")
     if oran_basarisiz > 0.05:
         ozet += [f"Geri alım testi: VERİ HATASI (başarısız KAP penceresi %{oran_basarisiz*100:.1f}), sonuç yok.", veri]

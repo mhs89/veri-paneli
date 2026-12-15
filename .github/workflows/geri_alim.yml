@@ -21,7 +21,7 @@ defaults:
 jobs:
   geri-alim:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
@@ -39,5 +39,5 @@ jobs:
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "raporlar/ data/geri_alim_kap.csv"
+          yollar: "raporlar/ data/geri_alim_kap.csv data/geri_alim_kap_pencereler.csv"
           mesaj: "Geri alım testi raporu"
