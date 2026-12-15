@@ -1755,9 +1755,13 @@ def kurum_raporlari(kod: str) -> dict | None:
     return kr.liste(kod)
 
 
+FIYAT_ONBELLEK_DK = 15  # günlük fiyat dosyası en çok 15 dk eski kalır (seans içi değişim güncel olsun)
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
     from src import veri
+    veri.onbellek_tazele(kod, "1y", FIYAT_ONBELLEK_DK)
     df = veri.fiyat_gecmisi(kod, "1y")
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
@@ -1766,6 +1770,7 @@ def fiyat_gecmisi_1y(kod: str) -> pd.DataFrame | None:
 def fiyat_gecmisi_2y(kod: str) -> pd.DataFrame | None:
     """Fiyat grafiği için 2 yıl: son 1 yılın her gününde 200 günlük ortalama hesaplanabilsin."""
     from src import veri
+    veri.onbellek_tazele(kod, "2y", FIYAT_ONBELLEK_DK)
     df = veri.fiyat_gecmisi(kod, "2y")
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
@@ -2155,6 +2160,30 @@ def sektor_haber_bolumu(kod: str) -> None:
             etiket = f" `{h['etiket']}`" if h.get("etiket") else ""
             baslik = f"[{h.get('baslik', '')}]({h['url']})" if h.get("url") else h.get("baslik", "")
             st.markdown(f"{isaret} {h.get('tarih', '')} · {baslik}{etiket}")
+    kap_anlasma_bolumu(kod)
+
+
+def kap_anlasma_bolumu(kod: str) -> None:
+    """Son 1 yılın KAP anlaşma bildirimleri ve piyasa değerine oranı. Bilgi; puana girmez."""
+    from src import kap_anlasma as ka
+    try:
+        kayitlar = sorted(kap_anlasmalari(kod, 365).values(), key=lambda r: (str(r.get("tarih")), str(r.get("saat"))),
+                          reverse=True)
+    except Exception:
+        return
+    if not kayitlar:
+        return
+    st.markdown(f"**KAP anlaşmaları (son 1 yıl, {len(kayitlar)})**")
+    for r in kayitlar[:10]:
+        try:
+            tarih = datetime.strptime(str(r.get("tarih")), "%Y-%m-%d").strftime("%d.%m.%Y")
+        except ValueError:
+            tarih = str(r.get("tarih") or "")
+        metin = ka.satir_metni(r) or "Tutar okunamadı"
+        tur = r.get("tur") if isinstance(r.get("tur"), str) else "KAP"
+        st.markdown(f"• {tarih} · [{tur}]({ka.KAP_URL.format(no=r['no'])}) · {metin}")
+    st.caption("Tutar bildirimdeki ilk tutardır; döviz o günün kuruyla TL'ye çevrilir, piyasa değeri bildirimden önceki "
+               "kapanışla hesaplanır. Bilgi amaçlıdır; fiyat etkisi henüz test edilmedi, puana girmez.")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -3919,7 +3948,7 @@ EMSAL_MAX = 6
 EMSAL_MIN_BOYUT = 0.10  # emsalin piyasa değeri en az hissenin bu oranı kadar olmalı
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def endeks_1y(kod: str = "XU100") -> pd.DataFrame | None:
     from src import veri
     df = veri.endeks_gecmisi(kod, "1y")
@@ -3989,15 +4018,82 @@ def kap_bildirim_listesi(kod: str, limit: int = 100) -> list[dict]:
     return kap_sinyalleri.bildirimler(kod, limit=limit)
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def kap_anlasma_kaydi() -> pd.DataFrame:
+    """Günlük KAP anlaşma kaydı (data/kap_anlasma.csv, gizli repodan). Yoksa boş."""
+    from src import kap_anlasma as ka
+    try:
+        return ka.oku()
+    except Exception:
+        return pd.DataFrame(columns=ka.SUTUNLAR)
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def kap_anlasma_canli(no: str, kod: str, baslik: str, zaman_iso: str) -> dict | None:
+    """Kayda henüz girmemiş yeni bildirim (akşam kaydından önce): sayfadan canlı hesap, günde bir."""
+    from src import kap_anlasma as ka
+    try:
+        ev = evren()
+        pd_mn = None
+        if ev is not None and "piyasa_degeri_mn_tl" in ev.columns and kod in ev.index:
+            v = ev.loc[kod, "piyasa_degeri_mn_tl"]
+            pd_mn = float(v) if pd.notna(v) else None
+        fiyat = fiyat_gecmisi_1y(kod)
+        return ka.canli(no, kod, baslik, datetime.fromisoformat(zaman_iso), pd_mn,
+                        None if fiyat is None else fiyat["Close"])
+    except Exception:
+        return None
+
+
+KAP_CANLI_GUN, KAP_CANLI_EN_COK = 10, 5
+
+
+def kap_anlasmalari(kod: str, takvim_gun: int) -> dict[str, dict]:
+    """Bildirim no -> anlaşma kaydı (tutar, piyasa değerine oran). Önce günlük kayıt; kayıtta olmayan son 10 günün
+    anlaşma bildirimleri canlı okunur (en çok 5). Yalnız bilgi; puana girmez."""
+    from src import kap_anlasma as ka
+    try:
+        df = ka.hisse_kayitlari(kap_anlasma_kaydi(), kod.upper(), takvim_gun)
+        sonuc = {str(r["no"]): r for r in df.to_dict("records")}
+    except Exception:
+        sonuc = {}
+    simdi = datetime.now()
+    sayi = 0
+    try:
+        liste = kap_bildirim_listesi(kod, 100)
+    except Exception:
+        liste = []
+    for b in liste:
+        no, t = ka.no_bul(b.get("url")), b.get("tarih")
+        if not no or no in sonuc or not ka.tur(b.get("baslik")) or not hasattr(t, "year"):
+            continue
+        if t < simdi - pd.Timedelta(days=min(takvim_gun, KAP_CANLI_GUN)) or sayi >= KAP_CANLI_EN_COK:
+            continue
+        sayi += 1
+        k = kap_anlasma_canli(no, kod.upper(), b.get("baslik") or "", t.isoformat())
+        if k and k.get("durum") != "ihale_olumsuz":
+            sonuc[no] = k
+    return sonuc
+
+
 def hareket_olaylari(kod: str, ad: str | None, takvim_gun: int) -> list[dict]:
     """Dönemdeki KAP bildirimleri, haber başlıkları ve kurum hedef güncellemeleri."""
     from src.kurum_tahmin import oneri_grubu
     sinir = pd.Timestamp(datetime.now()) - pd.Timedelta(days=takvim_gun)
     olaylar = []
+    try:
+        from src import kap_anlasma as ka
+        anlasmalar = kap_anlasmalari(kod, takvim_gun)
+    except Exception:
+        anlasmalar = {}
     try:  # 3 aya kadar son 100, 6 ay–1 yıl için son 300 KAP bildirimi
         for b in kap_bildirim_listesi(kod, 100 if takvim_gun <= 92 else 300):
-            olaylar.append({"tur": "kap", "tarih": _olay_tarihi(b.get("tarih")), "kaynak": "KAP",
-                            "baslik": f"KAP: {b.get('baslik', '')}", "link": b.get("url")})
+            olay = {"tur": "kap", "tarih": _olay_tarihi(b.get("tarih")), "kaynak": "KAP",
+                    "baslik": f"KAP: {b.get('baslik', '')}", "link": b.get("url")}
+            a = anlasmalar.get(ka.no_bul(b.get("url")) or "")
+            if a:
+                olay["ek_bilgi"] = ka.satir_metni(a)
+            olaylar.append(olay)
     except Exception:
         pass
     try:  # dönemin tamamı (1 yıllık açıklamada yalnızca son 14 günün haberleri değil)
@@ -4148,6 +4244,13 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     toplam = s["toplam"]
     sinif = "veri_yok" if toplam is None else ("uygun" if toplam > 0 else "uygun_degil")
     kart(sinif, f"{donem}: {ha._yuzde(toplam)}", s["ozet"])
+    try:
+        son_gun = hisse.index[-1]
+        st.caption(f"Son fiyat günü: {son_gun:%d.%m.%Y}, kapanış {_sayi_tr(float(hisse['Close'].iloc[-1]), 2)} TL"
+                   + (f" · BIST 100 verisi {endeks.index[-1]:%d.%m.%Y} (gün farkı var)"
+                      if endeks is not None and len(endeks) and endeks.index[-1] != son_gun else ""))
+    except Exception:
+        pass
     if toplam is None:
         return
     satirlar = []
@@ -4163,6 +4266,12 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     if s["hacim"] is not None:
         satirlar.append(f"<div class='madde'><b>Hacim</b><br><span class='kucuk'>Dönem ortalaması önceki 50 günün "
                         f"{_sayi_tr(s['hacim'], 1)} katı</span></div>")
+    anlasma = [o for o in (s.get("olaylar") or []) if o.get("ek_bilgi")][:3]
+    if anlasma:
+        metin = "<br>".join(f"{o['tarih']:%d.%m} · {o['ek_bilgi']}" if hasattr(o.get("tarih"), "strftime")
+                            else o["ek_bilgi"] for o in anlasma)
+        satirlar.append(f"<div class='madde'><b>KAP anlaşmaları (bilgi; fiyat etkisi henüz test edilmedi)</b><br>"
+                        f"<span class='kucuk'>{metin}</span></div>")
     st.markdown("".join(satirlar), unsafe_allow_html=True)
     baglam = emtia_haber_basliklari(tuple(anahtarlar), HAREKET_PENCERE[gun]) if anahtarlar else []
     if baglam:
@@ -4170,6 +4279,7 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
             haber_listesi(baglam[:15])
     def _etiketli(o: dict) -> dict:
         ek = "Aracı kurum alımı: kısa vadeli işlem olabilir" if o.get("kisa_vade") else o.get("etiket")
+        ek = " · ".join(x for x in (ek, o.get("ek_bilgi")) if x)
         return {**o, "kaynak": f"{o.get('kaynak') or ''} · {ek}"} if ek else o
 
     if s.get("onemli"):

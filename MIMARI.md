@@ -36,7 +36,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 
 ## Piyasa, makro, haber
 - `src/piyasa.py` (özet), `kuresel.py` (küresel kart; `risk_havasi` genel hava cümlesi; TR tahvil borsapy boşsa `src/tahvil.py` doviz.com okuyucusu), `emtia.py`, `makro.py`, `beklentiler.py`, `siyasi_takvim.py`, `fon_akisi.py`, `katilim_fonu.py`.
-- `src/kap_akisi.py`, `kap_sinyalleri.py`: KAP bildirimleri. Hisse haberleri `sektor_gelismeleri.hisse`: Google Haberler (genel + aracı kurum araması) + `HISSE_RSS` (Borsagündem, Rotaborsa, Foreks).
+- `src/kap_akisi.py`, `kap_sinyalleri.py`: KAP bildirimleri. `src/kap_anlasma.py`: yeni iş ilişkisi / sözleşme / ihale bildirimindeki ilk tutar → TL (Yahoo kuru) → bildirimden önceki kapanıştaki piyasa değerine oran; günlük kayıt `data/kap_anlasma.csv` (gizli repo, `kap_anlasma.yml`: hafta içi son 3 gün, cumartesi tüm BIST ~1 yıl). Uygulamada `kap_anlasmalari` (kayıt + son 10 günü canlı), hisse sayfası `kap_anlasma_bolumu`, Neden kutusunda olay etiketi ve satır. Puana girmez. Hisse haberleri `sektor_gelismeleri.hisse`: Google Haberler (genel + aracı kurum araması) + `HISSE_RSS` (Borsagündem, Rotaborsa, Foreks).
 - `src/evds.py` (EVDS, cumartesi `faiz_verisi.yml`): faiz, yabancı akışı, makro, sektör kapasite kullanımı -> gizli depoda `data/evds_*.csv`. `src/sektor_bilgi.py`: hisse sayfasında kapasite ve yabancı akışı bilgi satırları (puana girmez).
 
 ## Veri kaynakları

@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 14.12.2026 (bilgi satırları: MKK yatırımcı sayısı, TR tahvil + genel hava, aracı kurum etiketi, ek haber kaynakları)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (KAP anlaşma tutarı / piyasa değeri; Neden kutusu eski fiyat düzeltmesi; PR #71 onay bekliyor)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,15 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 15.12.2026 KAP anlaşma tutarı + Neden kutusu güncel fiyat (PR #71, dal claude/kap-tutar; canlı için Mustafa'nın onayı bekleniyor)
+Mustafa: "KAP tutar oranını ekle" (14.12.2026). Yalnız bilgi; puan, takip listesi, sepet değişmez; fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.
+- **Hesap (`src/kap_anlasma.py`):** başlığı yeni iş ilişkisi / ihale / sözleşme olan bildirimler (esas sözleşme, sermaye, ÖDA genel hariç). Bildirim sayfasındaki ilk tutar (TL, USD, EUR, GBP; "milyon/milyar"; birim fiyat "USD/ton" hariç) → Yahoo kuruyla TL → bildirimden önceki kapanıştaki piyasa değeri (İş Yatırım bugünkü PD × kapanış_önce / son kapanış) → oran. Kaybedilen/iptal ihale ayıklanır.
+- **Kayıt:** `data/kap_anlasma.csv` (gizli repo): no, tarih, saat, kod, başlık, tür, tutar, para, kur, tutar_tl, PD, oran, kapanış_önce + tarihi, durum, bağlam. `kap_anlasma.yml`: hafta içi 18:30 son 3 gün, cumartesi 07:30 tüm BIST (KAP hisse listesi ~1 yıl geriye gider); okunamayan sayfalar sonraki koşuda yeniden denenir.
+- **Geri doldurma (14.12.2026 ilk tam tarama):** 617 bildirim (15.12.2025'ten), 311 oranlandı, tutar okunamadı 77, kaybedilen ihale 7, şüpheli küçük tutar 5; KAP bağlantı kesmesi yüzünden 217 sayfa ve 215 hisse listesi alınamadı → yavaş ikinci tarama (tek tek) çalıştırıldı. İkinci tarama (15.12 02:45): 848 bildirim, 484 oranlandı, tutar okunamadı 171, kaybedilen ihale 8, şüpheli 8; hâlâ 177 sayfa ve 115 hisse listesi alınamadı, cumartesi taraması yeniden dener. Oran ortancası %1,6; %5 ve üstü 65, %20 ve üstü 10.
+- **Uygulama:** hisse sayfası "Sektör & haberler" > "KAP anlaşmaları (son 1 yıl)"; "Neden düştü/yükseldi" olaylarında "Anlaşma tutarı = piyasa değerinin %X" etiketi ve satır. Kayıtta olmayan son 10 günün bildirimleri canlı okunur (en çok 5, tek deneme).
+- **KAP erişimi:** herkese açık bildirim sayfaları, yavaş okuma; sitede veri kullanım şartı/robots bulunamadı. Ticari kullanımda MKK veri lisansı gerekebilir.
+- **Neden kutusu eski fiyat (THYAO 14.12):** `veri.fiyat_gecmisi` günün ilk indirmesini gün boyu diskte tutuyordu; sabah yazılan dosya cuma kapanışında kalınca "Günlük +%6,4" (11.12'nin değişimi) görünüyordu, gerçek ≈ −%0,4. Uygulama artık 15 dk'dan eski dosyayı yeniler (`veri.onbellek_tazele`), BIST 100 önbelleği 1 saat → 15 dk, kutuda "Son fiyat günü" yazılır.
 
 ## 14.12.2026 (4) Bilgi satırları (canlıda: PR #70, 914ee7e, 14.12.2026 23:57 Mustafa "Canlıya al" onayıyla)
 Hepsi yalnız bilgi; puan, takip listesi, sepet değişmez. Kaynaklar Actions'ta yoklandı ve canlı okundu (14.12.2026).

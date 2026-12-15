@@ -86,6 +86,9 @@ def sahte_veri(monkeypatch, sahte_raporlar):
 
     from src import evren
     monkeypatch.setattr(evren, "evren_verisi", cevrimdisi)
+    from src import kap_anlasma
+    monkeypatch.setattr(kap_anlasma, "_getir", cevrimdisi)
+    monkeypatch.setattr(kap_anlasma, "kurlar", lambda *a, **k: {})
     import borsapy as bp
 
     class CevrimdisiTicker:
