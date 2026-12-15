@@ -1,0 +1,96 @@
+# İLERİ KAYIT ÖN KAYDI 2027 (KİLİTLİ). Yazıldı: 15.12.2026, ilk karar kaydından (04.01.2027) ÖNCE.
+# Bu dosya değişmez. SHA-256'sı tests/test_on_kayit_kilidi.py ve DURUM.md'de yazılı; dosyada tek bayt
+# değişirse testler kırmızı olur. Değişiklik gerekirse bu dosya silinmez, yeni tarihli ayrı dosya eklenir ve
+# yeni dosyanın kuralları ancak yazıldığı tarihten SONRAKİ ilk kayıttan itibaren sayılır.
+# Okuyan kod: src/ileri_kayit.py (donem_degerlendir). İstek: Mustafa 15.12.2026 "Üçünü de sıraya al".
+# Yatırım tavsiyesi değildir.
+
+ad: ileri_kayit_2027
+yazildi: 2026-12-15
+karar_penceresi:
+  # Çeyreklik dört dönem; her dönemin giriş ve çıkışı o ayın ilk ileri kaydının "hafta" kapanışı.
+  # Ayın kaydı yoksa (iş çalışmadıysa) o ayın sonraki ilk kaydı; o ay hiç kayıt yoksa önceki dönemin
+  # listesi tutulmaya devam eder ve özette yazılır.
+  ceyrek_aylari: ["2027-01", "2027-04", "2027-07", "2027-10"]
+  bitis_ayi: "2028-01"
+  degerlendirme: "Ocak 2028 kaydı (04.01.2028) yazıldıktan sonraki ilk koşu"
+  not: >-
+    Aralık 2026 kayıtları (10.12 ve 12.12) bu ön kayıttan önce görüldüğü için karara girmez, yalnız bilgi.
+    Pencere bitmeden gösterilen rakamlar "ara sonuç"tur, karar değildir; kural, eşik ve yöntem ara sonuca
+    bakılarak değiştirilmez.
+
+kurallar:
+  # Kararlı kurallar: izlemede (%90-95) olup 12 ay ileri izlenenler. Tanımları değiştirilmeden src/ileri_kayit.py.
+  izlemede:
+    - ad: "M2 ilk 10"
+      tanim: "kâr yönü 0,7849 + momentum 0,2151 (agirlik_testi, değiştirilmeden), likit 100'den spekülatif hariç ilk 10"
+      kaynak: "ileri_kayit.m2_sec"
+    - ad: "L2 düşük oynaklık bileşeni"
+      tanim: "0,85 × canlı skor + 0,15 × (1 + 4 × (1 - oynaklık sırası)), eşik 3,5, 6 likit 30 + 4 diğer, bıçak ve spekülatif hariç"
+      kaynak: "ileri_kayit.l2_sec"
+    - ad: "Q istikrarlı kâr + düşen borç"
+      tanim: "son 3 çeyrek reel kâr yıllık artış + net borç 3 çeyrek üst üste düşüş, finansallar hariç, canlı skoru en yüksek 5"
+      kaynak: "ileri_kayit.q_sec"
+    - ad: "D döviz (reel faiz eksiyken fonun yarısı)"
+      tanim: "canlı dağılım + reel faiz < 0 iken katılım fonunun yarısı %50 USD + %50 EUR (dagilim_izleme, değiştirilmeden)"
+      kaynak: "dagilim_izleme"
+  # Kıyas ve bilgi: aynı yöntemle ölçülür, kademe kararı verilmez. Canlı skor, takip listesi ve sepet
+  # yalnız bir izleme kuralı aday olur ve Mustafa onaylarsa değişir.
+  kiyas:
+    - "Takip listesi (mevcut skor)"
+    - "Sepet"
+  yalniz_bilgi:
+    - "P kâr sürprizi (elendi)"
+    - "Y düşüşte dayananlar (elendi, 12.11.2027'ye kadar tutulur)"
+  eklenmeyen:
+    - ad: "Dolar bazında en ucuz 10 (yalnız fiyat)"
+      neden: "Mustafa 15.12.2026: düşük puanlı hisse almayacak; kural geri çekildi, ileri kayda girmez."
+
+olcum_hisse_kurallari:
+  # M2, L2, Q ve kıyas listeleri için.
+  liste: "Dönemin giriş kaydındaki liste, eşit ağırlık, dönem boyunca değişmez (çeyreklik, geçmiş testlerdeki gibi)."
+  getiri: >-
+    Haftalık kapanıştan fiyat getirisi (temettü ve maliyet hariç; kural ve kıyaslarda aynı). Giriş ya da çıkış
+    haftasında fiyatı olmayan hisse o dönemde dışarıda kalır (rastgelede de). Listede hisse yoksa dönem getirisi 0.
+    Dört dönem zincirlenir: (1+r1)(1+r2)(1+r3)(1+r4) - 1.
+  rastgele: >-
+    500 deneme, tohum 2027. Her dönemde, giriş kaydının evreninden (o günün en likit 100 hissesi) kuralın
+    o dönemdeki hisse sayısı kadar rastgele hisse, tekrarsız; dört dönem aynı denemede zincirlenir.
+    Yüzdelik = kuralın zincir getirisinden düşük kalan rastgele denemelerin payı.
+  sektor_esli_rastgele: >-
+    Aynısı, ama kuralın her hissesi yerine evrenden aynı BIST sektöründen rastgele bir hisse (tekrarsız);
+    sektörde aday kalmazsa evrenin geri kalanından. Sektör, giriş kaydına o gün yazılan sektör haritasıdır
+    (evren.sektor_haritasi, puanla aynı); harita yazılamadıysa o dönem sektör eşli yüzdelik boş kalır.
+  karar_yuzdeligi: "İkisinin düşüğü (rastgele, sektör eşli rastgele)."
+  kiyas_satirlari: "BIST 100 fiyat endeksi, TÜFE, Takip listesi (mevcut skor) zincir getirisi."
+
+olcum_dagilim_D:
+  yontem: >-
+    dagilim_izleme simülasyonu (değiştirilmeden), başlangıç 2027-01 dönemi giriş haftası, bitiş 2028-01 kaydının
+    haftası. D ile canlı dağılım (T) aynı veriyle; fark = D - T.
+  rastgele: >-
+    500 deneme, tohum 2027: D'nin açık olduğu hafta sayısı kadar rastgele haftada fonun yarısı dövizde.
+    Yüzdelik = D getirisinden düşük kalan denemelerin payı.
+  acilmazsa: "Pencerede reel faiz hiç eksiye düşmezse D = T olur: karar verilmez, D bir yıl daha izlemede kalır."
+
+esikler:
+  aday: 0.95
+  izleme: 0.90
+  kademe_hisse: >-
+    CANLIYA ADAY: karar yüzdeliği >= %95 VE zincir getirisi Takip listesinden yüksek VE TÜFE'den yüksek.
+    İZLEMEDE (bir yıl daha): karar yüzdeliği >= %90 ama aday şartlarından biri tutmuyor.
+    ELENİR: karar yüzdeliği < %90.
+  kademe_D: >-
+    ADAY: rastgele yüzdelik >= %95 VE D getirisi T'den yüksek. İZLEMEDE: >= %90 ama şartlardan biri tutmuyor.
+    ELENİR: < %90.
+  ikinci_yil: "Bir yıl daha izlemeye kalan kural ikinci yıl sonunda (Ocak 2029) aday olamazsa elenir."
+  birden_cok_aday: >-
+    Birden çok hisse kuralı aday olursa zincir getirisi en yüksek olan önerilir. Hiçbir sonuç canlıya
+    Mustafa'nın onayı olmadan geçmez; geçmeyen kural ek göstergeyle kurtarılmaz.
+  sinirlama: >-
+    Dört çeyreklik tek yıl az veridir: %95 bir eşik, beceri kanıtı değil. Üç hisse kuralı yarıştığı için
+    en az birinin şansla %95'i geçme olasılığı yaklaşık %14'tür.
+
+veri_kosulu: >-
+  Veriyle ilgili bir iş (hazir_veri, denetim, oran denetimi, ileri_kayit) kırmızıyken değerlendirme sonucu
+  kullanılmaz; yeşil koşu beklenir. Özet veri kaynağını ve kaç hissenin fiyatının eksik olduğunu yazar.
