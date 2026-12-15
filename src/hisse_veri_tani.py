@@ -18,8 +18,11 @@ KOK = Path(__file__).resolve().parents[1]
 CIKTI = KOK / "raporlar" / "hisse_veri_tani_ozet.txt"
 KAP_CIKTI = KOK / "raporlar" / "hisse_veri_tani_kap.txt"
 ANAHTAR = ["yatırım faaliyetlerinden gider", "yatırım faaliyetlerinden gelir", "değer düşüklüğü", "abrakadabra",
-           "gerçeğe uygun değer", "yatırım amaçlı gayrimenkul", "finansal yatırımlar", "iştirak", "kâra geç",
-           "kara geç", "başabaş", "geri dönüş", "beklenti", "hedefl"]
+           "yatırım amaçlı gayrimenkul", "finansal yatırımlar", "iştirak", "kâra geç", "kara geç", "başabaş",
+           "geri dönüş", "beklenti", "değer artış", "değer azalış", "yatırım fonu", "hisse senedi", "ar-ge",
+           "satış kar", "satış zarar", "gerçeğe uygun değer farkı"]
+EK = re.compile(r'(?:https://www\.kap\.org\.tr)?/(?:tr|en)/api/(?:file/download|BildirimPdf|bildirim-ek|ek)/[A-Za-z0-9\-]+'
+                r'|(?:https://www\.kap\.org\.tr)?/(?:tr|en)/api/file/download/[A-Za-z0-9\-]+')
 
 
 def _hata(e: Exception) -> str:
@@ -31,7 +34,7 @@ def ceyrekler(kod: str, satir: list[str]) -> None:
     t = sr.temel_tablolar(kod, kod in metrikler.BANKALAR)
     g = t.get("gelir")
     if g is None or g.empty:
-        satir.append("Gelir tablosu yok")
+        satir.append(f"Gelir tablosu yok: format {t.get('format')}, hatalar {str(t.get('hatalar'))[:300]}")
         return
     satir.append(f"Gelir tablosu sütunları: {[str(c) for c in g.columns[:8]]}")
     ham = {c: sr.kalem(g, *to.SATIS, sutun=i) for i, c in enumerate(g.columns[:8])}
@@ -77,11 +80,11 @@ def puan(kod: str, satir: list[str]) -> None:
         satir.append(f"Etiketler alınamadı: {_hata(e)}")
 
 
-def _pdf_metin(no: str) -> str:
+def _pdf_metin(no: str, url: str | None = None) -> str:
     import httpx
     from pypdf import PdfReader
     from src import kap_anlasma as ka
-    r = httpx.get(f"https://www.kap.org.tr/tr/api/BildirimPdf/{no}", headers=ka.BASLIK, timeout=60,
+    r = httpx.get(url or f"https://www.kap.org.tr/tr/api/BildirimPdf/{no}", headers=ka.BASLIK, timeout=90,
                   follow_redirects=True)
     r.raise_for_status()
     if not r.content.startswith(b"%PDF"):
@@ -89,7 +92,7 @@ def _pdf_metin(no: str) -> str:
     return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(r.content)).pages)
 
 
-def _alinti(metin: str, en_cok: int = 14) -> list[str]:
+def _alinti(metin: str, en_cok: int = 20) -> list[str]:
     duz = re.sub(r"\s+", " ", metin)
     kucuk = duz.replace("İ", "i").replace("I", "ı").lower()
     out, son = [], -1000
@@ -112,21 +115,32 @@ def kap(kod: str, satir: list[str], kap_satir: list[str]) -> None:
                                   regex=True)]
     kap_satir.append("Seçilen bildirimler: " + " | ".join(f"{r.Date} {r.Title} {r.URL}" for r in secim.head(25).itertuples()))
     alinan = 0
-    for r in secim.itertuples():
+    from src import kap_anlasma as ka
+    rapor = secim[secim["Title"].astype(str).str.contains("Finansal Rapor|Faaliyet Raporu", regex=True)].head(6)
+    for r in rapor.itertuples():
         no = re.search(r"(\d{6,})", str(r.URL))
-        baslik = str(r.Title).lower()
-        if not no or alinan >= 8:
-            continue
-        if not any(x in baslik for x in ("finansal rapor", "faaliyet raporu", "sunum", "özel durum")):
+        if not no:
             continue
         try:
-            m = _pdf_metin(no.group(1))
-            al = _alinti(m)
-            alinan += 1
-            kap_satir.append(f"\n## {r.Date} {r.Title} ({no.group(1)}), {len(m)} karakter, {len(al)} alıntı")
-            kap_satir += al
+            import httpx
+            sayfa = httpx.get(ka.KAP_URL.format(no=no.group(1)), headers=ka.BASLIK, timeout=60,
+                              follow_redirects=True).text.replace("\\/", "/")
+            ekler = sorted(set(m.group(0) for m in EK.finditer(sayfa)))
+            ekler += sorted(set("https://www.kap.org.tr/tr/api/file/download/" + m.group(1)
+                                for m in re.finditer(r'download\\?/([0-9a-fA-F]{20,})', sayfa)))
+            kap_satir.append(f"\n## {r.Date} {r.Title} ({no.group(1)}): {len(ekler)} ek bağlantı {ekler[:6]}")
+            for u in ekler[:4]:
+                u = u if u.startswith("http") else "https://www.kap.org.tr" + u
+                try:
+                    m = _pdf_metin(no.group(1), u)
+                    al = _alinti(m)
+                    alinan += 1
+                    kap_satir.append(f"### ek {u[-40:]}: {len(m)} karakter, {len(al)} alıntı")
+                    kap_satir += al
+                except Exception as e:
+                    kap_satir.append(f"### ek {u[-40:]}: alınamadı {_hata(e)}")
         except Exception as e:
-            kap_satir.append(f"\n## {r.Date} {r.Title} ({no.group(1)}): alınamadı {_hata(e)}")
+            kap_satir.append(f"\n## {r.Date} {r.Title} ({no.group(1)}): sayfa alınamadı {_hata(e)}")
     satir.append(f"KAP PDF okunan: {alinan} (alıntılar {KAP_CIKTI.name})")
 
 
@@ -134,8 +148,11 @@ def main() -> int:
     kod = os.environ.get("KOD", "LINK").upper()
     satir = [f"Hisse veri tanısı {kod} {pd.Timestamp.now():%Y-%m-%d %H:%M}"]
     kap_satir = [f"KAP alıntıları {kod}"]
-    for ad, is_ in (("çeyrek", lambda: ceyrekler(kod, satir)), ("fiyat", lambda: fiyat(kod, satir)),
+    bolumler = (os.environ.get("BOLUMLER") or "ceyrek,fiyat,puan,kap").split(",")
+    for ad, is_ in (("ceyrek", lambda: ceyrekler(kod, satir)), ("fiyat", lambda: fiyat(kod, satir)),
                     ("puan", lambda: puan(kod, satir)), ("kap", lambda: kap(kod, satir, kap_satir))):
+        if ad not in bolumler:
+            continue
         try:
             is_()
         except Exception as e:
@@ -143,7 +160,7 @@ def main() -> int:
     satir.append("Yalnız tanı; puan, takip listesi, sepet değişmez. Yatırım tavsiyesi değildir.")
     CIKTI.parent.mkdir(parents=True, exist_ok=True)
     CIKTI.write_text("\n".join(satir) + "\n", encoding="utf-8")
-    KAP_CIKTI.write_text("\n".join(kap_satir)[:40000] + "\n", encoding="utf-8")
+    KAP_CIKTI.write_text("\n".join(kap_satir)[:60000] + "\n", encoding="utf-8")
     print("\n".join(satir))
     return 0
 
