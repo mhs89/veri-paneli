@@ -210,6 +210,15 @@ def islem_gorenleri_suz(ciftler: list[tuple[str, str]], islem_goren: set[str] | 
     return kalan, cikan
 
 
+def islem_gormuyor(kod: str, islem_goren: set[str] | frozenset | None) -> bool:
+    """Kod borsada işlem görmüyor mu (ör. ADBNK: yalnız tahvil ihraç eder, TradingView "invalid symbol" verir)?
+    Küme alınamaz ya da şüpheli derecede küçükse False (bilinmiyorsa engelleme yapılmaz)."""
+    kume = {str(k).upper().strip() for k in (islem_goren or ()) if k}
+    if len(kume) < ISLEM_GOREN_ALT_SINIR or not kod:
+        return False
+    return str(kod).upper().strip() not in kume
+
+
 # ---------------------------------------------------------------- üretim (Actions)
 
 ENDEKSLER = ("XU030", "XU100", "XYLDZ", "XUTUM")  # XUTUM: arama listesindeki işlem görenler için

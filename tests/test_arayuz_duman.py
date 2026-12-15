@@ -1720,7 +1720,7 @@ def test_canli_liste_simdi_yenile(sahte_veri, kriter_listesi_sahte, tmp_path, mo
     at.session_state["sayfa"] = "🏠 Özet"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    assert any(m.value == "##### Canlı liste" for m in at.markdown)
+    assert any(e.label.startswith("🔄 Canlı liste") for e in at.expander)
     assert any("Henüz yenilenmedi" in c.value for c in at.caption)
     at.button(key="canli_yenile").click().run()
     assert not at.exception, [e.message for e in at.exception]
@@ -1804,3 +1804,62 @@ def test_dususte_dayananlar_sekmesi(sahte_veri):
         assert any("THYAO raporunu aç" in b.label for b in at.button)
     finally:
         yol.unlink()
+
+
+def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, sahte_raporlar):
+    """15.12.2026 telefon sadeleştirme: karar kartı, ana kutular, piyasa değerlemesi özeti ve kayıtlı sepet üstte;
+    canlı liste, piyasa sinyalleri, BIST 100 nedeni ve diğer kutular Ayrıntılar altında açılır bölümlerde."""
+    import json
+    from src import birlesik_strateji, piyasa
+    from streamlit.testing.v1 import AppTest
+
+    kutular = [{"ad": ad, "grup": "x", "deger": 100.0, "degisim_gun": 0.01}
+               for ad in ("BIST 100", "Dolar/TL", "Gram altın", "Gram gümüş", "Brent petrol ($)")]
+    monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: kutular)
+    monkeypatch.setattr(birlesik_strateji, "hedef", lambda *a, **k: {
+        "tarih": "2026-12-08", "reel_faiz": 0.02, "dagilim": {"hisse": 0.6, "altin": 0.2, "fon": 0.2},
+        "kaynak": "takip", "hisseler": [{"kod": "AAAAA", "puan": 4.2, "bist30": True}],
+        "faktor_adaylari": [{"kod": "CCCCC", "puan": 0.845, "bist30": True}]})
+    (sahte_raporlar / "piyasa_degerleme.json").write_text(json.dumps({
+        "bugun": {"tarih": "2026-12-15", "fk": 8.8, "pddd": 0.99, "n": 100},
+        "kiyas": {"fk": {"yuzdelik_10y": 0.5, "ortanca_10y": 9.0, "ifade": "geçmişinin olağan aralığında"},
+                  "pddd": {"yuzdelik_10y": 0.01, "ortanca_10y": 1.6, "ifade": "geçmişine göre ucuz"}}}),
+        encoding="utf-8")
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    etiketler = [e.label for e in at.expander]
+    assert "📊 Piyasa değerlemesi: F/K 8,8 olağan · PD/DD 0,99 ucuz" in etiketler
+    assert any(e.startswith("Diğer göstergeler: Gram gümüş, Brent petrol ($)") for e in etiketler)
+    assert any(e.startswith("🔄 Canlı liste") for e in etiketler)
+    assert any(e.startswith("Sepet nasıl seçiliyor · sepete girmeyen 1 faktör") for e in etiketler)
+    # sıra: değerleme ve sepet, Ayrıntılar başlığından önce; canlı liste ve BIST 100 nedeni sonra
+    sira = [e.label for e in at.expander]
+    assert sira.index("📊 Piyasa değerlemesi: F/K 8,8 olağan · PD/DD 0,99 ucuz") < sira.index(
+        next(e for e in sira if e.startswith("🔄 Canlı liste")))
+    md = [m.value for m in at.markdown]
+    assert md.index("##### Kayıtlı sepet") < md.index("##### Ayrıntılar")
+    # ana kutular üstte, diğerleri açılır bölümde
+    ust = next(m for m in md if m.startswith('<div class="kutular">'))
+    assert "BIST 100" in ust and "Gram altın" in ust and "Brent" not in ust
+    # değerleme satırları BIST 100 bağlamında tekrar etmez
+    assert sum("Piyasa değerlemesi (en likit 100" in m for m in md) == 1
+
+
+def test_islem_gormeyen_hisse_aciklama_gosterir(sahte_veri, monkeypatch):
+    """ADBNK gibi işlem görmeyen kod (eski bağlantı, adres) "invalid symbol" hatası yerine açıklama gösterir."""
+    from src import hazir_veri as hv
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(hv, "islem_gormuyor", lambda kod, kume: str(kod).upper() == "ADBNK")
+    import streamlit as st
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.session_state["sorgu_kodu"] = "ADBNK"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("ADBNK borsada işlem görmüyor" in i.value for i in at.info)
+    assert not at.error

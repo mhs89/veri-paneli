@@ -1208,9 +1208,17 @@ def canli_liste_guncelle(df: pd.DataFrame) -> dict:
 
 @st.fragment(run_every=10)
 def canli_liste_bolumu() -> None:
-    """Özet: canlı liste ("Şimdi yenile" ile bugünkü skorlar). Bilgi içindir; getiri kayıtlı sepetle ölçülür."""
-    st.markdown("##### Canlı liste")
+    """Özet: canlı liste ("Şimdi yenile" ile bugünkü skorlar). Bilgi içindir; getiri kayıtlı sepetle ölçülür.
+    15.12.2026: telefonda yer kaplamasın diye açılır bölümde; yenileme sürerken açık durur."""
     veri = _canli_liste()["veri"]
+    is_ = tarama_isi()
+    suruyor = bool(is_ and is_["durum"] == "calisiyor")
+    sayi = f" · {len(veri.get('kalan') or [])} hisse" if veri else ""
+    with st.expander(f"🔄 Canlı liste (bilgi){sayi}", expanded=suruyor):
+        _canli_liste_icerik(veri, is_, suruyor)
+
+
+def _canli_liste_icerik(veri: dict | None, is_: dict | None, suruyor: bool) -> None:
     esik = sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]
     if veri:
         zaman = datetime.fromisoformat(veri["zaman"]).astimezone(TR_SAAT)
@@ -1228,8 +1236,6 @@ def canli_liste_bolumu() -> None:
         tarih, _ = kriter_listesi()
         st.caption("Henüz yenilenmedi. Şimdilik geçerli liste haftalık taramanınki"
                    + (f" ({tarih})" if tarih else "") + ".")
-    is_ = tarama_isi()
-    suruyor = bool(is_ and is_["durum"] == "calisiyor")
     if suruyor and is_.get("kodlar") == TUM_BIST:
         st.progress(min(max(is_["oran"], 0.0), 1.0), text=is_["metin"])
         st.caption(f"Yenileniyor, geçen süre {_sure(time.time() - is_['baslangic'])}. Sunucuda sürer; sayfadan "
@@ -1241,7 +1247,7 @@ def canli_liste_bolumu() -> None:
                                         "Kayıtlı sepeti ve getiri kaydını değiştirmez."):
         tarama_baslat(TUM_BIST)
         st.rerun(scope="fragment")
-    st.caption("Canlı liste bilgi içindir. Sepetin getirisi aşağıdaki kayıtlı sepetle ölçülür.")
+    st.caption("Canlı liste bilgi içindir. Sepetin getirisi yukarıdaki kayıtlı sepetle ölçülür.")
 
 
 @st.fragment(run_every=2)
@@ -1513,6 +1519,8 @@ def aramayi_coz(sorgu: str) -> tuple[str | None, pd.DataFrame]:
         sonuc = sirket_ara(q)
     except Exception:
         sonuc = pd.DataFrame(columns=["ticker", "name"])
+    if not sonuc.empty:   # işlem görmeyenler (ör. ADBNK) seçenek olmasın; kesin kod yazılırsa sayfa nedenini söyler
+        sonuc = sonuc[~sonuc["ticker"].astype(str).map(islem_gormeyen)].reset_index(drop=True)
     if not sonuc.empty and q.upper() in set(sonuc["ticker"].astype(str).str.upper()):
         return q.upper(), sonuc
     if kod_gibi and sonuc.empty:
@@ -1557,6 +1565,21 @@ def islem_goren_kodlar() -> set[str]:
                 uyeler = ()
         kodlar |= {str(x).upper() for x in uyeler}
     return kodlar
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def islem_goren_kume() -> frozenset:
+    return frozenset(islem_goren_kodlar())
+
+
+def islem_gormeyen(kod: str) -> bool:
+    """Borsada işlem görmeyen kod (ör. ADBNK): sayfası fiyat/teknik veri bulamayıp "invalid symbol" hatası veriyordu.
+    Küme alınamazsa False (engelleme yok)."""
+    try:
+        from src import hazir_veri as hv
+        return hv.islem_gormuyor(kod, islem_goren_kume())
+    except Exception:
+        return False
 
 
 @st.cache_data(ttl=24 * 3600, show_spinner=False)
@@ -2499,6 +2522,15 @@ def sekme_hisse() -> None:
     kod = st.session_state.get("sorgu_kodu")
     if not kod:
         return
+    if islem_gormeyen(kod) and not st.session_state.get(f"yine_de_{kod}"):
+        # 15.12.2026: ADBNK gibi işlem görmeyen kodlar (adres, eski bağlantı, KAP listesi) "invalid symbol" hatası
+        # yerine açıklama gösterir. Yeni halka arz gibi henüz listelere girmemiş kodlar için "Yine de aç".
+        st.info(f"{kod} borsada işlem görmüyor (yalnız tahvil ihraç ediyor ya da payları borsada işlem görmüyor), "
+                "bu yüzden fiyatı ve raporu yok.")
+        if st.button("Yine de aç", key=f"yine_de_ac_{kod}"):
+            st.session_state[f"yine_de_{kod}"] = True
+            st.rerun()
+        return
 
     from src import metrikler
 
@@ -3273,11 +3305,15 @@ def _kutu_html(k: dict) -> str:
 
 
 EMTIA_DOVIZ = ["Gram altın", "Ons altın ($)", "Gram gümüş", "Ons gümüş ($)", "Dolar/TL", "Euro/TL", "Brent petrol ($)"]
+# Özet'te her zaman görünen kutular (telefonda iki satır); diğerleri "Diğer göstergeler" açılır bölümünde (15.12.2026)
+OZET_ANA_KUTULAR = ["BIST 100", "BIST 30", "BIST Yıldız", "Dolar/TL", "Euro/TL", "Gram altın"]
 
 
-def piyasa_kutulari(d: dict | None = None, yalniz: list[str] | None = None, grafik: str = "endeks") -> None:
+def piyasa_kutulari(d: dict | None = None, yalniz: list[str] | None = None, grafik: str = "endeks",
+                    ana: list[str] | None = None) -> None:
     """Piyasa kutuları. yalniz: yalnız bu adlar (Emtia ve Döviz sayfası). grafik: 'endeks' Özet'te yalnız endeks
-    grafikleri (emtia/döviz grafikleri kendi sayfasında, 13.12.2026), 'emtia' emtia/döviz grafikleri."""
+    grafikleri (emtia/döviz grafikleri kendi sayfasında, 13.12.2026), 'emtia' emtia/döviz grafikleri.
+    ana: verilirse yalnız bu kutular üstte görünür, kalanlar "Diğer göstergeler" açılır bölümüne gider (Özet)."""
     try:
         d = d if d is not None else piyasa_verisi()
         veri = d.get("kutular")
@@ -3298,8 +3334,16 @@ def piyasa_kutulari(d: dict | None = None, yalniz: list[str] | None = None, graf
         pass
     if yalniz is not None:
         veri = [k for k in veri if str(k.get("ad", "")) in yalniz]
-    html = "".join(_kutu_html(k) for k in veri)
-    st.markdown(f'<div class="kutular">{html}</div>', unsafe_allow_html=True)
+    ust, alt = veri, []
+    if ana is not None:
+        ust = [k for k in veri if str(k.get("ad", "")) in ana]
+        alt = [k for k in veri if str(k.get("ad", "")) not in ana]
+        if not ust:  # ana kutuların hiçbiri gelmediyse hepsi üstte kalsın
+            ust, alt = veri, []
+    st.markdown(f'<div class="kutular">{"".join(_kutu_html(k) for k in ust)}</div>', unsafe_allow_html=True)
+    if alt:
+        with st.expander("Diğer göstergeler: " + ", ".join(str(k.get("ad", "")) for k in alt)):
+            st.markdown(f'<div class="kutular">{"".join(_kutu_html(k) for k in alt)}</div>', unsafe_allow_html=True)
     adlar = [str(k.get("ad", "")) for k in veri]
     if grafik == "emtia":
         piyasa_grafik_bolumu([a for a in adlar if a in EMTIA_DOVIZ], anahtar="emtia_grafik")
@@ -3647,15 +3691,23 @@ def elektrik_nabzi_satiri() -> str | None:
             "TEİAŞ/TCMB). Yalnız bilgi; dağılımı değiştirmez.")
 
 
-def piyasa_sinyalleri_bolumu() -> None:
+def piyasa_sinyalleri_bolumu(nabiz: str | None = None) -> None:
+    """Piyasa sinyalleri ve (varsa) ekonomi nabzı satırı tek açılır bölümde."""
     from src import piyasa_sinyalleri as ps
-    satirlar = ps.sinyaller(endeks_1y("XU100"))
-    if not satirlar:
+    try:
+        satirlar = ps.sinyaller(endeks_1y("XU100"))
+    except Exception as e:
+        print(f"[uyari] piyasa sinyalleri: {type(e).__name__}: {e}", file=sys.stderr)
+        satirlar = []
+    if not satirlar and not nabiz:
         return
-    with st.expander("Piyasa sinyalleri (yalnız bilgi)"):
+    with st.expander("Piyasa sinyalleri ve ekonomi nabzı (yalnız bilgi)" if nabiz else "Piyasa sinyalleri (yalnız bilgi)"):
         for x in satirlar:
             st.markdown(f"**{x['ad']}:** {x['deger']}  \n{x['aciklama']} _{x['test']}_")
-        st.caption("BIST 100 günlük kapanışından, her gün yeniden hesaplanır. " + ps.ALT_SATIR)
+        if satirlar:
+            st.caption("BIST 100 günlük kapanışından, her gün yeniden hesaplanır. " + ps.ALT_SATIR)
+        if nabiz:
+            st.caption(nabiz)
 
 
 def karar_karti(pv: dict | None = None) -> None:
@@ -3731,18 +3783,33 @@ def karar_karti(pv: dict | None = None) -> None:
                      "Raporlar sayfasında.</div>")
     parca.append("<div class='kucuk' style='margin-top:10px'>Kurallardan çıkar, yatırım tavsiyesi değildir.</div>")
     st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
+
+
+def karar_ayrintilari(pv: dict | None = None) -> None:
+    """Karar kartının açılır bilgi bölümleri (15.12.2026: telefonda kartın hemen altından Ayrıntılar'a indi).
+    Yalnız bilgi; dağılımı değiştirmez."""
+    from src import birlesik_strateji as bs
+
+    bugun = datetime.now(TR_SAAT).date()
+    try:
+        kapi = (pv or {}).get("kapi") or piyasa_kapisi()
+    except Exception:
+        kapi = {}
+    try:
+        h = bs.hedef()
+    except Exception:
+        h = None
     try:
         ne_olursa_paneli(h, bugun)
     except Exception as e:  # bilgi paneli; hata Özet'i düşürmesin
         print(f"[uyari] ne-olursa paneli: {type(e).__name__}: {e}", file=sys.stderr)
+    nabiz = None
     try:   # ekonomi nabzı (14.12.2026, Mustafa): yalnız bilgi
-        satir = elektrik_nabzi_satiri()
-        if satir:
-            st.caption(satir)
+        nabiz = elektrik_nabzi_satiri()
     except Exception as e:
         print(f"[uyari] elektrik nabzı: {type(e).__name__}: {e}", file=sys.stderr)
     try:   # piyasa sinyalleri (14.12.2026, Mustafa): yalnız bilgi, dağılımı değiştirmez
-        piyasa_sinyalleri_bolumu()
+        piyasa_sinyalleri_bolumu(nabiz)
     except Exception as e:
         print(f"[uyari] piyasa sinyalleri: {type(e).__name__}: {e}", file=sys.stderr)
     try:   # BIST 100 neden düştü/yükseldi + bağlam (14.12.2026, Mustafa): yalnız bilgi
@@ -3828,19 +3895,22 @@ def sepet_bolumu() -> None:
         pay = (h["dagilim"].get("hisse", 0) or 0) / len(hisseler)
         st.caption(f"{len(hisseler)} hisse, eşit ağırlık (her biri portföyün {_oran_tr(pay, 1)}'i). {degisim}")
         st.markdown(_sepet_satirlari(hisseler, 1, "Diğer"), unsafe_allow_html=True)
-        st.caption("Hisseler takip listesinden gelir: son haftalık taramada canlı skoru (1-5) eşiği geçen, düşen "
-                   "bıçak olmayan hisseler. Canlı skora göre en iyi 6 BIST 30 ve 4 diğer hisse alınır; listede daha "
-                   "az hisse varsa sepet o kadar hisse tutar. Kurallardan çıkar, yatırım tavsiyesi değildir.")
     else:
         st.caption("Takip listesinde şu an hisse yok, bu yüzden sepet boş.")
     sepettekiler = {x.get("kod") for x in hisseler}
     faktor = [x for x in faktor if x.get("kod") not in sepettekiler]
-    if faktor:
-        st.markdown("##### Faktör puanı yüksek, sepette olmayanlar")
-        st.markdown(_sepet_satirlari(faktor, 2, "BIST 100"), unsafe_allow_html=True)
-        st.caption("Sepete dahil değil, bilgi için. Bu hisseler eski sepet puanında öne çıkıyor ama canlı skorla "
-                   "sepete girmedi. Eski puan 0 ile 1 arası: son 6 ayda endeksten iyi gitmesi, temettü verimi ve "
-                   "kârının esas faaliyetten gelen payı sıralarının ortalaması. Testte canlı skor bu puandan iyi çıktı.")
+    # Açıklama ve sepete girmeyen faktör hisseleri telefonda yer kaplamasın: açılır bölüm (15.12.2026)
+    with st.expander("Sepet nasıl seçiliyor" + (f" · sepete girmeyen {len(faktor)} faktör hissesi" if faktor else "")):
+        st.caption("Hisseler takip listesinden gelir: son haftalık taramada canlı skoru (1-5) eşiği geçen, düşen "
+                   "bıçak olmayan hisseler. Canlı skora göre en iyi 6 BIST 30 ve 4 diğer hisse alınır; listede daha "
+                   "az hisse varsa sepet o kadar hisse tutar. Kurallardan çıkar, yatırım tavsiyesi değildir.")
+        if faktor:
+            st.markdown("##### Faktör puanı yüksek, sepette olmayanlar")
+            st.markdown(_sepet_satirlari(faktor, 2, "BIST 100"), unsafe_allow_html=True)
+            st.caption("Sepete dahil değil, bilgi için. Bu hisseler eski sepet puanında öne çıkıyor ama canlı skorla "
+                       "sepete girmedi. Eski puan 0 ile 1 arası: son 6 ayda endeksten iyi gitmesi, temettü verimi ve "
+                       "kârının esas faaliyetten gelen payı sıralarının ortalaması. Testte canlı skor bu puandan iyi "
+                       "çıktı.")
 
 
 def _veri_saati_metni(pv: dict | None) -> str:
@@ -3855,7 +3925,7 @@ def canli_ozet() -> None:
     pv = piyasa_verisi()
     karar_karti(pv)
     st.markdown("##### Piyasa")
-    piyasa_kutulari(pv)
+    piyasa_kutulari(pv, ana=OZET_ANA_KUTULAR)
     k1, k2 = st.columns([3, 1])
     z = pv.get("zaman") or 0
     if z:
@@ -3928,10 +3998,14 @@ def makro_bolumu() -> None:
 
 
 def sekme_ozet() -> None:
+    """Telefonda önce önemli satırlar (15.12.2026, Mustafa): karar kartı, piyasa kutuları, piyasa değerlemesi
+    özeti, kayıtlı sepet. Geri kalanı Ayrıntılar altında açılır bölümlerde."""
     canli_ozet()
-    canli_liste_bolumu()
+    piyasa_degerleme_bolumu()
     sepet_bolumu()
     st.markdown("##### Ayrıntılar")
+    karar_ayrintilari()
+    canli_liste_bolumu()
     with st.expander("⭐ Favoriler ve hisse arama"):
         favori_bolumu()
     kuresel_karti()
@@ -5041,7 +5115,8 @@ def mkk_yatirimci() -> list:
 
 
 def bist_baglam_bolumu() -> None:
-    """BIST 100 için bilgi amaçlı bağlam: piyasa geneli F/K ve PD/DD, yabancı payı ve akışı, CDS notu (Dolar/TL ve dünya endeksleri yukarıda)."""
+    """BIST 100 için bilgi amaçlı bağlam: yabancı payı ve akışı, tahvil, yatırımcı sayısı, CDS notu (Dolar/TL ve dünya
+    endeksleri yukarıda). Piyasa geneli F/K, PD/DD ve kâr verimi kendi bölümünde (`piyasa_degerleme_bolumu`)."""
     from src import bist_baglam as bb
     from src import sektor_bilgi
 
@@ -5062,20 +5137,33 @@ def bist_baglam_bolumu() -> None:
         satirlar.append(bb.yatirimci_satiri(mkk_yatirimci()))
     except Exception as e:
         print(f"[uyari] yatırımcı sayısı: {type(e).__name__}: {e}", file=sys.stderr)
-    try:
-        from src import piyasa_degerleme as pdeg
-        dosya = RAPORLAR / "piyasa_degerleme.json"
-        if dosya.exists():
-            o_pdeg = json.loads(dosya.read_text(encoding="utf-8"))
-            satirlar.insert(0, pdeg.satir(o_pdeg))
-            satirlar.insert(1, pdeg.kar_verimi_satiri(o_pdeg))
-    except Exception as e:
-        print(f"[uyari] piyasa değerlemesi: {type(e).__name__}: {e}", file=sys.stderr)
     satirlar.append(bb.CDS_NOTU)
     st.markdown("**Bağlam göstergeleri (yalnız bilgi)**")
     st.markdown("\n".join(f"- {m}" for m in satirlar if m))
     st.caption("Dolar/TL, ABD borsası ve gelişen piyasalar yukarıdaki etken satırlarında. Bu göstergeler al-sat "
                "işareti değildir.")
+
+
+def piyasa_degerleme_bolumu() -> None:
+    """Özet: piyasa geneli değerleme (F/K, PD/DD, kâr verimi ile faiz). Kısa özet başlıkta görünür, ayrıntı açılır
+    bölümde (15.12.2026, telefon sadeleştirme). Yalnız bilgi; dağılımı değiştirmez."""
+    from src import piyasa_degerleme as pdeg
+
+    dosya = RAPORLAR / "piyasa_degerleme.json"
+    if not dosya.exists():
+        return
+    try:
+        o = json.loads(dosya.read_text(encoding="utf-8"))
+        baslik = pdeg.kisa_baslik(o)
+        satirlar = [m for m in (pdeg.satir(o), pdeg.kar_verimi_satiri(o)) if m]
+    except Exception as e:
+        print(f"[uyari] piyasa değerlemesi: {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    if not baslik or not satirlar:
+        return
+    with st.expander(f"📊 {baslik}"):
+        st.markdown("\n".join(f"- {m}" for m in satirlar))
+        st.caption("Yalnız bilgi; dağılımı ve sepeti değiştirmez. Yatırım tavsiyesi değildir.")
 
 
 def emtia_neden_bolumu(varliklar: list[str], anahtar: str = "emtia", baslik: bool = True,

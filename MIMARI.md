@@ -1,13 +1,13 @@
 # Uygulama mimarisi (kısa harita)
 
-Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 14.12.2026
+Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değişirse bu dosyayı güncelle. Son güncelleme: 15.12.2026
 
 ## Arayüz: `streamlit_app.py` (~4800 satır, tek dosya)
 - Açılışta `src_modullerini_tazele()` (satır ~30-70): kod güncellenince `src` modüllerini yeniden yükler.
 - `main()` (sonda): sayfa seçimi -> `sekme_ozet`, `sekme_hisse`, `sekme_emtia_doviz` (altın/gümüş/döviz/Brent kutuları ve grafikleri `EMTIA_DOVIZ`, dağılım bilgisi `emtia_dagilim_bilgisi`), `sekme_tarama`, `sekme_sektorler`, `sekme_haberler`, `sekme_raporlar`, `sekme_dayananlar` (Düşüşte dayananlar: `raporlar/dusus_dayanim.json`'u gösterir, hesap `src/dusus_dayanim.py`, cumartesi `dusus_dayanim.yml`; puana girmez).
 - Hisse sayfası: `sekme_hisse` -> hazır rapor ya da canlı rapor -> `hisse_raporu_goster` (başlık `hisse_basligi`, sekmeler, `sektor_tablosu_goster`, düğmelerin altında `fiyat_grafigi_bolumu`: son 1 yıl fiyat + 200 günlük ortalama, veri `fiyat_gecmisi_2y`; altında `hacim_grafigi`: son 3 ay günlük hacim + 20g ortalama, %95 tavan, altında `hacim_yorumu` tek satır). "Sektör & haberler" sekmesi: sektör uyarıları + son KAP (`sektor_haber_bolumu`), hisse haberleri, sektör başlıkları (`sektor_basliklari_bolumu`); bilgi satırları `src/sektor_bilgi.py` (kapasite kullanımı, öncü gösterge `oncu_satiri`: üretim endeksi / elektrik tüketimi `data/evds_oncu.csv`, yabancı akışı).
 - Raporlar sayfası: `sekme_raporlar` -> `rapor_secici` -> `rapor_goster` (`rapor_ayristir`: özet, `**Ad:** değer` kutuları, `## ` bölümleri katlanır, yasal not).
-- Özet sayfası: `sekme_ozet`, karar kartı ve `sepet_bolumu` (hisse sepeti).
+- Özet sayfası: `sekme_ozet` (telefon sırası 15.12.2026): `canli_ozet` (karar kartı `karar_karti` + `piyasa_kutulari(ana=OZET_ANA_KUTULAR)`), `piyasa_degerleme_bolumu`, `sepet_bolumu`, sonra Ayrıntılar: `karar_ayrintilari` (reel faiz paneli, piyasa sinyalleri + ekonomi nabzı, BIST 100 nedeni, kapı), `canli_liste_bolumu` (açılır), favoriler, küresel, makro. Önemli satır üstte, gerisi açılır bölümde. İşlem görmeyen kod hisse sayfasında açıklama gösterir (`islem_gormeyen`).
 - Grafikler (altair): dokununca seçim yazısı ortak `dokun_katmanlari` (veride `etiket` sütunu), yazı rengi `_grafik_yazi_rengi` (tema). Yeni grafik eklerken bunu kullan, tooltip kullanma (telefonda takılı kalıyor).
 - Önbellek: `hazir_paket()` / `hazir_kayit()` hazır veri paketini `st.cache_resource` ile **30 dk** tutar. Bellekteki rapor nesneleri eski sınıftan kalabilir: Rapor'a alan eklenirse okuyan kod `sr.rapor_guncelle` ya da `getattr` ile eski nesneye dayanıklı olmalı.
 
