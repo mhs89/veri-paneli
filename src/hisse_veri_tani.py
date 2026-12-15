@@ -82,7 +82,6 @@ def puan(kod: str, satir: list[str]) -> None:
 
 def _pdf_metin(no: str, url: str | None = None) -> str:
     import httpx
-    from pypdf import PdfReader
     from src import kap_anlasma as ka
     r = httpx.get(url or f"https://www.kap.org.tr/tr/api/BildirimPdf/{no}", headers=ka.BASLIK, timeout=90,
                   follow_redirects=True)

@@ -2723,7 +2723,7 @@ def _rapor_verilerini_baslat(kod: str, r) -> None:
     for fn, args in ((hisse_etiketleri, (kod, dt)), (kap_sinyali, (kod,)), (kurum_raporlari, (kod,)),
                      (kap_bildirim_listesi, (kod,)),
                      (hisse_haberleri, (kod, r.ad)), (fiyat_gecmisi_1y, (kod,)), (fiyat_gecmisi_2y, (kod,)), (temel_veri, (kod, r.banka)),
-                     (endeks_1y, ("XU100",)), (dis_etken_serileri, ())):
+                     (endeks_1y, ("XU100",)), (dis_etken_serileri, ()), (sirket_faaliyeti, (kod,))):
         try:
             arka_plan(fn, *args)
         except Exception:
@@ -2785,6 +2785,10 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
             st.info(f"Veri notu: {n}", icon="🔍")
     etiket_bolumu(kod, r)
     hisse_sektor_notlari(kod)
+    try:   # yalnız bilgi (15.12.2026, Mustafa "kutuyu ekle"); hata sayfanın geri kalanını düşürmesin
+        sirket_kutusu_bolumu(kod, r)
+    except Exception as e:
+        print(f"[uyari] sirket_kutusu {kod}: {type(e).__name__}: {e}", file=sys.stderr)
     if hazir_zaman is not None:
         st.caption(f"📦 Hazır veri · {hazir_zaman:%d.%m.%Y %H:%M} (hafta içi sabah ve akşam güncellenir). "
                    "Fiyat ve teknik bölümler canlıdır.")
@@ -4784,6 +4788,36 @@ def hisse_sektor_notlari(kod: str) -> None:
             st.markdown(f'<div class="madde">{_not_html(n)}</div>', unsafe_allow_html=True)
         if len(notlar) > 3:
             st.caption("Tümü Sektör sayfasında.")
+
+
+@st.cache_data(ttl=7 * 24 * 3600, show_spinner=False)
+def sirket_faaliyeti(kod: str) -> str | None:
+    """KAP şirket bilgilerindeki faaliyet konusu (haftada bir yenilenir)."""
+    from borsapy._providers.kap import get_kap_provider
+    return (get_kap_provider().get_company_details(kod) or {}).get("businessSummary")
+
+
+def sirket_kutusu_bolumu(kod: str, r) -> None:
+    """Hisse sayfası: "Şirket ne iş yapıyor" (ne sattığı, satış ve brüt kâr yönü, brüt marj, aracı kurum takibi).
+    Yalnız bilgi; puan, takip listesi, sepet, dağılım değişmez (src/sirket_kutusu.py)."""
+    from src import sirket_kutusu as sk, temel_ozet as to
+    try:
+        faaliyet = sirket_faaliyeti(kod)
+    except Exception:
+        faaliyet = None
+    gs = None
+    try:
+        v = temel_veri(kod, r.banka)
+        if not (r.banka or v.get("finans_formati")):
+            gs = to.gelir_serileri(v.get("gelir"))
+    except Exception:
+        pass
+    k = sk.satirlar(kod, faaliyet, gs, r.metrik)
+    baslik = "🏢 Şirket ne iş yapıyor" + (f" · {k['baslik_eki']}" if k["baslik_eki"] else "")
+    with st.expander(baslik):
+        for ad, metin in k["satirlar"]:
+            st.markdown(f"**{ad}:** {metin}")
+        st.caption(k["not"])
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
