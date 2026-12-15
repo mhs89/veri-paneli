@@ -29,6 +29,19 @@ def test_tek_seferlik_ceyrek_ayiklanir():
     assert "tek seferlik" in fa.tek_seferlik_metni(t)
 
 
+def test_olagan_ceyrek_son_dort_ceyrekten_ve_guncel_roe():
+    """finans_adil_k_olagan_ek: olağan çeyrek son 4 çeyreğin diğer üçü (2,5; 3,3; 3,4 -> 3,3); tekrarlayan ROE bugünkü
+    özkaynağa göre (piyasa değeri ÷ PD/DD)."""
+    t = fa.tek_seferlik(CEYREK)
+    assert abs(t["ceyrekler"][0][2] - 3.3e9) < 1 and abs(t["tekrarlayan"] - (28.9e9 - 16.4e9)) < 1e3
+    ev = _evren_banka_disi()
+    m, _ = fa.modeller("KTL", ev, 14.5, t["oran"], VARSAYIM, t)
+    g = next(x for x in m if x["model"] == "Gerekçeli PD/DD")
+    assert abs(g["roe"] - t["tekrarlayan"] / (9e4 * 1e6 / 2.8)) < 1e-9   # eski hesap: %87 × oran
+    m2, _ = fa.modeller("KTL", ev, 14.5, t["oran"], VARSAYIM)            # tekrar verilmezse eski davranış
+    assert abs(next(x for x in m2 if x["model"] == "Gerekçeli PD/DD")["roe"] - 0.87 * t["oran"]) < 1e-9
+
+
 def test_duzenli_kar_tek_seferlik_sayilmaz():
     t = fa.tek_seferlik(pd.Series([1.0, 1.1, 1.3, 1.2, 1.4, 1.5, 1.6]) * 1e9)
     assert t["oran"] == 1.0 and not t["ceyrekler"]
@@ -72,6 +85,7 @@ def test_olagan_ozkaynak_maliyeti():
 def test_banka_disi_finans_bankalarla_kiyaslanmaz():
     ev = _evren_banka_disi()
     ev.loc["KTL", "pddd"] = 1.3   # gerekçeli PD/DD aşırı uçta kalmasın
+    ev.loc["KTL", "piyasa_degeri_mn_tl"] = 4e4   # bugünkü özkaynak ≈ 30,8 mlr, tekrarlayan ROE ≈ %41
     h = fa.havuz(ev, "KTL")
     assert not any(k.startswith("BNK") for k in h) and "SGR" in h and "FKT" not in h
     assert fa.havuz(ev, "BNK0") and all(k.startswith("BNK") for k in fa.havuz(ev, "BNK0"))

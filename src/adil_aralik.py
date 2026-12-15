@@ -132,7 +132,7 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
     if finans_adil.finans_mi(grup):
         # Finans şirketleri (14.12.2026): birleşik finans havuzu + tekrarlayan kâr (src/finans_adil.py)
         sonuc["modeller"], sonuc["uyeler"] = finans_adil.modeller(kod, evren, fiyat, (tekrar or {}).get("oran", 1.0),
-                                                                  varsayim)
+                                                                  varsayim, tekrar)
         sonuc["uyeler"] = [kod] + sonuc["uyeler"]
         sonuc["tek_seferlik"] = finans_adil.tek_seferlik_metni(tekrar)
         sonuc["genislik_tabani"] = "orta"

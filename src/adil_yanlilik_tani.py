@@ -95,7 +95,7 @@ def main() -> int:
         return f"k %{v['k'] * 100:.1f}, g %{v['g'] * 100:.1f} ({v['k_metin']})" if v else "yok"
 
     satir = [f"Adil değer yanlılık tanısı {pd.Timestamp.now():%Y-%m-%d %H:%M} · {len(kodlar)} likit hisse, ham {ham}",
-             f"Eski k: {v_txt(eski_v)}", f"10Y ile (bilgi): {v_txt(on_v)}", f"Yeni k: {v_txt(yeni_v)}"]
+             f"Eski k: {v_txt(eski_v)}", f"10Y ile (bilgi): {v_txt(on_v)}; 'yalnız k' = yeni k, eski kâr/ROE hesabı", f"Yeni k: {v_txt(yeni_v)}"]
     yer = {"finans_disi": [], "finans_eski": [], "finans_yeni": [], "finans_10y": [], "roe40": []}
     model_alt = {}
     ornek = {}
@@ -108,8 +108,15 @@ def main() -> int:
         try:
             t = _tekrar(kod) if finans else None
             yeni = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t, varsayim=yeni_v)
-            eski = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t, varsayim=eski_v) if finans else yeni
-            on = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t, varsayim=on_v) if finans else yeni
+            eski = on = yeni
+            if finans:
+                fa.OLAGAN_YAKIN = fa.ROE_GUNCEL = False   # düzeltme öncesi kâr/ROE hesabı
+                try:
+                    t0 = _tekrar(kod)
+                    eski = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t0, varsayim=eski_v)
+                    on = aa.hesapla(kod, ev, fiyat, alt=alt, tekrar=t0, varsayim=yeni_v)
+                finally:
+                    fa.OLAGAN_YAKIN = fa.ROE_GUNCEL = True
         except Exception as e:
             print(f"[uyari] {kod}: {type(e).__name__}: {e}", file=sys.stderr)
             continue
@@ -129,7 +136,7 @@ def main() -> int:
     satir += [f"Finans dışı: {_pay(yer['finans_disi'])}",
               f"  bunların ROE > %40 olanları: {_pay(yer['roe40'])}",
               f"Finans eski k: {_pay(yer['finans_eski'])}",
-              f"Finans 10Y k (bilgi): {_pay(yer['finans_10y'])}",
+              f"Finans yalnız k: {_pay(yer['finans_10y'])}",
               f"Finans yeni k: {_pay(yer['finans_yeni'])}",
               "Model ortası fiyatın altında kalan pay: " + "; ".join(
                   f"{m} %{sum(v) / len(v) * 100:.0f} (n={len(v)})" for m, v in sorted(model_alt.items()))]
@@ -141,7 +148,7 @@ def main() -> int:
         m = "; ".join(f"{x['model']} {x['fiyatlar'][0]:.2f}-{x['fiyatlar'][2]:.2f}{'' if x.get('kullanildi') else '*'}"
                       for x in yeni["modeller"])
         satir.append(f"{kod} ({r.get('sektor')}) fiyat {fiyat:.2f} F/K {r.get('fk')} PD/DD {r.get('pddd')} ROE "
-                     f"{r.get('roe')} tekrar oranı {(t or {}).get('oran', 1):.2f}: eski {_kisa(eski, fiyat)} · 10Y "
+                     f"{r.get('roe')} tekrar oranı {(t or {}).get('oran', 1):.2f}: eski {_kisa(eski, fiyat)} · yalnız k "
                      f"{_kisa(on, fiyat)} · yeni {_kisa(yeni, fiyat)} [{m}]")
         if kod == "KTLEV":
             try:
