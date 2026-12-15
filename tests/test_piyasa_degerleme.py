@@ -73,3 +73,17 @@ def test_kar_verimi_ozet_ve_satir():
     kisa = pdeg.kar_verimi_ozetle(seri.iloc[-20:], 8.0, faiz.iloc[-20:], None)
     assert kisa["fark_kiyas"]["ifade"] == "kıyas yok" and kisa["reel_fark"] is None
     assert "geçmiş kıyası yok" in pdeg.kar_verimi_satiri({"kar_verimi": kisa})
+
+
+def test_evds_tufe_yedegi(tmp_path):
+    from src import tms29
+    d = tmp_path / "makro.csv"
+    idx = pd.date_range("2024-01-31", periods=12, freq="ME")
+    pd.DataFrame({"tufe": [100 * 1.03 ** i for i in range(12)]}, index=idx).to_csv(d)
+    try:
+        assert pdeg.evds_tufe_yukle(d)
+        oran = tms29.carpan((2024, 4), (2024, 3))
+        assert abs(oran - 1.03 ** 3) < 1e-9          # Eylül -> Aralık üç ay %3
+    finally:
+        tms29.ayarla(None, "")
+    assert not pdeg.evds_tufe_yukle(tmp_path / "yok.csv")

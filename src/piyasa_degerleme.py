@@ -45,6 +45,7 @@ UCUZ, PAHALI = 0.20, 0.80                # ifade eşikleri (yüzdelik)
 NOMINAL_GRUP = ("UFRS", "UFRS_K")
 FAIZ_EVDS = KOK / "data" / "faiz_evds.csv"
 EVDS_EK = KOK / "data" / "evds_ek.csv"
+EVDS_MAKRO = KOK / "data" / "evds_makro.csv"
 KV_AY_MIN = 60                           # son 10 yılda faiz verisi olan en az 60 ay yoksa kıyas yok
 
 
@@ -300,6 +301,23 @@ def ozet_metni(o: dict, kaynak: str) -> str:
     return "\n".join(satir)
 
 
+def evds_tufe_yukle(dosya: Path = EVDS_MAKRO) -> bool:
+    """borsapy TÜFE inmezse yedek: EVDS aylık TÜFE seviyesinden (data/evds_makro.csv 'tufe') TMS 29 endeksi."""
+    from src import tms29
+    try:
+        s = pd.to_numeric(pd.read_csv(dosya, index_col=0, parse_dates=True)["tufe"], errors="coerce").dropna()
+    except Exception:
+        return False
+    oran = s.sort_index().pct_change().dropna()
+    oran.index = oran.index.to_period("M").to_timestamp()
+    oran = oran[oran.index >= pd.Timestamp("2015-01-01")]
+    endeks = tms29.ceyrek_endeksi(oran)
+    if not endeks:
+        return False
+    tms29.ayarla(endeks, "EVDS aylık TÜFE (yedek)")
+    return True
+
+
 def kar_verimi_hesapla(seri: pd.DataFrame, bugun: dict) -> dict | None:
     from src import tahvil as th
     try:
@@ -319,6 +337,9 @@ def main() -> int:
     except Exception as e:
         print(f"[uyari] TMS 29: {type(e).__name__}", file=sys.stderr)
         tufe = False
+    if not tufe:
+        tufe = evds_tufe_yukle()
+        print(f"[bilgi] TÜFE yedeği EVDS: {'alındı' if tufe else 'yok'}", file=sys.stderr)
     if not tufe:   # TÜFE yoksa TMS 29 kârları düzeltilmez, F/K ve PD/DD sessizce değişir: eski sonuç korunur
         print("[hata] TÜFE alınamadı; piyasa değerlemesi yazılmadı, önceki sonuç geçerli", file=sys.stderr)
         return 1
@@ -329,7 +350,7 @@ def main() -> int:
     bugun = bugun_hesapla(kodlar, mali, pay)
     o = ozetle(seri, bugun)
     o["kar_verimi"] = kar_verimi_hesapla(seri, bugun)
-    o["kaynak"] = f"{vk.satir()}; bugün canlı piyasa değeri (borsapy) + İş Yatırım mali tablo"
+    o["kaynak"] = f"{vk.satir()}; bugün canlı piyasa değeri (borsapy) + İş Yatırım mali tablo; TÜFE: {tms29._KAYNAK}"
     JSON.parent.mkdir(parents=True, exist_ok=True)
     JSON.write_text(json.dumps(o, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
     metin = ozet_metni(o, o["kaynak"])
