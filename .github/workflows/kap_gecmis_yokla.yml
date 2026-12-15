@@ -1,0 +1,35 @@
+name: KAP gecmis yoklama
+
+# Geçici: geri alım testi için KAP bildirim geçmişinin derinliğini yoklar (src/kap_gecmis_yokla.py). Test dalında.
+on:
+  push:
+    paths: ["src/kap_gecmis_yokla.py", ".github/workflows/kap_gecmis_yokla.yml"]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m src.kap_gecmis_yokla
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/kap_gecmis_yokla.txt"
+          mesaj: "KAP geçmiş yoklama"
