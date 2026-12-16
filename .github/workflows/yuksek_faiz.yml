@@ -1,0 +1,46 @@
+name: Yuksek reel faiz basamagi testi
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/yuksek-faiz-basamagi]
+    paths: ["src/yuksek_faiz_testi.py", ".github/workflows/yuksek_faiz.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  yuksek_faiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests/test_yuksek_faiz.py
+      - name: Yüksek faiz basamağı testi (ön kayıt yuksek_faiz_basamagi)
+        run: python -m src.yuksek_faiz_testi
+      - name: Özet (yalnız endeks dağılımı rakamları, kişisel veri yok)
+        if: always()
+        shell: bash
+        run: cat raporlar/yuksek_faiz_ozet_*.txt 2>/dev/null || echo "özet yok"
+      - name: Raporu gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/yuksek_faiz_*"
+          mesaj: "Yüksek faiz basamağı testi"
