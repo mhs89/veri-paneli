@@ -19,11 +19,11 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 16.12.2026 Sektör sekmesi: düşüşte "en az düşen" başlığı (dal `claude/sektor-en-az-dusen`, PR açık, onay bekliyor)
+## 16.12.2026 Sektör sekmesi: düşüşte "en az düşen" başlığı (PR #79, dal `claude/sektor-en-az-dusen`, canlıya alma onayı bekliyor)
 Mustafa "Küçük işlerler bunuda düzelt" + "Şimdi başla" (16.12.2026). Yalnız yazı; puan, liste, sepet, dağılım değişmez.
 - Sektör sayfası üstü kartında üç sektörün hepsi eksiyse başlık "Son 13 haftada en az düşen 3 sektör" (değilse "en güçlü"); kutuların altında "Aynı 13 haftada BIST 100: %-25,5" ve "Bu dönemde bütün sektörler düştü; yukarıdakiler en az düşen üçü."
 - BIST 100 değişimi: `src/sektor_senaryo.su_an` artık `bist100_13h` yazar (`bist100_degisim`, haftalık XU100 kapanışı, aynı hafta). Cumartesi dosyası yenilenene kadar uygulama günlük XU100 kapanışından hesaplar (`streamlit_app._bist100_senaryo_degisimi`, dosya tarihi ve 13 hafta öncesi). Alınamazsa satır çıkmaz.
-- Yeni testler: `test_bist100_degisim_ayni_donem`, `test_sektor_senaryo_dususte_en_az_dusen_ve_bist100`, `test_bist100_senaryo_degisimi_gunluk_kapanistan`. Tam test + duman testi PR'daki "Testler" işinde.
+- Yeni testler: `test_bist100_degisim_ayni_donem`, `test_sektor_senaryo_dususte_en_az_dusen_ve_bist100`, `test_bist100_senaryo_degisimi_gunluk_kapanistan`. Tam test + duman testi PR #79 "Testler" işinde geçti (16.12.2026).
 
 ## 16.12.2026 Sektör eksileri kontrolü + ön filtre testi (dal `claude/on-filtre-testi`, birleşmedi)
 - Sektör sekmesi "en güçlü 3 sektör" hepsi eksi (Banka %-25,1, Sigorta %-33,7, Ulaştırma %-34,8; 11.12.2026): veri hatası yok. BIST 100 11.09→11.12.2026 %-25,5, XBANK %-17,3; büyük düşenlerde (ANHYT, AKGRT, PASEU, HOROZ, BEYAZ, TLMAN, GSDDE) 2026'da bedelsiz/bölünme yok. Eşit ağırlık küçükleri öne çıkarıyor; "en güçlü" göreceli. Öneri (yapılmadı): hepsi eksiyken başlık "en az düşen" + aynı dönem BIST 100 değişimi (yalnız yazı).
