@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 16.12.2026 Sektör sekmesi: düşüşte "en az düşen" başlığı (PR #79, dal `claude/sektor-en-az-dusen`, canlıya alma onayı bekliyor)
+## 16.12.2026 Sektör sekmesi: düşüşte "en az düşen" başlığı (PR #79 canlıda, fd38e0d, Mustafa "Canlıya al" 16.12.2026)
 Mustafa "Küçük işlerler bunuda düzelt" + "Şimdi başla" (16.12.2026). Yalnız yazı; puan, liste, sepet, dağılım değişmez.
 - Sektör sayfası üstü kartında üç sektörün hepsi eksiyse başlık "Son 13 haftada en az düşen 3 sektör" (değilse "en güçlü"); kutuların altında "Aynı 13 haftada BIST 100: %-25,5" ve "Bu dönemde bütün sektörler düştü; yukarıdakiler en az düşen üçü."
 - BIST 100 değişimi: `src/sektor_senaryo.su_an` artık `bist100_13h` yazar (`bist100_degisim`, haftalık XU100 kapanışı, aynı hafta). Cumartesi dosyası yenilenene kadar uygulama günlük XU100 kapanışından hesaplar (`streamlit_app._bist100_senaryo_degisimi`, dosya tarihi ve 13 hafta öncesi). Alınamazsa satır çıkmaz.
