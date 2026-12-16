@@ -1,0 +1,12 @@
+# TCMB Para Politikası Kurulu (PPK) faiz kararı tarihleri. Kaynak: TCMB > Duyurular > Takvim (resmi takvim).
+# 16.12.2026: TCMB 2027'nin yalnız ilk yarısını açıkladı; ikinci yarı açıklanınca buraya eklenir.
+# Özet'teki beklenti takvimi bu listeyi kullanır; liste biterse "TCMB henüz açıklamadı" yazar.
+kaynak: "TCMB resmi takvimi (tcmb.gov.tr > Duyurular > Takvim)"
+guncelleme: "2026-12-16"
+aciklanan_son: "2027-06-30"   # bu tarihe kadarki toplantılar açıklandı
+kararlar:
+  - "2026-12-10"
+  - "2027-01-21"
+  - "2027-03-18"
+  - "2027-04-22"
+  - "2027-06-10"
