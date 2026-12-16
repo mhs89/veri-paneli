@@ -221,9 +221,23 @@ def zamanlama_tablosu(sek_g: pd.DataFrame, bas: pd.Timestamp, bit: pd.Timestamp,
     return pd.DataFrame(satirlar), fazla6
 
 
-def su_an(sek_g: pd.DataFrame, tetik: dict[str, pd.Series], senaryo_sonuc: dict, bakis: int = 13, n: int = 3) -> dict:
+def bist100_degisim(endeks: pd.Series | None, son: pd.Timestamp, hafta: int) -> float | None:
+    """BIST 100'ün `son` haftasına kadar son `hafta` haftalık değişimi (haftalık kapanış); veri yoksa None."""
+    if endeks is None:
+        return None
+    e = pd.Series(endeks).dropna()
+    e = e[e.index <= son]
+    if len(e) <= hafta:
+        return None
+    v = float(e.iloc[-1] / e.iloc[-1 - hafta] - 1)
+    return v if np.isfinite(v) else None
+
+
+def su_an(sek_g: pd.DataFrame, tetik: dict[str, pd.Series], senaryo_sonuc: dict, bakis: int = 13, n: int = 3,
+          bist100: pd.Series | None = None) -> dict:
     """Uygulama için: bugün açık tetikleyiciler, geçmişte tutup tutmadığı ve en güçlü sektörler.
-    Güç sırası 13 haftalık getiriyle (zamanlama testinde öne çıkan ölçü); 26 haftalık güç bilgi için."""
+    Güç sırası 13 haftalık getiriyle (zamanlama testinde öne çıkan ölçü); 26 haftalık güç bilgi için.
+    `bist100` (BIST 100 haftalık kapanış) verilirse aynı dönemdeki değişimi de yazılır (yalnız gösterim)."""
     endeks = (1 + sek_g.fillna(0.0)).cumprod()
     son = sek_g.index[-1]
 
@@ -242,6 +256,7 @@ def su_an(sek_g: pd.DataFrame, tetik: dict[str, pd.Series], senaryo_sonuc: dict,
                                  "guc_26h": float(g26[s]) if s in g26 and pd.notna(g26[s]) else None}
                                 for s, v in sira.head(n).items()],
             "tum_sektorler": [{"sektor": s, f"guc_{bakis}h": float(v)} for s, v in sira.items()],
+            f"bist100_{bakis}h": bist100_degisim(bist100, son, bakis),
             "acik_senaryolar": acik, "senaryo_gecmisi": senaryo_sonuc}
 
 
@@ -351,7 +366,7 @@ def main() -> int:
     for c in gos.columns[1:]:
         gos[c] = gos[c].map(lambda v: _y(v, False) if "yüzdelik" in c or "Deflated" in c else _y(v))
 
-    durum = su_an(sek_g, tetik, sen_sonuc)
+    durum = su_an(sek_g, tetik, sen_sonuc, bist100=endeks)
     (KOK / "data").mkdir(exist_ok=True)
     (KOK / "data" / "sektor_senaryo.json").write_text(json.dumps(durum, ensure_ascii=False, indent=1), encoding="utf-8")
 

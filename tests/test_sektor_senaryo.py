@@ -70,6 +70,19 @@ def test_zamanlama_tablosu_ve_su_an():
     tetik = {"petrol_soku": pd.Series(True, index=g.index)}
     d = ss.su_an(g, tetik, {"petrol_soku": {"olumlu 13 hafta": {"hukum": "tutmadı"}}})
     assert d["guclu_sektorler"][0]["sektor"] == "A" and d["acik_senaryolar"][0]["olumlu"] == ["Kimya, petrol, plastik"]
+    assert d["bist100_13h"] is None
+
+
+def test_bist100_degisim_ayni_donem():
+    idx = pd.date_range("2026-06-05", periods=30, freq="W-FRI")
+    endeks = pd.Series(range(100, 130), index=idx, dtype=float)
+    son = idx[-1]
+    assert abs(ss.bist100_degisim(endeks, son, 13) - (129 / 116 - 1)) < 1e-12
+    # sonraki haftalar sayılmaz; kısa seri ve veri yoksa None
+    assert abs(ss.bist100_degisim(endeks, idx[20], 13) - (120 / 107 - 1)) < 1e-12
+    assert ss.bist100_degisim(endeks.iloc[:10], son, 13) is None and ss.bist100_degisim(None, son, 13) is None
+    g = _sek(hafta=30)
+    assert ss.su_an(g, {}, {}, bist100=pd.Series(range(100, 130), index=g.index, dtype=float))["bist100_13h"] > 0
 
 
 def test_sepetler_en_az_uc():

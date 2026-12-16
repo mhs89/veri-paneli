@@ -1357,6 +1357,48 @@ def test_sektor_senaryo_bolumu_eski_ve_yeni_bicim(sahte_veri, tmp_path, monkeypa
         assert b in metin, b
 
 
+@pytest.mark.parametrize("veri, var, yok", [
+    ({**_SENARYO_YENI, "guclu_sektorler": [{"sektor": "Banka", "guc_13h": -0.251}, {"sektor": "Sigorta", "guc_13h": -0.337},
+                                           {"sektor": "Ulaştırma", "guc_13h": -0.348}], "bist100_13h": -0.255},
+     ["Son 13 haftada en az düşen 3 sektör", "Aynı 13 haftada BIST 100: %-25,5", "bütün sektörler düştü"], ["en güçlü 3"]),
+    ({**_SENARYO_YENI, "bist100_13h": 0.04},
+     ["Son 13 haftada en güçlü 2 sektör", "Aynı 13 haftada BIST 100: %+4,0"], ["en az düşen", "bütün sektörler düştü"]),
+    ({**_SENARYO_YENI, "guclu_sektorler": [{"sektor": "Banka", "guc_13h": -0.25}]},
+     ["en az düşen 1 sektör", "bütün sektörler düştü"], ["Aynı 13 haftada BIST 100"]),
+])
+def test_sektor_senaryo_dususte_en_az_dusen_ve_bist100(sahte_veri, tmp_path, monkeypatch, veri, var, yok):
+    """Hepsi eksiyken başlık 'en az düşen'; BIST 100'ün aynı dönem değişimi varsa yazılır (yalnız yazı)."""
+    import json as _json
+    from streamlit.testing.v1 import AppTest
+
+    dosya = tmp_path / "sektor_senaryo.json"
+    dosya.write_text(_json.dumps(veri, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("SEKTOR_SENARYO_DOSYASI", str(dosya))
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "🏭 Sektör"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    metin = "\n".join(m.value for m in at.markdown)
+    for b in var:
+        assert b in metin, b
+    for b in yok:
+        assert b not in metin, b
+
+
+def test_bist100_senaryo_degisimi_gunluk_kapanistan(monkeypatch):
+    """Dosyada BIST 100 değişimi yoksa günlük kapanıştan aynı dönem hesaplanır."""
+    import streamlit_app as app
+    gunler = pd.bdate_range("2026-06-01", "2026-12-16")
+    kapanis = pd.Series(100.0, index=gunler)
+    kapanis[gunler <= "2026-09-11"] = 200.0
+    kapanis[gunler > "2026-12-11"] = 999.0
+    monkeypatch.setattr(app, "endeks_1y", lambda kod="XU100": pd.DataFrame({"Close": kapanis}))
+    assert abs(app._bist100_senaryo_degisimi({"tarih": "2026-12-11"}, "13") + 0.5) < 1e-12
+    assert app._bist100_senaryo_degisimi({"tarih": "2026-12-11", "bist100_13h": -0.2}, "13") == -0.2
+    monkeypatch.setattr(app, "endeks_1y", lambda kod="XU100": None)
+    assert app._bist100_senaryo_degisimi({"tarih": "2026-12-11"}, "13") is None
+
+
 def test_sektor_senaryo_dosyasi_yoksa_bolum_gizli(sahte_veri, tmp_path, monkeypatch):
     from streamlit.testing.v1 import AppTest
 
