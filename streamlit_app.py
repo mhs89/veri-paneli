@@ -4982,6 +4982,30 @@ def _gecmis_metni(anahtar: str, r: dict) -> str:
     return f"{rozet} {taraf} {ufuk} içinde {hareket} ({r.get('olay', '–')} olay) · beklenti <b>{hukum or '–'}</b>"
 
 
+def _bist100_senaryo_degisimi(d: dict, bakis: str) -> float | None:
+    """Sektör gücüyle aynı dönemde BIST 100 değişimi: dosyada varsa oradan, yoksa günlük kapanıştan
+    (dosya tarihi ve ondan `bakis` hafta önceki son kapanış). Alınamazsa None. Yalnız gösterim."""
+    v = d.get(f"bist100_{bakis}h")
+    if isinstance(v, (int, float)) and not pd.isna(v):
+        return float(v)
+    try:
+        son = pd.Timestamp(str(d.get("tarih", "")))
+        df = endeks_1y("XU100")
+        if df is None or pd.isna(son):
+            return None
+        k = df["Close"].dropna()
+        k.index = pd.DatetimeIndex(k.index).tz_localize(None) if getattr(k.index, "tz", None) else pd.DatetimeIndex(k.index)
+        gun = son.normalize() + pd.Timedelta(days=1)
+        bit = k[k.index < gun]
+        bas = k[k.index < gun - pd.Timedelta(weeks=int(bakis))]
+        if bit.empty or bas.empty or (son - bit.index[-1]).days > 7:
+            return None
+        v = float(bit.iloc[-1] / bas.iloc[-1] - 1)
+        return v if v == v and abs(v) < 10 else None
+    except Exception:
+        return None
+
+
 def sektor_senaryo_bolumu() -> None:
     """Sektör sayfasının üstü: en güçlü sektörler ve şu an açık makro senaryolar (kurallardan; tavsiye değildir)."""
     yol = _senaryo_dosyasi()
@@ -5000,10 +5024,19 @@ def sektor_senaryo_bolumu() -> None:
     tarih = ".".join(reversed(str(d.get("tarih", "")).split("-")))
     parcalar = []
     if guclu:
-        parcalar.append(f"<div class='satir'><b>Son {bakis} haftada en güçlü {len(guclu)} sektör</b>"
+        degerler = [x.get(anahtar) for x in guclu]
+        hepsi_eksi = all(isinstance(v, (int, float)) and not pd.isna(v) and v < 0 for v in degerler)
+        baslik = f"en az düşen {len(guclu)} sektör" if hepsi_eksi else f"en güçlü {len(guclu)} sektör"
+        endeks_d = _bist100_senaryo_degisimi(d, bakis)
+        endeks_satiri = (f"<div class='aciklama'><b>Aynı {bakis} haftada BIST 100: {_yuzde_tr(endeks_d)}</b>"
+                         + (" · Bu dönemde bütün sektörler düştü; yukarıdakiler en az düşen üçü." if hepsi_eksi else "")
+                         + "</div>") if endeks_d is not None else (
+            "<div class='aciklama'>Bu dönemde bütün sektörler düştü; yukarıdakiler en az düşen üçü.</div>"
+            if hepsi_eksi else "")
+        parcalar.append(f"<div class='satir'><b>Son {bakis} haftada {baslik}</b>"
                         "<div class='dagilim'>" + "".join(
                             f"<span><b style='font-size:1rem'>{x.get('sektor')}</b>{_yuzde_tr(x.get(anahtar))}</span>"
-                            for x in guclu) + "</div>"
+                            for x in guclu) + "</div>" + endeks_satiri +
                         f"<div class='aciklama'>Güç: sektördeki hisselerin ortalama getirisi. Liste "
                         f"{d.get('gozden_gecirme_hafta', 26)} haftada bir gözden geçirilir. Veri: {tarih}.</div></div>")
     acik = d.get("acik_senaryolar") or []
