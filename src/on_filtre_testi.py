@@ -110,7 +110,7 @@ def calistir(c: dict) -> int:
 
     # Veri kontrolü: son tarihte hacim dağılımı ve LINK
     dolu = tutar.notna().sum(axis=1)
-    t_son = dolu[dolu >= 100].index.max()
+    t_son = dolu[dolu >= min(100, int(dolu.max()))].index.max()
     g_son = tutar.loc[t_son] / 5 * reel_carpan(enf, t_son)
     link = g_son.get("LINK")
     satir.append(f"Veri kontrolü ({t_son.date()}, son TÜFE ayı parası): günlük işlem >= 50 / 25 / 15 mn TL hisse "

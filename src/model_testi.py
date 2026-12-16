@@ -968,6 +968,14 @@ def main() -> int:
                               "Katılım fonu": kf}, hk, bec, ""))
     else:
         ozet.append(f"A canlı skor: yetersiz veri ({len(a_tar)} karar günü skor kapsamı %70'in üstünde)")
+    if os.environ.get("SADECE") == "ONFILTRE":
+        from src import on_filtre_testi
+        return on_filtre_testi.calistir({
+            "a_tar": a_tar, "ev100": ev100, "kapanis_tam": kapanis_tam, "tutar_ort_tam": tutar_ort_tam,
+            "enflasyon": enflasyon, "tufe": tufe, "mali": mali, "pay": pay, "harita": harita, "fo": fo,
+            "verim_tam": verim_tam, "kurallar": kurallar, "Rg": R, "fon_r": fon_r, "mali_al": mali_al,
+            "pd_al": pd_al, "kesit_skor": kesit_skor, "rng": rng, "ozet": ozet, "SINAV_BAS": SINAV_BAS,
+            "BIT": BIT, "LIKIT30": LIKIT30})
     if os.environ.get("SADECE") == "OLCUMSUZ":
         return olcumsuz_testi(a_sonuc, a_tar, a_secim, K, ev100, calis, tufe, rastgele, rng, ozet)
     if os.environ.get("SADECE") == "A":

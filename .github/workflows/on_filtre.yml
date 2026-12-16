@@ -1,0 +1,44 @@
+name: Ön filtre testi (tek seferlik)
+
+# Ön kayıt config/on_kayit.yaml 'on_filtre' (15.12.2026, sonuçtan önce). Sabit veri kopyası, B0 tabanına karşı 6 varyant.
+# Yalnız kısa özet gizli depoya yazılır; canlı veri değişmez.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/on-filtre-testi]
+    paths: [".github/workflows/on_filtre.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Ön filtre testi
+        run: python -m src.model_testi
+        env: {SADECE: ONFILTRE}
+      - name: Özeti gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/on_filtre_ozet_*.txt data/kopya/"
+          mesaj: "Ön filtre testi"
