@@ -19,6 +19,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
+## 16.12.2026 Yüksek reel faiz basamağı testi: YETERSİZ ÖRNEK (dal `claude/yuksek-faiz-basamagi`, birleşmedi)
+Mustafa "Test ettir" (16.12.2026): reel faiz çok yüksekken hisse payı %40'tan düşsün mü. Ön kayıt `yuksek_faiz_basamagi` (sonuçtan önce): Y = dengeleme günü reel >= %10 ise %25 hisse/%25 altın/%50 fon; Y8 (bilgi) eşik %8. Kod `src/yuksek_faiz_testi.py`, iş `yuksek_faiz.yml` (özet iş kaydının "Özet" adımında da basılır), koşu 49915248359; özet gizli repoda `raporlar/yuksek_faiz_ozet_2026-12-16.txt`.
+- Sonuç: Y 2010-07 – 2025 arasında yalnız 1 dengelemede (2025-07) devreye girdi; haftaların %1'inde reel >= %10. Ön kayda göre YETERSİZ ÖRNEK, karar yok, canlı dağılım değişmez.
+- Rakamlar (bilgi): T tüm %25,6 / Y %25,7; sınav T %54,8 / Y %55,4; en büyük düşüş ikisinde de tüm %-22,3, sınav %-14,0; oynaklık %17. Rastgele yüzdelik (getiri/düşüş) %81. Y8: 2019-07 ve 2025-07, rakamlar Y ile hemen aynı.
+- Son bilinen reel faiz %5,9 (Aralık 2026): bugün %10 eşiğinin altında, yüksek bant eşiğine (%5) yakın. Bu verilerle başka eşik/oran denenmez.
+- Veri kontrolü: 16.12 Akıl sağlığı denetimi kırmızı, sebep arayüz duman testinde zaman aşımı (veri değil).
+
 ## 16.12.2026 Sektör sekmesi: düşüşte "en az düşen" başlığı (PR #79 canlıda, fd38e0d, Mustafa "Canlıya al" 16.12.2026)
 Mustafa "Küçük işlerler bunuda düzelt" + "Şimdi başla" (16.12.2026). Yalnız yazı; puan, liste, sepet, dağılım değişmez.
 - Sektör sayfası üstü kartında üç sektörün hepsi eksiyse başlık "Son 13 haftada en az düşen 3 sektör" (değilse "en güçlü"); kutuların altında "Aynı 13 haftada BIST 100: %-25,5" ve "Bu dönemde bütün sektörler düştü; yukarıdakiler en az düşen üçü."
