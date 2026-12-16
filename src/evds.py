@@ -41,6 +41,14 @@ AKIS = {"yabanci_hisse_net": "TP.MKNETHAR.M7", "yabanci_hisse_stok": "TP.MKNETHA
 AKIS_ARSIV = {"yabanci_hisse_net": "TP.PYUK3", "yabanci_hisse_stok": "TP.PYUK1"}           # öncesi (arşiv)
 BEKLENTI_YENI = {"enf_bekl_12a": "TP.PKAUO.S01.E.U"}
 BEKLENTI_ARSIV = {"enf_bekl_12a": "TP.BEKA.S01.E.U"}
+BEKLENTI_DOSYA = KOK / "data" / "evds_beklenti.csv"   # Özet beklenti takvimi (16.12.2026), aylık PKA
+BEKLENTI_TAKVIM = {
+    "tufe_yil_sonu": "TP.PKAUO.S01.D.U", "tufe_12a": "TP.PKAUO.S01.E.U", "tufe_gyil_sonu": "TP.PKAUO.S01.I.U",
+    "tufe_24a": "TP.PKAUO.S01.F.U",
+    "faiz_ilk": "TP.PKAUO.S04.C.U", "faiz_ikinci": "TP.PKAUO.S04.F.U", "faiz_ucuncu": "TP.PKAUO.S04.G.U",
+    "faiz_yil_sonu": "TP.PKAUO.S04.H.U", "faiz_12a": "TP.PKAUO.S04.D.U", "faiz_gyil_sonu": "TP.PKAUO.S04.I.U",
+    "faiz_24a": "TP.PKAUO.S04.E.U",
+}
 MAKRO_DOSYA = KOK / "data" / "evds_makro.csv"
 # Yalnız veri kaydı (aylık, ay sonu tarihli): kural ya da puan değildir. Ad: (seri kodu, aylığa toplama)
 MAKRO = {
@@ -279,6 +287,16 @@ def oncu_seriler(indir=None, bugun: pd.Timestamp | None = None) -> pd.DataFrame 
     return m[m.index <= bugun].dropna(how="all").sort_index()
 
 
+def beklenti_takvim_seriler(indir=None) -> pd.DataFrame | None:
+    """TCMB Piyasa Katılımcıları Anketi: TÜFE ve politika faizi beklentileri (aylık, son 3 yıl)."""
+    bas = (pd.Timestamp.today() - pd.DateOffset(years=3)).strftime("01-%m-%Y")
+    df = cek(BEKLENTI_TAKVIM, bas=bas, indir=indir)
+    if df is None:
+        return None
+    df = df.dropna(how="all")
+    return df if len(df) else None
+
+
 def elektrik_gunluk(indir=None, gun: int = 800) -> pd.DataFrame | None:
     """Günlük elektrik tüketimi (TEİAŞ, EVDS), son ~2 yıl: son 4 hafta / geçen yıl kıyası için."""
     bas = (pd.Timestamp.today() - pd.Timedelta(days=gun)).strftime("%d-%m-%Y")
@@ -343,6 +361,11 @@ def main() -> int:
             s = oncu[sut].dropna()
             if len(s):
                 print(f"EVDS öncü: {sut} {len(s)} ay, {s.index.min():%Y-%m} - {s.index.max():%Y-%m}")
+    bk = beklenti_takvim_seriler()
+    if bk is not None:
+        bk.to_csv(BEKLENTI_DOSYA, float_format="%.2f")
+        print(f"EVDS beklenti takvimi: {len(bk)} anket, son {bk.index.max():%Y-%m}")
+    _ozet_yaz("EVDS beklenti takvimi: " + (f"son anket {bk.index.max():%Y-%m}" if bk is not None else "YOK"))
     eg = elektrik_gunluk()
     if eg is not None:
         eg.to_csv(ELEKTRIK_DOSYA, float_format="%.1f")

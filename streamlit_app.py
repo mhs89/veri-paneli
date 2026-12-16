@@ -3719,6 +3719,43 @@ def ne_olursa_paneli(h: dict | None, bugun) -> None:
                    "Kurallardan çıkar, yatırım tavsiyesi değildir.")
 
 
+@st.cache_data(ttl=12 * 3600, show_spinner=False)
+def _beklenti_anketi() -> dict | None:
+    """PKA beklentileri: önce cumartesi EVDS dosyası (data/evds_beklenti.csv), yoksa TCMB'nin aylık PKA raporu."""
+    from src import beklenti_takvimi as bt, evds, sektor_bilgi
+
+    a = bt.anket_evds(sektor_bilgi._oku(evds.BEKLENTI_DOSYA))
+    if a is not None:
+        return a
+    try:
+        from src import beklentiler
+        p = beklentiler.pka()
+        return p if p and p.get("anket") else None
+    except Exception as e:
+        print(f"[uyari] PKA: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _faiz_ve_tufe():
+    from src import birlesik_strateji as bs
+
+    return bs.faiz_ve_tufe()
+
+
+def beklenti_takvimi_paneli(bugun) -> None:
+    """Reel faiz panelinin altında açılır bölüm (16.12.2026, Mustafa): PPK tarihleri, anket beklentileri ve beklenen
+    reel faizin dengeleme günlerindeki yolu. Yalnız bilgi; dağılım kuralı değişmez."""
+    from src import beklenti_takvimi as bt
+
+    with st.expander("Beklenti takvimi: reel faiz nereye gidiyor", expanded=False):
+        for satir in bt.metin(_beklenti_anketi(), _faiz_ve_tufe(), bt.ppk_takvimi(), bugun):
+            st.markdown(satir)
+        st.caption("Ara aylar anket noktaları arasında düz çizgiyle hesaplanır (varsayım). Kaynak: TCMB PPK takvimi, "
+                   "Piyasa Katılımcıları Anketi (EVDS, cumartesi güncellenir). Bilgi amaçlıdır, dağılımı değiştirmez. "
+                   "Yatırım tavsiyesi değildir.")
+
+
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
 def elektrik_nabzi_satiri() -> str | None:
     """Özet'te tek satır: son 4 hafta elektrik tüketimi, geçen yılın aynı dönemine göre (EVDS günlük, haftalık güncellenir)."""
@@ -3846,6 +3883,10 @@ def karar_ayrintilari(pv: dict | None = None) -> None:
         ne_olursa_paneli(h, bugun)
     except Exception as e:  # bilgi paneli; hata Özet'i düşürmesin
         print(f"[uyari] ne-olursa paneli: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        beklenti_takvimi_paneli(bugun)
+    except Exception as e:  # bilgi paneli; hata Özet'i düşürmesin
+        print(f"[uyari] beklenti takvimi: {type(e).__name__}: {e}", file=sys.stderr)
     nabiz = None
     try:   # ekonomi nabzı (14.12.2026, Mustafa): yalnız bilgi
         nabiz = elektrik_nabzi_satiri()

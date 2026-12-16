@@ -19,6 +19,15 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
+## 16.12.2026 Beklenti takvimi (dal `claude/beklenti-takvimi`, PR açık, birleşmedi)
+Mustafa (16.12.2026): "beklenti takvimini de oluşturman gerekir". Yalnız bilgi; dağılım kuralı değişmez.
+- Özet > Ayrıntılar'da reel faiz panelinin altında açılır "Beklenti takvimi": sıradaki PPK tarihleri (`config/ppk_takvimi.yaml`, TCMB resmi takvimi; 2027 2. yarı henüz açıklanmadı, açıklanınca elle eklenir) + anketteki toplantı beklentileri, PKA özeti, dengeleme günlerinde beklenen reel faiz, bandın ilk değiştiği dengeleme, eşiğe 0,5 puandan yakın günler.
+- Tanım kuralla aynı: politika faizi − bilinen son yıllık TÜFE (`birlesik_strateji.faiz_ve_tufe`, `_reel_faiz` artık bunu kullanır). Bugün %36 − Kasım TÜFE %30,08 = %5,9. Beklenen: politika faizi beklentisi − o ay için yıllık TÜFE beklentisi; ara aylar doğrusal (varsayım).
+- Veri: EVDS PKA serileri (`evds.BEKLENTI_TAKVIM`, TP.PKAUO.S01.D/E/I/F, S04.C/F/G/H/D/I/E) cumartesi `faiz_verisi.yml` ile `data/evds_beklenti.csv`; dosya yoksa TCMB PKA raporu (`beklentiler.pka`).
+- Aralık 2026 anketiyle sonuç: Ocak 2027 %6,1, Temmuz 2027 %5,7, Ocak 2028 %5,1, Temmuz 2028 %4,8 → bant ilk kez Temmuz 2028'de değişir (hisse %40 → %60). Ocak 2028 ve Temmuz 2028 eşiğe 0,5 puandan yakın.
+- "Politika faizi − 12 ay enflasyon beklentisi" (bugün %11,9) ayrı ölçü; kural onunla test edilmedi, panelde böyle yazıyor.
+- Testler: `tests/test_beklenti_takvimi.py` (5), duman testine PKA ve faiz/TÜFE sahteleri eklendi.
+
 ## 16.12.2026 Yüksek reel faiz basamağı testi: YETERSİZ ÖRNEK (dal `claude/yuksek-faiz-basamagi`, birleşmedi)
 Mustafa "Test ettir" (16.12.2026): reel faiz çok yüksekken hisse payı %40'tan düşsün mü. Ön kayıt `yuksek_faiz_basamagi` (sonuçtan önce): Y = dengeleme günü reel >= %10 ise %25 hisse/%25 altın/%50 fon; Y8 (bilgi) eşik %8. Kod `src/yuksek_faiz_testi.py`, iş `yuksek_faiz.yml` (özet iş kaydının "Özet" adımında da basılır), koşu 49915248359; özet gizli repoda `raporlar/yuksek_faiz_ozet_2026-12-16.txt`.
 - Sonuç: Y 2010-07 – 2025 arasında yalnız 1 dengelemede (2025-07) devreye girdi; haftaların %1'inde reel >= %10. Ön kayda göre YETERSİZ ÖRNEK, karar yok, canlı dağılım değişmez.

@@ -143,7 +143,9 @@ def kapiya_gore_dagilim(dagilim: dict, rejim_kapi: str | None, bagli: bool | Non
 
 
 # ----------------------------------------------------------------- canlı veri
-def _reel_faiz() -> float | None:
+def faiz_ve_tufe() -> tuple[float, tuple[pd.Timestamp, float]] | None:
+    """Bugünkü politika faizi ve bilinen son yıllık TÜFE (ay, değer); oranlar ondalık. Reel faizin iki bileşeni
+    (beklenti takvimi aynı tanımı kullanır, 16.12.2026)."""
     import borsapy as bp
     try:
         f = bp.TCMB().history("policy", period="max")
@@ -152,10 +154,17 @@ def _reel_faiz() -> float | None:
         faiz = faiz / 100 if faiz.median() > 1 else faiz
         t = bp.Inflation().tufe(start=(date.today() - pd.Timedelta(days=400)).isoformat()).sort_index()
         tufe = pd.to_numeric(t["YearlyInflation"], errors="coerce").dropna() / 100
-        return float(faiz.iloc[-1] - tufe.iloc[-1])
+        ay = pd.Timestamp(tufe.index[-1])
+        ay = ay.tz_localize(None) if ay.tzinfo else ay
+        return float(faiz.iloc[-1]), (ay, float(tufe.iloc[-1]))
     except Exception as e:
         print(f"[uyari] reel faiz: {e}", file=sys.stderr)
         return None
+
+
+def _reel_faiz() -> float | None:
+    ft = faiz_ve_tufe()
+    return None if ft is None else ft[0] - ft[1][1]
 
 
 def fon_kodu_ayikla(fon_ad: str | None) -> str | None:

@@ -152,6 +152,12 @@ def sahte_veri(monkeypatch, sahte_raporlar):
         ("src.faktor_ayristirma", "_fred", lambda kod, yil=3: pd.Series(
             2 + __import__("numpy").cumsum(__import__("numpy").random.default_rng(7).normal(0, 0.02, 520)),
             index=pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=520))),
+        # Beklenti takvimi (16.12.2026): PKA raporu ve politika faizi/TÜFE ağa çıkmasın
+        ("src.beklentiler", "pka", lambda: {"anket": "2026-12",
+                                             "tufe": {"yil_sonu": 29.93, "12_ay": 24.11, "24_ay": 18.58},
+                                             "faiz": {"ilk_toplanti": 36.0, "ikinci_toplanti": 36.0,
+                                                      "ucuncu_toplanti": 34.82, "yil_sonu": 36.0, "12_ay": 29.23}}),
+        ("src.birlesik_strateji", "faiz_ve_tufe", lambda: (0.36, (pd.Timestamp("2026-11-01"), 0.3008))),
         ("src.piyasa", "ozet", lambda: [{"ad": "BIST 100", "deger": 10000.0, "degisim_gun": -0.01}]),
         ("src.kuresel", "topla", lambda: [
             {"ad": "S&P 500 vadeli", "grup": "Küresel", "tur": "fiyat", "deger": 6000.0, "degisim": 0.004,
