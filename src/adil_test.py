@@ -110,18 +110,21 @@ def tutma_getirisi(getiri: pd.DataFrame, cikislar: dict[str, pd.Timestamp], naki
 
 
 def portfoy(R: pd.DataFrame, secimler: dict, nakit: pd.Series, maliyet: float = MALIYET,
-            gecikme: int = 1) -> pd.Series:
+            gecikme: int = 1, ek_maliyet: dict | None = None) -> pd.Series:
     """Haftalık portföy değeri. secimler: karar tarihi -> [kodlar] (eşit ağırlık) ya da {kod: ağırlık}
-    (toplamı <= 1; kalan nakitte). İşlem `gecikme` hafta sonra o haftanın kapanışında; arada ağırlık kayar."""
+    (toplamı <= 1; kalan nakitte). İşlem `gecikme` hafta sonra o haftanın kapanışında; arada ağırlık kayar.
+    ek_maliyet: karar tarihi -> {kod: ek gidiş-dönüş maliyeti} (az işlem gören hisse kayması; yoksa 0)."""
     idx = R.index
     pos = {t: i for i, t in enumerate(idx)}
     kolon = {k: j for j, k in enumerate(R.columns)}
     Rv = R.to_numpy(dtype=float)
     nv = nakit.reindex(idx).fillna(0.0).to_numpy(dtype=float)
-    uygula = {}
+    uygula, ek_i = {}, {}
     for t, s in secimler.items():
         if t in pos and pos[t] + gecikme < len(idx):
             uygula[pos[t] + gecikme] = s
+            ek_i[pos[t] + gecikme] = (ek_maliyet or {}).get(t) or {}
+    ek_son: dict[str, float] = {}
     if not uygula:
         return pd.Series(dtype=float)
     adimlar = sorted(uygula)
@@ -139,8 +142,9 @@ def portfoy(R: pd.DataFrame, secimler: dict, nakit: pd.Series, maliyet: float = 
             w = {k: 1.0 / len(ks) for k in ks} if ks else {}
         hedef = {k: V * v for k, v in w.items()}
         hedef_nakit = V - sum(hedef.values())
-        devir = sum(abs(hedef.get(k, 0.0) - eski.get(k, 0.0)) for k in set(hedef) | set(eski))
-        kesinti = devir * maliyet / 2
+        ek_son.update(ek_i.get(i) or {})
+        kesinti = sum(abs(hedef.get(k, 0.0) - eski.get(k, 0.0)) * (maliyet + ek_son.get(k, 0.0))
+                      for k in set(hedef) | set(eski)) / 2
         olcek = (V - kesinti) / V if V > 0 else 1.0
         hedef = {k: v * olcek for k, v in hedef.items()}
         hedef_nakit *= olcek
