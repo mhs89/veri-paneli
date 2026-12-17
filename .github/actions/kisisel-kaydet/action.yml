@@ -7,6 +7,12 @@ inputs:
   mesaj:
     description: Commit mesajı (sonuna tarih eklenir)
     required: true
+  sil:
+    description: >-
+      Boşlukla ayrılmış dosya yolları. İş bu dosyayı sildiyse gizli repodan da silinir (ör. alarm geçince
+      raporlar/ALARM.md). Kopyalama silmeyi taşımaz; 17.12.2026'da eski alarm bu yüzden Özet'te kaldı.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -14,10 +20,14 @@ runs:
       env:
         YOLLAR: ${{ inputs.yollar }}
         MESAJ: ${{ inputs.mesaj }}
+        SIL: ${{ inputs.sil }}
       run: |
         shopt -s nullglob
         for y in $YOLLAR; do
           if [ -e "$y" ]; then cp -r --parents "${y%/}" _kisisel/; fi
+        done
+        for y in $SIL; do
+          if [ ! -e "$y" ] && [ -e "_kisisel/$y" ]; then rm -f "_kisisel/$y"; echo "gizli repodan silindi: $y"; fi
         done
         cd _kisisel
         git add -A

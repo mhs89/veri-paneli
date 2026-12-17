@@ -45,7 +45,7 @@ Değişiklikten önce buraya bak; yalnızca işin dosyalarını aç. Mimari değ
 - borsapy (`vendor/`, `scripts/borsapy_guncelle.py`): fiyat, mali tablo, İş Yatırım tarama. İş Yatırım formatları: XI_29 sanayi (konsolide, 'Ana Ortaklık Payları' satırı var), UFRS_K banka/sigorta konsolide, UFRS banka/sigorta solo (yalnız konsolide yoksa), XI_29K faktoring/leasing (`sirket_raporu._grup_sirasi`, `oranlar._grup_sirasi`, `temel_test.mali_veri`). `src/veri.py`: fiyat geçmişi ve önbellek.
 - `src/evren.py`: tüm BIST temel oranları. `src/evren_gecmisi.py`: borsadan çıkanlar dahil hisse listesi.
 - yfinance ve diğerleri yalnız çapraz kontrol: `src/capraz_kontrol.py`, `dogrulama.py`.
-- `src/hazir_veri.py`: günde 2 kez Actions'ta hazırlanan paket (`hazir-veri` dalı). `src/kisisel_senkron.py`: gizli depodan çıktı indirir.
+- `src/hazir_veri.py`: günde 2 kez Actions'ta hazırlanan paket (`hazir-veri` dalı). `src/kisisel_senkron.py`: gizli depodan çıktı indirir (arşivde olmayan `raporlar/ALARM.md` silinir). Gizli depoya kayıt (`.github/actions/kisisel-kaydet`) kopyalar; silinmesi gereken dosyalar `sil:` ile verilir. Özet/Raporlar'daki "Sert hareket" uyarısı yalnız ALARM.md tarihi `makro_son.md` ile aynıysa görünür (`streamlit_app.alarm_guncel_mi`).
 - `src/portfoy*.py`: kişisel portföy (gizli depo).
 
 ## Geçmiş testleri (Actions'ta koşar, ~10 satırlık özet yazar)

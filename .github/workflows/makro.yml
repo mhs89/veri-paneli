@@ -64,3 +64,4 @@ jobs:
         with:
           yollar: "raporlar/ data/fon_akisi.csv data/beklentiler/"
           mesaj: "Günlük makro kontrol"
+          sil: "raporlar/ALARM.md"   # alarm geçtiyse eski alarm gizli repoda kalmasın

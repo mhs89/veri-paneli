@@ -1658,6 +1658,20 @@ def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
         at.session_state["sayfa"] = "🏠 Özet"
         at.run()
         assert "Bu uyarı dağılımı değiştirmez" in _sayfa_metni(at)
+        # Sonraki makro kontrol alarmsızsa eski alarm Özet'te ve Raporlar'da görünmez (17.12.2026 Brent)
+        (klasor / "ALARM.md").write_text("# Günlük makro kontrol – 2026-12-12\n\n**RİSK ALARMI:** Brent petrol "
+                                         "günlük -5.6% (eşik ±5%)\n", encoding="utf-8")
+        eski_makro = (klasor / "makro_son.md").read_text(encoding="utf-8")
+        (klasor / "makro_son.md").write_text("# Günlük makro kontrol – 2026-12-16\n\nSert hareket yok.\n",
+                                             encoding="utf-8")
+        try:
+            at.run()
+            assert "<b>Sert hareket:</b>" not in _sayfa_metni(at) and "Brent petrol günlük" not in _sayfa_metni(at)
+            at.session_state["sayfa"] = "📄 Raporlar"
+            at.run()
+            assert not any("Sert hareket" in w.value for w in at.warning)
+        finally:
+            (klasor / "makro_son.md").write_text(eski_makro, encoding="utf-8")
     finally:
         (klasor / "ALARM.md").unlink(missing_ok=True)
 
