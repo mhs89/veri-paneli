@@ -19,11 +19,17 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
+## 17.12.2026 Zamanlayıcı kontrolü (Mustafa 16.12 "Yarın kontrol et"): SORUN YOK, değişiklik yok
+- 16.12 akşam işleri saatinde: 18:30 cron'u 10:26'da (TR) geldi, bekleyip 18:30'da makro, hedef kaydı, KAP anlaşma, piyasa değerlemesini başlattı; 18:45 hazır veri 18:45'te. Hepsi başarılı.
+- Düzeltme: 15.12 notundaki "GitHub erken başlatıyor" eksikti. GitHub aynı cron'u günde bir-iki kez, saatinden ~8 saat önce ile ~11 saat sonra arasında veriyor. 16.12'de 18:30 ve 18:45 cron'ları ayrıca 01:43–01:47'de (TR, 17.12) ikinci kez geldi; işler ikinci kez koştu (hepsi başarılı). Zararsız: kayıtlar UTC tarihine göre aynı güne yazılıyor ve gün+kod ile tekilleşiyor (hedef kaydı `drop_duplicates(["tarih","kod"])`, KAP `no`). Sabah işleri (06:00/06:30/07:15) 16.12'de 16:51/17:41/18:26'da geldi; önceki akşam da gelmişlerdi, veri kapanış sonrası.
+- 4 Ocak ileri kaydı: `0 4 4 * *` 3 Ocak akşamı ile 4 Ocak öğleden sonra arasında gelebilir; kayıt haftalık (W-FRI) son kapanışı kullanır (`ileri_kayit.hafta`), yani 3 ya da 4 Ocak'ta aynı hafta (1 Ocak haftası) kaydedilir, ay içinde tek kayıt (`ay_kayitli`). 3 Ocak'ta gelirse kayıt dosyasının tarihi 2027-01-03 olur (veri aynı). 6'sı yedeği duruyor.
+
 ## 17.12.2026 Eski "Sert hareket" uyarısı (dal `claude/eski-alarm`, PR bekliyor)
 Mustafa: "Petrol hala eksi 5 diyor kaç gün öncenin verisi bu" + "Şimdi düzelt". Yalnız uyarı gösterimi; dağılım, puan, liste değişmez.
 - Neden: Brent %-5,6 alarmı 11.12 (cuma) hareketiydi (canlidoviz 89,72 → 84,64), 12.12 kontrolünde ALARM.md yazıldı. Sonraki kontrollerde alarm yok (16.12 22:43Z koşusunda "issue aç" adımı atlandı), `makro.py` ALARM.md'yi siliyor ama `kisisel-kaydet` yalnız kopyalıyor, silmeyi gizli repoya taşımıyordu; uygulama da arşivde olmayan dosyayı silmiyordu. Hesap hatası değil, bayat dosya. Aynı yol tüm göstergeler için (dolar, altın, BIST 100) geçerliydi.
 - Düzeltme: `kisisel-kaydet` yeni `sil:` girdisi, `makro.yml` `sil: raporlar/ALARM.md`; `kisisel_senkron.arsivi_ac` arşivde olmayan ALARM.md'yi siler; `streamlit_app.alarm_guncel_mi`: ALARM.md tarihi `makro_son.md`'den eskiyse uyarı gösterilmez (makro_son yoksa 4 günden eski alarm gösterilmez); uyarı satırına kontrol günü eklendi ("(12.12.2026 kontrolü)").
 - Testler: `tests/test_alarm_tazelik.py` (5), `test_kisisel_senkron` (+2), duman testine eski alarm senaryosu.
+- PR #81'in ilk test işi GitHub'da %57'de takılıp 30 dk'da iptal oldu: `test_ozet_canli.test_makro_eski_veriyle_alarm_vermez` `makro.calistir` içinde gerçek veri indiriyordu (beklentiler, siyasi takvim, dagilim_testi.veri_topla). Bu üçü testte ağsız yapıldı; test artık ağa çıkmıyor.
 - Brent son veriler (canlidoviz, 17.12 sabahı): 15.12 83,07 (%-1,9), 16.12 86,65 (+%4,3, gün içi son değer olabilir); ±%5 eşiği aşılmadı.
 
 ## 16.12.2026 Beklenti takvimi (PR #80 canlıda, 0e5f3e2, Mustafa "Canlıya al" 17.12.2026 01:37)

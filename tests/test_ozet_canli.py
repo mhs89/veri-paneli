@@ -169,6 +169,14 @@ def test_makro_eski_veriyle_alarm_vermez(monkeypatch):
     ayar = {"gostergeler": [{"kod": "gram-altin", "ad": "Gram altın", "kaynak": "fx", "gunluk_esik": 0.03}]}
     monkeypatch.setattr(makro, "ayarlari_oku", lambda: ayar)
     monkeypatch.setattr(makro, "takvim", lambda a: pd.DataFrame())
+    # Ağa çıkmasın: 17.12.2026'da bu test GitHub'da gerçek veri indirirken takıldı, iş 30 dk'da iptal oldu
+    from src import beklentiler, dagilim_testi, siyasi_takvim
+
+    def _ag_yok(*a, **k):
+        raise RuntimeError("testte ağ yok")
+    monkeypatch.setattr(beklentiler, "bolum", _ag_yok)
+    monkeypatch.setattr(siyasi_takvim, "yaklasan_metni", _ag_yok)
+    monkeypatch.setattr(dagilim_testi, "veri_topla", _ag_yok)
     for seri, alarm_var in ((takili, False), (taze, True)):
         monkeypatch.setattr(makro, "_seri", lambda g, s=seri: s)
         try:
