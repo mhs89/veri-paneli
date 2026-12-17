@@ -3650,18 +3650,54 @@ def _reel_faiz_nedeni(h: dict) -> str:
     return (f"Neden bu dağılım: reel faiz {_oran_tr(rf, 1)}. Kural, reel faiz {aralik} hisseye {hisse} veriyor.")
 
 
-def risk_alarmi_satiri() -> str | None:
-    """raporlar/ALARM.md varsa içindeki tek alarm satırı ('RİSK ALARMI: ...'), yoksa None."""
-    dosya = RAPORLAR / "ALARM.md"
-    if not dosya.exists():
+ALARM_EN_FAZLA_GUN = 4  # makro_son.md okunamazsa bundan eski alarm gösterilmez (hafta sonu + tatil payı)
+
+
+def _makro_tarihi(dosya: Path):
+    """Makro rapor başlığındaki tarih ('# Günlük makro kontrol – 2026-12-11'); yoksa None."""
+    try:
+        bas = dosya.read_text(encoding="utf-8").lstrip().splitlines()[0]
+        m = re.search(r"(\d{4}-\d{2}-\d{2})", bas)
+        return datetime.strptime(m.group(1), "%Y-%m-%d").date() if m else None
+    except Exception:
         return None
+
+
+def alarm_guncel_mi(alarm: Path | None = None, makro_son: Path | None = None, bugun=None) -> bool:
+    """ALARM.md son makro kontrolden mi? Sonraki kontrolde alarm yoksa dosya eskidir.
+
+    17.12.2026: gizli repoya kayıt silinen dosyayı silmiyordu; 11.12'deki Brent %-5,6 alarmı
+    16.12'deki alarmsız kontrolden sonra da Özet'te kaldı. Kayıt artık siliyor (kisisel-kaydet
+    'sil'); bu da ikinci güvence."""
+    alarm = alarm or RAPORLAR / "ALARM.md"
+    makro_son = makro_son or RAPORLAR / "makro_son.md"
+    if not alarm.exists():
+        return False
+    a = _makro_tarihi(alarm)
+    if a is None:
+        return True
+    m = _makro_tarihi(makro_son) if makro_son.exists() else None
+    if m is not None:
+        return m <= a
+    bugun = bugun or datetime.now(ZoneInfo("Europe/Istanbul")).date()
+    return (bugun - a).days <= ALARM_EN_FAZLA_GUN
+
+
+def risk_alarmi_satiri() -> str | None:
+    """raporlar/ALARM.md güncelse içindeki tek alarm satırı ('RİSK ALARMI: ...') ve kontrol günü, yoksa None."""
+    dosya = RAPORLAR / "ALARM.md"
+    if not alarm_guncel_mi(dosya):
+        return None
+    a = _makro_tarihi(dosya)
+    gun = f" ({a:%d.%m.%Y} kontrolü)" if a else ""
     try:
         for satir in dosya.read_text(encoding="utf-8").splitlines():
             if "RİSK ALARMI" in satir:
-                return satir.replace("**", "").replace("RİSK ALARMI:", "").strip() or None
+                metin = satir.replace("**", "").replace("RİSK ALARMI:", "").strip()
+                return (metin + gun) if metin else None
     except Exception:
         return None
-    return "Günlük makro kontrolde alarm var."
+    return "Günlük makro kontrolde alarm var" + gun
 
 
 def _veri_rozeti(pv: dict | None) -> str:
@@ -5476,7 +5512,7 @@ def sekme_raporlar() -> None:
     st.subheader("Kayıtlı raporlar")
     rapor_yenile_bolumu()
     alarm = RAPORLAR / "ALARM.md"
-    if alarm.exists():
+    if alarm_guncel_mi(alarm):
         # 11.12.2026: raporun tamamı kırmızı kutuda gösteriliyordu; artık tek satır uyarı, tamamı katlanır bölümde
         st.warning(f"Sert hareket: {risk_alarmi_satiri() or 'günlük makro kontrolde alarm var'}.")
         with st.expander("Alarm raporunun tamamı"):

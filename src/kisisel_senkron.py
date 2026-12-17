@@ -14,12 +14,15 @@ from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
 KLASORLER = ("raporlar", "data", "config")  # config: gizli repodaki ayar dosyaları (ör. takip listesi)
+# Gizli repodan silinince uygulamada da silinmesi gereken dosyalar (alarm geçince ALARM.md, 17.12.2026)
+SILINENLER = ("raporlar/ALARM.md",)
 
 
 def arsivi_ac(veri: bytes, hedef: Path = KOK, klasorler: tuple[str, ...] = KLASORLER) -> int:
     """GitHub tarball'ındaki (üst klasör 'sahip-repo-sha/') izinli klasörleri hedefe yazar. Yazılan dosya sayısı."""
     sayi = 0
     hedef = hedef.resolve()
+    gelenler: set[str] = set()
     with tarfile.open(fileobj=io.BytesIO(veri), mode="r:gz") as tar:
         for uye in tar.getmembers():
             if not uye.isfile():
@@ -30,6 +33,7 @@ def arsivi_ac(veri: bytes, hedef: Path = KOK, klasorler: tuple[str, ...] = KLASO
             yol = hedef.joinpath(*parcalar).resolve()
             if hedef not in yol.parents:
                 continue
+            gelenler.add("/".join(parcalar))
             kaynak = tar.extractfile(uye)
             if kaynak is None:
                 continue
@@ -37,6 +41,10 @@ def arsivi_ac(veri: bytes, hedef: Path = KOK, klasorler: tuple[str, ...] = KLASO
             with open(yol, "wb") as f:
                 shutil.copyfileobj(kaynak, f)
             sayi += 1
+    if sayi:  # boş/bozuk arşivde hiçbir şey silinmez
+        for ad in SILINENLER:
+            if ad.split("/")[0] in klasorler and ad not in gelenler:
+                (hedef / ad).unlink(missing_ok=True)
     return sayi
 
 
