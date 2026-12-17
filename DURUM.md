@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 15.12.2026 (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -24,7 +24,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Düzeltme: 15.12 notundaki "GitHub erken başlatıyor" eksikti. GitHub aynı cron'u günde bir-iki kez, saatinden ~8 saat önce ile ~11 saat sonra arasında veriyor. 16.12'de 18:30 ve 18:45 cron'ları ayrıca 01:43–01:47'de (TR, 17.12) ikinci kez geldi; işler ikinci kez koştu (hepsi başarılı). Zararsız: kayıtlar UTC tarihine göre aynı güne yazılıyor ve gün+kod ile tekilleşiyor (hedef kaydı `drop_duplicates(["tarih","kod"])`, KAP `no`). Sabah işleri (06:00/06:30/07:15) 16.12'de 16:51/17:41/18:26'da geldi; önceki akşam da gelmişlerdi, veri kapanış sonrası.
 - 4 Ocak ileri kaydı: `0 4 4 * *` 3 Ocak akşamı ile 4 Ocak öğleden sonra arasında gelebilir; kayıt haftalık (W-FRI) son kapanışı kullanır (`ileri_kayit.hafta`), yani 3 ya da 4 Ocak'ta aynı hafta (1 Ocak haftası) kaydedilir, ay içinde tek kayıt (`ay_kayitli`). 3 Ocak'ta gelirse kayıt dosyasının tarihi 2027-01-03 olur (veri aynı). 6'sı yedeği duruyor.
 
-## 17.12.2026 Eski "Sert hareket" uyarısı (dal `claude/eski-alarm`, PR bekliyor)
+## 17.12.2026 Eski "Sert hareket" uyarısı (PR #81 canlıda, 65aa6a4, Mustafa "Canlıya al" 17.12.2026 09:23)
 Mustafa: "Petrol hala eksi 5 diyor kaç gün öncenin verisi bu" + "Şimdi düzelt". Yalnız uyarı gösterimi; dağılım, puan, liste değişmez.
 - Neden: Brent %-5,6 alarmı 11.12 (cuma) hareketiydi (canlidoviz 89,72 → 84,64), 12.12 kontrolünde ALARM.md yazıldı. Sonraki kontrollerde alarm yok (16.12 22:43Z koşusunda "issue aç" adımı atlandı), `makro.py` ALARM.md'yi siliyor ama `kisisel-kaydet` yalnız kopyalıyor, silmeyi gizli repoya taşımıyordu; uygulama da arşivde olmayan dosyayı silmiyordu. Hesap hatası değil, bayat dosya. Aynı yol tüm göstergeler için (dolar, altın, BIST 100) geçerliydi.
 - Düzeltme: `kisisel-kaydet` yeni `sil:` girdisi, `makro.yml` `sil: raporlar/ALARM.md`; `kisisel_senkron.arsivi_ac` arşivde olmayan ALARM.md'yi siler; `streamlit_app.alarm_guncel_mi`: ALARM.md tarihi `makro_son.md`'den eskiyse uyarı gösterilmez (makro_son yoksa 4 günden eski alarm gösterilmez); uyarı satırına kontrol günü eklendi ("(12.12.2026 kontrolü)").
