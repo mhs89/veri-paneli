@@ -19,6 +19,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
+## 18.12.2026 Sepet - BIST 30 endeks fonu karşılaştırması (yalnız rapor; dal claude/sepet-endeks, ön kayıt sepet_endeks o dalda; canlı kod değişmedi)
+- Düzeltilmiş motor (adil_kiyas A zinciri), 2015-01 - 2025-12, 44 karar. XU030 fiyat + en likit 30 net temettü vekili, fon ücreti ana %2,0 (İş Portföy BIST 30 fonu yönetim ücreti %1,90, 18.12 kontrol).
+- Sepet (maliyet %0,4): yıllık %34,9, reel %6,0, düşüş -%30,5, oynaklık %27. BIST 30 fon: %24,3, reel -%2,4, -%31,0, %27.
+- Yıllık fazla %8,9, %90 aralık %1,9 / %16,6 (26 haftalık blok bootstrap) -> ön kayıtlı karar: "anlamlı biçimde geçiyor". Kayma %0,9'da da alt uç +%1,0; ücretsiz endekse karşı %6,7 [-%0,1, %14,2] (sınırda).
+- Karışımlar (sepet/endeks): 0/100 %23,9 | 25/75 %26,8 | 50/50 %29,6 | 75/25 %32,3 | 100/0 %34,9; düşüş ve oynaklık hepsinde ~-%30 / %26-27 (karışım riski azaltmıyor).
+- Yorum (çıkarım): fazlanın büyük kısmı büyük olasılıkla eşit ağırlık + orta boy etkisi; skorun rastgeleye üstünlüğü kanıtlanmadı (%87). Test yanlılıkları (bugünkü piyasa değeri, sektör haritası) sepetin lehine olabilir.
+
 ## 18.12.2026 Adil kıyas testi ve ileri kayıt ek ölçümü (PR #82 main'de, f8c5e67, Mustafa "Birleştir" 18.12.2026 09:48)
 - Ön kayıt `adil_kiyas` (config/on_kayit.yaml), kod `src/adil_kiyas_testi.py`, iş akışı `adil_kiyas.yml`. Sabit veri kopyası 2026-12-13, 665 hisse, çıkan 118.
 - Kontrol satırları eskiyi tekrarladı: A eski motor %85 (eski 83-85), M2 eski motor %97 (eski 96). Sonuç kullanılabilir.
