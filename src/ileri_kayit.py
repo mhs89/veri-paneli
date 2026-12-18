@@ -500,7 +500,7 @@ def main() -> int:
 
     bugun = date.today()
     evren_tum = [c["symbol"] for c in bp.Index(temel_skor.kurallari_oku()["geri_test"].get("evren_endeks", "XUTUM")).components]
-    fiyatlar, endeks, enflasyon, _, _ = tg.uzun_veri_toplam(evren_tum, "2024-01-01")
+    fiyatlar, endeks, enflasyon, katki, _ = tg.uzun_veri_toplam(evren_tum, "2024-01-01")
     fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
     kapanis = pd.DataFrame({k: v["Close"] for k, v in fiyatlar.items()}).reindex(endeks.index)
     tutar = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in fiyatlar.items() if "Volume" in v}).reindex(
@@ -541,6 +541,11 @@ def main() -> int:
                    ensure_ascii=False, indent=1), encoding="utf-8")
     (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))
+    try:  # ek ölçüm (18.12.2026): yalnız okur; hata kaydı ve kararı etkilemez
+        from src import ileri_olcum
+        print("\n".join(ileri_olcum.yaz(ks, kapanis, katki, endeks, tufe, KOK, LISTELER, bugun)))
+    except Exception as e:
+        print(f"[uyari] ek ölçüm yazılamadı: {type(e).__name__}: {e}")
     return 0
 
 
