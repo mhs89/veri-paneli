@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 18.12.2026 (test altyapısı denetimi raporu, kod değişmedi); 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 18.12.2026 Test altyapısı denetimi (yalnız inceleme; kod değişmedi, Mustafa'nın onayını bekliyor)
+Mustafa (18.12.2026): yeni özellik yok; önce backtest güvenilirliği, sonra 4 Ocak ileri kaydı, sonra Fisher reel faiz karşılaştırması; onaysız kod yok.
+- Yüksek öncelik: (1) Rastgele kıyas havuzu: `adil_test.rastgele_secimler` likit 100'ün tamamından çeker; skoru olmayan (veri yok, kapsam eşiği %70) ve sonradan borsadan çıkan (−%30) hisseler rastgeleye girer, stratejiye giremez; 6 en likit 30 + 4 diğer kalıbı rastgelede yok. (2) Piyasa değeri bugünkü `marketCap` × fiyat oranıyla geriye taşınıyor (`model_testi.kesit_skor`): bedelli artırımlar geçmişe yansır (gelecek bilgisi), çıkanlarda piyasa değeri yok. (3) İşlem durması sonrası ilk haftanın getirisi sıfırlanıyor (`pct_change(fill_method=None)` + `fillna(0)`). (4) Evren bugünkü XUTUM + 2015 sonrası çıkanlar: XUTUM dışında işlem görmeye devam edenler (ör. Yakın İzleme) yok, 2015 öncesi çıkan yok; −%30 ayrılış duyarlılığı raporlanmıyor.
+- Orta: test zinciri canlıdan farklı (çeyreklik karar, sektör sınırı yok, likit 250); %0,4 gidiş-dönüş maliyet, kayma yok, rastgele her kararda baştan seçildiği için daha çok maliyet öder; yayın gecikmesi sabit 75/100 gün (genelde ihtiyatlı, gecikme kontrolü yalnız P için koşuldu, A için değil); sektör haritası bugünkü; BIST 30 yerine o günün en likit 30'u; TÜFE 4 hafta kaydırma tarih damgasına göre kontrol edilmeli.
+- İleri kayıt (`ileri_kayit.py`): eşit ağırlık fiyat getirisi, temettü yok, çıkan/fiyatsız hisse dışarıda; BIST 30, maksimum düşüş, oynaklık, TWR/XIRR, giriş-çıkış kaydı, portföy düzeyi (dağılım + sepet) seri yok.
+- Fisher: bugün basit %36 − %30,08 = %5,9 (yüksek bant), Fisher 1,36/1,3008 − 1 = %4,55 (normal bant: %60 hisse). Aynı %5 eşik Fisher'da daha sıkı (π=%30'da basit %5 ≈ Fisher %3,85). Politika faizi basit yıllık; bileşik alınırsa sonuç çok değişir, plan bunu sabitlemeli.
 
 ## 17.12.2026 Zamanlayıcı kontrolü (Mustafa 16.12 "Yarın kontrol et"): SORUN YOK, değişiklik yok
 - 16.12 akşam işleri saatinde: 18:30 cron'u 10:26'da (TR) geldi, bekleyip 18:30'da makro, hedef kaydı, KAP anlaşma, piyasa değerlemesini başlattı; 18:45 hazır veri 18:45'te. Hepsi başarılı.
