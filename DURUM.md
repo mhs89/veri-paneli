@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 18.12.2026 (adil kıyas testi bitti; ileri kayda ek ölçüm dalda, birleştirme Mustafa'nın onayını bekliyor); 18.12.2026 (test altyapısı denetimi raporu); 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 18.12.2026 (adil kıyas testi + ileri kayda ek ölçüm PR #82 main'de, Mustafa "Birleştir" 18.12.2026 09:48); 18.12.2026 (test altyapısı denetimi raporu); 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -19,13 +19,13 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 18.12.2026 Adil kıyas testi ve ileri kayıt ek ölçümü (dal `claude/adil-test-duzeltme`, birleşmedi)
+## 18.12.2026 Adil kıyas testi ve ileri kayıt ek ölçümü (PR #82 main'de, f8c5e67, Mustafa "Birleştir" 18.12.2026 09:48)
 - Ön kayıt `adil_kiyas` (config/on_kayit.yaml), kod `src/adil_kiyas_testi.py`, iş akışı `adil_kiyas.yml`. Sabit veri kopyası 2026-12-13, 665 hisse, çıkan 118.
 - Kontrol satırları eskiyi tekrarladı: A eski motor %85 (eski 83-85), M2 eski motor %97 (eski 96). Sonuç kullanılabilir.
 - A (canlı skor) adil kıyas, ayrılış -%30: rastgele yüzdelik %87 -> ELENİR (<%90). 0: %89, -%100: %88. Yıllık %+34,9, maks düşüş %-30,5 (stratejinin hisseleri likit, boşluk/ayrılıştan etkilenmedi). Sonuç değişmedi: canlı skorun beceri kanıtı yok; canlı kural değişmedi.
 - M2 adil (boşluk), ayrılış -%30: %96, hedef tuttu -> test sınıfı aday; 0: %95, -%100: %98. M2 2027 ileri kayıtta kalır (karar Ocak 2028); canlıya geçmez.
 - Geçmiş piyasa değeri düzeltmesi yapılmadı: ödenmiş sermaye geçmişi arşivde yok (ayrı iş). Düzeltme etkisi ilk raporda söylenenden küçük (kurumsal_islem_duzelt bedelsiz/bedelli boşluklarını zaten düzeltiyor).
-- İleri kayıt ek ölçümü `src/ileri_olcum.py` (ileri_kayit.main sonunda, try içinde; kayıt ve karar değişmez): temettülü TWR, maliyet (%0,4 değişen pay), Fisher reel, maks düşüş, yıllık oynaklık, BIST 30 ve BIST 100 (fiyat), XIRR (=yıllık TWR, dış akış yok), kayıt başına giren/çıkan, haftalık seri; fiyatı kesilen hisse son fiyatta, -%30 duyarlılığı. Çıktı raporlar/ileri_olcum.json + ileri_olcum_ozet.txt. 4 Ocak'tan önce birleşmesi için Mustafa'nın onayı gerekir.
+- İleri kayıt ek ölçümü `src/ileri_olcum.py` (ileri_kayit.main sonunda, try içinde; kayıt ve karar değişmez): temettülü TWR, maliyet (%0,4 değişen pay), Fisher reel, maks düşüş, yıllık oynaklık, BIST 30 ve BIST 100 (fiyat), XIRR (=yıllık TWR, dış akış yok), kayıt başına giren/çıkan, haftalık seri; fiyatı kesilen hisse son fiyatta, -%30 duyarlılığı. Çıktı raporlar/ileri_olcum.json + ileri_olcum_ozet.txt. Birleşmeden sonra ileri_kayit main'de bir kez koştu (yeni ay kaydı yazmaz, raporları yeniler); çıktısı gizli repoda.
 - Bilinen yerel test notu: kapta tabulate/borsapy eksik olduğu için 37 test yerelde düşüyor; GitHub'da pytest geçti.
 
 ## 18.12.2026 Test altyapısı denetimi (yalnız inceleme; kod değişmedi, Mustafa'nın onayını bekliyor)
