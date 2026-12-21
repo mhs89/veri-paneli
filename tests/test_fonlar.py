@@ -120,3 +120,23 @@ def test_varlik_paylari_son_tarih():
                       "asset_type": ["Hisse Senedi", "Hisse Senedi", "Ters-Repo"], "weight": [50, 95, 5]})
     p = fn.varlik_paylari(d)
     assert p == {"hs": 0.95, "tr": 0.05}
+
+
+def test_kiyastan_sapan_fon_elenir():
+    kova = AYAR["kovalar"]["altin"]
+    s = [{"kod": k, "ucret": 1.0, "buyukluk": 5e9, "gun": 700, "ana_pay": 0.95, "sicrama": 0.01, "takip_fark": f}
+         for k, f in [("A", -0.01), ("B", -0.015), ("C", -0.02), ("H", 0.084)]]
+    out = {x["kod"]: x for x in fn.kova_sirala(s, kova, AYAR)}
+    assert not out["H"]["uygun"] and "sapıyor" in out["H"]["neden"]
+    assert out["A"]["uygun"]
+    k2 = AYAR["kovalar"]["katilim"]
+    n = fn.onerilebilir({"akran_fark": 0.05, "gun": 700, "buyukluk": 5e9, "faizli_pay": 0.0}, AYAR, k2)
+    assert n == (False, "benzer fonlardan çok farklı gidiyor")
+
+
+def test_dene_dataframe_ve_bos(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    df = pd.DataFrame({"Price": [1.0, 2.0]})
+    assert fn._dene(lambda: df, "x") is df
+    say = []
+    assert fn._dene(lambda: say.append(1) or {}, "y") is None and len(say) == 3

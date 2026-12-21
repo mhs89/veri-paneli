@@ -28,6 +28,13 @@ yil: 3
 #   dahil). sicrama_kiyas: akran ile fon, aynı kovadaki fonların günlük getiri ortancasıyla kıyaslanır (aynı
 #   değerleme saati). Eşikler aynı kaldı. Katılımda da fonun kendi getirisi yerine akran ortancasına göre sapma.
 # - Varlık dağılımı alınamayan TEFAS fonu önerilmez (eleme yapılamadı).
+# - Kıyasından sapma (Mustafa'nın güvenlik isteğinden sonra eklendi, 21.12.2026): fonun yıllık farkı kova
+#   ortancasından fark_siniri'ndan fazla uzaksa elenir (katılımda akran farkı). Pasif fon kıyasını izlemeli;
+#   kıyası çok geçen ya da çok geride kalan fon başka bir şey yapıyor demektir (ör. altın fonunda yılda +%8).
+# - Veri sağlığı: bir kovada aday 0 ya da verisi alınamayan fon payı veri_eksik_en_cok'tan fazlaysa sonuç
+#   "veri hatası" sayılır, kaydedilmez; uygulama önceki sağlam sonucu gösterir (hatalı veriyle çalışılmaz).
+fark_siniri: 0.03
+veri_eksik_en_cok: 0.20
 ucret_fazla_puan: 1.0
 
 # Ad eşleşmesi büyük harfle (Türkçe). ad_gruplar: her grup için en az bir kelime geçmeli (gruplar VE).

@@ -203,9 +203,15 @@ def puanla(satirlar: list[dict], agirlik: dict) -> None:
         s["puan"] = round(100 * p / toplam, 1)
 
 
-def onerilebilir(s: dict, ayar: dict, kova: dict | None = None, ucret_ortanca: float | None = None
-                 ) -> tuple[bool, str]:
+def onerilebilir(s: dict, ayar: dict, kova: dict | None = None, ucret_ortanca: float | None = None,
+                 fark_ortanca: float | None = None) -> tuple[bool, str]:
     kova = kova or {}
+    sinir = ayar.get("fark_siniri")
+    if sinir is not None and not s.get("farkli_endeks"):
+        if s.get("akran_fark") is not None and abs(s["akran_fark"]) > sinir:
+            return False, "benzer fonlardan çok farklı gidiyor"
+        if s.get("takip_fark") is not None and fark_ortanca is not None and abs(s["takip_fark"] - fark_ortanca) > sinir:
+            return False, "kıyasından diğer fonlardan çok farklı sapıyor"
     if s.get("ucret") is not None and ucret_ortanca is not None \
             and s["ucret"] > ucret_ortanca + ayar.get("ucret_fazla_puan", 1.0):
         return False, "ücret diğerlerinden çok yüksek"
@@ -234,8 +240,10 @@ def kova_sirala(satirlar: list[dict], kova: dict, ayar: dict) -> list[dict]:
     """Önerilebilirler puana göre önde; farklı endeksli ve yetersizler sonda, puansız değil ama ayrı işaretli."""
     ucretler = [s["ucret"] for s in satirlar if s.get("ucret") is not None]
     ort = float(pd.Series(ucretler).median()) if ucretler else None
+    farklar = [s["takip_fark"] for s in satirlar if s.get("takip_fark") is not None and not s.get("farkli_endeks")]
+    f_ort = float(pd.Series(farklar).median()) if farklar else None
     for s in satirlar:
-        s["uygun"], s["neden"] = onerilebilir(s, ayar, kova, ort)
+        s["uygun"], s["neden"] = onerilebilir(s, ayar, kova, ort, f_ort)
     uygun = [s for s in satirlar if s["uygun"]]
     puanla(uygun, kova["agirlik"])
     for s in satirlar:
@@ -251,6 +259,25 @@ def kova_sirala(satirlar: list[dict], kova: dict, ayar: dict) -> list[dict]:
 
 # ------------------------------------------------------------------ veri (Actions'ta)
 
+def _dene(is_, ad: str, kez: int = 3, bekle: float = 5.0):
+    """TEFAS ara sıra boş ya da hata döndürüyor: artan beklemeyle yeniden dene."""
+    import time
+    son = None
+    for i in range(kez):
+        try:
+            sonuc = is_()
+            bos = sonuc is None or (isinstance(sonuc, (dict, list)) and not sonuc) or \
+                bool(getattr(sonuc, "empty", False))
+            if not bos:
+                return sonuc
+        except Exception as e:
+            son = e
+        time.sleep(bekle * (i + 1))
+    if son is not None:
+        print(f"[uyari] {ad}: {type(son).__name__}: {son}", file=sys.stderr)
+    return None
+
+
 def _bp():
     import borsapy as bp
     return bp
@@ -262,12 +289,8 @@ def ucret_listesi() -> list[dict]:
 
 
 def fon_gecmis(kod: str, bas: str) -> pd.Series | None:
-    try:
-        df = _bp().Fund(kod).history(start=bas)
-        return _temiz(df["Price"]) if df is not None and "Price" in df else None
-    except Exception as e:
-        print(f"[uyari] fon {kod}: {type(e).__name__}: {e}", file=sys.stderr)
-        return None
+    df = _dene(lambda: _bp().Fund(kod).history(start=bas), f"fon {kod}")
+    return _temiz(df["Price"]) if df is not None and "Price" in df else None
 
 
 def byf_gecmis(kod: str, bas: str) -> pd.DataFrame | None:
@@ -303,26 +326,18 @@ def tufe_endeksi() -> pd.Series | None:
 
 
 def _fon_bilgi(kod: str) -> dict:
-    try:
-        return _bp().Fund(kod).info or {}
-    except Exception as e:
-        print(f"[uyari] fon bilgisi {kod}: {type(e).__name__}: {e}", file=sys.stderr)
-        return {}
+    return _dene(lambda: _bp().Fund(kod).info, f"fon bilgisi {kod}") or {}
 
 
 def fon_dagilim(kod: str) -> pd.DataFrame | None:
-    try:
-        return _bp().Fund(kod).allocation
-    except Exception as e:
-        print(f"[uyari] dağılım {kod}: {type(e).__name__}: {e}", file=sys.stderr)
-        return None
+    return _dene(lambda: _bp().Fund(kod).allocation, f"dağılım {kod}")
 
 
 def hesapla(ayar: dict | None = None) -> dict:
     ayar = ayar or ayar_oku()
     yil = ayar.get("yil", 3)
     bas = (pd.Timestamp(date.today()) - pd.Timedelta(days=round(365.25 * yil) + 10)).date().isoformat()
-    ucretler = ucret_listesi()
+    ucretler = _dene(ucret_listesi, "ücret listesi") or []
     tufe = tufe_endeksi()
     sonuc = {"tarih": date.today().isoformat(), "yil": yil, "kovalar": {}, "eksik": []}
     for anahtar, kova in ayar["kovalar"].items():
@@ -382,6 +397,10 @@ def hesapla(ayar: dict | None = None) -> dict:
             if kova["kiyas"]["tur"] == "akran":     # akran farkı yalnız bilgi, puana girmez
                 sat["akran_fark"], sat["takip_fark"] = sat["takip_fark"], None
         k_yil = yillik(pencere(_temiz(kiyas), yil)) if kiyas is not None and kova["kiyas"]["tur"] != "akran" else None
+        aday_sayi = len(adaylar(ucretler, kova)) + len(kova.get("byf", []))
+        eksik_kova = aday_sayi - len(satirlar)
+        if aday_sayi == 0 or eksik_kova / aday_sayi > ayar.get("veri_eksik_en_cok", 0.2):
+            sonuc.setdefault("veri_hatasi", []).append(f"{anahtar}: {eksik_kova}/{aday_sayi} fonun verisi yok")
         sonuc["kovalar"][anahtar] = {
             "ad": kova["ad"], "pay_notu": kova.get("pay_notu"), "aciklama": kova.get("aciklama"), "kiyas": kova["kiyas"]["ad"],
             "kiyas_yillik": k_yil, "stopaj": kova["stopaj"], "agirlik": kova["agirlik"],
@@ -431,12 +450,16 @@ def tani_satirlari(v: dict) -> list[str]:
 
 def main() -> None:
     v = hesapla()
+    if v.get("veri_hatasi"):
+        print("VERİ HATASI, sonuç kaydedilmiyor: " + "; ".join(v["veri_hatasi"]))
     CIKTI.mkdir(exist_ok=True)
     (CIKTI / "fonlar.json").write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
     ozet = "\n".join(ozet_satirlari(v))
     (CIKTI / "fonlar_ozet.txt").write_text(ozet + "\n", encoding="utf-8")
     print(ozet)
     (CIKTI / "fonlar_tani.txt").write_text("\n".join(tani_satirlari(v)) + "\n", encoding="utf-8")
+    if v.get("veri_hatasi"):
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: cat raporlar/fonlar_ozet.txt raporlar/fonlar_tani.txt 2>/dev/null || echo "özet yok"
       - name: Çıktıları gizli repoya kaydet
-        if: always() && env.KISISEL_REPO != ''
+        if: success() && env.KISISEL_REPO != ''   # veri hatasında önceki sonuç kalır
         uses: ./.github/actions/kisisel-kaydet
         with:
           yollar: "raporlar/fonlar.json raporlar/fonlar_ozet.txt"
