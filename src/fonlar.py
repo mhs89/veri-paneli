@@ -215,6 +215,9 @@ def onerilebilir(s: dict, ayar: dict, kova: dict | None = None, ucret_ortanca: f
         return False, "faizli araç payı yüksek"
     if s.get("sicrama") is not None and s["sicrama"] > kova.get("sicrama_esik", 1):
         return False, "fiyatında açıklanmayan ani sıçrama var"
+    if not s.get("byf") and (kova.get("ana_varlik") or kova.get("faizli")) \
+            and s.get("ana_pay") is None and s.get("faizli_pay") is None:
+        return False, "varlık dağılımı alınamadı"
     if s.get("gun", 0) < ayar["en_az_gun"]:
         return False, "geçmiş 1 yıldan kısa"
     if s.get("byf"):
@@ -356,10 +359,14 @@ def hesapla(ayar: dict | None = None) -> dict:
                 islem = float((pd.to_numeric(son["Close"]) * pd.to_numeric(son["Volume"])).mean())
             satirlar.append({"kod": kod, "ad": f"{kod} (borsa yatırım fonu)", "byf": True, "ucret": None,
                              "azami_gider": None, "buyukluk": None, "yatirimci": None, "islem_tl": islem})
-        # kıyas: akran kovasında fonların günlük getiri ortancası
-        if kova["kiyas"]["tur"] == "akran" and seriler:
-            gunluk = pd.DataFrame({k: v.pct_change(fill_method=None) for k, v in seriler.items()})
-            kiyas = (1 + gunluk.median(axis=1).fillna(0)).cumprod()
+        # akran: kovadaki TEFAS fonlarının günlük getiri ortancası (kıyas ya da sıçrama ölçüsü)
+        akran = None
+        tefas = {s["kod"]: seriler[s["kod"]] for s in satirlar if not s["byf"]}
+        if tefas:
+            gunluk = pd.DataFrame({k: v.pct_change(fill_method=None) for k, v in tefas.items()})
+            akran = (1 + gunluk.median(axis=1).fillna(0)).cumprod()
+        if kova["kiyas"]["tur"] == "akran":
+            kiyas = akran
         for sat in satirlar:
             s = seriler[sat["kod"]]
             sat["gun"] = int(len(s))
@@ -371,7 +378,7 @@ def hesapla(ayar: dict | None = None) -> dict:
             sat["fon_yillik"] = t.get("fon_yillik")
             sat["olcum_yil"] = t.get("yil")
             sat["reel_net"] = reel_net(s, tufe, kova["stopaj"], yil) if tufe is not None else None
-            sat["sicrama"] = sicrama(s, None if kova["kiyas"]["tur"] == "akran" else kiyas, yil)
+            sat["sicrama"] = sicrama(s, akran if kova.get("sicrama_kiyas") == "akran" else kiyas, yil)
             if kova["kiyas"]["tur"] == "akran":     # akran farkı yalnız bilgi, puana girmez
                 sat["akran_fark"], sat["takip_fark"] = sat["takip_fark"], None
         k_yil = yillik(pencere(_temiz(kiyas), yil)) if kiyas is not None and kova["kiyas"]["tur"] != "akran" else None

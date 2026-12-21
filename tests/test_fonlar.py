@@ -71,14 +71,16 @@ def test_puan_ucret_dusuk_buyukluk_yuksek_iyi():
 
 def test_kova_sirala_farkli_endeks_ve_kucuk_fon_onerilmez():
     kova = AYAR["kovalar"]["bist30"]
-    s = [{"kod": "A", "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "gun": 700},
-         {"kod": "B", "ucret": 1.0, "buyukluk": 5e7, "takip_fark": 0.03, "gun": 700},
+    s = [{"kod": "A", "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "gun": 700, "ana_pay": 0.95},
+         {"kod": "B", "ucret": 1.0, "buyukluk": 5e7, "takip_fark": 0.03, "gun": 700, "ana_pay": 0.95},
          {"kod": "Z30EA", "byf": True, "islem_tl": 5e6, "gun": 700, "farkli_endeks": True, "takip_fark": 0.1},
-         {"kod": "D", "ucret": 1.2, "buyukluk": 2e9, "takip_fark": 0.01, "gun": 100}]
+         {"kod": "D", "ucret": 1.2, "buyukluk": 2e9, "takip_fark": 0.01, "gun": 100, "ana_pay": 0.95},
+         {"kod": "E", "ucret": 1.2, "buyukluk": 2e9, "takip_fark": 0.01, "gun": 700}]
     out = fn.kova_sirala(s, kova, AYAR)
     assert out[0]["kod"] == "A" and out[0]["oneri"]
     neden = {x["kod"]: x["neden"] for x in out}
     assert neden["B"] == "fon küçük" and "farklı" in neden["Z30EA"] and "kısa" in neden["D"]
+    assert neden["E"] == "varlık dağılımı alınamadı"
 
 
 def test_ozet_satirlari_kisa():

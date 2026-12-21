@@ -23,6 +23,11 @@ yil: 3
 #   fazlaysa elenir (Mustafa'nın faize girmeme kuralı).
 # - Ani sıçrama: günlük fark (fon − kıyas, 1 gün kayma payıyla; katılımda fonun kendi günlük getirisi)
 #   sicrama_esik'i aştıysa elenir. Açıklanmayan sıçrama, fiyatlamada sorun ya da tek varlık riski işaretidir.
+#   Düzeltme 21.12.2026 (ilk koşudan sonra, veri hatası): altında gram altın kıyası TEFAS değerleme saatiyle
+#   uyuşmadığı için büyük altın günlerinde neredeyse bütün fonlar %5-7 "sıçrama" gösterdi (en büyük ve en ucuz fon
+#   dahil). sicrama_kiyas: akran ile fon, aynı kovadaki fonların günlük getiri ortancasıyla kıyaslanır (aynı
+#   değerleme saati). Eşikler aynı kaldı. Katılımda da fonun kendi getirisi yerine akran ortancasına göre sapma.
+# - Varlık dağılımı alınamayan TEFAS fonu önerilmez (eleme yapılamadı).
 ucret_fazla_puan: 1.0
 
 # Ad eşleşmesi büyük harfle (Türkçe). ad_gruplar: her grup için en az bir kelime geçmeli (gruplar VE).
@@ -53,6 +58,7 @@ kovalar:
     ana_varlik: [km, kmkba, kmkks, byf]
     ana_en_az: 0.80
     sicrama_esik: 0.05
+    sicrama_kiyas: akran
     farkli_endeks: []
     agirlik: {takip: 0.5, ucret: 0.25, buyukluk: 0.25}
   katilim:
@@ -67,5 +73,6 @@ kovalar:
     faizli: [dt, hb, fb, ost, tr, r, btas, tpp, bpp, vmtl, vmd]
     faizli_en_cok: 0.10
     sicrama_esik: 0.01
+    sicrama_kiyas: akran
     farkli_endeks: []
     agirlik: {ucret: 0.6, buyukluk: 0.4}
