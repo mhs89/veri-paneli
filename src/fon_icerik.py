@@ -1,8 +1,9 @@
 """Fonların açıklanan hisse içeriği: KAP aylık "Portföy Dağılım Raporu" (herkese açık, ücretsiz).
 
-Yol: KAP fon listesi (`/tr/YatirimFonlari/YF` ve BYF listesi) -> fon kodunun sayfa adı (permaLink) ->
-`/tr/fon-bildirimleri/<permaLink>` -> en yeni "Portföy Dağılım Raporu" bildirimi -> bildirim sayfasındaki PDF eki
--> "III-FON PORTFÖY DEĞERİ TABLOSU"nun HİSSE SENETLERİ bölümü (standart SPK/Takasbank biçimi).
+Yol: KAP fon bildirimi sorgusu (`/tr/api/disclosure/funds/byCriteria`, KAP'ın kendi bildirim sorgu sayfasının
+kullandığı adres; tarih aralığı verilir, bütün fonların bildirimleri döner) -> fon kodunun en yeni "Portföy Dağılım
+Raporu" -> bildirim sayfasındaki PDF eki -> "III-FON PORTFÖY DEĞERİ TABLOSU"nun HİSSE SENETLERİ bölümü
+(standart SPK/Takasbank biçimi).
 Her hisse: kod, fon portföy değerine oranı (%), satırın son yüzdesi (ISIN'den hemen önce).
 
 Rapor ayda bir, ay bittikten sonraki ilk günlerde yayımlanır; liste o ayın son günüdür. Yalnız bilgi:
@@ -16,7 +17,6 @@ import sys
 
 K = "https://www.kap.org.tr"
 B = {"User-Agent": "Mozilla/5.0", "Accept-Language": "tr"}
-LISTE = ["/tr/YatirimFonlari/YF", "/tr/YatirimFonlari/BYF"]
 AYLAR = {"Ocak": 1, "Şubat": 2, "Mart": 3, "Nisan": 4, "Mayıs": 5, "Haziran": 6, "Temmuz": 7, "Ağustos": 8,
          "Eylül": 9, "Ekim": 10, "Kasım": 11, "Aralık": 12}
 
@@ -67,39 +67,41 @@ def _get(adres: str, timeout: int = 60):
     return r
 
 
-def sayfa_adlari() -> dict[str, str]:
-    """Fon kodu -> KAP sayfa adı (permaLink)."""
-    out: dict[str, str] = {}
-    for adres in LISTE:
-        try:
-            s = _get(adres, 90).text.replace('\\"', '"')
-        except Exception as e:
-            print(f"[uyari] KAP fon listesi {adres}: {type(e).__name__}: {e}", file=sys.stderr)
-            continue
-        for m in re.finditer(r'"permaLink":"([^"]+)","title":"[^"]*","fundCode":"([A-Z0-9]+)"', s):
-            out.setdefault(m.group(2), m.group(1))
+def rapor_listesi(gun: int = 45, pencere: int = 2, bugun=None) -> dict[str, dict]:
+    """Fon kodu -> en yeni Portföy Dağılım Raporu {no, yayin, yil, ay} son `gun` gün içinde."""
+    import time
+    from datetime import date, timedelta
+
+    import httpx
+    bugun = bugun or date.today()
+    out: dict[str, dict] = {}
+    h = {**B, "Content-Type": "application/json", "Accept": "application/json", "Origin": K,
+         "Referer": K + "/tr/bildirim-sorgu"}
+    a = bugun - timedelta(days=gun)
+    with httpx.Client(headers=h, timeout=60) as c:
+        while a <= bugun:
+            b = min(a + timedelta(days=pencere - 1), bugun)
+            for deneme in range(3):
+                try:
+                    r = c.post(K + "/tr/api/disclosure/funds/byCriteria",
+                               json={"fromDate": a.isoformat(), "toDate": b.isoformat(), "fundOidList": []})
+                    if r.status_code == 200:
+                        for x in r.json() or []:
+                            if "Portföy Dağılım" not in (x.get("subject") or "") or not x.get("fundCode"):
+                                continue
+                            yeni = {"no": str(x["disclosureIndex"]), "yayin": x.get("publishDate"),
+                                    "yil": x.get("year"), "ay": x.get("period")}
+                            for kod in str(x["fundCode"]).replace(" ", "").split(","):
+                                eski = out.get(kod)
+                                if eski is None or int(yeni["no"]) > int(eski["no"]):
+                                    out[kod] = yeni
+                        break
+                except Exception as e:
+                    if deneme == 2:
+                        print(f"[uyari] KAP sorgu {a}: {type(e).__name__}: {e}", file=sys.stderr)
+                time.sleep(3 * (deneme + 1))
+            a = b + timedelta(days=1)
     return out
-
-
-def son_rapor(sayfa_adi: str) -> tuple[str, str] | None:
-    """(bildirim no, yayın tarihi) en yeni Portföy Dağılım Raporu."""
-    t = _get(f"/tr/fon-bildirimleri/{sayfa_adi}").text.replace('\\"', '"')
-    adaylar = []
-    for m in re.finditer(r'"publishDate":"([^"]+)".{0,600}?"disclosureIndex":(\d+).{0,800}?"title":"([^"]+)"', t):
-        if "Portföy Dağılım" in m.group(3):
-            adaylar.append((int(m.group(2)), m.group(1)))
-    if not adaylar:
-        for m in re.finditer(r'"disclosureIndex":(\d+).{0,1500}?Portföy Dağılım', t):
-            adaylar.append((int(m.group(1)), ""))
-    if not adaylar:
-        i = t.find("Portföy Dağılım")
-        print(f"[tani] {sayfa_adi[:12]} uzunluk {len(t)} konum {i}: {t[max(0, i - 700):i + 200]!r}"
-              if i >= 0 else f"[tani] {sayfa_adi[:12]} uzunluk {len(t)}, başlık yok; disclosureIndex sayısı "
-              f"{t.count('disclosureIndex')}, örnek {t[t.find('disclosure'):t.find('disclosure') + 400]!r}",
-              file=sys.stderr)
-        return None
-    no, tarih = max(adaylar)
-    return str(no), tarih
 
 
 def rapor_metni(no: str) -> str:
@@ -113,24 +115,22 @@ def rapor_metni(no: str) -> str:
     raise RuntimeError("PDF eki yok")
 
 
-def fon_icerigi(kodlar: list[str], bilinen: set[str] | None = None, adlar: dict[str, str] | None = None) -> dict:
+def fon_icerigi(kodlar: list[str], bilinen: set[str] | None = None, liste: dict | None = None) -> dict:
     """Kod -> {ay, yayin, bildirim, hisseler:[{kod, oran}]} ya da {hata}."""
-    adlar = adlar if adlar is not None else sayfa_adlari()
+    liste = liste if liste is not None else rapor_listesi()
     out = {}
     for kod in kodlar:
+        r = liste.get(kod)
+        if not r:
+            out[kod] = {"hata": "son 45 günde portföy dağılım raporu bulunamadı"}
+            continue
         try:
-            ad = adlar.get(kod)
-            if not ad:
-                out[kod] = {"hata": "KAP fon listesinde yok"}
-                continue
-            r = son_rapor(ad)
-            if not r:
-                out[kod] = {"hata": "portföy dağılım raporu bulunamadı"}
-                continue
-            ay, liste = pdf_hisseleri(rapor_metni(r[0]), bilinen)
-            out[kod] = {"ay": ay, "yayin": r[1], "bildirim": r[0], "hisseler": liste}
+            ay, hisseler = pdf_hisseleri(rapor_metni(r["no"]), bilinen)
+            if r.get("yil") and r.get("ay"):
+                ay = f"{r['yil']}-{int(r['ay']):02d}"
+            out[kod] = {"ay": ay, "yayin": r["yayin"], "bildirim": r["no"], "hisseler": hisseler}
         except Exception as e:
-            out[kod] = {"hata": f"{type(e).__name__}"}
+            out[kod] = {"hata": "rapor okunamadı"}
             print(f"[uyari] içerik {kod}: {type(e).__name__}: {e}", file=sys.stderr)
     return out
 

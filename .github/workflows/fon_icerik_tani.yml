@@ -3,7 +3,7 @@ name: Fon icerik tani
 on:
   workflow_dispatch: {}
   push:
-    paths: ["src/fon_icerik.py", "scripts/kap_api_tani.py", ".github/workflows/fon_icerik_tani.yml"]
+    paths: ["src/fon_icerik.py", ".github/workflows/fon_icerik_tani.yml"]
 permissions:
   contents: read
 jobs:
@@ -16,4 +16,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install httpx pypdf
-      - run: python scripts/kap_api_tani.py
+      - run: python -m src.fon_icerik AKU MMH YEF TIE ZPX30 Z30EA
