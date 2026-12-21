@@ -38,7 +38,7 @@ jobs:
       - name: Özet
         if: always()
         shell: bash
-        run: cat raporlar/fonlar_ozet.txt 2>/dev/null || echo "özet yok"
+        run: cat raporlar/fonlar_ozet.txt raporlar/fonlar_tani.txt 2>/dev/null || echo "özet yok"
       - name: Çıktıları gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet

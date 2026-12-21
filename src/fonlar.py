@@ -408,6 +408,20 @@ def ozet_satirlari(v: dict) -> list[str]:
     return sat
 
 
+def tani_satirlari(v: dict) -> list[str]:
+    """Kova başına her fonun eleme ölçütleri (tek satır). Herkese açık fon verisi; kayda basılabilir."""
+    def y(x):
+        return "-" if x is None else f"{x * 100:.1f}"
+    sat = []
+    for ad, kova in v["kovalar"].items():
+        for f in kova["fonlar"]:
+            sat.append(f"{ad} {f['kod']} {'OK' if f.get('uygun') else f.get('neden')} u={f.get('ucret')} "
+                       f"b={round((f.get('buyukluk') or 0) / 1e6)} ana={y(f.get('ana_pay'))} faiz={y(f.get('faizli_pay'))} "
+                       f"osks={y(f.get('ozel_ks_pay'))} sic={y(f.get('sicrama'))} fark={y(f.get('takip_fark'))} "
+                       f"akran={y(f.get('akran_fark'))} g={f.get('gun')}")
+    return sat
+
+
 def main() -> None:
     v = hesapla()
     CIKTI.mkdir(exist_ok=True)
@@ -415,6 +429,7 @@ def main() -> None:
     ozet = "\n".join(ozet_satirlari(v))
     (CIKTI / "fonlar_ozet.txt").write_text(ozet + "\n", encoding="utf-8")
     print(ozet)
+    (CIKTI / "fonlar_tani.txt").write_text("\n".join(tani_satirlari(v)) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
