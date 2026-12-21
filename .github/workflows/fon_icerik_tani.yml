@@ -1,0 +1,19 @@
+name: Fon icerik tani
+# Tek seferlik: KAP portföy dağılım raporundan hisse listesi okunabiliyor mu (herkese açık veri).
+on:
+  workflow_dispatch: {}
+  push:
+    paths: ["scripts/fon_icerik_tani.py", ".github/workflows/fon_icerik_tani.yml"]
+permissions:
+  contents: read
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx pypdf
+      - run: python scripts/fon_icerik_tani.py
