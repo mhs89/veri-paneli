@@ -1504,7 +1504,7 @@ def bilanco_rakamlari(b: dict) -> None:
 # ---------------------------------------------------------------- sekmeler
 
 SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
-            "🛡️ Düşüşte dayananlar"]
+            "🛡️ Düşüşte dayananlar", "💼 Fonlar"]
 
 
 def hisseye_git(kod: str) -> None:
@@ -5633,6 +5633,78 @@ def sekme_dayananlar() -> None:
                 rapor_dugmesi(k, f"dayanan_{k}")
 
 
+def _oran(v, basamak=2) -> str:
+    return "–" if v is None else f"%{v:.{basamak}f}".replace(".", ",")
+
+
+def fon_tablosu(kova: dict) -> pd.DataFrame:
+    """Fonlar sayfası tablosu: raporlar/fonlar.json'daki bir kova (hesap src/fonlar.py)."""
+    akran = kova.get("kiyas", "").startswith("Kovadaki")
+    satir = []
+    for f in kova.get("fonlar", []):
+        r = {"": "★" if f.get("oneri") else "", "Fon": f["kod"],
+             "Puan": "–" if f.get("puan") is None else _fmt(f["puan"], 0),
+             "Yönetim ücreti": "doğrulanamadı" if f.get("ucret") is None else _oran(f["ucret"]),
+             "Büyüklük": "–" if not f.get("buyukluk") else f"{f['buyukluk'] / 1e9:,.1f} mr TL".replace(".", ","),
+             ("Akranlara göre (yıllık)" if akran else "Kıyasa göre (yıllık)"):
+                 _yuzde(f.get("akran_fark") if akran else f.get("takip_fark")),
+             "Reel net (yıllık, bilgi)": _yuzde(f.get("reel_net")),
+             "Not": f.get("neden") or ""}
+        if f.get("byf"):
+            r["Büyüklük"] = ("–" if f.get("islem_tl") is None
+                             else f"günde {f['islem_tl'] / 1e6:,.1f} mn TL işlem".replace(".", ","))
+        satir.append(r)
+    return pd.DataFrame(satir)
+
+
+def sekme_fonlar() -> None:
+    """Dağılımın her payı için aday fonlar. Yalnız bilgi: dağılım kuralı, puan, takip listesi, sepet değişmez."""
+    st.subheader("Fonlar")
+    st.info("**Getiri fon seçiminden değil, dağılımdan gelir.** Hisse, altın ve fon payını reel faize göre "
+            "ayarlayan kural asıl işi yapar; burada her pay için sade, büyük, şeffaf ve kıyasını yakından izleyen "
+            "fonu buluyoruz. Riskli ya da sıradışı fonla fazla getiri aramıyoruz. Serbest (nitelikli yatırımcı) "
+            "fonlar, küçük fonlar, ücreti çok yüksek olanlar, adının söylediğini tutmayanlar ve fiyatında açıklanmayan "
+            "sıçrama olanlar elenir. Geçmiş ham getiri sıralamaya girmez, çünkü geleceği göstermez. "
+            "Yatırım tavsiyesi değildir.")
+    dosya = RAPORLAR / "fonlar.json"
+    try:
+        v = json.loads(dosya.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st.caption("Henüz hesaplanmadı (haftalık iş cumartesi çalışır).")
+        return
+    for kova in v.get("kovalar", {}).values():
+        st.markdown(f"**{kova['ad']}** · {kova.get('pay_notu') or ''}")
+        if kova.get("aciklama"):
+            st.caption(kova["aciklama"])
+        tablo = fon_tablosu(kova)
+        if tablo.empty:
+            st.caption("Bu payda aday fon bulunamadı.")
+            continue
+        oneri = next((f for f in kova["fonlar"] if f.get("oneri")), None)
+        if oneri:
+            st.markdown(f"Öne çıkan: **{oneri['kod']}**, {oneri.get('ad') or ''}")
+            if oneri.get("gerekce"):
+                st.caption(oneri["gerekce"])
+        kiyas = (f"Kıyas: {kova['kiyas']}" + (f" (yıllık {_yuzde(kova.get('kiyas_yillik'))})"
+                                               if kova.get("kiyas_yillik") is not None else ""))
+        st.caption(f"{kiyas}. Satışta kazançtan stopaj %{kova['stopaj'] * 100:.1f}".replace(".", ",")
+                   + "; reel net stopaj ve TÜFE sonrası. ★ puanı en yüksek önerilebilir fon.")
+        st.dataframe(tablo, hide_index=True, use_container_width=True)
+    with st.expander("Nasıl sıralanıyor, neyi doğrulayamadık"):
+        st.markdown(
+            "- Puan kova içinde: BIST 30 ve altında %50 kıyasa göre fark, %25 ücret, %25 büyüklük; katılım para "
+            "piyasasında %60 ücret, %40 büyüklük. Ağırlıklar sonuçlara bakmadan yazıldı (`config/fonlar.yaml`).\n"
+            "- BIST 30 kıyası fiyat endeksi: fonlar temettüyü içeride tuttuğu için fark artı çıkabilir; aynı kıyas "
+            "olduğu için fonlar arası sıra adil.\n"
+            "- Eşit ağırlıklı BIST 30 fonu (Z30EA) farklı endeksi izler, sıralamaya girmez, ayrıca gösterilir.\n"
+            "- Borsa yatırım fonlarının (BYF) yönetim ücreti TEFAS listesinde yok: \"doğrulanamadı\"; fark zaten "
+            "gideri içerir. Alım-satımda aracı kurum komisyonu ve alış-satış farkı ayrıca ödenir.\n"
+            "- Stopaj (Mart 2026 düzenlemesi): hisse senedi yoğun fonlarda %0, altın ve katılım para piyasası "
+            "fonlarında kazançtan %17,5. Banka altın hesabı ve fiziki altında stopaj yok, ama alış-satış farkı var "
+            "(burada ölçülmedi).")
+    st.caption(f"Son hesap: {_tarih(v.get('tarih'))}, son {v.get('yil', 3)} yıl. Kaynak: TEFAS, BIST (borsapy).")
+
+
 def kural_sayilari(kurallar: list[dict]) -> dict[str, int]:
     """Hisse -> kaç aday kuralda çıktığı."""
     say: dict[str, int] = {}
@@ -5872,7 +5944,7 @@ Veriler herkese açık sitelerden borsapy ile alınır; gecikmeli veya hatalı o
 # Telefonun geri tuşu: sayfa ve hisse adres çubuğuna yazılır (?s=hisse&h=THYAO). Streamlit adres değişince
 # tarayıcı geçmişine kayıt ekler; geri tuşu önceki adrese döner ve uygulama o sayfayı yeniden açar.
 SAYFA_ADRES = dict(zip(SAYFALAR, ["ozet", "hisse", "emtia", "tarama", "sektor", "haberler", "raporlar",
-                                       "dayananlar"]))
+                                       "dayananlar", "fonlar"]))
 ADRES_SAYFA = {v: k for k, v in SAYFA_ADRES.items()}
 
 
@@ -6059,7 +6131,7 @@ def main() -> None:
     {
         SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_emtia_doviz, SAYFALAR[3]: sekme_tarama,
         SAYFALAR[4]: sekme_sektorler, SAYFALAR[5]: sekme_haberler, SAYFALAR[6]: sekme_raporlar,
-        SAYFALAR[7]: sekme_dayananlar,
+        SAYFALAR[7]: sekme_dayananlar, SAYFALAR[8]: sekme_fonlar,
     }[sayfa]()
     adrese_yaz()
     st.divider()
