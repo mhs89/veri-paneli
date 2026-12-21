@@ -16,4 +16,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install httpx pypdf
-      - run: python -m src.fon_icerik AKU MMH YEF TIE ZPX30 Z30EA
+      - run: python -m src.fon_icerik AKU ZPX30

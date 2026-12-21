@@ -92,6 +92,11 @@ def son_rapor(sayfa_adi: str) -> tuple[str, str] | None:
         for m in re.finditer(r'"disclosureIndex":(\d+).{0,1500}?Portföy Dağılım', t):
             adaylar.append((int(m.group(1)), ""))
     if not adaylar:
+        i = t.find("Portföy Dağılım")
+        print(f"[tani] {sayfa_adi[:12]} uzunluk {len(t)} konum {i}: {t[max(0, i - 700):i + 200]!r}"
+              if i >= 0 else f"[tani] {sayfa_adi[:12]} uzunluk {len(t)}, başlık yok; disclosureIndex sayısı "
+              f"{t.count('disclosureIndex')}, örnek {t[t.find('disclosure'):t.find('disclosure') + 400]!r}",
+              file=sys.stderr)
         return None
     no, tarih = max(adaylar)
     return str(no), tarih
