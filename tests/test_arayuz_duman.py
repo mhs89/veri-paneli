@@ -1897,7 +1897,7 @@ def test_fonlar_sayfasi(sahte_veri):
         assert not at.exception, [e.message for e in at.exception]
         assert any("Öne çıkan: **AAA**" in m.value for m in at.markdown)
         assert len(at.dataframe) == 3      # iki kova + bir fonun hisse listesi
-        assert any("Kasım 2026 sonu, 2 hisse" in m.value for m in at.markdown)
+        assert any("Kasım 2026 sonu, 2 hisse, fon değerinin %25" in m.value for m in at.markdown)
         assert any("okunamadı" in m.value for m in at.markdown)
     finally:
         yol.unlink()

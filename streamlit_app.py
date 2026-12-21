@@ -5679,8 +5679,10 @@ def fon_icerik_bolumu(kova: dict, endeks: dict) -> None:
         for f in fonlar:
             ic = f["icerik"]
             if ic.get("hisseler"):
-                st.markdown(f"**{f['kod']}**: {_ay_metni(ic.get('ay'))} sonu, {len(ic['hisseler'])} hisse "
-                            f"(KAP'ta {ic.get('yayin') or '–'} yayımlandı)")
+                toplam = sum(h["oran"] for h in ic["hisseler"]) * 100
+                st.markdown(f"**{f['kod']}**: {_ay_metni(ic.get('ay'))} sonu, {len(ic['hisseler'])} hisse, "
+                            f"fon değerinin {_oran(toplam, 0)}'i (KAP'ta {ic.get('yayin') or '–'} yayımlandı). "
+                            "Kalanı nakit, diğer varlıklar ya da rapordan okunamayan satırlar.")
                 st.dataframe(pd.DataFrame([{"Hisse": h["kod"], "Fondaki payı": _oran(h["oran"] * 100, 1)}
                                            for h in ic["hisseler"]]),
                              hide_index=True, use_container_width=True, height=220)
