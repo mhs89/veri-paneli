@@ -38,6 +38,37 @@ def test_pdf_hisseleri():
     assert h[0]["oran"] == 0.0419
 
 
+YEF = """Kasım-2026
+:A) HİSSE SENETLERİ
+Anadolu Efes 600,000.54 8,982,008.08 0.57TRAAEFES91A9AEFES
+04/12/2026 14:04:01 Sayfa 1 / 6
+Akbank 1,700,000.94 101,065,056.06 6.44TRAAKBNK91N6AKBNK
+Astor Enerji 225,000.00 34,875,000.00 2.22TREASTR00013ASTOR
+"""
+TIE = """ASTOR ASTOR
+ENERJİ
+A.Ş.
+247.575,00 191,681366 30/11/26 155,000000 38.374.125,00 2,48 2,38TL 80100511 2,39
+TREASTR00013
+AKBNK AKBANK
+T.A.Ş.
+1.559.998,05 66,466164 27/11/26 59,450000 92.741.884,31 6,00 5,76TL 80100511 5,78TRAAKBNK91N6
+"""
+
+
+def test_farkli_bicimler():
+    kodlar = {"AEFES", "AKBNK", "ASTOR"}
+    ay, h = fi.pdf_hisseleri(YEF, kodlar)
+    assert ay == "2026-11" and {x["kod"]: x["oran"] for x in h} == {"AKBNK": 0.0644, "ASTOR": 0.0222, "AEFES": 0.0057}
+    _, h = fi.pdf_hisseleri(TIE, kodlar)
+    assert {x["kod"]: x["oran"] for x in h} == {"AKBNK": 0.0578, "ASTOR": 0.0239}
+
+
+def test_gecerlilik():
+    assert not fi.gecerli_mi([{"kod": "A", "oran": 0.07}])
+    assert fi.gecerli_mi([{"kod": "A", "oran": 0.5}, {"kod": "B", "oran": 0.45}])
+
+
 def test_bilinmeyen_kod_ve_tahvil_alinmaz():
     _, h = fi.pdf_hisseleri(METIN, {"AKBNK"})
     assert [x["kod"] for x in h] == ["AKBNK"]

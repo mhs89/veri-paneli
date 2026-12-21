@@ -6,7 +6,7 @@ name: Fonlar
 on:
   workflow_dispatch: {}   # cumartesi 07:30 zamanlayici.yml başlatır
   push:
-    paths: ["src/fonlar.py", "config/fonlar.yaml", ".github/workflows/fonlar.yml"]
+    paths: ["src/fonlar.py", "src/fon_icerik.py", "config/fonlar.yaml", ".github/workflows/fonlar.yml"]
 
 permissions:
   contents: write

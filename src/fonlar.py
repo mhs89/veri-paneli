@@ -333,6 +333,24 @@ def fon_dagilim(kod: str) -> pd.DataFrame | None:
     return _dene(lambda: _bp().Fund(kod).allocation, f"dağılım {kod}")
 
 
+def icerik_ekle(satirlar: list[dict], sonuc: dict) -> None:
+    """Hisse fonlarına KAP aylık portföy raporundaki hisse listesi (yalnız bilgi). Okunamazsa nedeni yazılır;
+    endeks fonu olduğu için endeksin hisse listesi ayrıca saklanır."""
+    from src import fon_icerik as fi
+    try:
+        bilinen = fi.bist_kodlari()
+        endeks = [c["symbol"] for c in _bp().Index("XU030").components]
+    except Exception as e:
+        print(f"[uyari] hisse listesi: {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    sonuc["endeks_hisseleri"] = {"XU030": sorted(endeks), "tarih": date.today().isoformat()}
+    if not sonuc.get("_kap_liste"):
+        sonuc["_kap_liste"] = fi.rapor_listesi()
+    icerik = fi.fon_icerigi([s["kod"] for s in satirlar], bilinen, sonuc["_kap_liste"])
+    for s in satirlar:
+        s["icerik"] = icerik.get(s["kod"])
+
+
 def hesapla(ayar: dict | None = None) -> dict:
     ayar = ayar or ayar_oku()
     yil = ayar.get("yil", 3)
@@ -401,10 +419,13 @@ def hesapla(ayar: dict | None = None) -> dict:
         eksik_kova = aday_sayi - len(satirlar)
         if aday_sayi == 0 or eksik_kova / aday_sayi > ayar.get("veri_eksik_en_cok", 0.2):
             sonuc.setdefault("veri_hatasi", []).append(f"{anahtar}: {eksik_kova}/{aday_sayi} fonun verisi yok")
+        if kova.get("hisse_icerigi"):
+            icerik_ekle(satirlar, sonuc)
         sonuc["kovalar"][anahtar] = {
             "ad": kova["ad"], "pay_notu": kova.get("pay_notu"), "aciklama": kova.get("aciklama"), "kiyas": kova["kiyas"]["ad"],
             "kiyas_yillik": k_yil, "stopaj": kova["stopaj"], "agirlik": kova["agirlik"],
             "fonlar": kova_sirala(satirlar, kova, ayar)}
+    sonuc.pop("_kap_liste", None)
     return sonuc
 
 
@@ -427,6 +448,13 @@ def ozet_satirlari(v: dict) -> list[str]:
         nedenler = pd.Series([f["neden"] for f in fonlar if not f.get("uygun")]).value_counts()
         if len(nedenler):
             sat.append("  elenen: " + "; ".join(f"{n} {k}" for k, n in nedenler.items()))
+        ic = [f for f in fonlar if f.get("icerik")]
+        if ic:
+            okunan = [f for f in ic if f["icerik"].get("hisseler")]
+            sat.append(f"  hisse içeriği (KAP aylık rapor): {len(okunan)}/{len(ic)} fon okundu; " + "; ".join(
+                f"{f['kod']} {f['icerik'].get('ay')} {len(f['icerik']['hisseler'])} hisse "
+                f"%{sum(h['oran'] for h in f['icerik']['hisseler']) * 100:.0f}" if f["icerik"].get("hisseler")
+                else f"{f['kod']} {f['icerik'].get('hata')}" for f in ic))
         for f in [f for f in fonlar if f.get("farkli_endeks")][:1]:
             sat.append(f"  (farklı endeks) {f['kod']}: XU030'a göre {_y(f.get('takip_fark'))}/yıl")
     if v.get("eksik"):

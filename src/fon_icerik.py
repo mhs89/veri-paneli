@@ -20,44 +20,49 @@ B = {"User-Agent": "Mozilla/5.0", "Accept-Language": "tr"}
 AYLAR = {"Ocak": 1, "Şubat": 2, "Mart": 3, "Nisan": 4, "Mayıs": 5, "Haziran": 6, "Temmuz": 7, "Ağustos": 8,
          "Eylül": 9, "Ekim": 10, "Kasım": 11, "Aralık": 12}
 
-_SATIR_SONU = re.compile(r"([\d.]+,\d+)\s*(TR[A-Z0-9]{10})\s*$")
-_KOD = re.compile(r"^([A-Z][A-Z0-9]{2,5})\s")
-_AY = re.compile(r"^(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)-(\d{4})\s*$")
+_ISIN = re.compile(r"TR[AE][A-Z0-9]{9}")          # pay senedi ISIN'leri (tahvil TRT, kira sertifikası TRD)
+_ORAN = re.compile(r"(\d{1,2}[.,]\d{1,4})\s*$")
+_AY = re.compile(r"(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)-(\d{4})")
 
 
-def _sayi(s: str) -> float:
-    return float(s.replace(".", "").replace(",", "."))
+def pdf_hisseleri(metin: str, bilinen: set[str]) -> tuple[str | None, list[dict]]:
+    """(ay 'YYYY-MM', [{kod, oran}]) PDF metninden.
 
-
-def pdf_hisseleri(metin: str, bilinen: set[str] | None = None) -> tuple[str | None, list[dict]]:
-    """(ay 'YYYY-MM', [{kod, oran}]) PDF metninden. Yalnız HİSSE SENETLERİ bölümü; `bilinen` verilirse
-    yalnız o kodlar (BIST hisseleri) alınır; pay senedi ISIN'i (TRA/TRE) olmayan satır alınmaz. Oran: fon portföy değerine göre, 0..1."""
-    ay = None
+    Kurucuya göre biçim değişiyor; ortak nokta: her pay satırında ISIN var ve satırın oranı (fon portföy değerine
+    göre %) ISIN'den hemen önce yazılı. Hisse kodu ISIN'den önceki parçada (ya da hemen ardından yapışık) geçen,
+    `bilinen` BIST kodlarından biri. Aynı kod birden çok satırda geçerse oranlar toplanır."""
+    m = _AY.search(metin)
+    ay = f"{m.group(2)}-{AYLAR[m.group(1)]:02d}" if m else None
+    duz = re.sub(r"\s+", " ", metin)
     hisseler: dict[str, float] = {}
-    bolum = False
-    kod = None
-    for satir in (x.strip() for x in metin.splitlines()):
-        if not satir:
+    onceki = 0
+    for mi in _ISIN.finditer(duz):
+        once = duz[onceki:mi.start()]
+        sonra = duz[mi.end():mi.end() + 8]
+        onceki = mi.end()
+        mo = _ORAN.search(once)
+        if not mo:
             continue
-        m = _AY.match(satir)
-        if m and ay is None:
-            ay = f"{m.group(2)}-{AYLAR[m.group(1)]:02d}"
-        u = satir.upper()
-        if u.startswith("HİSSE SENETLERİ"):
-            bolum = True
+        kod = None
+        yapisik = re.match(r"([A-Z0-9]{3,6})", sonra)
+        if yapisik and yapisik.group(1) in bilinen:
+            kod = yapisik.group(1)
+        else:
+            for tok in reversed(re.findall(r"\b([A-Z][A-Z0-9]{2,5})\b", once)):
+                if tok in bilinen:
+                    kod = tok
+                    break
+        if not kod:
             continue
-        if not bolum:
-            continue
-        mk = _KOD.match(satir)
-        if mk and (bilinen is None or mk.group(1) in bilinen):
-            kod = mk.group(1)
-        ms = _SATIR_SONU.search(satir)
-        if ms and kod:
-            if ms.group(2).startswith(("TRA", "TRE")):     # pay senedi ISIN'leri
-                hisseler[kod] = hisseler.get(kod, 0.0) + _sayi(ms.group(1)) / 100
-            kod = None
+        hisseler[kod] = hisseler.get(kod, 0.0) + float(mo.group(1).replace(",", ".")) / 100
     liste = sorted(({"kod": k, "oran": round(v, 4)} for k, v in hisseler.items()), key=lambda x: -x["oran"])
     return ay, liste
+
+
+def gecerli_mi(hisseler: list[dict], en_az: float = 0.5) -> bool:
+    """Hisse fonunda okunan oranların toplamı makul mü (biçim tam okunamadıysa düşük ya da %100'ün çok üstü)."""
+    toplam = sum(h["oran"] for h in hisseler)
+    return en_az <= toplam <= 1.05
 
 
 def _get(adres: str, timeout: int = 60):
@@ -115,7 +120,7 @@ def rapor_metni(no: str) -> str:
     raise RuntimeError("PDF eki yok")
 
 
-def fon_icerigi(kodlar: list[str], bilinen: set[str] | None = None, liste: dict | None = None) -> dict:
+def fon_icerigi(kodlar: list[str], bilinen: set[str], liste: dict | None = None) -> dict:
     """Kod -> {ay, yayin, bildirim, hisseler:[{kod, oran}]} ya da {hata}."""
     liste = liste if liste is not None else rapor_listesi()
     out = {}
@@ -128,6 +133,10 @@ def fon_icerigi(kodlar: list[str], bilinen: set[str] | None = None, liste: dict 
             ay, hisseler = pdf_hisseleri(rapor_metni(r["no"]), bilinen)
             if r.get("yil") and r.get("ay"):
                 ay = f"{r['yil']}-{int(r['ay']):02d}"
+            if not gecerli_mi(hisseler):
+                out[kod] = {"ay": ay, "yayin": r["yayin"], "bildirim": r["no"],
+                            "hata": "raporun biçimi okunamadı", "okunan": len(hisseler)}
+                continue
             out[kod] = {"ay": ay, "yayin": r["yayin"], "bildirim": r["no"], "hisseler": hisseler}
         except Exception as e:
             out[kod] = {"hata": "rapor okunamadı"}
@@ -135,19 +144,14 @@ def fon_icerigi(kodlar: list[str], bilinen: set[str] | None = None, liste: dict 
     return out
 
 
-if __name__ == "__main__" and "--ornek" in sys.argv:    # tanı: biçim örneği
-    lst = rapor_listesi()
-    for kod in [a for a in sys.argv[1:] if a != "--ornek"]:
-        m = rapor_metni(lst[kod]["no"]).splitlines()
-        i = next((n for n, x in enumerate(m) if re.search(r"TR[AE][A-Z0-9]{9}", x)), 0)
-        print(f"== {kod} satır {len(m)} ilk ISIN {i}")
-        for x in m[max(0, i - 14): i + 16]:
-            print("   |", x[:170])
-    sys.exit(0)
+def bist_kodlari() -> set[str]:
+    import borsapy as bp
+    return {c["symbol"] for c in bp.Index("XUTUM").components}
+
 
 if __name__ == "__main__":
     kodlar = sys.argv[1:] or ["AKU", "MMH", "ZPX30", "Z30EA"]
-    for k, v in fon_icerigi(kodlar).items():
+    for k, v in fon_icerigi(kodlar, bist_kodlari()).items():
         h = v.get("hisseler") or []
         print(k, v.get("ay"), v.get("yayin"), v.get("hata", ""), len(h), "hisse, toplam",
               round(sum(x["oran"] for x in h), 3), "ilk 5:", [(x["kod"], x["oran"]) for x in h[:5]])

@@ -48,6 +48,7 @@ kovalar:
     ad_gruplar: [["BIST 30", "BIST-30", "BIST30"], ["ENDEKS"]]
     ad_haric: ["DIŞI", "SERBEST", "NİTELİKLİ", "KATILIM 30"]
     byf: [ZPX30, Z30EA]
+    hisse_icerigi: true     # KAP aylık portföy dağılım raporundaki hisseler (yalnız bilgi, src/fon_icerik.py)
     ana_varlik: [hs]
     ana_en_az: 0.80
     sicrama_esik: 0.05
