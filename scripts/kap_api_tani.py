@@ -1,21 +1,23 @@
-"""Tek seferlik: KAP fon bildirimleri sayfasının çağırdığı API adresleri (sayfanın kendi JS dosyalarından)."""
-import re
+"""Tek seferlik: KAP fon bildirimi sorgu API'sinin gövdesi ve yanıtı."""
+import json
 
 import httpx
 
-B = {"User-Agent": "Mozilla/5.0", "Accept-Language": "tr"}
-K = "https://www.kap.org.tr"
-s = httpx.get(K + "/tr/fon-bildirimleri/aku-ak-portfoy-bist-30-endeksi-hisse-senedi-tl-fonu-hisse-senedi-yogun-fon",
-              headers=B, timeout=60).text
-js = sorted(set(re.findall(r'(/_next/static/chunks/[^"\\ ]+\.js)', s)))
-print("js", len(js))
-bulunan = {}
-for u in js:
+U = "https://www.kap.org.tr/tr/api/disclosure/funds/byCriteria"
+H = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "Accept": "application/json",
+     "Origin": "https://www.kap.org.tr", "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu"}
+for g in [{"fromDate": "2026-12-01", "toDate": "2026-12-03", "fundOidList": []},
+          {"fromDate": "2026-12-01", "toDate": "2026-12-03", "mkkMemberOidList": []},
+          {"fromDate": "2026-12-01", "toDate": "2026-12-03"}]:
     try:
-        t = httpx.get(K + u, headers=B, timeout=60).text
-    except Exception:
-        continue
-    for m in re.finditer(r'api/disclosure[a-zA-Z/\-{}$`.]*', t):
-        bulunan.setdefault(m.group(0), t[max(0, m.start() - 250): m.end() + 350].replace("\n", " "))
-for k, v in bulunan.items():
-    print("==", k, "\n  ", v[:600])
+        r = httpx.post(U, json=g, headers=H, timeout=60)
+        print("==", list(g), r.status_code, len(r.content))
+        d = r.json()
+        if isinstance(d, list):
+            print("   adet", len(d), "alanlar", list(d[0])[:30] if d else None)
+            pdr = [x for x in d if "Portföy Dağılım" in json.dumps(x, ensure_ascii=False)]
+            print("   PDR", len(pdr), json.dumps(pdr[:2], ensure_ascii=False)[:900])
+        else:
+            print("   ", str(d)[:500])
+    except Exception as e:
+        print("==", list(g), type(e).__name__, e)
