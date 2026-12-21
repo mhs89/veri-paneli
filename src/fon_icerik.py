@@ -135,6 +135,16 @@ def fon_icerigi(kodlar: list[str], bilinen: set[str] | None = None, liste: dict 
     return out
 
 
+if __name__ == "__main__" and "--ornek" in sys.argv:    # tanı: biçim örneği
+    lst = rapor_listesi()
+    for kod in [a for a in sys.argv[1:] if a != "--ornek"]:
+        m = rapor_metni(lst[kod]["no"]).splitlines()
+        i = next((n for n, x in enumerate(m) if re.search(r"TR[AE][A-Z0-9]{9}", x)), 0)
+        print(f"== {kod} satır {len(m)} ilk ISIN {i}")
+        for x in m[max(0, i - 14): i + 16]:
+            print("   |", x[:170])
+    sys.exit(0)
+
 if __name__ == "__main__":
     kodlar = sys.argv[1:] or ["AKU", "MMH", "ZPX30", "Z30EA"]
     for k, v in fon_icerigi(kodlar).items():
