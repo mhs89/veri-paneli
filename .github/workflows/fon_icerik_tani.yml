@@ -1,9 +1,9 @@
 name: Fon icerik tani
-# Tek seferlik: KAP portföy dağılım raporundan hisse listesi okunabiliyor mu (herkese açık veri).
+# Geçici tanı: KAP portföy dağılım raporundan hisse listesi (herkese açık veri). Birleşmeden önce silinir.
 on:
   workflow_dispatch: {}
   push:
-    paths: ["src/fon_icerik.py", ".github/workflows/fon_icerik_tani.yml"]
+    paths: ["src/fon_icerik.py", "scripts/kap_api_tani.py", ".github/workflows/fon_icerik_tani.yml"]
 permissions:
   contents: read
 jobs:
@@ -16,4 +16,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install httpx pypdf
-      - run: python -m src.fon_icerik AKU ZPX30
+      - run: python scripts/kap_api_tani.py
