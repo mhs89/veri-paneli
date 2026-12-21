@@ -1874,14 +1874,17 @@ def test_fonlar_sayfasi(sahte_veri):
     import json as _json
     import os
 
-    v = {"tarih": "2026-12-21", "yil": 3, "eksik": [], "kovalar": {
+    v = {"tarih": "2026-12-21", "yil": 3, "eksik": [], "endeks_hisseleri": {"XU030": ["AKBNK", "ASELS"],
+                                                                          "tarih": "2026-12-21"}, "kovalar": {
         "bist30": {"ad": "BIST 30 endeks fonu", "pay_notu": "Hisse payının yarısı", "kiyas": "BIST 30 fiyat endeksi",
                    "kiyas_yillik": 0.3, "stopaj": 0.0, "fonlar": [
                        {"kod": "AAA", "ad": "A PORTFÖY BIST 30", "puan": 80.0, "oneri": True, "uygun": True,
-                        "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "reel_net": 0.01, "neden": ""},
+                        "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "reel_net": 0.01, "neden": "",
+                        "icerik": {"ay": "2026-11", "yayin": "02.12.2026 16:32:56", "bildirim": "1",
+                                   "hisseler": [{"kod": "ASELS", "oran": 0.1342}, {"kod": "TUPRS", "oran": 0.1167}]}},
                        {"kod": "Z30EA", "ad": "Z30EA (borsa yatırım fonu)", "byf": True, "islem_tl": 5e6,
                         "puan": None, "uygun": False, "ucret": None, "takip_fark": 0.1,
-                        "neden": "farklı endeks (eşit ağırlık)"}]},
+                        "neden": "farklı endeks (eşit ağırlık)", "icerik": {"hata": "raporun biçimi okunamadı"}}]},
         "katilim": {"ad": "Katılım para piyasası fonu", "kiyas": "Kovadaki fonların ortancası", "stopaj": 0.175,
                     "fonlar": [{"kod": "KTV", "ad": "K", "puan": 60.0, "oneri": True, "uygun": True, "ucret": 1.0,
                                 "buyukluk": 1e10, "akran_fark": 0.005, "reel_net": -0.02, "neden": ""}]}}}
@@ -1893,7 +1896,9 @@ def test_fonlar_sayfasi(sahte_veri):
         at.run()
         assert not at.exception, [e.message for e in at.exception]
         assert any("Öne çıkan: **AAA**" in m.value for m in at.markdown)
-        assert len(at.dataframe) == 2
+        assert len(at.dataframe) == 3      # iki kova + bir fonun hisse listesi
+        assert any("Kasım 2026 sonu, 2 hisse" in m.value for m in at.markdown)
+        assert any("okunamadı" in m.value for m in at.markdown)
     finally:
         yol.unlink()
 

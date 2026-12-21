@@ -5657,6 +5657,41 @@ def fon_tablosu(kova: dict) -> pd.DataFrame:
     return pd.DataFrame(satir)
 
 
+def _ay_metni(ay: str | None) -> str:
+    adlar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
+             "Aralık"]
+    try:
+        y, a = str(ay).split("-")
+        return f"{adlar[int(a) - 1]} {y}"
+    except (ValueError, IndexError):
+        return "–"
+
+
+def fon_icerik_bolumu(kova: dict, endeks: dict) -> None:
+    """Hisse fonlarının KAP aylık portföy raporundaki hisseleri (src/fon_icerik.py). Yalnız bilgi."""
+    fonlar = [f for f in kova.get("fonlar", []) if f.get("icerik")]
+    if not fonlar:
+        return
+    with st.expander("Fonların içindeki hisseler (KAP'ta açıklanan)"):
+        st.caption("Fonlar her ay sonundaki hisselerini ertesi ayın ilk günlerinde KAP'ta açıklar. Liste o ayın son "
+                   "gününe aittir; fon o günden sonra değiştirmiş olabilir. Oran, hissenin fonun toplam değerindeki "
+                   "payıdır. Yalnız bilgi, puana ve sepete girmez.")
+        for f in fonlar:
+            ic = f["icerik"]
+            if ic.get("hisseler"):
+                st.markdown(f"**{f['kod']}**: {_ay_metni(ic.get('ay'))} sonu, {len(ic['hisseler'])} hisse "
+                            f"(KAP'ta {ic.get('yayin') or '–'} yayımlandı)")
+                st.dataframe(pd.DataFrame([{"Hisse": h["kod"], "Fondaki payı": _oran(h["oran"] * 100, 1)}
+                                           for h in ic["hisseler"]]),
+                             hide_index=True, use_container_width=True, height=220)
+            else:
+                st.markdown(f"**{f['kod']}**: KAP raporu okunamadı ({ic.get('hata') or 'bilinmiyor'}).")
+        if endeks.get("XU030"):
+            st.caption("Bir BIST 30 endeks fonu bu 30 hisseyi endeksteki ağırlıklarıyla tutar (eşit ağırlıklı fon "
+                       "hepsini eşit tutar): " + ", ".join(endeks["XU030"]) + f". Endeks listesi: "
+                       f"{_tarih(endeks.get('tarih'))}.")
+
+
 def sekme_fonlar() -> None:
     """Dağılımın her payı için aday fonlar. Yalnız bilgi: dağılım kuralı, puan, takip listesi, sepet değişmez."""
     st.subheader("Fonlar")
@@ -5690,6 +5725,7 @@ def sekme_fonlar() -> None:
         st.caption(f"{kiyas}. Satışta kazançtan stopaj %{kova['stopaj'] * 100:.1f}".replace(".", ",")
                    + "; reel net stopaj ve TÜFE sonrası. ★ puanı en yüksek önerilebilir fon.")
         st.dataframe(tablo, hide_index=True, use_container_width=True)
+        fon_icerik_bolumu(kova, v.get("endeks_hisseleri") or {})
     with st.expander("Nasıl sıralanıyor, neyi doğrulayamadık"):
         st.markdown(
             "- Puan kova içinde: BIST 30 ve altında %50 kıyasa göre fark, %25 ücret, %25 büyüklük; katılım para "
