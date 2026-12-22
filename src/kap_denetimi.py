@@ -115,10 +115,131 @@ def hesapla(r: dict, piyasa_degeri: float | None, sektor: str | None, nominal: b
     return oranlar.hesapla(kalemler(r, bool(n)), tur, piyasa_degeri, sektor, nominal=bool(n))
 
 
+# ---------------------------------------------------------------- karşılaştırma
+
+TUTUYOR, KISMEN, KAPTAN = "tutuyor", "kısmen", "kaptan"          # kullanılabilir
+TUTMUYOR, BOS, OKUNAMADI = "tutmuyor", "boş", "okunamadı"        # listeye ve sepete girmez
+KULLANILIR = (TUTUYOR, KISMEN, KAPTAN)
+PAY = 0.02                 # göreli fark sınırı
+PAY_GRUBU = {"KRDMA", "KRDMB", "KRDMD"}   # kaynak rakamı da piyasa değerini de o grubun payı kadar verir; oranlar tutarlı
+BUYUKLUK = {"satis_soy": "satış", "net_soy": "net kâr", "favok_soy": "FAVÖK", "net_borc": "net borç", "ozkaynak": "özkaynak"}
+
+
+def _sapma(a, b, taban: float) -> float | None:
+    """a'nın b'den farkı; payda en az `taban` (sıfıra yakın kârda küçük fark büyümesin). Biri yoksa None."""
+    if a is None or b is None:
+        return None
+    return (float(a) - float(b)) / max(abs(float(b)), taban, 1.0)
+
+
+def farklar(h: dict, k: dict) -> dict[str, tuple]:
+    """İki hesabın (İş Yatırım h, KAP k) son 12 ay ve bakiye büyüklüklerinde PAY'ı aşan farklar: {ad: (h, k)}.
+    KAP'ta olup kaynakta olmayan büyüklük de farktır; KAP'ta olmayan karşılaştırılmaz."""
+    if h.get("son_ceyrek") != k.get("son_ceyrek"):
+        return {"dönem": (h.get("son_ceyrek"), k.get("son_ceyrek"))}
+    oz, satis = abs(k.get("ozkaynak") or 0), abs(k.get("satis_soy") or 0)
+    taban = {"net_soy": 0.02 * (min(oz, satis) if satis else oz), "favok_soy": 0.02 * satis, "net_borc": 0.05 * oz}
+    out = {}
+    for ad, metin in BUYUKLUK.items():
+        a, b = h.get(ad), k.get(ad)
+        if b is None or (a is None and abs(b) <= taban.get(ad, 0)):
+            continue
+        d = _sapma(a, b, taban.get(ad, 0))
+        if d is None or abs(d) > PAY:
+            out[metin] = (a, b)
+    return out
+
+
+def _tek_oran(f: dict) -> bool:
+    """Bütün farklar aynı oranda mı (pay grubu: KRDMD her rakamın %68'i)? Net borç hariç bakılır (küçükse yuvarlanır)."""
+    o = [a / b for ad, (a, b) in f.items() if ad != "net borç" and a is not None and b]
+    return len(o) >= 3 and max(o) - min(o) < 0.01
+
+
+def bilesen_farklari(ky: dict, r: dict) -> dict[str, tuple]:
+    """Yıl sonu raporu KAP'ta yokken (yeni halka arz) yapılabilen karşılaştırma: son raporun iki dönemi ve bakiyesi."""
+    son = r["son"]
+    L = etiket(son)
+    q, q0 = f"{L[0]}Q{L[1]}", f"{L[0] - 1}Q{L[1]}"
+    ol = lambda d: abs((d or {}).get("satis") or 0) or abs((son["bil"] or {}).get("ozkaynak") or 0)
+    out = {}
+    for ad, donem, veri, kalem, alan in (
+            ("satış", q, son["kum"], "satis", "satis"), ("net kâr", q, son["kum"], "ana_net", "net"),
+            ("geçen yıl satış", q0, son["kum0"], "satis", "satis"), ("geçen yıl net kâr", q0, son["kum0"], "ana_net", "net"),
+            ("özkaynak", q, son["bil"], "ozkaynak_ana", "ozkaynak")):
+        b, a = (veri or {}).get(alan), (ky.get(kalem) or {}).get(donem)
+        if b is None or (ad.startswith("geçen") and a is None):
+            continue
+        d = _sapma(a, b, 0.01 * ol(veri))
+        if d is None or abs(d) > PAY:
+            out[ad] = (a, b)
+    return out
+
+
+def _mn(v) -> str:
+    return "yok" if v is None else str(v) if isinstance(v, str) else f"{v / 1e6:,.0f}".replace(",", ".")
+
+
+def fark_metni(f: dict) -> str:
+    return "; ".join(f"{ad} {_mn(a)} / KAP {_mn(b)}" for ad, (a, b) in f.items())
+
+
+def tamam_mi(k: dict | None) -> bool:
+    """KAP hesabı kaynağın yerine geçebilecek kadar dolu mu (son 12 ay kârı, özkaynak; sanayide satış)."""
+    return bool(k) and k.get("net_soy") is not None and k.get("ozkaynak") is not None and (
+        k.get("finans_turu") != "sanayi" or k.get("satis_soy") is not None)
+
+
+def bayraklar(r: dict) -> list[str]:
+    """bilanco.kalite_ve_bayraklar'ın iki kuralı KAP rakamıyla (kaynağın tablosu kullanılamadığında)."""
+    son, out = r["son"], []
+    if son["bicim"] != kb.GENEL:
+        return out
+    marj = lambda d: d["brut"] / d["satis"] if d and d.get("brut") is not None and (d.get("satis") or 0) > 0 else None
+    a, b = marj(son.get("ceyrek")), marj(son.get("ceyrek0"))
+    if a is not None and b is not None and a < b - 0.05:
+        out.append(f"Brüt marj kırılması (son çeyrek %{a * 100:.0f}, geçen yılın aynı çeyreği %{b * 100:.0f})")
+    net, cfo = son["kum"].get("net_toplam"), son["kum"].get("cfo")
+    if net and net > 0 and cfo is not None and cfo < 0.5 * net:
+        out.append("Kâr nakde dönmüyor (faaliyet nakit akışı net kârın yarısından az)")
+    return out
+
+
+def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, nominal: bool) -> tuple[dict, dict]:
+    """Tek hisse: (kullanılacak oranlar, {veri_durumu, veri_notu, kap_no, kap_tarih, kap_bayrak}).
+
+    h: İş Yatırım'dan oranlar.hesapla çıktısı (boş tabloda son_ceyrek yok), ky: kalemleri. r: rapor_sec çıktısı.
+    Tutmuyorsa ya da boşsa KAP'tan hesaplanan oranlar kullanılır; KAP raporu yetmiyorsa hisse listeye giremez."""
+    bos = not h.get("son_ceyrek") or (h.get("finans_turu") == "sanayi" and h.get("satis_soy") is None)
+    ek = {"kap_no": (r or {}).get("no"), "kap_tarih": (r or {}).get("tarih"), "kap_bayrak": None, "veri_notu": ""}
+    if not r or not r.get("son"):
+        neden = "kaynağın mali tablosu boş geldi, KAP raporu da okunamadı" if bos else "KAP raporu okunamadı, rakamlar karşılaştırılamadı"
+        return h, {**ek, "veri_durumu": BOS if bos else OKUNAMADI, "veri_notu": neden}
+    ek["kap_bayrak"] = "; ".join(bayraklar(r))
+    n = nominal_mi(r)
+    n = bool(nominal) if n is None else n
+    k = hesapla(r, piyasa_degeri, sektor, nominal=n)
+    if tamam_mi(k):
+        f = {} if bos else farklar(h, k)
+        if not bos and (not f or (kod in PAY_GRUBU and _tek_oran(f))):
+            return h, {**ek, "veri_durumu": TUTUYOR}
+        if kod in PAY_GRUBU:
+            return h, {**ek, "veri_durumu": BOS if bos else TUTMUYOR, "veri_notu": fark_metni(f) or "mali tablo boş geldi"}
+        return k, {**ek, "veri_durumu": KAPTAN,
+                   "veri_notu": "kaynağın mali tablosu boş geldi, rakamlar KAP raporundan" if bos else f"rakamlar KAP raporundan ({fark_metni(f)})"}
+    if bos:
+        return h, {**ek, "veri_durumu": BOS, "veri_notu": "kaynağın mali tablosu boş geldi, KAP raporları son 12 aya yetmiyor"}
+    f = bilesen_farklari(ky, r)
+    if f:
+        return h, {**ek, "veri_durumu": TUTMUYOR, "veri_notu": fark_metni(f)}
+    return h, {**ek, "veri_durumu": KISMEN, "veri_notu": "önceki yıl sonu raporu KAP'ta yok; son rapor KAP ile aynı"}
+
+
 # ---------------------------------------------------------------- KAP'tan alma
 
 LISTE_URL = "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
-PENCERE = 3            # gün; KAP bir sorguda en çok 2000 bildirim veriyor (yoğun günde 650)
+PENCERE = 12           # gün; KAP bir sorguda en çok 2000 bildirim veriyor (yoğun günde 650), dolarsa pencere ikiye bölünür
+ARA_SN = 1.0           # istekler arası bekleme: aralıksız sorguda KAP bağlantıyı kapatıyor
 GERIYE = 500           # gün: geçen yılın aynı çeyreği ve önceki yıl sonu
 
 
@@ -134,7 +255,7 @@ def dene(fn, kez: int = 5, bekle: float = 3.0):
     raise son
 
 
-def _liste_sor(bas: date, bit: date) -> list[dict]:
+def _liste_sor(bas: date, bit: date, ara: float = ARA_SN) -> list[dict]:
     import httpx
 
     from src import kap_anlasma as ka
@@ -149,7 +270,8 @@ def _liste_sor(bas: date, bit: date) -> list[dict]:
         if not isinstance(j, list):
             raise ValueError(f"KAP listesi beklenmeyen yanıt: {str(j)[:80]}")
         return j
-    j = dene(al)
+    time.sleep(ara)
+    j = dene(al, kez=7, bekle=6)
     if len(j) >= 2000 and bit > bas:
         orta = bas + (bit - bas) // 2
         return _liste_sor(bas, orta) + _liste_sor(orta + timedelta(days=1), bit)
