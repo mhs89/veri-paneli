@@ -179,6 +179,17 @@ def test_eksik_fiyat_gunu_sahte_sicrama_uretmez():
     assert fn.sicrama(f, k) < 1e-9
 
 
+def test_borsa_fonunda_geri_donen_sapma_sicrama_degil():
+    r = np.random.default_rng(2).normal(0, 0.002, 300)
+    k = pd.Series(100 * np.cumprod(1 + r), index=pd.bdate_range("2025-01-01", periods=300))
+    f = k.copy()
+    f.iloc[150] *= 1.055                 # bir gün pahalı kapandı, ertesi gün geri döndü
+    assert fn.sicrama(f, k) > 0.04 and fn.borsa_sicramasi(f, k) < 0.005
+    f = k.copy()
+    f.iloc[150:] *= 0.92                 # geri dönmeyen kayıp
+    assert fn.borsa_sicramasi(f, k) > 0.07
+
+
 def test_kiyasinin_cok_gerisindeki_yonetilen_fon_elenir():
     a = {"kod": "G", "ucret": 2.0, "buyukluk": 1e9, "gun": 1250, "ana_pay": 0.95, "puan": 50}
     assert fn.eleme({**a, "takip_fark": -0.04}, K["yabanci"]) == ""
