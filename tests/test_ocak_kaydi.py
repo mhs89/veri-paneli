@@ -297,10 +297,17 @@ def test_prova_hicbir_kayda_yazmaz(kayit_ortami, monkeypatch, tmp_path):
     monkeypatch.setattr(prova, "OZET", tmp_path / "ozet.txt")
     monkeypatch.setattr(evds, "politika_faizi_yedek", lambda *a, **k: 0.36)
     monkeypatch.setattr(evds, "tufe_yillik_yedek", lambda *a, **k: (pd.Timestamp("2026-11-30"), 0.3008))
+    monkeypatch.setattr(prova, "mali_kapsama", lambda ev, g: len(ev))
+    monkeypatch.setattr(ik, "kayit_kur", lambda gun, *a: {
+        "tarih": gun.isoformat(), "hafta": "2026-12-25", "evren": ["A", "B"],
+        "listeler": {ik.LISTELER[0]: ["A"], ik.LISTELER[1]: [], ik.LISTELER[2]: ["B"]}})
+    monkeypatch.setattr(bs, "sektor_haritasi_guvenli", lambda: {"YENI": "Gıda"})
+    monkeypatch.setattr(bs, "veri_topla", lambda f=bs.veri_topla: (*f()[:2], {f"B{i}" for i in range(30)}, *f()[3:]))
     once = {p: p.read_bytes() for p in (tmp_path / "data").rglob("*") if p.is_file()}
     prova.main()
     assert {p: p.read_bytes() for p in (tmp_path / "data").rglob("*") if p.is_file()} == once
     m = (tmp_path / "ozet.txt").read_text(encoding="utf-8")
+    assert "SONUÇ: hepsi dolu" in m and "Mali veri: evrendeki" in m, m
     assert "04.01.2027 dengelemesi Aralık 2026 TÜFE'sini bekler" in m and "eldeki Kasım 2026" in m
     assert "YENI" not in m and "ESKI" not in m      # özet herkese açık: hisse kodu yok
 

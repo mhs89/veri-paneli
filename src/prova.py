@@ -6,6 +6,7 @@ Kısa özet prova_ozet.txt'ye (iş akışında herkese açık kayda basılır): 
 from __future__ import annotations
 
 import sys
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pandas as pd
 
 from src import dengeleme_kosulu as dk
 
+MALI_ALT = 0.9   # evrenin en az bu kadarında mali veri olmalı
 OZET = Path(__file__).resolve().parent.parent / "prova_ozet.txt"
 
 
@@ -50,6 +52,25 @@ def veri_satirlari(bugun: date, hedef_gun: date, vr: dict, yedek_faiz: float | N
     return sat, eksik
 
 
+def mali_kapsama(evren: list[str], bugun: date) -> int:
+    """Evrende son açıklanan çeyreğin ve bir yıl öncesinin net kârı okunabilen hisse sayısı: M2, Q ve P bu veriden
+    seçer; boş liste veri eksikliğinden mi kuraldan mı geliyor, bu sayı gösterir."""
+    from src import agirlik_testi as ag
+    from src import ileri_kayit as ik
+    from src import temel_test as tt
+
+    son = tt.aciklanmis_son_ceyrek(bugun)
+    ceyrekler = ik._ceyrekler(son, 7)     # q_sec ile aynı çeyrekler: arşivden okunur, yeniden indirilmez
+
+    def var(k):
+        try:
+            v = tt.mali_veri(k, ceyrekler)
+            return all(ag._tek_ceyrek_hedefte(v, "net", q, son) is not None for q in (son, tt.onceki(*son, 4)))
+        except Exception:
+            return False
+    return sum(var(k) for k in evren)
+
+
 def main() -> int:
     from src import birlesik_strateji as bs
     from src import canli_takip, esit_agirlik, evds, tms29
@@ -57,16 +78,20 @@ def main() -> int:
 
     bugun = date.today()
     hedef_gun = sonraki_kayit(bugun)
+    sure: list[str] = []
     sat, eksik = [f"Prova {bugun:%d.%m.%Y} ({hedef_gun:%d.%m.%Y} kaydı için). Hiçbir kayıt yazılmadı."], []
 
     def bolum(ad, fn):
         """Bir bölümün hatası diğerlerini gizlemesin; hata eksik sayılır."""
+        bas = time.monotonic()
         try:
             return fn()
         except Exception as e:
             print(f"[hata] {ad}: {type(e).__name__}: {e}", file=sys.stderr)
             eksik.append(f"{ad} ({type(e).__name__})")
             return None
+        finally:
+            sure.append(f"{ad} {(time.monotonic() - bas) / 60:.0f} dk")
 
     def veri():
         vr = bs.dengeleme_verisi(bugun)
@@ -85,8 +110,9 @@ def main() -> int:
                    else "Tarama listesi yok.")
         sat.append(f"Sepet: {len(secim)} hisse ({len([k for k in secim if k in bist30])} BIST 30), BIST 30 üyesi "
                    f"{len(bist30)}, sektör haritası {len(harita)} hisse, sepette sektörü bilinmeyen "
-                   f"{len([k for k in secim if not harita.get(k)])}.")
-        eksik.extend(ad for ad, yok in (("tarama listesi", not ls), ("sepet", len(secim) < 10), ("BIST 30 üyeleri", len(bist30) < 30),
+                   f"{len([k for k in secim if not harita.get(k)])}."
+                   + (" Eşiği geçen hisse az olduğu için 10'dan küçük (kural böyle)." if 0 < len(secim) < 10 else ""))
+        eksik.extend(ad for ad, yok in (("tarama listesi", not ls), ("sepet", not secim), ("BIST 30 üyeleri", len(bist30) < 30),
                                         ("sektör haritası", not harita), ("altın fiyatı", altin is None), ("fon fiyatı", fon is None)) if yok)
         return secim
 
@@ -104,11 +130,18 @@ def main() -> int:
         sat.append(f"Evren {len(k['evren'])} hisse, giriş haftası {k['hafta']}; sektörü yazılan {len(k.get('sektor') or {})}/"
                    f"{len(kodlar)}; puansız havuz {len(h.get('bist30', []))} BIST 30 + {len(h.get('diger', []))} diğer.")
         eksik.extend(dk.kayit_eksikleri(k))
-        eksik.extend(f"{ad} boş" for ad, v in k["listeler"].items() if not v)
+        n = mali_kapsama(k["evren"], bugun)
+        bos = [ad for ad, v in k["listeler"].items() if not v]
+        sat.append(f"Mali veri: evrendeki {len(k['evren'])} hissenin {n}'inde son çeyrek ve bir yıl öncesi var."
+                   + (f" Boş liste: {', '.join(bos)}" + (" (veri tam, kural bu ay hisse seçmedi)." if n >= MALI_ALT * len(k["evren"])
+                                                       else ".") if bos else ""))
+        if n < MALI_ALT * len(k["evren"]):
+            eksik.append("mali veri")
 
     vr = bolum("faiz ve TÜFE", veri)
     secim = bolum("sepet", sepet)
     bolum("aylık kayıt", kayit)
+    sat.append(f"Süre: {', '.join(sure)}.")
     sat.append(f"SONUÇ: {'EKSİK: ' + ', '.join(dict.fromkeys(eksik)) if eksik else 'hepsi dolu'}.")
     OZET.write_text("\n".join(sat) + "\n", encoding="utf-8")
     print("\n".join(sat))

@@ -49,7 +49,7 @@ jobs:
     needs: durum
     if: needs.durum.outputs.calis == 'evet'
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 300   # kaynak yavaşken tarama ~40, dengeleme ~20, kayıt ~60 dk sürebiliyor
     concurrency:                  # haftalik.yml ile aynı: sepeti ve kaydı aynı anda iki iş yazmasın
       group: canli-zincir
       cancel-in-progress: false
