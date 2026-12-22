@@ -5,24 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  borc:
-    if: contains(github.event.head_commit.message, '[borc]')
+  liste:
+    if: contains(github.event.head_commit.message, '[kiyas]')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python -u tani/liste.py 2>&1 | cut -c1-1200
+      - run: python -u tani/liste.py
+      - uses: actions/upload-artifact@v4
+        with: {name: liste, path: kap_liste.json, retention-days: 5}
   kiyas:
-    if: contains(github.event.head_commit.message, '[kiyas]')
-    strategy: {fail-fast: false, matrix: {p: [0, 1, 2, 3, 4, 5, 6, 7]}}
+    needs: liste
+    strategy: {fail-fast: false, matrix: {p: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python -u tani/kiyas.py ${{ matrix.p }} 8 2>hata.txt || (tail -20 hata.txt; exit 1)
+      - uses: actions/download-artifact@v4
+        with: {name: liste}
+      - run: python -u tani/kiyas.py ${{ matrix.p }} 12 2>hata.txt || (tail -20 hata.txt; exit 1)
