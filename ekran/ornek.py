@@ -42,6 +42,24 @@ def kur():
     mp.setattr(piyasa, "ozet", lambda *a, **k: [{"ad": a_, "deger": d, "degisim_gun": g} for a_, d, g in [("BIST 100", 11240.5, .004),
         ("BIST 30", 12410.2, .006), ("BIST Yıldız", 13800.1, -.002), ("Dolar/TL", 44.1234, .001), ("Euro/TL", 51.2345, -.001),
         ("Gram altın", 6120.4, .008), ("Ons altın ($)", 4312.55, .006), ("Ons gümüş ($)", 64.1, -.011), ("Gram gümüş", 92.1, -.01), ("Brent petrol ($)", 68.2, .0)]])
+    SERI = {"USD": (44.12, .35), "EUR": (51.23, .3), "gram-altin": (6120.4, .55), "gram-gumus": (92.1, .8), "BRENT": (68.2, -.12)}
+    def _seri(tur, kod, donem="1y"):
+        son, art = SERI[kod]; g = pd.bdate_range(end="2026-12-21", periods=260); r = np.random.default_rng(len(kod) * 7)
+        y = np.linspace(-art / (1 + art), 0, 260) + np.cumsum(r.normal(0, .008, 260)) * np.linspace(1, 0, 260)
+        return pd.Series(son * (1 + y), index=g)
+    mp.setattr(piyasa, "_seri", _seri)
+    import borsapy as bp
+    class Endeks:
+        def __init__(self, kod): self.kod = kod
+        def history(self, period="1y", **k):
+            g = pd.bdate_range(end="2026-12-21", periods=260); y = np.cumsum(np.random.default_rng(3).normal(.0006, .012, 260))
+            return pd.DataFrame({"Close": 11240.5 * np.exp(y - y[-1]), "Volume": 1e9}, index=g)
+    mp.setattr(bp, "Index", Endeks)
+    kl_ = [("S&P 500 vadeli", "Küresel", 6012.5, .004), ("DAX", "Küresel", 24110.0, -.003), ("Nikkei 225", "Küresel", 48210.0, .006), ("Bitcoin ($)", "Küresel", 91250.0, -.021),
+           ("Dolar endeksi (DXY)", "Dolar ve ABD faizi", 98.4, -.002), ("EUR/USD", "Dolar ve ABD faizi", 1.1611, .001), ("Brent petrol ($)", "Petrol", 68.2, .0), ("Dolar/TL", "Türkiye", 44.12, .001),
+           ("Ons altın ($)", "Değerli metaller", 4312.5, .006), ("Platin ($)", "Değerli metaller", 1712.0, .012), ("Paladyum ($)", "Değerli metaller", 1480.0, -.008), ("Altın/gümüş oranı", "Değerli metaller", 67.3, .017)]
+    mp.setattr(kuresel, "topla", lambda: [{"ad": a_, "grup": g_, "tur": "fiyat", "deger": v_, "degisim": c_, "degisim_bp": None, "zaman": dt.datetime(2026, 12, 21, 18)} for a_, g_, v_, c_ in kl_]
+        + [{"ad": a_, "grup": g_, "tur": "faiz", "deger": v_, "degisim": None, "degisim_bp": c_, "zaman": dt.datetime(2026, 12, 21, 18)} for a_, g_, v_, c_ in [("ABD 10 yıllık faiz", "Dolar ve ABD faizi", 4.12, -3.0), ("TR 10 yıllık tahvil", "Türkiye", 30.1, 12.0)]])
     mp.setattr(pk, "favori_yerel_oku", lambda *a, **k: ["ORNA", "ORNC", "ORNKB", "ORNKH"])
     mp.setattr(evren, "sektor_haritasi", lambda: {k: "Sanayi" for k in KOD})
     mp.setattr(evren, "endeks_uyeleri", lambda e: KOD)
