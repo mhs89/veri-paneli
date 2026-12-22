@@ -1,0 +1,86 @@
+# Fonlar bölümü (src/fonlar.py). YALNIZ BİLGİ: dağılım kuralı, puan, takip listesi, sepet değişmez.
+# Ölçüt ve ağırlıklar sonuçlara bakmadan yazıldı (21.12.2026); sonuç görüldükten sonra değiştirilmez.
+# Geçmiş ham getiri sıralamaya girmez (geleceği göstermez). Sıralama kalıcı olanlara göre:
+#   takip  = fonun yıllık getirisi − kıyasın yıllık getirisi (son 3 yıl, yoksa tüm geçmiş >= 1 yıl).
+#            Aynı kıyası izleyen fonlarda farkı çoğunlukla gider ve takip başarısı belirler.
+#   ucret  = TEFAS uygulanan yıllık yönetim ücreti (düşük iyi).
+#   buyukluk = fon büyüklüğü TL (log, büyük iyi; kapanma ve likidite riski düşer).
+# Her ölçüt kova içinde yüzdelik sıraya çevrilir, ağırlıklı ortalama = puan. Eksik ölçüt orta (0,5) sayılır.
+# Önerilebilir: büyüklük >= alt_sinir_tl ve geçmiş >= en_az_gun işlem günü (BYF'de 20 gün ort. işlem tutarı
+# >= byf_alt_islem_tl).
+
+alt_sinir_tl: 100000000
+en_az_gun: 250
+byf_alt_islem_tl: 1000000
+yil: 3
+
+# Güvenlik elemeleri (Mustafa 21.12.2026: spekülatif fon olmasın, eski fon krizleri gibi patlamasın).
+# Elenen fon tabloda kalır, nedeni yazılır, puan almaz.
+# - Serbest (nitelikli yatırımcı) fonlar ad ile hiç alınmaz (ad_haric).
+# - Ücret, kova ortancasından ucret_fazla_puan puandan fazla yüksekse elenir.
+# - Ana varlık payı (son TEFAS varlık dağılımı) ana_en_az'ın altındaysa elenir: fon adının söylediğini yapmıyor.
+# - Katılım fonunda faizli araç (repo, tahvil/bono, mevduat, Takasbank/Borsa para piyasası) faizli_en_cok'tan
+#   fazlaysa elenir (Mustafa'nın faize girmeme kuralı).
+# - Ani sıçrama: günlük fark (fon − kıyas, 1 gün kayma payıyla; katılımda fonun kendi günlük getirisi)
+#   sicrama_esik'i aştıysa elenir. Açıklanmayan sıçrama, fiyatlamada sorun ya da tek varlık riski işaretidir.
+#   Düzeltme 21.12.2026 (ilk koşudan sonra, veri hatası): altında gram altın kıyası TEFAS değerleme saatiyle
+#   uyuşmadığı için büyük altın günlerinde neredeyse bütün fonlar %5-7 "sıçrama" gösterdi (en büyük ve en ucuz fon
+#   dahil). sicrama_kiyas: akran ile fon, aynı kovadaki fonların günlük getiri ortancasıyla kıyaslanır (aynı
+#   değerleme saati). Eşikler aynı kaldı. Katılımda da fonun kendi getirisi yerine akran ortancasına göre sapma.
+# - Varlık dağılımı alınamayan TEFAS fonu önerilmez (eleme yapılamadı).
+# - Kıyasından sapma (Mustafa'nın güvenlik isteğinden sonra eklendi, 21.12.2026): fonun yıllık farkı kova
+#   ortancasından fark_siniri'ndan fazla uzaksa elenir (katılımda akran farkı). Pasif fon kıyasını izlemeli;
+#   kıyası çok geçen ya da çok geride kalan fon başka bir şey yapıyor demektir (ör. altın fonunda yılda +%8).
+# - Veri sağlığı: bir kovada aday 0 ya da verisi alınamayan fon payı veri_eksik_en_cok'tan fazlaysa sonuç
+#   "veri hatası" sayılır, kaydedilmez; uygulama önceki sağlam sonucu gösterir (hatalı veriyle çalışılmaz).
+fark_siniri: 0.03
+veri_eksik_en_cok: 0.20
+ucret_fazla_puan: 1.0
+
+# Ad eşleşmesi büyük harfle (Türkçe). ad_gruplar: her grup için en az bir kelime geçmeli (gruplar VE).
+kovalar:
+  bist30:
+    ad: "BIST 30 endeks fonu"
+    pay_notu: "Hisse payının yarısı (Mustafa 18.12.2026: %50 sepet, %50 BIST 30 endeks fonu)"
+    kiyas: {tur: endeks, kod: XU030, ad: "BIST 30 fiyat endeksi"}
+    aciklama: "Borsadaki en büyük 30 şirketi endeksteki oranlarıyla tutan fon. Hisse seçmez, borsanın kendisini alırsınız. İyi fon: ücreti düşük ve büyük. Fon temettüleri içinde tuttuğu için fiyat endeksinin önünde gider; aynı endeksi izleyen fonlar arasında bu fark büyüdükçe gider ve takip kaybı küçülür."
+    stopaj: 0.0
+    ad_gruplar: [["BIST 30", "BIST-30", "BIST30"], ["ENDEKS"]]
+    ad_haric: ["DIŞI", "SERBEST", "NİTELİKLİ", "KATILIM 30"]
+    byf: [ZPX30, Z30EA]
+    hisse_icerigi: true     # KAP aylık portföy dağılım raporundaki hisseler (yalnız bilgi, src/fon_icerik.py)
+    ana_varlik: [hs]
+    ana_en_az: 0.80
+    sicrama_esik: 0.05
+    farkli_endeks: ["EŞİT AĞIRLIK", "Z30EA"]
+    agirlik: {takip: 0.5, ucret: 0.25, buyukluk: 0.25}
+  altin:
+    ad: "Altın fonu"
+    pay_notu: "Altın payı (dağılımın %15-20'si)"
+    kiyas: {tur: doviz, kod: gram-altin, ad: "Gram altın (TL)"}
+    aciklama: "Parası fiziki altında duran fon. Getirisi gram altın kadar olmalı, eksiği ücrettir. Kazançtan %17,5 stopaj kesilir; banka altın hesabında stopaj yok ama alış-satış farkı var."
+    stopaj: 0.175
+    ad_gruplar: [["ALTIN"]]
+    ad_haric: ["GÜMÜŞ", "SERBEST", "NİTELİKLİ", "HİSSE", "DEĞİŞKEN", "FON SEPETİ", "KARMA", "MADEN ŞİRKET", "BORÇLANMA"]
+    byf: [GLDTR, ZGOLD]
+    ana_varlik: [km, kmkba, kmkks, byf]
+    ana_en_az: 0.80
+    sicrama_esik: 0.05
+    sicrama_kiyas: akran
+    farkli_endeks: []
+    agirlik: {takip: 0.5, ucret: 0.25, buyukluk: 0.25}
+  katilim:
+    ad: "Katılım para piyasası fonu"
+    pay_notu: "Fon payı (dağılımın %15-40'ı); faize girmeyen fonlar (Mustafa'nın kuralı)"
+    kiyas: {tur: akran, ad: "Kovadaki fonların ortancası"}
+    aciklama: "Bekleyen parayı faizsiz araçlarda (kira sertifikası, katılım hesabı) tutan, günlük çok az oynayan fon. Fonlar aşağı yukarı aynı şeyi aldığı için farkı çoğunlukla ücret yapar."
+    stopaj: 0.175
+    ad_gruplar: [["KATILIM"], ["PARA PİYASASI", "KİRA SERTİFİKA"]]
+    ad_haric: ["SERBEST", "NİTELİKLİ", "DÖVİZ", "DOLAR", "EURO", "USD", "EUR"]
+    byf: []
+    faizli: [dt, hb, fb, ost, tr, r, btas, tpp, bpp, vmtl, vmd]
+    faizli_en_cok: 0.10
+    sicrama_esik: 0.01
+    sicrama_kiyas: akran
+    farkli_endeks: []
+    agirlik: {ucret: 0.6, buyukluk: 0.4}

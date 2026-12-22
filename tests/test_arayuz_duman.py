@@ -176,7 +176,7 @@ def sahte_veri(monkeypatch, sahte_raporlar):
 
 
 SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
-            "🛡️ Düşüşte dayananlar"]
+            "🛡️ Düşüşte dayananlar", "💼 Fonlar"]
 
 
 @pytest.mark.parametrize("sayfa", SAYFALAR)
@@ -1864,6 +1864,41 @@ def test_dususte_dayananlar_sekmesi(sahte_veri):
         assert not at.exception, [e.message for e in at.exception]
         assert any("Süren düşüş" in m.value for m in at.markdown)
         assert any("THYAO raporunu aç" in b.label for b in at.button)
+    finally:
+        yol.unlink()
+
+
+def test_fonlar_sayfasi(sahte_veri):
+    """Hesap haftalık işte (src/fonlar); sayfa yalnız raporlar/fonlar.json'u gösterir."""
+    from streamlit.testing.v1 import AppTest
+    import json as _json
+    import os
+
+    v = {"tarih": "2026-12-21", "yil": 3, "eksik": [], "endeks_hisseleri": {"XU030": ["AKBNK", "ASELS"],
+                                                                          "tarih": "2026-12-21"}, "kovalar": {
+        "bist30": {"ad": "BIST 30 endeks fonu", "pay_notu": "Hisse payının yarısı", "kiyas": "BIST 30 fiyat endeksi",
+                   "kiyas_yillik": 0.3, "stopaj": 0.0, "fonlar": [
+                       {"kod": "AAA", "ad": "A PORTFÖY BIST 30", "puan": 80.0, "oneri": True, "uygun": True,
+                        "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "reel_net": 0.01, "neden": "",
+                        "icerik": {"ay": "2026-11", "yayin": "02.12.2026 16:32:56", "bildirim": "1",
+                                   "hisseler": [{"kod": "ASELS", "oran": 0.1342}, {"kod": "TUPRS", "oran": 0.1167}]}},
+                       {"kod": "Z30EA", "ad": "Z30EA (borsa yatırım fonu)", "byf": True, "islem_tl": 5e6,
+                        "puan": None, "uygun": False, "ucret": None, "takip_fark": 0.1,
+                        "neden": "farklı endeks (eşit ağırlık)", "icerik": {"hata": "raporun biçimi okunamadı"}}]},
+        "katilim": {"ad": "Katılım para piyasası fonu", "kiyas": "Kovadaki fonların ortancası", "stopaj": 0.175,
+                    "fonlar": [{"kod": "KTV", "ad": "K", "puan": 60.0, "oneri": True, "uygun": True, "ucret": 1.0,
+                                "buyukluk": 1e10, "akran_fark": 0.005, "reel_net": -0.02, "neden": ""}]}}}
+    yol = Path(os.environ["RAPOR_KLASORU"]) / "fonlar.json"
+    yol.write_text(_json.dumps(v), encoding="utf-8")
+    try:
+        at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+        at.session_state["sayfa"] = "💼 Fonlar"
+        at.run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert any("Öne çıkan: **AAA**" in m.value for m in at.markdown)
+        assert len(at.dataframe) == 3      # iki kova + bir fonun hisse listesi
+        assert any("Kasım 2026 sonu, 2 hisse, fon değerinin %25" in m.value for m in at.markdown)
+        assert any("okunamadı" in m.value for m in at.markdown)
     finally:
         yol.unlink()
 
