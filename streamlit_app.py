@@ -6025,13 +6025,13 @@ def dayananlar_metni(v: dict) -> tuple[str, str]:
         return "2008'den beri BIST 100'de %15'lik düşüş dönemi bulunamadı.", ""
     if d["suren"]:
         donem = (f"Süren düşüş: BIST 100 {_tarih(d['zirve'])} zirvesinden {_tarih(d['dip'])} dibine "
-                 f"%{_sayi_tr(d['derinlik'] * 100, 1)} düştü.")
+                 f"%{_sayi_tr(abs(d['derinlik']) * 100, 1)} düştü.")
         tetik = (f"Toparlanma tetiği henüz yok: BIST 100'ün dipten %10 yükselip {_fmt(d['toparlanma_esigi'], 0)} "
                  f"üstüne çıkması gerekiyor (şu an {_fmt(v['endeks_son'], 0)}, %{_sayi_tr(d['esige_kalan'] * 100, 1)} uzakta). "
                  "Tetik gelince o haftanın en iyi 10'u kuralın seçimi olur.")
     else:
         donem = (f"Son tamamlanan düşüş: BIST 100 {_tarih(d['zirve'])} zirvesinden {_tarih(d['dip'])} dibine "
-                 f"%{_sayi_tr(d['derinlik'] * 100, 1)} düştü, {_tarih(d['sinyal'])} haftasında dipten %10 toparlandı (tetik).")
+                 f"%{_sayi_tr(abs(d['derinlik']) * 100, 1)} düştü, {_tarih(d['sinyal'])} haftasında dipten %10 toparlandı (tetik).")
         z = v.get("zirve") or {}
         yeni = (f" Yeni düşüş dönemi için BIST 100'ün {_fmt(z['dusus_esigi'], 0)} altına inmesi gerekir "
                 f"(zirveden şu an {fark_metni(z['zirveden'])})." if z else "")
