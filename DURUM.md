@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 22.12.2026 4 Ocak kaydından önce dört açık + Temmuz kuralı (dal claude/ocak-kaydi-koruma, PR açık, Mustafa'nın birleştirme onayını bekliyor; **4 Ocak'tan önce birleşmeli**)
+## 22.12.2026 4 Ocak kaydından önce dört açık + Temmuz kuralı (dal claude/ocak-kaydi-koruma, PR #86 açık, Mustafa'nın birleştirme onayını bekliyor; **4 Ocak'tan önce birleşmeli**)
 Mustafa 22.12.2026: "Düzeltmeleri başlat"; Temmuz kuralı için "Evet, değiştir". Puan, takip listesi, sepet kuralı, dağılım yüzdeleri ve kilitli `ileri_kayit_2027*.yaml` değişmedi.
 - **Eksik veri:** dengeleme günü faiz/TÜFE borsapy'den inmezse EVDS denenir (`birlesik_strateji.dengeleme_verisi`, `evds.politika_faizi_yedek`, `evds.tufe_yillik_yedek`); o da yoksa yeni hedef yazılmaz, eskisi kalır, iş kırmızı. `rejim()` ve geçmiş testler aynı. Ekranda veri yokken hiçbir bant "şu an" gösterilmez; karar kartı bekleme nedenini yazar (`data/birlesik/durum.json`).
 - **Tek zincir:** tarama -> dengeleme -> kayıt. `ileri_kayit.yml` Ocak/Temmuz'da üçünü sırayla yapar; `haftalik.yml`'de dengeleme artık taramadan sonra ve hatası yutulmuyor. İki iş aynı `canli-zincir` sırasında. Ayrıca kod düzeyinde: bu haftanın listesi yoksa dengeleme, dengeleme yoksa ayın kaydı yazılmaz.
@@ -30,7 +30,7 @@ Mustafa 22.12.2026: "Düzeltmeleri başlat"; Temmuz kuralı için "Evet, değiş
 - **Temmuz:** strateji - basit %60/20/20 karşılaştırması yalnız bilgi, sepet kapanmaz, karar Ocak 2028'de (`mod_sec`).
 - TÜFE günü: TÜİK 2027 takvimini henüz yayımlamadı (2026 takvimi 1 Ocak'ta çıkmıştı); 4 Ocak 10:00 basında yazan beklenti. Takvim çıkınca `config/tufe_takvimi.yaml` kontrol edilir; tarih yanlış olsa da dengeleme verinin kendisini bekler.
 - **Prova (29-30 Aralık'ta tekrarla):** GitHub > Actions > "Aylik ileri kayit" > Run workflow > prova = `evet` (ya da `gh workflow run ileri_kayit.yml -f prova=evet`). Hiçbir şey kaydetmez; sonuç işin "Özet" adımında: `SONUÇ: hepsi dolu` beklenir. Birleşmeden önce koşturulacaksa dal olarak `claude/ocak-kaydi-koruma` seçilir. Biri boşsa nedeni bulunur, 4 Ocak'ta zincir elle başlatılır (prova = hayir).
-- İlk prova: @@PROVA@@
+- Son prova (22.12.2026, koşu 51027529620, 30 dk): `hepsi dolu`. Faiz %36,00, Kasım TÜFE %30,08, reel %5,92 (hisse %40); EVDS yedeği aynı sayıları verdi. Sepet 9 hisse (eşiği yalnız 9 hisse geçiyor), M2 10, L2 8, Q 5, son çeyrek kârı 95/100, sektör 114/114, puansız havuz 30 + 148. Q düzeltmeden önceki provalarda 0 hisseydi. prova = `mali` yalnız mali tablo kaynağını birkaç dakikada kontrol eder.
 
 ## 22.12.2026 Bildirimler, puansız kıyas, veri sağlığı, günün hareketleri (PR #84 main'de, 06cf279, Mustafa "Canlıya al" 22.12.2026 08:48)
 Mustafa: "İkisini de sıraya koy", "günlük olarak en çok yükselen düşen hisseleri görmek istiyorum", "takipteki hisselerimin bildirimi gelsin", "streamlit.app'i uyanık tut". Puan, takip listesi, sepet, dağılım ve kilitli 2027 kuralları değişmedi.
