@@ -7,6 +7,7 @@ import pytest
 
 from src import kap_denetimi as kd, oranlar as o, tms29
 
+_KAR = kd.kar_degisimi             # conftest testlerde kapatıyor; asıl fonksiyon burada sınanır
 K3, K4 = 1.07 ** 3, 1.07 ** 4   # Aralık 2025 -> Eylül 2026 ve Eylül 2025 -> Eylül 2026
 
 
@@ -211,3 +212,13 @@ def test_ara_donem_bilancosu_ve_ozel_hesap_yili():
     assert kd._yil_carpani(r) == pytest.approx(K3 * 1.01)
     r["son"]["bil0"] = _bil(800e6 * K3 * 1.2)                        # düzeltilmiş rapor: TÜFE modeli
     assert kd._yil_carpani(r) == pytest.approx(K3)
+
+
+def test_kilitli_kural_kap_duzeltmesini_gormez(monkeypatch):
+    """L2 ve Q (2027 ileri kaydı) verisi değişmez; canlı listenin düşen bıçak kontrolü KAP kârını kullanır."""
+    df = pd.DataFrame({"veri_durumu": [kd.KAPTAN], "kap_kar_degisim": [-0.4]}, index=["EKGYO"])
+    monkeypatch.setattr(o, "oku", lambda *a, **k: df)
+    assert _KAR("EKGYO") == (True, -0.4) and _KAR("THYAO") == (False, None)
+    with kd.kilitli_kural():
+        assert _KAR("EKGYO") == (False, None)
+    assert _KAR("EKGYO") == (True, -0.4)

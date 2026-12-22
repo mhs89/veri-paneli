@@ -14,6 +14,7 @@ import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -309,11 +310,24 @@ def engelliler(df=None) -> dict[str, str]:
     return {str(k): str(n) if isinstance(n, str) and n else OKUNAMADI for k, n in kotu["veri_notu"].items()}
 
 
+_KILITLI = [False]
+
+
+@contextmanager
+def kilitli_kural():
+    """2027 ileri kaydındaki kilitli kurallar (L2, Q) verisini eskisi gibi kaynaktan okur: KAP düzeltmesi onlara ayrı karardır."""
+    onceki, _KILITLI[0] = _KILITLI[0], True
+    try:
+        yield
+    finally:
+        _KILITLI[0] = onceki
+
+
 def kar_degisimi(kod: str) -> tuple[bool, float | None]:
     """(rakamı KAP'tan mı, reel kâr değişimi): kaynağın tablosu kullanılamayan hissede düşen bıçak kontrolü de KAP kârıyla."""
     from src import oranlar
 
-    df = oranlar.oku()
+    df = None if _KILITLI[0] else oranlar.oku()
     if df is None or "veri_durumu" not in df or kod not in df.index or df.at[kod, "veri_durumu"] != KAPTAN:
         return False, None
     v = df.at[kod, "kap_kar_degisim"] if "kap_kar_degisim" in df else None
