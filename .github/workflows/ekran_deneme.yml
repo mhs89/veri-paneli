@@ -1,0 +1,41 @@
+name: Ekran denemesi
+on:
+  push:
+    branches: [claude/bilanco-analisti-ekran]
+permissions:
+  contents: read
+jobs:
+  ekran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt playwright
+      - run: |
+          streamlit version
+          streamlit run streamlit_app.py --server.headless true --client.toolbarMode minimal --server.port 8501 > st.log 2>&1 &
+          sleep 8; python ekran/cek.py; echo ---; grep -v "^\s*$" st.log | grep -v "çevrimdışı\|gaierror\|Traceback" | tail -40
+      - run: |
+          pip install -q pillow
+          python - <<'P'
+          import base64, pathlib, io
+          from PIL import Image
+          for f in sorted(pathlib.Path("cikti").glob("*.png")):
+              im = Image.open(f).convert("RGB"); b = io.BytesIO(); im.save(b, "WEBP", quality=82)
+              d = base64.b64encode(b.getvalue()).decode()
+              for k in range(0, len(d), 8000): print("B64", f.stem, d[k:k+8000])
+          P
+  duman:
+    strategy: {fail-fast: false, matrix: {parca: [0, 1, 2]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: |
+          pytest --collect-only -q | grep '::' | sed 's/\[.*//' | sort -u | awk "NR%3==${{matrix.parca}}" > parca.txt
+      - run: pytest -q --tb=short -p no:warnings $(cat parca.txt) 2>&1 | cut -c1-500 | tail -90
