@@ -154,7 +154,7 @@ def test_depo_yalniz_yeni_bildirimi_indirir(tmp_path):
         return copy.deepcopy(sayfa[no])
     sor = lambda a, b: hepsi if a <= date(2026, 11, 5) <= b else []
     d = kd.topla(["AAA"], yol, date(2026, 12, 22), sor=sor, indir=indir)
-    assert set(d) == {"AAA"} and d["AAA"]["yil"] and d["AAA"]["gecen"] and sorted(inen) == ["10", "20", "5"]
+    assert set(d) == {"AAA"} and "AAB" in kd.depo_oku(yol)["liste"] and d["AAA"]["yil"] and d["AAA"]["gecen"] and sorted(inen) == ["10", "20", "5"]
 
     def kapali(a, b):
         raise OSError("KAP kapalı")
@@ -222,3 +222,8 @@ def test_kilitli_kural_kap_duzeltmesini_gormez(monkeypatch):
     with kd.kilitli_kural():
         assert _KAR("EKGYO") == (False, None)
     assert _KAR("EKGYO") == (True, -0.4)
+
+
+def test_ilk_depo_okunur():
+    d = kd.depo_oku(kd.KOK / "config" / "kap_rapor_ilk.json.gz")
+    assert len(d["rapor"]) > 550 and "tarih" not in d and d["rapor"]["THYAO"]["son"]["bitis"] >= "2026-09-30"

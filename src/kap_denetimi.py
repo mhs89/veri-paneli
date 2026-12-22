@@ -497,7 +497,7 @@ def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_s
     except Exception as e:
         print(f"[uyari] KAP rapor listesi: {type(e).__name__}: {e}", file=sys.stderr)
     sinir = (bugun - timedelta(days=GERIYE + 60)).isoformat()
-    liste = {k: {no: v for no, v in d.items() if str(v[2]) >= sinir} for k, d in liste.items() if k in set(kodlar)}
+    liste = {k: {no: v for no, v in d.items() if str(v[2]) >= sinir} for k, d in liste.items()}
     yeni = [k for k in kodlar if liste.get(k) and (not (rapor.get(k) or {}).get("son") or rapor[k].get("imza") != _imza(liste[k]))]
     if yeni and not tms29.yuklu_mu() and not tms29.yukle():
         print("[uyari] TÜFE yüklenemedi, yeni KAP raporları bu koşuda okunmuyor", file=sys.stderr)   # yanlış eşleşme saklanmasın
@@ -519,11 +519,11 @@ def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_s
         for k, r in h.map(bir, yeni):
             if r and (r.get("son") or not (rapor.get(k) or {}).get("son")):
                 rapor[k] = r
-    depo.update(liste=liste, rapor={k: v for k, v in rapor.items() if k in set(kodlar)})
+    depo.update(liste={k: d for k, d in liste.items() if d}, rapor=rapor)
     yol.parent.mkdir(parents=True, exist_ok=True)
     yol.write_text(json.dumps(depo, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
     print(f"[kap] {len(kodlar)} hisse, yeni bildirimi olan {len(yeni)}, raporu olan {sum(bool(v.get('son')) for v in depo['rapor'].values())}", flush=True)
-    return depo["rapor"]
+    return rapor
 
 
 def _imza(raporlar: dict) -> str:
