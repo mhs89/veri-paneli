@@ -129,7 +129,7 @@ def m2_sec(kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, gun:
 def canli_kesit(evren: list[str]) -> pd.DataFrame:
     """Likit evrenin canlı skoru (tarama.puanla), spekülatif ve düşen bıçak işaretleri; index hisse kodu."""
     from src import canli_takip as ct
-    from src import tarama
+    from src import kap_denetimi, tarama
 
     tarama.ES_ZAMANLI.sayi = PARALEL  # 100 hisse sırayla puanlanınca koşu 25 dakikayı aşıyordu
     try:
@@ -143,7 +143,8 @@ def canli_kesit(evren: list[str]) -> pd.DataFrame:
     # Bıçak etiketi yalnız L2 eşiğine yetişebilecek hisseler için (skor >= 3,2): 0,85 × 3,2 + 0,15 × 5 = 3,47 < 3,5
     aday = df[df["skor"] >= BICAK_SKOR][["kod", "skor"]].copy()
     bul, _ = ct.etiket_bulucu()
-    _, cikan = ct.bicak_ayir(aday, bul)
+    with kap_denetimi.kilitli_kural():
+        _, cikan = ct.bicak_ayir(aday, bul)
     k["bicak"] = k.index.isin(set(cikan["kod"].astype(str).str.upper()))
     return k
 
