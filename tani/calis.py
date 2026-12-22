@@ -1,24 +1,31 @@
-import sys, time
+import sys, time, json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
-from kap_oku import satirlar
-from borsapy._providers.kap import get_kap_provider
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import pandas as pd
+from src import sirket_raporu as sr, tms29, evren
 B0 = time.time()
-def kap(k):
-    s = ["##### KAP " + k]
+print("TUFE", tms29.yukle(), {q: round(tms29.carpan((2026, 3), q) or 0, 4) for q in [(2025, 3), (2025, 4), (2026, 1), (2026, 2)]})
+from borsapy._providers.isyatirim import get_isyatirim_provider
+p = get_isyatirim_provider()
+kodlar = sorted(set(evren.endeks_uyeleri("XUTUM")))
+print("evren", len(kodlar))
+def bir(k):
     try:
-        df = get_kap_provider().get_disclosures(k, limit=400)
-        fr = df[df["Title"].astype(str).str.strip() == "Finansal Rapor"]
-        s.append(str([(r.Date[:10], r.URL.split('/')[-1]) for r in fr.itertuples()]))
-        sec = [r for r in fr.itertuples()]
-        son = sec[:1]
-        yil = [r for r in sec if r.Date[3:10] in ("01.2026", "02.2026", "03.2026")][:1]
-        for r in son + (yil if k in ("THYAO", "EREGL", "BIMAS", "ALBRK") else []):
-            s.append("== " + r.Date)
-            s += [f"  {a}: {b}" for a, b in satirlar(r.URL)]
-    except Exception as e: s.append(f"HATA {type(e).__name__} {str(e)[:200]}")
-    s.append(f"sure {time.time()-B0:.0f}")
-    return "\n".join(s)
-with ThreadPoolExecutor(6) as h:
-    for r in h.map(kap, "THYAO EREGL BIMAS LINK ALBRK KCHOL TUPRS EKGYO ANSGR ISMEN PETKM GARAN".split()): print(r, flush=True)
+        d = p._fetch_financial_table(symbol=k, table_name="", financial_group="XI_29", periods=[(2026, 9), (2026, 6), (2026, 3), (2025, 12)])
+        if d is None or d.empty: return k, None
+        d.index = [str(i).strip() for i in d.index]
+        return k, d
+    except Exception as e: return k, f"{type(e).__name__}"
+with ThreadPoolExecutor(10) as h: son = dict(h.map(bir, kodlar))
+iyi = {k: v for k, v in son.items() if isinstance(v, pd.DataFrame)}
+print("tablo", len(iyi), "sure", round(time.time() - B0))
+ad = list(iyi["BIMAS"].index); print("KALEM", ad[45:147])
+for k in ("BIMAS", "THYAO", "EREGL", "TUPRS", "PETKM", "PGSUS", "ENKAI", "KCHOL"):
+    d = iyi.get(k)
+    if d is None: print(k, son.get(k)); continue
+    print("##", k, list(d.columns))
+    i0 = ad.index("Özkaynaklar") if "Özkaynaklar" in ad else 60
+    for i in range(i0, i0 + 16):
+        v = pd.to_numeric(d.iloc[i], errors="coerce")
+        if v.abs().max() > 0: print("   ", d.index[i], [round(x / 1e6, 1) for x in v])
