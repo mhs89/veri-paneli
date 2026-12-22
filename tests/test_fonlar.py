@@ -180,7 +180,7 @@ def test_eksik_fiyat_gunu_sahte_sicrama_uretmez():
 
 
 def test_borsa_fonunda_geri_donen_sapma_sicrama_degil():
-    r = np.random.default_rng(2).normal(0, 0.015, 300)
+    r = np.random.default_rng(2).normal(0, 0.002, 300)
     k = pd.Series(100 * np.cumprod(1 + r), index=pd.bdate_range("2025-01-01", periods=300))
     f = k.copy()
     f.iloc[150] *= 1.055                 # bir gün pahalı kapandı, ertesi gün geri döndü
