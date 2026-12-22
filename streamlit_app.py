@@ -164,8 +164,8 @@ st.markdown(
     div[data-testid="stMarkdownContainer"] table {display: block; overflow-x: auto; white-space: nowrap; font-size: .8rem;}
     /* Sayfa menüsü: altı başlık, tek satır; açık sayfa mavi ve altı çizili */
     /* Telefonda da yan yana kalan düğme çifti */
-    .st-key-hisse_dugmeler [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
-    .st-key-hisse_dugmeler [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
+    .st-key-hisse_dugmeler [data-testid="stHorizontalBlock"], .st-key-kap_suz [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
+    .st-key-hisse_dugmeler [data-testid="stColumn"], .st-key-kap_suz [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
     .st-key-hisse_dugmeler button p {font-size: .95rem; white-space: nowrap;}
     .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(6, auto); gap: 0;
         width: 100%; justify-content: space-between; border-bottom: 1px solid var(--cizgi);}
@@ -173,8 +173,9 @@ st.markdown(
         border-bottom: 3px solid transparent !important; border-radius: 0 !important; background: transparent !important;
         padding: 6px 2px; justify-content: center;}
     .st-key-sayfa button p {font-size: .95rem; white-space: nowrap; color: var(--gri);}
-    .st-key-sayfa [role="radiogroup"] button[data-selected="true"] {border-bottom-color: var(--mavi) !important;}
-    .st-key-sayfa button[data-selected="true"] p {color: var(--mavi) !important; font-weight: 700;}
+    .st-key-sayfa [role="radiogroup"] button[data-selected="true"] {border-bottom-color: var(--mavi) !important;
+        background: transparent !important;}
+    .st-key-sayfa [role="radiogroup"] button[data-selected="true"] p {color: var(--mavi) !important; font-weight: 700;}
     /* Rapor metinlerindeki başlıklar sayfa başlığını ezmesin */
     div[data-testid="stMarkdownContainer"] h1 {font-size: 1.3rem; padding: .6rem 0 .3rem 0;}
     div[data-testid="stMarkdownContainer"] h2 {font-size: 1.3rem; padding: .5rem 0 .25rem 0;}
@@ -211,6 +212,9 @@ st.markdown(
         .st-key-sayfa button p {font-size: .84rem;}
         .kart h3 {font-size: 1.05rem !important;}
         .kart p, .madde {font-size: .95rem;}
+        /* Dönem ve kalem seçimleri tek satıra sığsın */
+        [data-testid="stButtonGroup"] button {padding: .2rem .5rem !important; min-height: 2.3rem;}
+        [data-testid="stButtonGroup"] button p {font-size: .82rem;}
     }
     /* ---- Satır düğmesi: başlık solda, kısa bilgi sağda, ok en sağda (22.12.2026 sade düzen) ---- */
     [class*="st-key-satir_"] button {width: 100%; min-height: 3.1rem; padding: .35rem .15rem; border: none !important;
@@ -259,7 +263,7 @@ st.markdown(
         grid-template-columns: 1.25fr 1.2fr 1fr .65fr 14px; column-gap: 6px; text-align: right;
         font-variant-numeric: tabular-nums;}
     .hisse-tablo-baslik {color: var(--gri); font-size: .8rem; padding: 4px 0; border-bottom: 1px solid var(--cizgi);
-        margin-bottom: -1rem;}
+        margin-bottom: 0;}
     .hisse-tablo-baslik span:first-child, [class*="st-key-hissetablo_"] button p > :first-child {text-align: left;}
     [class*="st-key-hissetablo_"] {gap: 0 !important;}
     [class*="st-key-hissetablo_"] button {min-height: 2.75rem; padding: .2rem 0; border: none !important; border-radius: 0;
@@ -303,7 +307,7 @@ def renk_stili() -> None:
     acik = ("--mavi: #1d4ed8; --yesil: #15803d; --kirmizi: #b91c1c; --turuncu: #b45309; --gri: #5b6472; "
             "--cizgi: rgba(100,110,130,.24); --yazi: #111827; --zemin: #ffffff;")
     koyu = ("--mavi: #7eb0ff; --yesil: #4ade80; --kirmizi: #ff8f8f; --turuncu: #fbbf24; --gri: #a7b0bd; "
-            "--cizgi: rgba(160,170,190,.26); --yazi: #f9fafb; --zemin: #0e1117;")
+            "--cizgi: rgba(160,170,190,.26); --yazi: #f9fafb; --zemin: rgb(23,22,20);")
     try:
         tema = st.context.theme.type   # ilk çalıştırmada bilinmeyebilir: o zaman cihaz ayarı
     except Exception:
@@ -1420,11 +1424,11 @@ def alt_baslik(baslik: str) -> None:
 
 
 def fark_metni(v, basamak: int = 1) -> str:
-    """Oran -> '+1,2%' / '−0,4%': artı ve eksi işareti her zaman yazar (renk tek başına anlam taşımaz)."""
+    """Oran -> '+%1,2' / '−%0,4': artı ve eksi işareti her zaman yazar (renk tek başına anlam taşımaz)."""
     if not isinstance(v, (int, float)) or pd.isna(v):
         return "–"
     d = round(v * 100, basamak)
-    return ("+" if d > 0 else "−" if d < 0 else "") + _sayi_tr(abs(d), basamak) + "%"
+    return ("+" if d > 0 else "−" if d < 0 else "") + "%" + _sayi_tr(abs(d), basamak)
 
 
 def fark_html(v, basamak: int = 1, ters: bool = False) -> str:
@@ -2152,7 +2156,7 @@ def _oneri_rozeti(grup: str, metin: str) -> str:
             f"font-weight:600;font-size:.85em'>{_h.escape(metin or grup)}</span>")
 
 
-def kurum_raporlari_bolumu(kod: str) -> None:
+def kurum_raporlari_bolumu(kod: str, r=None) -> None:
     import html as _h
 
     bolum("Kurum tahminleri")
@@ -2172,7 +2176,8 @@ def kurum_raporlari_bolumu(kod: str) -> None:
     fiyat = float(fiyatlar["Close"].dropna().iloc[-1]) if fiyatlar is not None else None
     o = tahmin_ozeti(raporlar, fiyat)
     if not o["n"]:
-        st.caption("Bu hisse için kurum hedef fiyatı bulunamadı.")
+        from src.sirket_kutusu import kurum_satiri
+        st.caption("Bu hisse için kurum hedef fiyatı bulunamadı. " + (kurum_satiri(r.metrik) if r is not None else ""))
         rapor_linkleri(raporlar)
     else:
         pot = (o["ort"] / fiyat - 1) if fiyat else None
@@ -2841,6 +2846,8 @@ def _yillik_fark(once, simdi, ters: bool = False) -> str:
     if ters:   # net borç: eksi değer net nakittir
         if once > 0 and simdi > 0:
             return fark_html(simdi / once - 1, 0, ters=True)
+        if once == simdi:
+            return "–"
         return f"<span class='{'artis' if simdi < once else 'dusus'}'>{'azaldı' if simdi < once else 'arttı'}</span>"
     if once > 0 and simdi > 0:
         return fark_html(simdi / once - 1, 0)
@@ -2873,8 +2880,13 @@ def bilanco_karsilastirma(v: dict, finans: bool) -> tuple[list, str]:
         eski = sr.bilanco_ozeti(b.iloc[:, 4:], banka=finans) if b.shape[1] > 4 else {}
         donem = donem or str(b.columns[0])
         for ad, c in (("Net borç", "net_borc"), ("Nakit", "nakit"), ("Özkaynak", "ozkaynak")):
-            if yeni.get(c) is not None:
-                satirlar.append([ad, eski.get(c), yeni[c], c == "net_borc"])
+            e, s = eski.get(c), yeni.get(c)
+            if s is None:
+                continue
+            if c == "net_borc" and s < 0 and (e is None or e < 0):   # nakdi borcundan fazla: eksi borç yerine artı nakit
+                satirlar.append(["Net nakit", None if e is None else -e, -s, False])
+            else:
+                satirlar.append([ad, e, s, c == "net_borc"])
     return [[ad, _kisa_tl(e), f"<b>{_kisa_tl(s)}</b>", _yillik_fark(e, s, t)] for ad, e, s, t in satirlar], donem
 
 
@@ -2909,6 +2921,11 @@ def bilanco_bolumu(kod: str, r) -> None:
             kalemler = gelir_kalemleri(gs, finans)
             st.dataframe(pd.DataFrame({"Çeyrek": gs.index, **{a: [_kisa_tl(x) for x in gs[c]] for a, c in kalemler.items()}})
                          .iloc[::-1], hide_index=True, use_container_width=True)
+            from src import sirket_kutusu as sk
+            if not finans:
+                for ad, metin in sk.satirlar(kod, None, gs, None)["satirlar"]:
+                    if ad in ("Satışlar", "Brüt kâr"):
+                        st.markdown(f"**{ad}:** {metin}")
         adimlar = [] if finans or not v else to.akis(v.get("gelir"))
         if adimlar:
             alt_baslik("Hasılattan net kâra (son 4 çeyrek)")
@@ -3138,7 +3155,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     isler = {"bilanco": lambda: bilanco_bolumu(kod, r), "fiyat": lambda: fiyat_bolumu(kod, r, aralik),
              "oran": lambda: oranlar_bolumu(kod, r), "adil": lambda: _adil_aciklamasi(kod, r),
              "sirket": lambda: sirket_bolumu(kod, r), "son": lambda: hisse_sonu(kod, r, hazir_zaman),
-             "haber": lambda: haber_bolumu(kod, r), "kurum": lambda: kurum_raporlari_bolumu(kod),
+             "haber": lambda: haber_bolumu(kod, r), "kurum": lambda: kurum_raporlari_bolumu(kod, r),
              "sektor": lambda: sektor_bolumu(kod), "hareket": lambda: hareket_bolumu(kod, r.ad)}
     for ad, is_ in isler.items():
         with yerler[ad]:
@@ -3573,6 +3590,7 @@ def kuresel_karti(gosterilen: set[str] = frozenset()) -> None:
                 continue
             deg, yon = _kuresel_degisim(k)
             satirlar.append([k.get("ad", ""), f"<b>{_kuresel_deger(k)}</b>",
+                             deg if k.get("tur") == "faiz" else
                              f"<span class='{ {'yukari': 'artis', 'asagi': 'dusus'}.get(yon, 'sonuk') }'>{deg}</span>"])
     tablo(satirlar, ["", "Değer", "Bugün"])
     zamanlar = [k["zaman"] for k in veri if isinstance(k.get("zaman"), datetime)]
@@ -4278,7 +4296,6 @@ def karar_karti(pv: dict | None = None) -> None:
     if alarm:
         parca.append(f"<div class='uyari'><b>Sert hareket:</b> {alarm}. Bu uyarı dağılımı değiştirmez; ayrıntı "
                      "Diğer › Raporlar'da.</div>")
-    parca.append("<div class='kucuk' style='margin-top:10px'>Kurallardan çıkar, yatırım tavsiyesi değildir.</div>")
     st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
 
 
@@ -4343,7 +4360,7 @@ def sepet_bolumu(v: dict | None) -> None:
         hisse_satirlari("sepet", [{"kod": x.get("kod", ""), "puan": x.get("puan"), "fiyat": fiyat.get(x.get("kod")),
                                    "degisim": deg.get(x.get("kod"))}
                                   for x in sorted(hisseler, key=lambda x: -(x.get("puan") or 0))], gun)
-        st.caption(f"Her biri portföyün {_oran_tr(v['hisse_payi'] / len(hisseler), 1)}'i. {v['degisim']}")
+        st.caption(f"Hisse başına portföy payı {_oran_tr(v['hisse_payi'] / len(hisseler), 1)}. {v['degisim']}")
     else:
         st.caption("Takip listesinde şu an hisse yok, bu yüzden sepet boş.")
     with st.expander("Sepet nasıl seçiliyor"):
@@ -4515,11 +4532,10 @@ def sekme_veri_sagligi() -> None:
         st.caption("Kaynakların tarihi şu an okunamadı.")
         return
     st.markdown(vs.satir(d))
-    isaret = {"güncel": "✅", "gecikti": "⚠️", "okunamadı": "❔"}
-    st.dataframe(pd.DataFrame([{"": isaret[x["durum"]], "Kaynak": x["ad"],
-                                "Son güncelleme": f"{x['tarih']:%d.%m.%Y}" if x["tarih"] else "okunamadı",
-                                "Ne sıklıkla": x["siklik"]} for x in d]), hide_index=True, use_container_width=True)
-    st.caption("Tarih, kaynağın kendi içindeki son gündür. Piyasa kutularının saati kendi altında yazar. "
+    tablo([[x["ad"] + ("" if x["durum"] == "güncel" else f" <span class='uyarirenk'>{x['durum']}</span>"),
+            f"<b>{x['tarih']:%d.%m.%Y}</b>" if x["tarih"] else "okunamadı", f"<span class='sonuk'>{x['siklik']}</span>"]
+           for x in d], ["Kaynak", "Son güncelleme", "Ne sıklıkla"])
+    st.caption("Tarih, kaynağın kendi içindeki son gündür. Fiyatların saati kendi başlığında yazar. "
                "Geciken bir kaynak varsa ona dayanan bölümü yenilenene kadar esas alma.")
 
 
@@ -4548,9 +4564,8 @@ def bugun_takip(favoriler: list[str], sepettekiler: set[str]) -> None:
             yeni = []
         satirlar += [(pd.Timestamp(b["tarih"]).tz_localize(None), kod, b) for b in yeni[:3]]
     if satirlar:
-        st.markdown("".join(haber_html(b.get("baslik") or "KAP bildirimi", f"KAP, {t:%d.%m}", b.get("url"),
-                                       f"<b>{kod}</b> ")
-                            for t, kod, b in sorted(satirlar, key=lambda x: x[0], reverse=True)), unsafe_allow_html=True)
+        _haber_satirlari([haber_html(b.get("baslik") or "KAP bildirimi", f"KAP, {t:%d.%m}", b.get("url"), f"<b>{kod}</b> ")
+                          for t, kod, b in sorted(satirlar, key=lambda x: x[0], reverse=True)], "", "Diğer bildirimler")
     else:
         st.caption("Bu günlerde yeni KAP bildirimi yok.")
     kalan = [k for k in favoriler if k not in sepettekiler]   # sepettekinin fiyatı yukarıda, ikinci kez yazılmaz
@@ -4904,8 +4919,7 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         st.caption("Bu dönem için hareket açıklanamadı (veri hatası). Diğer dönemleri deneyebilirsiniz.")
         return
     toplam = s["toplam"]
-    sinif = "veri_yok" if toplam is None else ("uygun" if toplam > 0 else "uygun_degil")
-    kart(sinif, f"{donem}: {ha._yuzde(toplam)}", s["ozet"])
+    st.markdown(f"**{donem}:** {fark_html(toplam)}. {s['ozet']}", unsafe_allow_html=True)
     try:
         son_gun = hisse.index[-1]
         st.caption(f"Son fiyat günü: {son_gun:%d.%m.%Y}, kapanış {_sayi_tr(float(hisse['Close'].iloc[-1]), 2)} TL"
@@ -4917,10 +4931,9 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         return
     satirlar = []
     for p in s["parcalar"]:
-        renk = "#8a8f98" if p["deger"] is None else ("#1f9d55" if p["deger"] > 0 else "#d64545")
-        satirlar.append(f"<div class='madde' style='display:flex;justify-content:space-between'>"
+        satirlar.append(f"<div class='madde' style='display:flex;justify-content:space-between;gap:12px'>"
                         f"<span><b>{p['ad']}</b><br><span class='kucuk'>{p['aciklama']}</span></span>"
-                        f"<b style='color:{renk}'>{ha._yuzde(p['deger'])}</b></div>")
+                        f"{fark_html(p['deger'])}</div>")
     if s["dis"]:
         dis_metin = " · ".join(ha.dis_etken_metni(d)
                                for d in s["dis"])
@@ -4944,11 +4957,8 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         ek = " · ".join(x for x in (ek, o.get("ek_bilgi")) if x)
         return {**o, "kaynak": f"{o.get('kaynak') or ''} · {ek}"} if ek else o
 
-    if s.get("onemli"):
-        st.markdown("**Dönemin önemli olayları**")
-        haber_listesi([_etiketli(o) for o in s["onemli"]])
     if s["olaylar"]:
-        with st.expander(f"Dönemdeki tüm olaylar ({len(s['olaylar'])}, önem sırasıyla)"):
+        with st.expander(f"Dönemin olayları ({len(s['olaylar'])}, önem sırasıyla)"):
             haber_listesi([_etiketli(o) for o in s["olaylar"][:20]])
     _aciklama("Payları nasıl hesaplıyoruz", "Kurallarla hesaplanır: piyasa payı = beta × BIST 100; sektör payı = benzer hisselerin ortancası − "
                "BIST 100 (en az 3 emsal; piyasa değeri hissenin %10'undan küçük olanlar alınmaz; borsada gerçek emsali "
@@ -4992,9 +5002,8 @@ def teknik_gorunum_bolumu(kod: str) -> None:
     if not t:
         st.caption("Teknik görünüm için yeterli fiyat geçmişi yok.")
         return
-    st.info("⏱️ Bu sekme GÜNLÜK periyottur (kısa vadeli osilatörler ve günlük ortalamalar). 6-12 ay alım kuralı "
-            "HAFTALIK göstergelere bakar (40 haftalık ortalama, haftalık RSI; sayfanın üstündeki 'Alım bölgesinde "
-            "miyiz?'). Buradaki AL/SAT sayımı karara girmez.")
+    st.caption("Günlük göstergeler kısa vade içindir. 6-12 aylık alım kuralı haftalık göstergelere bakar; buradaki sayım karara "
+               "girmez.")
     say = t["sayim"]
     konum = (t["puan"] + 1) / 2 * 100  # -1..1 -> 0..100
     dilimler = "".join(
@@ -5271,8 +5280,8 @@ def sirket_faaliyeti(kod: str) -> str | None:
 
 
 def sirket_kutusu_bolumu(kod: str, r) -> None:
-    """Hisse sayfası: "Şirket ne iş yapıyor" (ne sattığı, satış ve brüt kâr yönü, brüt marj, aracı kurum takibi).
-    Yalnız bilgi; puan, takip listesi, sepet, dağılım değişmez (src/sirket_kutusu.py)."""
+    """Hisse sayfası: "Şirket ne iş yapıyor" (faaliyet, brüt marj, şirketin açıklaması; src/sirket_kutusu.py). Satış ve
+    kârın yeri Bilanço, kurum takibinin yeri Kurum tahminleri. Yalnız bilgi."""
     from src import sirket_kutusu as sk, temel_ozet as to
     try:
         faaliyet = sirket_faaliyeti(kod)
@@ -5285,11 +5294,12 @@ def sirket_kutusu_bolumu(kod: str, r) -> None:
             gs = to.gelir_serileri(v.get("gelir"))
     except Exception:
         pass
-    k = sk.satirlar(kod, faaliyet, gs, r.metrik)
-    bolum("Şirket ne iş yapıyor", k["baslik_eki"] or "")
-    for ad, metin in k["satirlar"]:
-        st.markdown(f"**{ad}:** {metin}")
-    st.caption(k["not"])
+    bolum("Şirket ne iş yapıyor")
+    for ad, metin in sk.satirlar(kod, faaliyet, gs, r.metrik)["satirlar"]:
+        if ad == "Ne yapıyor":
+            st.markdown(metin)
+        elif ad in ("Brüt marj", "Şirketin açıklaması"):
+            st.markdown(f"**{ad}:** {metin}")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -5709,9 +5719,11 @@ def bist_baglam_bolumu() -> None:
         satirlar.append(bb.yatirimci_satiri(mkk_yatirimci()))
     except Exception as e:
         print(f"[uyari] yatırımcı sayısı: {type(e).__name__}: {e}", file=sys.stderr)
-    satirlar.append(bb.CDS_NOTU)
+    if not any(satirlar):
+        return
     bolum("Yabancı payı, tahvil ve yatırımcı")
     st.markdown("\n".join(f"- {m}" for m in satirlar if m))
+    st.caption(bb.CDS_NOTU)
 
 
 def piyasa_degerleme_bolumu() -> None:
@@ -5812,23 +5824,13 @@ def emtia_neden_bolumu() -> None:
     if not r or r.get("toplam") is None:
         st.caption("Bu varlık için veri alınamadı (Yahoo Finance/FRED). Bir süre sonra yeniden deneyin.")
         return
-    sinif = "uygun" if r["toplam"] > 0 else "uygun_degil"
-    kart(sinif, f"{varlik} · {donem}: {fa._yuzde(r['toplam'])}", r["ozet"])
-    satirlar = []
-    for f in r["satirlar"]:
-        olculen = (f"ölçülen katkı {fa._yuzde(f['katki'])}" if f["katki"] is not None
-                   else "ölçülen ilişki zayıf (katkı sayılmadı)")
-        kural = f" · {f['kural']}" if f.get("kural") else ""
-        renk = "#8a8f98" if f["katki"] is None else ("#1f9d55" if f["katki"] > 0 else "#d64545")
-        satirlar.append(f"<div class='madde' style='display:flex;justify-content:space-between'>"
-                        f"<span><b>{f['ad']}</b><br><span class='kucuk'>{fa.degisim_metni(f)}{kural}</span></span>"
-                        f"<b style='color:{renk}'>{olculen}</b></div>")
+    st.markdown(f"**{varlik}, {donem.lower()}:** {fark_html(r['toplam'])}. {r['ozet']}", unsafe_allow_html=True)
+    satirlar = [[f["ad"], fa.degisim_metni(f).removeprefix(f["ad"]).lstrip(": "),
+                 "<span class='sonuk'>ilişki zayıf</span>" if f["katki"] is None else fark_html(f["katki"])]
+                for f in r["satirlar"]]
     if r.get("aciklanamayan") is not None:
-        satirlar.append(f"<div class='madde'><b>Açıklanamayan</b><br><span class='kucuk'>"
-                        f"{fa._yuzde(r['aciklanamayan'])}: {aciklanamayan}</span></div>")
-    st.markdown("".join(satirlar), unsafe_allow_html=True)
-    if r.get("not"):
-        st.caption(r["not"])
+        satirlar.append(["Açıklanamayan", "", fark_html(r["aciklanamayan"])])
+    tablo(satirlar, ["Etken", "Kendi değişimi", "Katkısı"])
     try:
         ayar = fa.ayarlari_oku()["emtia"][varlik]
         baglam = emtia_haber_basliklari(tuple([ayar["hedef"]] + list(ayar.get("faktorler", []))),
@@ -5838,7 +5840,9 @@ def emtia_neden_bolumu() -> None:
     if baglam:
         with st.expander(f"Dönemin ilgili başlıkları ({len(baglam)})"):
             haber_listesi(baglam[:15])
-    _aciklama("Katkılar nasıl ölçülüyor", "Katkılar son 2 yılın haftalık verisiyle ölçülen duyarlılıktan hesaplanır (Yahoo Finance, FRED). "
+    _aciklama("Katkılar nasıl ölçülüyor", f"Açıklanamayan kısım: {aciklanamayan}.",
+              "Genel kural: " + "; ".join(f"{f['ad']} {f['kural']}" for f in r["satirlar"] if f.get("kural")) + ".",
+              r.get("not") or "", "Katkılar son 2 yılın haftalık verisiyle ölçülen duyarlılıktan hesaplanır (Yahoo Finance, FRED). "
                "'Genel kural' piyasanın bilinen eğilimidir (ör. dolar güçlenince altın baskılanır); ölçülen ilişki "
                "dönemden döneme değişebilir.")
 
@@ -5901,7 +5905,9 @@ def sekme_haberler() -> None:
 
 def sekme_kap() -> None:
     bolum("KAP bildirimleri")
-    gun = st.segmented_control("Dönem", [1, 3, 7], default=3, format_func=lambda g: f"Son {g} gün", key="kap_gun") or 3
+    k1, k2 = st.container(key="kap_suz").columns(2)
+    gun = k1.selectbox("Dönem", [1, 3, 7], index=1, format_func=lambda g: f"Son {g} gün", key="kap_gun",
+                       label_visibility="collapsed")
     try:
         with st.spinner("KAP bildirimleri alınıyor (ilk açılış 30–60 sn sürebilir)…"):
             liste = kap_listesi(gun)
@@ -5918,8 +5924,8 @@ def sekme_kap() -> None:
         return
     df["kategori"] = df.get("kategori", "Diğer").fillna("Diğer")
     sayilar = df["kategori"].value_counts()
-    kategori = st.pills("Kategori", list(sayilar.index), key="kap_kategori", label_visibility="collapsed",
-                        format_func=lambda k: f"{k} ({sayilar[k]})")
+    kategori = k2.selectbox("Kategori", list(sayilar.index), index=None, key="kap_kategori", placeholder="Bütün türler",
+                            label_visibility="collapsed", format_func=lambda k: f"{k} ({sayilar[k]})")
     filtre = st.selectbox("Hisseye göre süz", hisse_listesi(), index=None, key="kap_hisse",
                           placeholder="Hisse ara (isteğe bağlı)…", label_visibility="collapsed")
     uyeler = endeks_filtresi("kap_endeks")
@@ -5959,7 +5965,7 @@ def sekme_raporlar() -> None:
 
 
 def _yuzde(v) -> str:
-    return "–" if v is None else f"%{v * 100:+.1f}"
+    return fark_metni(v)
 
 
 def izleme_tablosu(veri: dict) -> pd.DataFrame:
@@ -6156,7 +6162,7 @@ def sekme_fonlar() -> None:
         tablo(fon_satirlari(kova), ["Fon", "Yıllık ücret", "Kıyasa göre", "Büyüklük"])
         kiyas = (f"Kıyas: {kova['kiyas']}" + (f", yıllık {_yuzde(kova.get('kiyas_yillik'))}"
                                                if kova.get("kiyas_yillik") is not None else ""))
-        st.caption(f"{kiyas}. Satışta kazançtan stopaj %{kova['stopaj'] * 100:.1f}.".replace(".0.", ".")
+        st.caption(f"{kiyas}. Satışta kazançtan stopaj %{_sayi_tr(kova['stopaj'] * 100, 1 if kova['stopaj'] * 100 % 1 else 0)}."
                    + " ★ puanı en yüksek fon.")
         with st.expander("Neden öne çıktı, puan ve reel getiri"):
             for m in (kova.get("pay_notu"), (guncel.get(anahtar) or {}).get("aciklama") or kova.get("aciklama"),
