@@ -9,10 +9,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
-
 defaults:
   run:
     shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
@@ -21,6 +17,9 @@ jobs:
   tarama:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    concurrency:                  # ileri_kayit.yml ile aynı: sepeti ve kaydı aynı anda iki iş yazmasın
+      group: canli-zincir
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al   # gizli repo ayarlıysa portföy/raporlar/veri oradan
@@ -32,6 +31,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Testler
+        id: testler
         run: pytest -q
       - name: Veri kontrolü (THYAO, borsapy ile yfinance karşılaştırması)
         run: python -m src.veri THYAO
@@ -39,13 +39,18 @@ jobs:
       - name: Veri doğrulama (iki kaynak karşılaştırması)
         run: python -m src.dogrulama
         continue-on-error: true
-      - name: Birleşik strateji (dengeleme ve takip)
-        run: python -m src.birlesik_strateji
-        continue-on-error: true
       - name: Takip listesi taraması
         run: python -m src.tarama
         timeout-minutes: 110
+      # Taramadan sonra (22.12.2026): dengeleme bu haftanın listesini ve önceki ayın TÜFE'sini bekler. Veri yoksa eski
+      # hedef kalır ve iş kırmızı olur; sonraki adımlar yine çalışır.
+      - name: Birleşik strateji (dengeleme ve takip)
+        if: ${{ !cancelled() && steps.testler.outcome == 'success' }}
+        run: python -m src.birlesik_strateji
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Canlı takip kaydı
+        if: ${{ !cancelled() && steps.testler.outcome == 'success' }}
         run: python -m src.canli_takip
         continue-on-error: true
       - name: Raporu kaydet
