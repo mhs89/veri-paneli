@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 22.12.2026 Bildirimler, puansız kıyas, veri sağlığı, günün hareketleri (dal claude/bildirim-ve-ekler, PR açık, canlıya alma onayı bekliyor)
+## 22.12.2026 Bildirimler, puansız kıyas, veri sağlığı, günün hareketleri (dal claude/bildirim-ve-ekler, PR #84, canlıya alma onayı bekliyor)
 Mustafa: "İkisini de sıraya koy", "günlük olarak en çok yükselen düşen hisseleri görmek istiyorum", "takipteki hisselerimin bildirimi gelsin", "streamlit.app'i uyanık tut". Puan, takip listesi, sepet, dağılım ve kilitli 2027 kuralları değişmedi.
 - **Puansız kıyas** (`src/esit_agirlik.py`, tanım kilitli `config/ileri_kayit_2027_esit.yaml`, SHA-256 149df985b8d38404…): sepetle aynı kalıp (6 BIST 30 + 4 diğer, sektörde en çok 2), puan yerine kura; 500 kuranın ortalaması + sepetin yüzdeliği. Havuz (taramanın puandan önceki likit evreni) ayın kaydına `esit_havuz` olarak dondurulur (4 Ocak, yedek 6 Ocak). Actions denemesi: 178 hisse, 30'u BIST 30. `ileri_kayit.donem_degerlendir`'den dönem kurma `karar_donemleri`'ne ayrıldı, davranış aynı. Raporlar > İzlemedeki kurallar altında satır.
 - **Veri sağlığı** (`src/veri_sagligi.py`): Özet'te piyasa kutularının altında tek satır, açılınca 11 kaynağın son tarihi. Tarih dosyanın içinden okunur. Actions denemesi (22.12): dosyadan okunan 10 kaynağın hepsi güncel.
