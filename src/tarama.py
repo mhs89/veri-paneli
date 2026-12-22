@@ -79,6 +79,22 @@ def yabanci_degisim_puan(pay, goreli_yuzde) -> float | None:
     return pay - pay / (1 + r / 100)
 
 
+def _kap_bayraklari(m: dict, b: dict, satir: pd.Series | None) -> None:
+    """Kaynağın bilançosu boş geldiyse ya da KAP ile tutmadıysa kırmızı bayraklar KAP raporundan (src/kap_denetimi.py). İkisi
+    de yoksa bayrak "yok" sayılmaz, hisse "boş" olur: eksik veri puanı yükseltip listeye sokmasın (AYGAZ 22.12.2026)."""
+    from src import kap_denetimi as kd
+
+    if satir is None or "veri_durumu" not in satir.index:
+        return
+    bos = not b.get("dolu")
+    if kd.kullanilir_mi(satir.get("veri_durumu")):        # KAP raporu okunmuş
+        if bos or satir.get("veri_durumu") == kd.KAPTAN:
+            kap = satir.get("kap_bayrak")
+            m["kirmizi_bayraklar"] = kap.split("; ") if isinstance(kap, str) and kap and not bilanco.finansal_mi(m) else []
+    elif bos:
+        m["veri_durumu"], m["veri_notu"] = kd.BOS, "kaynağın bilançosu boş geldi"
+
+
 # Arayüz, taramayı çalıştırdığı iş parçacığında bunu ayarlayarak hisseleri aynı anda puanlatır (sayi, baslatici:
 # havuzdaki her iş parçacığında bir kez çalışan fonksiyon). Ayarlanmamışsa (GitHub Actions) hisseler sırayla puanlanır.
 ES_ZAMANLI = threading.local()
@@ -95,9 +111,12 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
         m = metrikler.topla(k, endeks)
         satir = evren_df.loc[k] if evren_df is not None and k in evren_df.index else None
         m = _evrenle_birlestir(m, satir)
+        if satir is not None and "veri_durumu" in satir.index:
+            m["veri_durumu"], m["veri_notu"] = satir.get("veri_durumu"), satir.get("veri_notu")
         if bilanco_kontrol:
             b = metrikler._guvenli(lambda k=k, i=i: bilanco.topla(k, tanilama=(i == 0), finansal=bilanco.finansal_mi(m)), {}, etiket=f"{k} bilanço") or {}
             m["kirmizi_bayraklar"] = b.get("kirmizi_bayraklar", [])
+            _kap_bayraklari(m, b, satir)
             m.setdefault("nakit_donusumu", b.get("nakit_donusumu"))
             m.setdefault("esas_faaliyet_payi", b.get("esas_faaliyet_payi"))
             if m.get("roe") is None:
@@ -134,6 +153,8 @@ def puanla(kodlar: list[str], evren_df: pd.DataFrame | None = None, bilanco_kont
         gp = gp_df.loc[kod].to_dict() if gp_df is not None and kod in gp_df.index else None
         s = temel_skor.degerlendir(kod, m, kurallar, gp)
         s["sektor"] = m.get("sektor_grubu") or m.get("sektor")
+        if "veri_durumu" in m:
+            s["veri_durumu"], s["veri_notu"] = m["veri_durumu"], m["veri_notu"]
         s.update({"kapanis": m.get("kapanis"), "hedef_potansiyel": m.get("hedef_potansiyel"), "hedef_ort": m.get("hedef_ort"),
                   "goreceli_guc_26h": m.get("goreceli_guc_26h")})
         s.update(getiri.potansiyel_hesapla(m, kurallar["getiri_varsayimlari"], kurallar["satis"]["stop_yuzde_max"]))
@@ -443,10 +464,19 @@ def kap_ekle(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def veri_engeli(df: pd.DataFrame) -> pd.Series:
+    """Satış, kâr, borç ya da özkaynağı KAP raporuyla tutmayan, boş gelen ya da okunamayan hisseler (22.12.2026)."""
+    from src import kap_denetimi as kd
+
+    if "veri_durumu" not in df:
+        return pd.Series(False, index=df.index)
+    return ~df["veri_durumu"].map(kd.kullanilir_mi).astype(bool)
+
+
 def haftalik_secim(df: pd.DataFrame, ayar: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Haftalık taramanın dondurduğu seçim: puanı olan, tedbirsiz, spekülatif olmayan hisselerden skora göre
-    BIST 100 ilk `rapor_ilk` ve BIST 100 dışı ilk `disi_rapor_ilk`. Canlı liste de aynı kuralı kullanır."""
-    df = df.sort_values("skor", ascending=False, na_position="last", kind="mergesort")
+    """Haftalık taramanın dondurduğu seçim: puanı olan, tedbirsiz, spekülatif olmayan, rakamı KAP ile tutan hisselerden
+    skora göre BIST 100 ilk `rapor_ilk` ve BIST 100 dışı ilk `disi_rapor_ilk`. Canlı liste de aynı kuralı kullanır."""
+    df = df[~veri_engeli(df)].sort_values("skor", ascending=False, na_position="last", kind="mergesort")
     puanli = df[df["skor"].notna() & ~df["tedbir"].astype(bool) & ~df["spekulatif"].astype(bool)]
     return (puanli[puanli["bolum"] == "BIST 100"].head(ayar.get("rapor_ilk", 15)),
             puanli[puanli["bolum"] == "BIST 100 dışı"].head(ayar.get("disi_rapor_ilk", 10)))
@@ -465,6 +495,11 @@ def main(argv: list[str]) -> int:
         df, evren_df = evren_taramasi()
         if "takipte" not in df:
             df["takipte"] = True
+    if evren_df is not None and len(df) and veri_engeli(df).mean() > 0.5:
+        # Günlük oran işi günlerdir çalışmamış demektir: boş liste dondurulmaz, eski liste ve sepet kalır (iş kırmızı olur)
+        print("[hata] hisselerin yarısından çoğunda KAP kontrolü yok (data/oranlar.csv eski ya da eksik); liste yazılmadı",
+              file=sys.stderr)
+        return 1
     ayar = temel_skor.kurallari_oku().get("tarama", {})
     if "bolum" not in df:
         df["bolum"] = "Takip listesi"
@@ -508,6 +543,10 @@ def main(argv: list[str]) -> int:
                 + "\n".join(f"- **{r['kod']}**: 6 ayda endeksin %{r['goreceli_guc_26h']*100:.0f} önünde, skor "
                              + (f"{r['skor']:.1f}" if pd.notna(r['skor']) else "yok") for _, r in spekler.iterrows()) + "\n\n")
                if len(spekler) else "")
+            + (("### Rakamı doğrulanamayanlar (listeden çıkarıldı)\n\nSatış, kâr, borç ya da özkaynağı şirketin KAP raporuyla "
+                "tutmuyor ya da kaynaktan boş geldi. Düzelene kadar listeye ve sepete girmez.\n\n"
+                + "\n".join(f"- **{r['kod']}**: {r.get('veri_notu') or 'kontrol edilemedi'}"
+                            for _, r in df[veri_engeli(df)].iterrows()) + "\n\n") if veri_engeli(df).any() else "")
             + (("### Dikkat: değer tuzağı veya kırmızı bayrak\n\n" + "\n".join(hisse_yorumu(r) for _, r in uyari.iterrows()) + "\n\n")
                if len(uyari) else "")
         )

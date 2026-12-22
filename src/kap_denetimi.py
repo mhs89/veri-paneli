@@ -9,6 +9,7 @@ tabloyu boş döndürüyor (AYGAZ, ALBTN). Burada aynı oranlar bir de şirketin
 """
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 import time
@@ -19,6 +20,8 @@ from pathlib import Path
 from src import kap_bilanco as kb
 
 KOK = Path(__file__).resolve().parent.parent
+DEPO = KOK / "data" / "kap_rapor.json"      # okunan rapor özetleri ve bildirim listesi (gizli depoda saklanır)
+ILK = KOK / "config" / "kap_rapor_ilk.json.gz"   # ilk koşu 2.400 sayfa indirmesin: 22.12.2026 taramasının sonucu (herkese açık veri)
 TUR = {kb.GENEL: "sanayi", kb.BANKA: "banka", kb.SIGORTA: "sigorta", kb.FINANSMAN: "finansman"}
 
 # oranlar kalemi -> KAP özetindeki alan (kap_bilanco.AKIM / BAKIYE)
@@ -200,6 +203,8 @@ def bayraklar(r: dict) -> list[str]:
     if a is not None and b is not None and a < b - 0.05:
         out.append(f"Brüt marj kırılması (son çeyrek %{a * 100:.0f}, geçen yılın aynı çeyreği %{b * 100:.0f})")
     net, cfo = son["kum"].get("net_toplam"), son["kum"].get("cfo")
+    if (son["kum"].get("istirak") or 0) > 0.3 * (net or 0) > 0:
+        return []        # kârın %30'dan fazlası iştiraklerden: iki kural da uygulanmaz (bilanco.kalite_ve_bayraklar)
     if net and net > 0 and cfo is not None and cfo < 0.5 * net:
         out.append("Kâr nakde dönmüyor (faaliyet nakit akışı net kârın yarısından az)")
     return out
@@ -219,6 +224,9 @@ def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, 
     n = nominal_mi(r)
     n = bool(nominal) if n is None else n
     k = hesapla(r, piyasa_degeri, sektor, nominal=n)
+    ceyrek = lambda x: tuple(map(int, str(x["son_ceyrek"]).split("Q")))
+    if k and k.get("son_ceyrek") and not bos and ceyrek(k) < ceyrek(h):
+        return h, {**ek, "veri_durumu": OKUNAMADI, "veri_notu": f"{h['son_ceyrek']} raporu KAP'tan okunamadı, rakamlar karşılaştırılamadı"}
     if tamam_mi(k):
         f = {} if bos else farklar(h, k)
         if not bos and (not f or (kod in PAY_GRUBU and _tek_oran(f))):
@@ -233,6 +241,25 @@ def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, 
     if f:
         return h, {**ek, "veri_durumu": TUTMUYOR, "veri_notu": fark_metni(f)}
     return h, {**ek, "veri_durumu": KISMEN, "veri_notu": "önceki yıl sonu raporu KAP'ta yok; son rapor KAP ile aynı"}
+
+
+# ---------------------------------------------------------------- liste ve sepet kapısı
+
+def kullanilir_mi(durum) -> bool:
+    """Hisse takip listesine ve sepete girebilir mi? Kontrol edilmemiş hisse (boş durum) giremez."""
+    return isinstance(durum, str) and durum in KULLANILIR
+
+
+def engelliler(df=None) -> dict[str, str]:
+    """{kod: neden}: son oran hesabında rakamı KAP ile tutmayan, boş gelen ya da okunamayan hisseler. Hesap yoksa ya da
+    eskiyse boş döner (dondurulmuş liste kurulurken zaten süzülmüştür)."""
+    from src import oranlar
+
+    df = oranlar.oku() if df is None else df
+    if df is None or "veri_durumu" not in df:
+        return {}
+    kotu = df[~df["veri_durumu"].map(kullanilir_mi)]
+    return {str(k): str(n) if isinstance(n, str) and n else OKUNAMADI for k, n in kotu["veri_notu"].items()}
 
 
 # ---------------------------------------------------------------- KAP'tan alma
@@ -348,3 +375,64 @@ def rapor_sec(raporlar: dict, indir) -> dict | None:
         yil = _olcekle(yil, 1000.0)
         gecen = yil if q[1] == 4 else gecen
     return {"donem": list(q), "no": no, "tarih": gun, "son": son, "yil": yil, "gecen": gecen}
+
+
+# ---------------------------------------------------------------- depo ve toplu alma
+
+def depo_oku(yol: Path = DEPO) -> dict:
+    """Saklanan raporlar; canlı depo yoksa ya da bozuksa depodaki ilk tarama (ILK)."""
+    for y in (yol, ILK) if yol == DEPO else (yol,):
+        try:
+            ham = y.read_bytes()
+            d = json.loads(gzip.decompress(ham) if y.suffix == ".gz" else ham)
+            if isinstance(d, dict) and isinstance(d.get("rapor"), dict):
+                return d
+        except (OSError, ValueError, EOFError):
+            continue
+    return {}
+
+
+def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_sn: float = 900, es_zamanli: int = 2,
+          sor=_liste_sor, indir=None) -> dict[str, dict]:
+    """Bütün hisselerin KAP raporları: {kod: rapor_sec çıktısı}. Yalnız yeni bildirimi olan hisse indirilir, kalanı depodan.
+
+    KAP'a ulaşılamazsa depodaki raporlarla devam edilir (kontrol sürer). Süre dolarsa kalanlar sonraki koşuya kalır; yeni
+    çeyreği okunamayan hisse kontrol()'de "okunamadı" olur, eski rapor yeni rakamın yerine geçmez."""
+    bugun = bugun or date.today()
+    indir = indir or (lambda no: dene(lambda: kb.indir(no)))
+    depo = depo_oku(yol)
+    liste, rapor = depo.get("liste") or {}, depo.get("rapor") or {}
+    try:
+        bas = date.fromisoformat(depo["tarih"]) - timedelta(days=3) if depo.get("tarih") else bugun - timedelta(days=GERIYE)
+        liste = liste_guncelle(json.loads(json.dumps(liste)), bas, bugun, sor)
+        depo["tarih"] = bugun.isoformat()
+    except Exception as e:
+        print(f"[uyari] KAP rapor listesi: {type(e).__name__}: {e}", file=sys.stderr)
+    sinir = (bugun - timedelta(days=GERIYE + 60)).isoformat()
+    liste = {k: {no: v for no, v in d.items() if str(v[2]) >= sinir} for k, d in liste.items() if k in set(kodlar)}
+    yeni = [k for k in kodlar if liste.get(k) and (not (rapor.get(k) or {}).get("son") or rapor[k].get("imza") != _imza(liste[k]))]
+    bitis = time.monotonic() + sure_sn
+
+    def bir(k):
+        if time.monotonic() > bitis:
+            return k, None
+        try:
+            r = rapor_sec(liste[k], indir)
+            return k, {**r, "imza": _imza(liste[k])} if r else None
+        except Exception as e:
+            print(f"[uyari] {k} KAP raporu: {type(e).__name__}: {e}", file=sys.stderr)
+            return k, None
+    with ThreadPoolExecutor(es_zamanli) as h:
+        for k, r in h.map(bir, yeni):
+            if r and (r.get("son") or not (rapor.get(k) or {}).get("son")):
+                rapor[k] = r
+    depo.update(liste=liste, rapor={k: v for k, v in rapor.items() if k in set(kodlar)})
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text(json.dumps(depo, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    print(f"[kap] {len(kodlar)} hisse, yeni bildirimi olan {len(yeni)}, raporu olan {sum(bool(v.get('son')) for v in depo['rapor'].values())}", flush=True)
+    return depo["rapor"]
+
+
+def _imza(raporlar: dict) -> str:
+    """Hissenin son bildirimleri değişti mi? En yeni bildirim no + sayısı."""
+    return f"{max(map(int, raporlar))}-{len(raporlar)}"
