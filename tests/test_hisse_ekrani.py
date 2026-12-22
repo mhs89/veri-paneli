@@ -128,16 +128,16 @@ R = sr.Rapor("AAA", bilanco_maddeleri=[sr.Madde("Kâr ve satışlar", "iyi", "20
 
 def test_uygulama_iki_bolum(app):
     app._son = _guncel()
-    app.neden_bolumu("AAA", R, {"alt": 12.0, "ust": 15.0}, 10.0)
-    app.bilanco_bolumu("AAA", R)
+    app.dosya_neden_bolumu("AAA", R, {"alt": 12.0, "ust": 15.0}, 10.0)
+    app.dosya_bilanco_bolumu("AAA", R)
     assert "Ana iş kârı artıyor" in app.yazi[0] and "15,0 üstüne çıkarsa" in app.yazi[0] and "yıllık net kârı" not in app.yazi[0]
     assert "class='sonuc'" in app.yazi[1] and len(app.yazi) == 2
 
 
 def test_uygulama_eski_bilanco_yorumlanmaz(app):
     app._son = rapor(**IYI, bitis="2024-09-30")
-    app.neden_bolumu("AAA", R, None, None)
-    app.bilanco_bolumu("AAA", R)
+    app.dosya_neden_bolumu("AAA", R, None, None)
+    app.dosya_bilanco_bolumu("AAA", R)
     assert "KAP'ta görünmüyor" in app.yazi[0] and "Belirgin güçlü yan yok" in app.yazi[0]
     assert "2024 4. çeyrek bilançosu KAP'ta görünmüyor" in app.yazi[1] and len(app.yazi) == 2
 
@@ -147,13 +147,13 @@ def test_uygulama_kap_kapaliyken_rapor_maddeleri(app, monkeypatch):
 
     monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
     monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])
-    app.neden_bolumu("AAA", R, None, None)
-    app.bilanco_bolumu("AAA", R)
+    app.dosya_neden_bolumu("AAA", R, None, None)
+    app.dosya_bilanco_bolumu("AAA", R)
     assert "KAP şu an okunamadı" in app.yazi[0] and "Yıllık net kârı artıyor" in app.yazi[0]
     assert "KAP'tan okunamadı" in app.yazi[1] and "Kâr ve satışlar" in app.yazi[2]
 
 
 def test_kaynakta_kari_siskin_hissede_ucuzluk_neden_yazilmaz(app):
     app._son = _guncel()
-    alma, _ = app.gerekce_listeleri("THYAO", R, None, None, None)
-    assert [g["konu"] for g in alma] == ["kar"] and [g["konu"] for g in app.gerekce_listeleri("AAA", R, None, None, None)[0]] == ["kar", "deger"]
+    alma, _ = app.dosya_gerekceleri("THYAO", R, None, None, None)
+    assert [g["konu"] for g in alma] == ["kar"] and [g["konu"] for g in app.dosya_gerekceleri("AAA", R, None, None, None)[0]] == ["kar", "deger"]

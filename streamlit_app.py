@@ -5287,7 +5287,7 @@ def temel_bolumu(kod: str, banka: bool) -> None:
 
 # ---------------------------------------------------------------- bilanço analisti ve hisse dosyası (22.12.2026)
 # Kurallar src/bilanco_analisti.py ve src/hisse_dosyasi.py'de, çizim src/hisse_ekrani.py'de; yapay zeka yok, puana ve
-# listelere girmez. Sayfaya `neden_bolumu` ve `bilanco_bolumu` çağrılarak konur (düz bölüm, düğme ya da sekme istemez).
+# listelere girmez. Sayfaya `dosya_neden_bolumu` ve `dosya_bilanco_bolumu` çağrılarak konur (düz bölüm, düğme ya da sekme istemez).
 
 @st.cache_data(ttl=7 * 86400, max_entries=300, show_spinner=False)
 def kap_bilanco_oku(no: str) -> dict | None:
@@ -5323,7 +5323,7 @@ def dosya_al(kod: str, sektor: str | None, bekle: float = DOSYA_BEKLE) -> dict |
         return None
 
 
-def gerekce_listeleri(kod: str, r, aralik: dict | None, fiyat: float | None,
+def dosya_gerekceleri(kod: str, r, aralik: dict | None, fiyat: float | None,
                       analiz: dict | None = None) -> tuple[list[dict], list[dict]]:
     """(alma, almama) gerekçeleri, önem sırasıyla."""
     from src import bilanco_analisti as ba, hisse_dosyasi as hd
@@ -5348,18 +5348,18 @@ def gerekce_listeleri(kod: str, r, aralik: dict | None, fiyat: float | None,
                       elendi, [] if eski or not r.skor else sr.skor_uyarilari(r.skor), tedbir, bicak)
 
 
-def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None) -> None:
+def dosya_neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None) -> None:
     """Hisse > "Neden alınır", "Neden alınmaz", "Fikrimi ne değiştirir". KAP'ı en çok DOSYA_BEKLE sn bekler."""
     from src import hisse_dosyasi as hd, hisse_ekrani as he
 
     analiz = (dosya_al(kod, hisse_sektoru(kod)) or {}).get("analiz")
     uyari = ("KAP şu an okunamadı; nedenler günlük rapordan." if analiz is None else
              analiz["sonuc"] if analiz["durum"] != "tamam" else "")
-    st.markdown(he.STIL + he.neden_html(*gerekce_listeleri(kod, r, aralik, fiyat, analiz),
+    st.markdown(he.STIL + he.neden_html(*dosya_gerekceleri(kod, r, aralik, fiyat, analiz),
                                         hd.sinirlar(analiz, aralik, fiyat), uyari), unsafe_allow_html=True)
 
 
-def bilanco_bolumu(kod: str, r) -> None:
+def dosya_bilanco_bolumu(kod: str, r) -> None:
     """Hisse > Bilanço: son KAP bilançosunda ne değişti. Süresi geçmiş bilançoya yorum yazılmaz."""
     from src import hisse_ekrani as he
 
