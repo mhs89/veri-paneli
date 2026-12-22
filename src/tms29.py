@@ -23,6 +23,8 @@ Kural:
 - Hedef çeyrek TMS 29 dönemindeyse (2023Q4 ve sonrası) her bileşen hedef çeyreğin sonundaki TL'ye
   çevrilir: değer × TÜFE(hedef çeyrek sonu) / TÜFE(bileşenin çeyrek sonu).
 - Hedef çeyrek 2023Q4 öncesindeyse (nominal muhasebe) eski basit hesap kullanılır.
+- Seride "_nominal" varsa (enflasyon muhasebesi uygulamayan şirket, src/nominal.py) hiçbir bileşen çevrilmez: tek
+  çeyrek ve son 12 ay KAP'taki rakamların düz farkı ve toplamıdır.
 - Geçiş dönemi (2023Q4 tek çeyreği, 2024Q1-Q3 son 12 ayı) nominal ile endekslenmiş rakamları karıştırır;
   sonuç yaklaşıktır (gecis_mi ile işaretlenir).
 - TÜFE endeksi yüklenmemişse (ağ yok) eski basit hesaba düşülür ve `duzeltilmeyen` sayacı artar;
@@ -226,9 +228,9 @@ def _bilesen(seri, hedef, kaynak, endeks, cekim):
     v = _al(seri, *kaynak)
     if v is None:
         return None
-    # "_nominal": şirket TMS 29 uygulamıyor (bankalar, BDDK kararı); rakamlar ilk açıklandığı haliyle, kendi döneminin
-    # TL'sinde kalır, kaynak sonradan yeniden yazmaz.
-    birim = kaynak if seri.get("_nominal") else kayit_birimi(*kaynak, _cekim(seri, *kaynak, cekim))
+    if seri.get("_nominal"):   # şirket TMS 29 uygulamıyor (src/nominal.py): birikimli rakamlar KAP'taki haliyle, çevrilmez
+        return v
+    birim = kayit_birimi(*kaynak, _cekim(seri, *kaynak, cekim))
     return _cevir(v, hedef, kaynak, endeks, birim)
 
 

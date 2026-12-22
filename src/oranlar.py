@@ -33,6 +33,8 @@ TANIMLAR (son 12 ay = SOY; birikimli tablodan: bu yıl birikimli + geçen yıl y
 TMS 29 BİRİMİ: İş Yatırım geçmiş dönemi, onu yeniden sunan son raporun TL'siyle yazar (src/tms29.py, kayıt birimi).
 Burada her şirketin KENDİ son raporu esas alınır (takvim tahmini değil): SOY'un üç bileşeni de son çeyrek TL'sindedir,
 dönüşüm gerekmez. Bir yıl önceki SOY ve özkaynak TÜFE oranıyla son çeyrek TL'sine taşınır.
+Enflasyon muhasebesi uygulamayanlarda (src/nominal.py: THYAO, EREGL..., banka, sigorta, finansman) rakamlar KAP'taki
+haliyle kullanılır: SOY düz toplamdır, ROE'de iki özkaynak da defterdeki tutardır; TÜFE yalnız reel büyümede girer.
 
 Kullanım (GitHub Actions, oranlar.yml, hafta içi sabah):
     python -m src.oranlar            -> data/oranlar.csv + raporlar/oran_farklari_<tarih>.md
@@ -204,13 +206,17 @@ def son_ceyrek(kalemler: dict) -> tuple[int, int] | None:
     return max(ortak) if ortak else None
 
 
-def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], son: tuple[int, int]):
-    """Kalemin q dönemi değeri, hedef çeyrek sonu TL'sinde. Kayıt birimi şirketin kendi son raporudur."""
+def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], son: tuple[int, int],
+           nominal: bool = False):
+    """Kalemin q dönemi değeri, hedef çeyrek sonu TL'sinde. Kayıt birimi şirketin kendi son raporudur.
+    nominal: enflasyon muhasebesi uygulamayan şirket (src/nominal.py); rakam KAP'taki haliyle döner, çevrilmez."""
     from src import tms29
 
     v = (kalemler.get(ad) or {}).get(_anahtar(q))
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return None
+    if nominal:
+        return float(v)
     birim = tms29.kayit_birimi(*q, son=son)
     if not tms29.tms29_mu(*hedef):
         return float(v) if birim == q else None
@@ -220,15 +226,22 @@ def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], 
     return float(v) * k if k else None
 
 
-def soy(kalemler: dict, ad: str, t: tuple[int, int], son: tuple[int, int], hedef: tuple[int, int] | None = None):
-    """Son 12 ay (t dönemi itibarıyla), hedef çeyrek sonu TL'sinde (verilmezse t)."""
+def soy(kalemler: dict, ad: str, t: tuple[int, int], son: tuple[int, int], hedef: tuple[int, int] | None = None,
+        nominal: bool = False):
+    """Son 12 ay (t dönemi itibarıyla), hedef çeyrek sonu TL'sinde (verilmezse t). nominal: bileşenler çevrilmeden
+    toplanır; yalnız toplam, t'den hedefe TÜFE ile taşınır (reel büyüme için)."""
+    from src import tms29
+
     hedef = hedef or t
-    if t[1] == 4:
-        return _deger(kalemler, ad, t, hedef, son)
-    p = [_deger(kalemler, ad, q, hedef, son) for q in (t, (t[0] - 1, 4), (t[0] - 1, t[1]))]
+    donemler = (t,) if t[1] == 4 else (t, (t[0] - 1, 4), (t[0] - 1, t[1]))
+    p = [_deger(kalemler, ad, q, hedef, son, nominal) for q in donemler]
     if None in p:
         return None
-    return p[0] + p[1] - p[2]
+    toplam = p[0] if len(p) == 1 else p[0] + p[1] - p[2]
+    if nominal and hedef != t:
+        k = tms29.carpan(hedef, t)
+        return toplam * k if k else None
+    return toplam
 
 
 def _bol(a, b):
@@ -243,8 +256,10 @@ def _r(v, n: int = 4):
 
 # ---------------------------------------------------------------- hesap (saf, testli)
 
-def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str | None = None) -> dict:
+def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str | None = None,
+            nominal: bool = False) -> dict:
     """Tek hissenin oranları. kalemler: kalemleri_ayikla() çıktısı; piyasa_degeri TL.
+    nominal: tablo.attrs['nominal'] (enflasyon muhasebesi uygulamayan şirket, src/nominal.py).
 
     Döndürür: ORAN_SUTUNLARI + EK_SUTUNLAR ve ara büyüklükler (net_soy, duz_net_soy, favok_soy, net_borc...).
     Hesaplanamayan değer None; finans şirketlerinde tanımsız oranlar None.
@@ -263,10 +278,10 @@ def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str |
     yil_once = (L[0] - 1, L[1])
 
     def d(ad, q=L):
-        return _deger(kalemler, ad, q, L, L)
+        return _deger(kalemler, ad, q, L, L, nominal)
 
     def s(ad, t=L):
-        return soy(kalemler, ad, t, L, hedef=L)
+        return soy(kalemler, ad, t, L, hedef=L, nominal=nominal)
 
     net = s("ana_net")
     if net is None and tur == "sanayi":
@@ -276,9 +291,9 @@ def hesapla(kalemler: dict, tur: str, piyasa_degeri: float | None, sektor: str |
     oz = d("ozkaynak_ana")
     if oz is None:
         oz = d("ozkaynak")
-    oz0 = _deger(kalemler, "ozkaynak_ana", yil_once, L, L)
+    oz0 = d("ozkaynak_ana", yil_once)
     if oz0 is None:
-        oz0 = _deger(kalemler, "ozkaynak", yil_once, L, L)
+        oz0 = d("ozkaynak", yil_once)
 
     # Tek seferlik / esas faaliyet dışı (vergi öncesi, SOY)
     if tur == "sanayi":
@@ -503,7 +518,7 @@ def evren_hesapla(ev: pd.DataFrame, kodlar: list[str] | None = None, es_zamanli:
         if df.empty:
             return kod, {"tablo_formati": None, "oran_notu": "mali tablo alınamadı"}
         tur = tablo_turu(df, grup)
-        h = hesapla(kalemleri_ayikla(df, tur), tur, pdg, sektor)
+        h = hesapla(kalemleri_ayikla(df, tur), tur, pdg, sektor, nominal=bool(df.attrs.get("nominal")))
         h["tablo_formati"] = grup
         return kod, h
 

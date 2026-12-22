@@ -65,7 +65,9 @@ def kalem(df: pd.DataFrame, anahtar: str) -> pd.Series | None:
     for kelime in KALEMLER[anahtar]:
         eslesen = adlar[adlar.str.contains(_norm(kelime), regex=False)]
         if len(eslesen):
-            return pd.to_numeric(df.iloc[eslesen.index[0]], errors="coerce")
+            s = pd.to_numeric(df.iloc[eslesen.index[0]], errors="coerce")
+            s.attrs["nominal"] = bool(df.attrs.get("nominal"))
+            return s
     return None
 
 
@@ -76,11 +78,14 @@ def _ceyrek_sirala(seri: pd.Series) -> pd.Series:
 def tek_ceyrek(seri: pd.Series) -> pd.Series:
     """İş Yatırım çeyrek verisi yıl başından birikimlidir (Q2 = 6 aylık). Tek çeyreğe çevirir:
     Q1 aynen, Qn = birikimli(Qn) - birikimli(Qn-1). Önceki çeyrek yoksa o dönem boş kalır.
-    TMS 29 döneminde birikimli(Qn-1) önce Qn sonu TL'sine çevrilir (src/tms29.py)."""
+    TMS 29 döneminde birikimli(Qn-1) önce Qn sonu TL'sine çevrilir (src/tms29.py); enflasyon muhasebesi
+    uygulamayan şirkette (seri.attrs['nominal'], src/nominal.py) düz fark alınır."""
     from src import tms29
 
     s = _ceyrek_sirala(seri.dropna())
     sozluk = {str(k): float(v) for k, v in s.items()}
+    if seri.attrs.get("nominal"):
+        sozluk["_nominal"] = True
     sonuc = {}
     for donem, deger in s.items():
         d = str(donem)
@@ -152,11 +157,15 @@ def gecmis_degisiklik(kod: str, gelir: pd.DataFrame, esik: float = 0.02) -> str 
     if net is None and satis is None:
         return None
     yeni = {ad: {k: float(v) for k, v in s.dropna().items()} for ad, s in [("net_kar", net), ("satis", satis)] if s is not None}
+    if gelir.attrs.get("nominal"):
+        yeni["_nominal"] = {}   # işaret: bu kayıt düzeltilmiş (KAP'taki) rakamlarla yazıldı
     ARSIV.mkdir(parents=True, exist_ok=True)
     yol = ARSIV / f"{kod}.json"
     bayrak = None
     if yol.exists():
         eski = json.loads(yol.read_text(encoding="utf-8"))
+        if "_nominal" in yeni and "_nominal" not in eski:
+            eski = {}   # eski kayıt kaynağın büyütülmüş yıl sonuyla yazılmış: düzeltmenin farkı bayrak sayılmaz
         for ad, donemler in eski.items():
             for donem, deger in donemler.items():
                 y = yeni.get(ad, {}).get(donem)
@@ -182,6 +191,9 @@ def topla(kod: str, tanilama: bool = False, finansal: bool = False) -> dict:
     gelir = al(lambda: t.quarterly_income_stmt)
     nakit = al(lambda: t.quarterly_cashflow)
     bil = al(lambda: t.quarterly_balance_sheet)
+    from src import nominal
+    if nominal.listede_mi(kod):   # enflasyon muhasebesi uygulamayan şirket: yıl sonu sütunu KAP'taki tutara döner
+        gelir, nakit, bil = (nominal.tabloyu_duzelt(kod, None, d) for d in (gelir, nakit, bil))
     if tanilama and gelir is not None:
         d = KOK / "raporlar" / "_tanilama"
         d.mkdir(parents=True, exist_ok=True)
