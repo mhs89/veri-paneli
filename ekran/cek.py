@@ -30,7 +30,7 @@ with sync_playwright() as pw:
                 tas = p.evaluate("document.documentElement.scrollWidth")
                 print(f"{ad} {tema} {sn:.1f}sn genislik={tas} istisna={p.locator('[data-testid=stException]').count()}")
                 if ad == "1_bugun" and tema == "light":
-                    print("DOM", p.locator('[class*="st-key-satir_bugun"]').first.evaluate("e=>e.outerHTML")[:1500])
+                    print("DOM", p.locator(".st-key-sayfa").first.evaluate("e=>e.outerHTML")[:2500])
             except Exception as e: print("HATA", ad, tema, str(e)[:300])
             p.screenshot(path=str(C / f"{ad}_{tema}.png")); c.close()
     b.close()

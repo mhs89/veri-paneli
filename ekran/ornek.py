@@ -59,6 +59,20 @@ def kur():
     from src import kap_sinyalleri as ks
     hs = ks.hisse
     mp.setattr(ks, "hisse", lambda kod: {**hs(kod), "tedbir": False})
+    ol = sr.olustur
+    def olustur(*a, **k):
+        r = ol(*a, **k); r.skor = {**(r.skor or {}), "on_filtre": True, "skor": 3.8, "veri_kapsami": .95, "p_degerleme": 4.1, "p_kalite": 3.9, "p_bilanco": 4.2, "p_trend_goreceli_guc": 3.1, "p_asagi_yon_riski": 3.4}
+        r.karar = ("uygun", "Skor 3.80 / 5. Eşik 3.5; kriterlerimize uyuyor.")
+        r.oran_maddeleri.append(sr.Madde("FD/FAVÖK", "zayif", "FD/FAVÖK 9,0, sektör ortalaması 6,5. Sektöre göre %38 daha pahalı."))
+        return r
+    mp.setattr(sr, "olustur", olustur)
+    import test_temel_ozet as tt
+    class T:
+        def __init__(self, kod): self.info = dict(trailingPE=7.7, priceToBook=1.15, enterpriseToEbitda=10.07, marketCap=43e9, floatShares=17.47)
+        def get_balance_sheet(self, **k): return tt._bilanco()
+        def get_income_stmt(self, **k): return tt._gelir()
+        def get_cashflow(self, **k): raise RuntimeError("yok")
+    mp.setattr(bp, "Ticker", T)
     st.cache_data.clear()
     return True
 
