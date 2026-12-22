@@ -1,0 +1,16 @@
+name: Bilanco analisti tanisi
+on:
+  push:
+    branches: [claude/bilanco-analisti-tani]
+permissions:
+  contents: read
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt pypdf
+      - run: python -u tani/calis.py 2>&1 | cut -c1-1500 | tail -900
