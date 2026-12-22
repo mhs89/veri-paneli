@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   ekran:
-    strategy: {fail-fast: false, matrix: {kod: [THYAO LINK ALBRK KRDMD, KCHOL EKGYO ANSGR SOKM, BIMAS ASELS GARAN ISMEN, KTLEV FROTO SASA KONTR]}}
+    strategy: {fail-fast: false, matrix: {kod: [THYAO LINK, ALBRK KCHOL, SOKM EKGYO]}}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
