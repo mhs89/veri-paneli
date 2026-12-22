@@ -156,6 +156,8 @@ BAKIYE = {
     "?fin_yatirim": ["kap-fr_CurrentFinancialInvestments"],
     "?borc_kv": ["kap-fr_CurrentBorowings"], "?borc_uv_kv": ["kap-fr_CurrentPortionOfNoncurrentBorrowings"],
     "?borc_uv": ["ifrs-full_LongtermBorrowings"],
+    "donen": ["ifrs-full_CurrentAssets"], "kvy": ["ifrs-full_CurrentLiabilities"],   # cari oran (kap_denetimi)
+    "sermaye": ["ifrs-full_IssuedCapital"],
 }
 
 
