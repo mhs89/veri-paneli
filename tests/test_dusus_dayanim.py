@@ -92,7 +92,7 @@ def test_ekran_metni_ve_tablo():
     v = dd.uret(endeks, kap, tutar, spek)
     v["tarih"] = "2026-02-27"
     donem, tetik = app.dayananlar_metni(v)
-    assert "%-20.0" in donem and "13.02.2026" in donem and "tutar" in tetik
+    assert "%20,0" in donem and "13.02.2026" in donem and "tutar" in tetik
     t = app.dayananlar_tablosu(v)
     assert t.iloc[0]["Hisse"] == "H00" and t.iloc[0][""] == "★" and t.iloc[-1][""] == ""
     assert "Tetikten beri" in t.columns

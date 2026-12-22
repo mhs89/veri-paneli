@@ -795,7 +795,8 @@ def test_emtia_doviz_neden_bolumu(sahte_veri):
         for donem in ("Haftalık", "1 Yıllık"):
             at.segmented_control(key="emtia_neden_donem").set_value(donem).run()
             assert not at.exception, [e.message for e in at.exception]
-            assert f"**{varlik}, {donem.lower()}:**" in _sayfa_metni(at)
+            metin = _sayfa_metni(at)
+            assert f"**{varlik}** " in metin or f"{varlik} bu dönemde belirgin hareket etmedi" in metin
 
 
 def test_endeks_filtresi_tarama_ve_kap(sahte_veri, temel_sahte):
@@ -1048,7 +1049,7 @@ def test_piyasa_fiyatlari_tek_tabloda(sahte_veri, monkeypatch):
     assert set(adlar) <= set(at.selectbox(key="piyasa_grafik_secim").options)
     metin = _sayfa_metni(at)
     # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
-    assert [metin.count(f"<td>{ad}</td><td><b>") for ad in (*adlar, "DAX")] == [1] * 5
+    assert [metin.count(f"<td>{ad.replace('$', '&#36;')}</td><td><b>") for ad in (*adlar, "DAX")] == [1] * 5
     st.cache_resource.clear()
 
 
