@@ -647,15 +647,22 @@ def _finansman(s: dict) -> None:
 # ---------------------------------------------------------------- tek cümlelik sonuç
 
 _SIRA = ("ana_is", "kar", "yatirim", "parasal", "kalite", "nakit", "borc", "roe", "satis")
+_KALITE_KONU = {"yatirim", "parasal", "kalite", "nakit"}
 
 
 def _sonuc(s: dict) -> str:
-    """En çok ikişer artı ve eksi: 'X ve Y, ama Z.' Ana iş ile net kâr aynı yöndeyse yalnız ana iş söylenir."""
+    """En çok ikişer artı ve eksi: 'X ve Y; ama Z.' Ana iş ile net kâr aynı yöndeyse yalnız ana iş, kâr kalitesinden de
+    yalnız en önemlisi söylenir (aynı şeyi iki kez duymamak için)."""
     def sec(yon: str) -> list[str]:
+        out, kalite = [], False
         l = sorted(s[yon], key=lambda g: _SIRA.index(g["konu"]) if g["konu"] in _SIRA else 99)
-        konular = [g["konu"] for g in l]
-        l = [g for g in l if not (g["konu"] == "kar" and "ana_is" in konular)]
-        return [g["kisa"] for g in l[:2]]
+        ana = any(g["konu"] == "ana_is" for g in l)
+        for g in l:
+            if g["konu"] == "kar" and ana or g["konu"] in _KALITE_KONU and kalite:
+                continue
+            kalite = kalite or g["konu"] in _KALITE_KONU
+            out.append(g["kisa"])
+        return out[:2]
     a, e = sec("arti"), sec("eksi")
     if not a and not e:
         return "Belirgin bir değişiklik yok."
