@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome")
     for tema in ("light", "dark"):
         for ad, q, tiklar in S:
-            if tema == "dark" and "_" in ad[2:]: continue
+            if tema == "dark" and ad not in ("1_bugun", "2_hisse_bilanco", "3_listeler", "4_diger"): continue
             uzun = bool(tiklar) or "b=" in q
             c = b.new_context(viewport={"width": 390, "height": 1500 if uzun else 844}, device_scale_factor=2, color_scheme=tema, is_mobile=True, has_touch=True, locale="tr-TR")
             p = c.new_page(); t = time.time(); p.goto(U + q)
