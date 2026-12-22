@@ -423,10 +423,11 @@ def _kalite(s: dict) -> None:
     e, vo, nt, cfo = ana_is(d), d.get("vergi_oncesi"), d.get("net_toplam"), d.get("cfo")
     ad, kisa_ad = _bas(kum_adi(son)), kar_adi(son)
     c, zayif, iyi = [], 0, 0
+    kar_, zarar_ = ("Yıllık kâr", "Yıllık zarar") if son["ay"] == 12 else (f"{son['ay']} ay kârı", f"{son['ay']} ay zararı")
     donem = "yılda" if son["ay"] == 12 else f"{son['ay']} ayda"
     if e is None or vo is None:
         c.append("Kârın kaynağı ayrıştırılamadı (raporda gerekli satırlar yok)")
-        _satir(s, "Kârın kaynağı", "bilinmiyor", "raporda gerekli satırlar yok")
+        _satir(s, kar_, "bilinmiyor", "raporda gerekli satırlar yok")
     else:
         yat, par, fin = d["yat_gelir"] + d["yat_gider"], d["parasal"], d["fin_gelir"] + d["fin_gider"]
         s["olculer"] |= {"yatirim_pay": yat / vo if vo > 0 else None, "parasal_pay": par / vo if vo > 0 else None}
@@ -463,9 +464,9 @@ def _kalite(s: dict) -> None:
                     temiz = False
             if e > 0 and temiz:
                 iyi += 1
-            _satir(s, "Kârın kaynağı", "zayif" if e <= 0 or zayif >= 2 else "orta" if kaynak else "iyi",
+            _satir(s, kar_, "zayif" if e <= 0 or zayif >= 2 else "orta" if kaynak else "iyi",
                    (_birlestir(kaynak) + (", ana iş zararda" if e <= 0 else "")) if kaynak else
-                   "ana iş" if e > 0 else "ana iş dışı; ana iş zararda")
+                   "ana işten" if e > 0 else "ana iş dışı; ana iş zararda")
             for ad_, v in (("Parasal kayıp", par), ("Yatırım zararı", yat)):
                 if v < 0 and -v >= TEK_PAY * vo:
                     c.append(f"{ad_} kârı {tl(-v)} azalttı")
@@ -477,7 +478,7 @@ def _kalite(s: dict) -> None:
                               (nt - vo if nt is not None else 0.0, "vergi"))
                 if v < 0:
                     c.append(f"Ana iş kârını en çok {neden} eritti ({tl(-v)})")
-            _satir(s, "Zararın kaynağı", "zayif", "ana iş" if e <= 0 else f"ana iş kârda, {neden}")
+            _satir(s, zarar_, "zayif", "ana işten" if e <= 0 else f"ana iş kârda, {neden} götürdü")
         if e <= 0:
             zayif += 1
     if nt is None or cfo is None:

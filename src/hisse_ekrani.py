@@ -21,7 +21,7 @@ STIL = """<style>
     font-variant-numeric: tabular-nums; vertical-align: top;}
 .hd th {font-size: .8rem; font-weight: 400; opacity: .75;}
 .hd th:first-child, .hd td:first-child {text-align: left; padding-left: 0;}
-.hd table.satir td:first-child {white-space: nowrap;}
+.hd table.satir td:first-child, .hd .sayi, .hd td.ana {white-space: nowrap;}
 .hd td.ana {font-weight: 600;}
 </style>"""
 
@@ -49,8 +49,8 @@ def bilanco_html(dosya: dict) -> str:
     a = dosya["analiz"]
     h = f"<div class='hd'><p class='sonuc'>{escape(a['sonuc'])}</p>"
     if a["tablo"]:
-        h += "<table><tr><th>TL</th><th>Geçen yıl</th><th>Bu yıl</th><th>Fark</th></tr>" + "".join(
-            f"<tr><td>{escape(t['ad'])}</td><td>{escape(t['once'])}</td><td class='ana'>{escape(t['simdi'])}</td>"
+        h += "<table><tr><th>TL</th><th class='sayi'>Geçen yıl</th><th>Bu yıl</th><th>Fark</th></tr>" + "".join(
+            f"<tr><td>{escape(t['ad'])}</td><td class='sayi'>{escape(t['once'])}</td><td class='ana'>{escape(t['simdi'])}</td>"
             f"<td{_renk(t['iyi'])}>{escape(t['fark'])}</td></tr>" for t in a["tablo"]) + "</table>"
     renk = {"iyi": True, "zayif": False}
     h += "<table class='satir'>" + "".join(f"<tr><td>{escape(x['ad'])}</td><td{_renk(renk.get(x['durum']))}>{escape(x['metin'])}</td></tr>"
