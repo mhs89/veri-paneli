@@ -21,6 +21,7 @@ STIL = """<style>
     font-variant-numeric: tabular-nums; vertical-align: top;}
 .hd th {font-size: .8rem; font-weight: 400; opacity: .75;}
 .hd th:first-child, .hd td:first-child {text-align: left; padding-left: 0;}
+.hd table.satir td:first-child {white-space: nowrap;}
 .hd td.ana {font-weight: 600;}
 </style>"""
 
@@ -52,7 +53,7 @@ def bilanco_html(dosya: dict) -> str:
             f"<tr><td>{escape(t['ad'])}</td><td>{escape(t['once'])}</td><td class='ana'>{escape(t['simdi'])}</td>"
             f"<td{_renk(t['iyi'])}>{escape(t['fark'])}</td></tr>" for t in a["tablo"]) + "</table>"
     renk = {"iyi": True, "zayif": False}
-    h += "<table>" + "".join(f"<tr><td>{escape(x['ad'])}</td><td{_renk(renk.get(x['durum']))}>{escape(x['metin'])}</td></tr>"
+    h += "<table class='satir'>" + "".join(f"<tr><td>{escape(x['ad'])}</td><td{_renk(renk.get(x['durum']))}>{escape(x['metin'])}</td></tr>"
                              for x in [*a["satirlar"], {"ad": "Beklentiye göre", "durum": "", "metin": ba.BEKLENTI_YOK}]) + "</table>"
     alt = [a["tablo_notu"] + ".", *a["notlar"], f"KAP raporu {a['tarih']:%d.%m.%Y}, son bakış {dosya['zaman']:%d.%m.%Y %H:%M}."]
     return h + f"<p class='gri'>{escape(' '.join(alt))}</p></div>"

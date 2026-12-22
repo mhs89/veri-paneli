@@ -79,7 +79,8 @@ def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None =
     var = bool(analiz) and analiz.get("durum") == "tamam"
     maddeler = [*bilanco_maddeleri, *oran_maddeleri]
     # Analistin iki yandan birinde söz ettiği konu, eski maddeden ters yönde yeniden gelmesin
-    konular = ANALIST_KONULARI | {g["konu"] for g in analiz["arti"] + analiz["eksi"]} if var else set()
+    konular = ANALIST_KONULARI | {g["konu"] for g in analiz["arti"] + analiz["eksi"]} | (
+        {"roe"} & set(analiz["olculer"])) if var else set()
 
     def eski(durum: str) -> list[dict]:
         return [g for g in madde_gerekceleri(maddeler, durum) if g["konu"] not in konular]
