@@ -1,6 +1,6 @@
 # Proje durumu
 
-**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 22.12.2026 (sade düzen, 4 sayfa PR #87 main'de, Mustafa "Canlıya al" 10:40); 22.12.2026 (bildirimler, puansız kıyas, veri sağlığı, günün hareketleri PR #84 main'de, Mustafa "Canlıya al" 08:48); 22.12.2026 (Fonlar sayfası PR #83 main'de, 44c3e45, Mustafa "Canlıya al" 22.12.2026 07:36); 18.12.2026 (adil kıyas testi + ileri kayda ek ölçüm PR #82 main'de, Mustafa "Birleştir" 18.12.2026 09:48); 18.12.2026 (test altyapısı denetimi raporu); 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
+**İşe başlamadan önce bunu oku, bitince güncelle.** Son güncelleme: 22.12.2026 (bilanço analisti ve hisse dosyası dalda, onay bekliyor); 22.12.2026 (sade düzen, 4 sayfa PR #87 main'de, Mustafa "Canlıya al" 10:40); 22.12.2026 (bildirimler, puansız kıyas, veri sağlığı, günün hareketleri PR #84 main'de, Mustafa "Canlıya al" 08:48); 22.12.2026 (Fonlar sayfası PR #83 main'de, 44c3e45, Mustafa "Canlıya al" 22.12.2026 07:36); 18.12.2026 (adil kıyas testi + ileri kayda ek ölçüm PR #82 main'de, Mustafa "Birleştir" 18.12.2026 09:48); 18.12.2026 (test altyapısı denetimi raporu); 17.12.2026 (eski Brent alarmı düzeltmesi PR #81 canlıda; zamanlayıcı kontrolü sorunsuz); (dolar işareti + faiz notu + finans adil değer olağan faiz PR #76 canlıda; telefon sadeleştirme PR #75 canlıda; kâr verimi/faiz satırı PR #74 canlıda; 2027 ileri kayıt ön kaydı kilitlendi, PR #73 canlıda; adil değer denetimi + piyasa değerlemesi PR #72 canlıda; kalite filtreli dolar testi ve geri alım elendi; PR #71 canlıda)
 
 **Oturum kuralları `CLAUDE.md`'de (her oturumda kendiliğinden okunur). Değişiklikten önce MIMARI.md'ye bak, yalnızca ilgili dosyaları aç; mimari değişirse MIMARI.md'yi güncelle.** Aynı anda tek oturum çalışır; yeni küçük istekler çalışan oturuma eklenir.
 
@@ -18,6 +18,18 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Özet'te canlı liste: "Şimdi yenile" tüm BIST'i tarar (5–15 dk, sunucuda); kayıtlı sepet ayrı etiketli, getiri onunla ölçülür (#46, 9eb7220).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
+
+## 22.12.2026 Bilanço analisti ve hisse dosyası (dal claude/bilanco-analisti, PR açık; canlıya alma onayı bekliyor)
+Mustafa: "Yapay zeka kullanımı zorunlu olmadan 1 ve 2 yi yap" (22.12.2026). Metinler kuralla yazılır, çalışırken yapay zeka, anahtar ya da ücret yok. Puan, liste, sepet, dağılım, kilitli kurallar değişmedi; test edilmiş al/sat sinyali değildir (ekranda yazar).
+- Yer: Hisse > Bilanço'nun başı (analist); alma/almama satırına dokununca açılan dosya. İlk ekrana yeni öğe eklenmedi. Kaldırılan yinelemeler: Bilanço'daki eski maddelerden analistin anlattıkları, Haberler'deki "Son KAP bildirimleri" listesi (dosyaya taşındı).
+- Rakam kaynağı KAP raporunun kendisi. Kıyas (KAP - İş Yatırım, 19 hisse, 2026/3): 9 aylık satış ve net kâr aynı; farklar açıklanıyor (KCHOL, TCELL satışı finans kolu dahil; KRDMD'de İş Yatırım yalnız D grubunun payını veriyor; GARAN, EKGYO konsolide/konsolide olmayan).
+- **Kaynakta bulunan hatalar (bu işte DÜZELTİLMEDİ, puanı etkileyebilir; ayrı iş ve onay ister):**
+  1. İş Yatırım yıl sonu sütununu enflasyon muhasebesi uygulamayan şirketlerde de TÜFE ile büyütüyor (tarama: 38 hisse, `config/enflasyon_muhasebesi_yok.yaml`). THYAO 2025 satışı 1.187,8 mr TL görünüyor, KAP'ta 955,5; 2024 975,7 / 745,4. Son 12 ay FAVÖK 191 mr yerine 152,6 mr: F/K ve FD/FAVÖK bu hisselerde olduğundan ucuz.
+  2. Bu şirketlerde ve banka/sigortada tek çeyrek rakamları TÜFE ile çevriliyor; gerekmiyor (GARAN 3. çeyrek net kâr 29,9 / KAP 33,2 mr; ALBRK 1,60 / 1,82).
+  3. borsapy 4. çeyreği ancak Mart'ta istiyor: Şubat'ta açıklanan yıl sonu bilançosu puana 1 Mart'tan önce girmiyor. Analist KAP'tan okuduğu için etkilenmez.
+- Ücretsiz bilanço beklentisi verisi bulunamadı; ekranda "beklenti verisi yok" yazar.
+- KAP bildirim listesi son ~1 yılı verir; önceki yıl sonu raporu listeden düşerse borç/FAVÖK "hesaplanamadı" yazar.
+- Testler: `test_kap_bilanco.py`, `test_bilanco_analisti.py`, `test_hisse_dosyasi.py`, duman testi. Tanı ve ekran dalları (birleştirilmez): `claude/bilanco-analisti-tani`, `claude/bilanco-analisti-ekran`.
 
 ## 22.12.2026 Bildirimler, puansız kıyas, veri sağlığı, günün hareketleri (PR #84 main'de, 06cf279, Mustafa "Canlıya al" 22.12.2026 08:48)
 Mustafa: "İkisini de sıraya koy", "günlük olarak en çok yükselen düşen hisseleri görmek istiyorum", "takipteki hisselerimin bildirimi gelsin", "streamlit.app'i uyanık tut". Puan, takip listesi, sepet, dağılım ve kilitli 2027 kuralları değişmedi.
@@ -40,7 +52,6 @@ Mustafa: "Site baya karışık oldu heryerde bilgi var görsel olarak iyi değil
 - Taslaktaki menü altta idi; Streamlit bulut rozeti sağ alt köşede durduğu için menü üstte bırakıldı (yayındaki rozet bu oturumda görülmedi, bilinen davranışa göre).
 - Eski `?s=` adresleri ve açık kalmış oturumlar yeni sayfaya çevrilir. Eskiden Bildirimler'in adresi yoktu, düzeldi.
 - Telefon görüntüleri (390 px, açık/koyu) uydurma veriyle: test dalı `claude/sade-duzen-ekran` (`ekran/ornek.py`, `ekran/cek.py`, itince Actions'ta koşar; birleştirilmez). Gerçek veriyle ve yayındaki uygulamada denenmedi.
-- Sıradaki: bilanço analisti ve hisse dosyası Hisse > Bilanço içine yeni parça olarak.
 
 ## 21.12.2026 Fonlar sayfası (PR #83 main'de, 44c3e45, Mustafa "Canlıya al" 22.12.2026 07:36)
 Mustafa: "fonları benzeri şekilde entegre edelim"; "spek fonlardan uzak duralım, fon krizi gibi olmasın"; "fonlardaki hisse içeriğini de almak istiyorum". Yalnız bilgi: dağılım, puan, liste, sepet değişmez.
