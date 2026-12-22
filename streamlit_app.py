@@ -1393,11 +1393,13 @@ def kriter_listesi() -> tuple[str | None, list[dict]]:
     def _ana(kod):
         et = hisse_etiketleri(kod, None)
         return et[0].get("etiket") if et else None
+    df, engelli = canli_takip.veri_ayir(df)   # rakamı KAP ile tutmayan ya da boş gelen: düzelene kadar listede yok
     kalan, cikan = canli_takip.bicak_ayir(df, _ana)
     sonuc = [{"kod": str(r["kod"]).upper(), "skor": float(r["skor"]), "bolum": r.get("bolum")}
              for _, r in kalan.iterrows()]
     sonuc += [{"kod": str(r["kod"]).upper(), "skor": float(r["skor"]), "bolum": r.get("bolum"),
                "cikarildi": "düşen bıçak"} for _, r in cikan.iterrows()]
+    sonuc += [{"kod": k, "skor": None, "bolum": None, "cikarildi": "rakamı doğrulanamadı"} for k in engelli]
     return tarih.strftime("%d.%m.%Y"), sonuc
 
 
@@ -2757,6 +2759,18 @@ def adil_cubugu(alt: float, ust: float, fiyat: float | None) -> str:
             "</div></div>")
 
 
+def veri_uyarisi(kod: str) -> str | None:
+    """Hissenin satış, kâr, borç ya da özkaynağı KAP raporuyla tutmuyor, boş gelmiş ya da okunamamışsa uyarı cümlesi."""
+    from src import kap_denetimi
+
+    ev = evren()
+    if ev is None or "veri_durumu" not in ev or kod not in ev.index or kap_denetimi.kullanilir_mi(ev.at[kod, "veri_durumu"]):
+        return None
+    notu = ev.at[kod, "veri_notu"] if "veri_notu" in ev else None
+    return ("Bu hissenin rakamları doğrulanamadı, puanına güvenme" + (f": {notu}" if isinstance(notu, str) and notu else "")
+            + ". Düzelene kadar takip listesine ve sepete girmez.")
+
+
 def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
     """Hisse sayfasının ilk ekranı: puan, tek cümle sonuç ve adil değer çubuğu. Puanın ve adil değerin tek yeri.
     Döner: adil aralık (fiyat bölümü kullanır)."""
@@ -2779,6 +2793,8 @@ def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
                                     else "hesaplanamadı.")
     st.markdown(f"<div class='sonuc'><div class='puan'>{puan}<small> / 5 puan</small></div>"
                 f"<div class='cumle'>{cumle}</div></div>", unsafe_allow_html=True)
+    if uyari := veri_uyarisi(kod):
+        st.warning(uyari)
     if a is not None:
         bolum("Adil değer", f"TL, belirsizlik {aralik.get('belirsizlik') or '–'}")
         st.markdown(adil_cubugu(a, u, fiyat), unsafe_allow_html=True)
@@ -3311,7 +3327,8 @@ def sekme_takip() -> None:
     """Listeler > Takip listesi: haftalık dondurulmuş liste (dokununca hisse açılır) ve isteğe bağlı canlı liste."""
     tarih, hepsi = kriter_listesi()
     uyanlar = sorted((u for u in hepsi if not u.get("cikarildi")), key=lambda u: -(u.get("skor") or 0))
-    cikanlar = [u["kod"] for u in hepsi if u.get("cikarildi")]
+    cikanlar = [u["kod"] for u in hepsi if u.get("cikarildi") == "düşen bıçak"]
+    supheli = [u["kod"] for u in hepsi if u.get("cikarildi") == "rakamı doğrulanamadı"]
     bolum("Takip listesi", f"{len(uyanlar)} hisse, {tarih} taraması" if hepsi else "")
     if not hepsi:
         st.info("Henüz kayıtlı tüm BIST taraması yok. Haftalık tarama her pazartesi çalışır; sayfanın altındaki "
@@ -3327,6 +3344,9 @@ def sekme_takip() -> None:
                 hisse_satirlari("takip2", satirlar[TAKIP_ILK:], gun)
         st.caption(f"Puanı {_sayi_tr(esik, 1)} ve üstü olanlar; puanlar tarama gününün."
                    + (" Çıkarıldı (düşen bıçak): " + ", ".join(cikanlar) + "." if cikanlar else ""))
+        if supheli:
+            st.warning("Rakamı KAP raporuyla doğrulanamadığı için listede değil: " + ", ".join(supheli)
+                       + ". Düzelince kendiliğinden geri gelir.")
     canli_liste_bolumu()
 
 

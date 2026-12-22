@@ -205,6 +205,8 @@ def topla(kod: str, tanilama: bool = False, finansal: bool = False) -> dict:
     if gelir is None:
         return {}
     sonuc = kalite_ve_bayraklar(gelir, nakit, bil, finansal=finansal)
+    net = kalem(gelir, "net_kar")
+    sonuc["dolu"] = net is not None and bool(net.notna().any())   # kaynak bazen satırları boş veriyor: bayrak "yok" sayılmasın
     b = gecmis_degisiklik(kod, gelir)
     if b:
         sonuc["kirmizi_bayraklar"].append(b)
