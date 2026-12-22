@@ -1,5 +1,6 @@
 """Hisse sayfasının "Neden" ve "Bilanço" parçaları: kısa satır, küçük tablo, açılır bölüm yok (ağ yok)."""
 from datetime import datetime, timedelta
+from html import unescape
 
 import pytest
 
@@ -100,7 +101,7 @@ def app(monkeypatch):
     monkeypatch.setattr(kap_bilanco, "topla", lambda l, oku: {"no": "1", "tarih": datetime.now(), "son": app._son, "yil": yil(1800), "dokuz": None})
     app.yazi = []
     for ad in ("markdown", "caption", "info"):
-        monkeypatch.setattr(app.st, ad, lambda m, **k: app.yazi.append(m))
+        monkeypatch.setattr(app.st, ad, lambda m, **k: app.yazi.append(unescape(m)))
     yield app
     app.st.cache_data.clear()
 
