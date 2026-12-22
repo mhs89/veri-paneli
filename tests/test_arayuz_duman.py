@@ -295,12 +295,12 @@ def test_fark_ve_kisa_tutar_yazimi():
     """Renk tek başına anlam taşımaz: artı ve eksi hep yazar; işaret değiştiren kârda yüzde verilmez."""
     import streamlit_app as app
 
-    assert app.fark_metni(0.0123) == "+1,2%" and app.fark_metni(-0.004) == "−0,4%" and app.fark_metni(0.0) == "0,0%"
+    assert app.fark_metni(0.0123) == "+%1,2" and app.fark_metni(-0.004) == "−%0,4" and app.fark_metni(0.0) == "%0,0"
     assert app.fark_metni(None) == "–" and app.fark_metni(float("nan")) == "–"
     assert "artis" in app.fark_html(0.1) and "dusus" in app.fark_html(-0.1) and "dusus" in app.fark_html(0.1, ters=True)
     assert app._kisa_tl(40.12e9) == "40,1 mr" and app._kisa_tl(-512.4e6) == "−512 mn" and app._kisa_tl(None) == "–"
     assert "kâra geçti" in app._yillik_fark(-5, 3) and "zarara geçti" in app._yillik_fark(5, -3)
-    assert "zarar azaldı" in app._yillik_fark(-5, -3) and "+25%" in app._yillik_fark(4, 5)
+    assert "zarar azaldı" in app._yillik_fark(-5, -3) and "+%25" in app._yillik_fark(4, 5)
     assert "artis" in app._yillik_fark(5, 4, ters=True) and "azaldı" in app._yillik_fark(5, -4, ters=True)   # net borç
     assert app._yillik_fark(None, 4) == "–"
 
@@ -324,7 +324,9 @@ def test_bilanco_karsilastirma_gecen_yil_ayni_donem():
     d = {x[0]: x[1:] for x in satir}
     assert donem == "2026Q3"
     assert "460 mr" in d["Satışlar"][1]          # 130 + 120 + 110 + 100
-    assert d["Net borç"][1] == "<b>−50,0 mr</b>" and d["Özkaynak"][0] == "380 mr" and "+32%" in d["Özkaynak"][2]
+    assert d["Net nakit"][1] == "<b>50,0 mr</b>" and d["Özkaynak"][0] == "380 mr" and "+%32" in d["Özkaynak"][2]
+    borclu = app.bilanco_karsilastirma({"gelir": None, "bilanco": _bilanco(400.0) * 1e9}, False)[0]
+    assert ["Net borç", "250 mr", "<b>250 mr</b>"] in [x[:3] for x in borclu]
     assert app.bilanco_karsilastirma({"gelir": None, "bilanco": None}, False) == ([], "")
 
 
@@ -346,7 +348,7 @@ def test_bugun_veri_uyarisi_yalniz_sorun_varsa(sahte_veri, monkeypatch):
         if var:
             assert "Faiz (EVDS) güncel değil" in uyari[0].label
             uyari[0].click().run()
-            assert at.session_state["alt_sayfa"] == "veri" and any("Kaynak" in t.value for t in at.dataframe)
+            assert at.session_state["alt_sayfa"] == "veri" and "<th>Kaynak</th>" in _sayfa_metni(at)
     st.cache_data.clear()
 
 
@@ -400,7 +402,7 @@ def test_hisse_sayfasi_teknik_durum(sahte_veri):
     metin = _sayfa_metni(at)
     assert "Alım bölgesi mi?" in metin
     assert "Net değil" in metin
-    assert "<td>Destek</td><td><b>298,00</b></td><td>−4%</td>" in metin
+    assert "<td>Destek</td><td><b>298,00</b></td><td>−%4</td>" in metin
     # Kurallı giriş zamanı kartı: endeks verisi yokken piyasa yönü bilinmiyor, hisse 40h ortalamanın üstünde
     assert "Giriş koşulları sağlanıyor. Bölge 298,00" in metin and "Giriş bölgesi 298.00" in metin
     assert "osilatör sayımı" in metin
@@ -793,7 +795,7 @@ def test_emtia_doviz_neden_bolumu(sahte_veri):
         for donem in ("Haftalık", "1 Yıllık"):
             at.segmented_control(key="emtia_neden_donem").set_value(donem).run()
             assert not at.exception, [e.message for e in at.exception]
-            assert f"{varlik} · {donem}" in _sayfa_metni(at)
+            assert f"**{varlik}, {donem.lower()}:**" in _sayfa_metni(at)
 
 
 def test_endeks_filtresi_tarama_ve_kap(sahte_veri, temel_sahte):
@@ -1168,10 +1170,10 @@ def test_neden_dustu_olaylar_onem_sirasinda_devre_kesici_neden_sayilmaz(sahte_ve
     at.segmented_control(key="hareket_donem").set_value("Aylık").run()
     assert not at.exception, [e.message for e in at.exception]
     metin = "\n".join(m.value for m in at.markdown)
-    assert "Dönemin önemli olayları" in metin
-    onemli = metin[metin.index("Dönemin önemli olayları"):]
+    assert any(e.label.startswith("Dönemin olayları") for e in at.expander)
+    onemli = metin[metin.index("Aylık:"):]
     assert onemli.index("Pay Geri Alım") < onemli.index("Özel Durum")
-    assert "KAP · Pay geri alımı" in onemli
+    assert "KAP · Pay geri alımı" in onemli.replace("KAP</span>, ", "")
 
 
 def test_adil_deger_cikmazsa_neden_sade_dille(sahte_veri, monkeypatch):
@@ -1801,8 +1803,8 @@ def test_ozet_kutusu_eski_veride_renksiz_ve_tarihli(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    assert "10.795,20" in metin and "<span class='dusus'>−0,4%</span>" in metin
-    assert "<span class='sonuk'>10.12 verisi</span>" in metin and "3,3%" not in metin
+    assert "10.795,20" in metin and "<span class='dusus'>−%0,4</span>" in metin
+    assert "<span class='sonuk'>10.12 verisi</span>" in metin and "%3,3" not in metin
 
 
 def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
@@ -2031,7 +2033,7 @@ def test_dususte_dayananlar_sekmesi(sahte_veri):
         assert not at.exception, [e.message for e in at.exception]
         assert "Süren düşüş" in _sayfa_metni(at)
         metin = _sayfa_metni(at)
-        assert "<b>THYAO</b></td><td><span class='dusus'>−5,0%" in metin and "<b>ASELS</b>" not in metin   # yalnız seçilenler
+        assert "<b>THYAO</b></td><td><span class='dusus'>−%5,0" in metin and "<b>ASELS</b>" not in metin   # yalnız seçilenler
         assert any("ASELS" in set(t.value.get("Hisse", [])) for t in at.dataframe)   # hepsi açıklamada
     finally:
         yol.unlink()
@@ -2197,10 +2199,9 @@ def test_ozet_gun_hareketleri_ve_veri_sagligi(sahte_veri, monkeypatch):
     _ac(at, sayfa="Listeler")
     metin = _sayfa_metni(at)
     assert metin.index("En çok yükselen 10") < metin.index("YUKSL") < metin.index("En çok düşen 10") < metin.index("DUSEN")
-    assert "+10,0%" in metin and "−5,1%" in metin
+    assert "+%10,0" in metin and "−%5,1" in metin
     _ac(at, sayfa="Diğer", alt_sayfa="veri")
-    tablolar = [d.value for d in at.dataframe]
-    assert any("Kaynak" in t and "Fonlar" in set(t["Kaynak"]) for t in tablolar)
+    assert "<th>Son güncelleme</th>" in _sayfa_metni(at) and "Fonlar" in _sayfa_metni(at)
     assert any("veri kaynağı" in m.value for m in at.markdown)
 
 
