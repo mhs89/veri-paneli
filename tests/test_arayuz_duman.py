@@ -211,14 +211,15 @@ def _hisse_uygulamasi(kod="THYAO"):
     return _ac(at, sayfa="Hisse")
 
 
-def test_alti_sayfa_ve_digerin_parcalari(sahte_veri):
-    """22.12.2026 açık düzen: menüde altı sayfa; yalnız Diğer'de parça seçimi var, içerik açık gelir."""
+def test_yedi_sayfa_ve_digerin_parcalari(sahte_veri):
+    """22.12.2026 açık düzen: menüde yedi sayfa; yalnız Diğer'de parça seçimi var, içerik açık gelir."""
     from streamlit.testing.v1 import AppTest
     import streamlit_app as app
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at)
-    assert list(at.button_group(key="sayfa").options) == ["Bugün", "Hisse", "Listeler", "Piyasa", "Fonlar", "Diğer"]
+    assert list(at.button_group(key="sayfa").options) == ["Bugün", "Hisse", "Listeler", "Piyasa", "Emtia", "Fonlar",
+                                                         "Diğer"]
     _ac(at, sayfa="Diğer")
     assert at.session_state["alt_sayfa"] == "raporlar"
     for alt in app.DIGER:
@@ -237,8 +238,8 @@ def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
 
     for (s, b), (sayfa, alt) in {("fonlar", None): ("Fonlar", None), ("tarama", None): ("Listeler", None),
                                  ("ozet", None): ("Bugün", None), ("dayananlar", None): ("Listeler", None),
-                                 ("yok", None): ("Bugün", None), ("emtia", None): ("Piyasa", None),
-                                 ("diger", "fonlar"): ("Fonlar", None), ("diger", "piyasa"): ("Piyasa", None),
+                                 ("yok", None): ("Bugün", None), ("emtia", None): ("Emtia", None),
+                                 ("diger", "fonlar"): ("Fonlar", None), ("diger", "piyasa"): ("Piyasa", None), ("diger", "emtia"): ("Emtia", None),
                                  ("listeler", "sepet"): ("Bugün", None), ("listeler", "takip"): ("Listeler", None),
                                  ("diger", "veri"): ("Diğer", "veri")}.items():
         at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
@@ -247,11 +248,12 @@ def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
             at.query_params["b"] = b
         _ac(at)
         assert (at.session_state["sayfa"], at.session_state["alt_sayfa"]) == (sayfa, alt), (s, b)
+        assert "`None`" not in [m.value for m in at.markdown]   # Streamlit boş sonucu sayfaya basmasın
     # Açık kalmış oturum: ilk sade düzenin alt sayfası
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.session_state["sayfa"], at.session_state["alt_sayfa"] = "Diğer", "emtia"
     _ac(at)
-    assert at.session_state["sayfa"] == "Piyasa"
+    assert at.session_state["sayfa"] == "Emtia"
 
 
 def test_hisse_sayfasi_acik_ve_sirali(sahte_veri):
@@ -271,24 +273,77 @@ def test_hisse_sayfasi_acik_ve_sirali(sahte_veri):
 
 
 def test_gerekceler_mevcut_maddelerden(monkeypatch):
+    """Analist yokken rapordaki hazır maddeler; kaynağın kârı şişirdiği hissede F/K ucuzluğu gerekçe yazılmaz."""
     import streamlit_app as app
     from src import sirket_raporu as sr
 
     monkeypatch.setattr(app, "kap_sinyali", lambda kod: None)
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [])
     M = sr.Madde
+    kisa = lambda *a: tuple([g["kisa"] for g in l] for l in app.dosya_gerekceleri(*a))  # noqa: E731
     r = sr.Rapor("AAA", karar=("uygun", ""), bilanco_maddeleri=[
         M("Borç durumu", "zayif", "x; borç yükü yüksek."), M("Kâr ve satışlar", "iyi", "2025 net kâr 2 mr TL (önceki yıl 1 mr TL).")],
         oran_maddeleri=[M("F/K", "zayif", "F/K 20, sektör ortalaması 10. Sektöre göre %100 daha pahalı."), M("PD/DD", "orta", "x")])
-    assert app.gerekce_listeleri("AAA", r) == (["yıllık net kârı artıyor"], ["borç yükü yüksek", "F/K sektörüne göre yüksek"])
+    assert kisa("AAA", r) == (["yıllık net kârı artıyor"], ["borç yükü yüksek", "F/K sektörüne göre yüksek"])
+    assert kisa("THYAO", r)[1] == ["borç yükü yüksek"]
+    assert kisa("AAA", r, {"durum": "eski"}) == ([], [])          # süresi geçmiş bilançodan gerekçe yok
     r.karar = ("elendi", "Ön filtreden geçemedi: düşük hacim.")
-    assert app.gerekce_listeleri("AAA", r)[1][0] == "düşük hacim"
-    bos = sr.Rapor("AAA")
-    assert app.gerekce_listeleri("AAA", bos) == ([], [])
+    assert kisa("AAA", r)[1][0] == "düşük hacim"
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [{"etiket": "Düşen bıçak"}])
     monkeypatch.setattr(app, "kap_sinyali", lambda kod: {"tedbir": True, "tedbir_baslik": "Açığa satış yasağı"})
-    assert app.gerekce_listeleri("AAA", bos)[1] == ["borsa tedbiri (VBTS) var: Açığa satış yasağı",
-                                                    "düşen bıçak: fiyatı ve kârı birlikte geriliyor"]
+    assert kisa("AAA", sr.Rapor("AAA"))[1] == ["borsa tedbiri (VBTS) var: Açığa satış yasağı",
+                                                "düşen bıçak: fiyatı ve kârı birlikte geriliyor"]
+
+
+def _sahte_bilanco(monkeypatch, bitis=None):
+    """KAP raporu yerine elle kurulmuş, süresi geçmemiş bilanço."""
+    from datetime import date, datetime, timedelta
+    import streamlit as st
+    from src import kap_bilanco as kb
+    from test_bilanco_analisti import IYI, akim, bakiye, rapor
+
+    if bitis is None:   # testin çalıştığı günden önceki son çeyrek
+        b = date.today().replace(day=1) - timedelta(days=1)
+        while b.month % 3:
+            b = b.replace(day=1) - timedelta(days=1)
+        bitis = b.isoformat()
+    ay = int(bitis[5:7])
+    son = rapor(**IYI, c=IYI["kum"] if ay == 3 else akim(1000, 300, 120, 150, genel_yonetim=-90),
+                c0=akim(800, 200, 90, 110, genel_yonetim=-90), bil=bakiye(2000, 100, uv=2000), ay=ay, bitis=bitis)
+    y = rapor(IYI["kum"], IYI["kum0"], bil=bakiye(1500), ay=12, bitis=f"{int(bitis[:4]) - 1}-12-31")
+    monkeypatch.setattr(kb, "topla", lambda *a, **kw: {"no": "1", "tarih": datetime.now() - timedelta(days=9), "son": son,
+                                                      "yil": y, "dokuz": None})
+    st.cache_data.clear()
+
+
+def test_hisse_sayfasinda_bilanco_analisti(sahte_veri, monkeypatch):
+    """Sonuç cümlesi, tablo, kısa satırlar ve sınırlar açıkta; analistin anlattığı eski maddeler ikinci kez yok."""
+    import streamlit as st
+    from src import bilanco_analisti as ba
+
+    _sahte_bilanco(monkeypatch)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    for parca in ("**Ana iş kârı artıyor", "Fikrimi ne değiştirir", "Net borç (yıl sonuna göre)", "beklenti verisi yok",
+                  "ayda kasaya giren" if "ayda kasaya giren" in metin else "Yıllık kasaya giren", "Borsa tedbiri (VBTS) var", ba.NOT):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    assert "<b>Kâr ve satışlar</b>" not in metin and "Satış ve kâr son 4 çeyreğin toplamı" not in metin
+    st.cache_data.clear()
+
+
+def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):
+    import streamlit as st
+    from src import kap_anlasma, kap_sinyalleri
+
+    _sahte_bilanco(monkeypatch, "2024-09-30")
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert "2024 4. çeyrek bilançosu KAP'ta görünmüyor" in metin and "kasaya giren" not in metin and "<b>Kâr ve satışlar</b>" not in metin
+    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])   # KAP'a ulaşılamadı
+    monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
+    st.cache_data.clear()
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert "nedenler günlük rapordan" in metin and "yorum yazılmadı" in metin and "<b>Kâr ve satışlar</b>" in metin
+    assert "Satış ve kâr son 4 çeyreğin toplamı" in metin or "Çeyreklik mali tablolar alınamadı" in metin
+    st.cache_data.clear()
 
 
 def test_fark_ve_kisa_tutar_yazimi():
@@ -789,7 +844,7 @@ def test_emtia_doviz_neden_bolumu(sahte_veri):
     at = _uygulama("💱 Emtia ve Döviz", google=False)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    assert _sayfa_metni(at).count(">Neden düştü / yükseldi<") == 1   # BIST 100 ve emtia tek bölümde
+    assert _sayfa_metni(at).count(">Neden düştü / yükseldi<") == 1   # altın, gümüş ve dolar tek bölümde
     for varlik in ("Ons altın", "Ons gümüş", "Dolar/TL"):
         at.segmented_control(key="emtia_neden_varlik").set_value(varlik).run()
         for donem in ("Haftalık", "1 Yıllık"):
@@ -1030,26 +1085,38 @@ def test_ozet_kutusuna_dokununca_grafik(sahte_veri, monkeypatch):
     assert "+%2" in "\n".join(m.value for m in at.markdown)
 
 
-def test_piyasa_fiyatlari_tek_tabloda(sahte_veri, monkeypatch):
-    """Endeks, döviz, altın ve petrol Piyasa'da tek tabloda; aynı kalem dünya piyasalarında yinelenmez (22.12.2026)."""
+def test_emtia_kendi_sayfasinda_piyasada_yinelenmez(sahte_veri, monkeypatch):
+    """Altın, gümüş, petrol ve döviz yalnız Emtia'da; endeksler ve dünya Piyasa'da (Mustafa 22.12.2026 "Emtialarda gene
+    bir ekranda olsa iyiydi")."""
     from streamlit.testing.v1 import AppTest
     from src import kuresel, piyasa
 
-    adlar = ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")
+    emtia = ("Gram altın", "Brent petrol ($)", "Dolar/TL")
     monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: [{"ad": ad, "grup": "Emtia", "deger": 100.0, "degisim_gun": 0.01}
-                                                         for ad in adlar])
+                                                         for ad in ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")])
     monkeypatch.setattr(kuresel, "topla", lambda: [
         {"ad": ad, "grup": g, "tur": "fiyat", "deger": 5.0, "degisim": 0.01, "degisim_bp": None, "zaman": None}
-        for ad, g in (("DAX", "Küresel"), ("Brent petrol ($)", "Petrol"), ("Dolar/TL", "Türkiye"))])
+        for ad, g in (("DAX", "Küresel"), ("Brent petrol ($)", "Petrol"), ("Dolar/TL", "Türkiye"),
+                      ("Platin ($)", "Değerli metaller"))])
     import streamlit as st
     st.cache_data.clear()
     st.cache_resource.clear()
+
+    def say(metin, adlar):   # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
+        return [metin.count(f"<td>{ad.replace('$', '&#36;')}</td><td><b>") for ad in adlar]
+
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at, sayfa="Piyasa")
-    assert set(adlar) <= set(at.selectbox(key="piyasa_grafik_secim").options)
+    assert list(at.selectbox(key="piyasa_grafik_secim").options) == ["BIST 100"]
     metin = _sayfa_metni(at)
-    # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
-    assert [metin.count(f"<td>{ad.replace('$', '&#36;')}</td><td><b>") for ad in (*adlar, "DAX")] == [1] * 5
+    assert say(metin, ("BIST 100", "DAX", *emtia, "Platin ($)")) == [1, 1, 0, 0, 0, 0]
+    _ac(at, sayfa="Emtia")
+    assert list(at.selectbox(key="emtia_grafik_secim").options) == ["Gram altın", "Brent petrol ($)", "Dolar/TL"]
+    metin = _sayfa_metni(at)
+    assert say(metin, ("BIST 100", "DAX", *emtia, "Platin ($)")) == [0, 0, 1, 1, 1, 1]
+    assert metin.index("Gram altın") < metin.index("Brent petrol") and not at.tabs
+    at.button(key="emtia_tazele").click().run()
+    assert not at.exception, [e.message for e in at.exception]
     st.cache_resource.clear()
 
 
@@ -2128,8 +2195,8 @@ def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, saht
     metin = _sayfa_metni(at)
     assert "<td>F/K</td><td><b>8,8</b></td><td>9,0</td><td>olağan</td>" in metin
     assert "<td>PD/DD</td><td><b>0,99</b></td><td>1,60</td><td>ucuz</td>" in metin
-    assert metin.count("Piyasa değerlemesi (en likit 100") == 1 and "Brent" in metin
-    for baslik in ("Fiyatlar", "Faiz ve dağılım", "Reel faiz nereye gidiyor", "Piyasa pahalı mı", "Neden düştü / yükseldi",
+    assert metin.count("Piyasa değerlemesi (en likit 100") == 1 and "Brent" not in metin
+    for baslik in ("Endeksler", "Faiz ve dağılım", "Reel faiz nereye gidiyor", "Piyasa pahalı mı", "Neden düştü / yükseldi",
                    "Dünya piyasaları"):
         assert metin.count(f">{baslik}<") == 1, baslik
 
