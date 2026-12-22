@@ -93,8 +93,12 @@ def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None =
         almama.append(_g("on_eleme", elendi, f"Ön elemeden geçmedi: {elendi}"))
     if dusen_bicak:
         almama.append(_g("bicak", "düşen bıçak: fiyatı ve kârı birlikte geriliyor"))
+    if var:   # nakit konusunu analist daha yeni bilançoyla anlatır
+        uyarilar = [u for u in uyarilar if "nakde" not in u and "nakit" not in u]
     if uyarilar:
-        almama.append(_g("uyari", uyarilar[0][:1].lower() + uyarilar[0][1:].rstrip("."), uyarilar[0].rstrip(".")))
+        u = uyarilar[0].rstrip(".")
+        kisa = u.removeprefix("Kırmızı bayrak: ").split(" (")[0]   # ilk ekranda tek satır; ayrıntısı dosyada
+        almama.append(_g("uyari", kisa[:1].lower() + kisa[1:], u))
     almama += (list(analiz["eksi"]) if var else []) + eski("zayif")
     alt, ust = (aralik or {}).get("alt"), (aralik or {}).get("ust")
     if fiyat and alt and fiyat < alt:
@@ -198,7 +202,7 @@ def kap_satirlari(bildirimler: list[dict], adet: int = KAP_ADET) -> list[dict]:
 
     out = []
     for b in sorted(bildirimler or [], key=lambda x: x["tarih"], reverse=True):
-        if any(r in _kucuk(b["baslik"]) for r in RUTIN):
+        if any(r.replace("ı", "i") in _kucuk(b["baslik"]).replace("ı", "i") for r in RUTIN):   # "BIST" ve "BİST" aynı
             continue
         url = str(b.get("url") or "")
         out.append({"tarih": b["tarih"], "tur": kap_akisi.kategori(b["baslik"]), "baslik": str(b["baslik"]).strip(),

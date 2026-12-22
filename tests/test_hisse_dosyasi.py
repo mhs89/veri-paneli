@@ -38,6 +38,14 @@ def test_almama_sirasi_tedbir_eleme_bicak_uyari():
     assert e[3]["kisa"] == "kâr şişkin olabilir" and e[5]["uzun"] == "Fiyat 10,0 TL, adil aralığın üstü 8,00 TL"
 
 
+def test_analist_varken_nakit_uyarisi_yinelenmez():
+    u = ["Kırmızı bayrak: Kâr nakde dönmüyor.", "Skor eksik veriyle."]
+    assert [x["konu"] for x in hd.adaylar([], [], analiz(eksi=[g("nakit")]), uyarilar=u)[1]] == ["uyari", "nakit"]
+    assert hd.adaylar([], [], analiz(eksi=[g("nakit")]), uyarilar=u[:1])[1] == [g("nakit")]
+    assert hd.adaylar([], [], None, uyarilar=["Kırmızı bayrak: Kâr nakde dönmüyor (faaliyet nakit akışı az)"])[1][0] == {
+        "konu": "uyari", "kisa": "kâr nakde dönmüyor", "uzun": "Kırmızı bayrak: Kâr nakde dönmüyor (faaliyet nakit akışı az)"}
+
+
 def test_fiyat_adil_araligin_altindaysa_alma_yanindadir():
     a, e = hd.adaylar([], [], None, {"alt": 12.0, "ust": 15.0}, 10.0)
     assert [x["konu"] for x in a] == ["fiyat"] and e == []
@@ -85,6 +93,7 @@ def test_kap_satirlari_rutin_haric_en_yeni_once():
     def b(gun, baslik, url="https://www.kap.org.tr/tr/Bildirim/1"):
         return {"tarih": datetime(2026, 12, gun), "baslik": baslik, "url": url}
     l = [b(1, "Yeni İş İlişkisi"), b(9, "SPK İşlem Yasağı Bulunan Yatırımcılar"), b(8, "Pay Bazında Devre Kesici Bildirimi"),
+         b(8, "BIST Pay Endeksleri"), b(8, "BISTECH Pay Piyasası Alım Satım Sistemi Duyurusu"), b(8, "VİOP İşlem İptali Duyuruları"),
          b(7, "Finansal Rapor"), b(5, "Kar Payı Dağıtım İşlemlerine İlişkin Bildirim", "javascript:alert(1)")]
     s = hd.kap_satirlari(l)
     assert [x["tur"] for x in s] == ["Finansal rapor", "Temettü / sermaye", "Yeni iş ilişkisi"]

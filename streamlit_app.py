@@ -2900,7 +2900,7 @@ def hisse_dosyasi_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, 
     kap = (dosya or {}).get("kap") or []
     if kap:
         govde += "<div class='dosya_baslik'>Son KAP bildirimleri</div>" + "".join(
-            f"<div class='madde'>{k['tarih']:%d.%m.%Y} · {html.escape(k['tur'])} · "
+            f"<div class='madde'>{k['tarih']:%d.%m.%Y} · " + (f"{html.escape(k['tur'])} · " if k["tur"] != "Diğer" else "")
             + (f"<a href='{html.escape(k['url'], quote=True)}' target='_blank'>{html.escape(k['baslik'])}</a>" if k["url"]
                else html.escape(k["baslik"])) + "</div>" for k in kap)
     st.markdown(govde, unsafe_allow_html=True)
