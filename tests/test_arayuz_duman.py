@@ -181,9 +181,6 @@ def sahte_veri(monkeypatch, sahte_raporlar):
 # Bu dosyadaki testler sayfayı çoğunlukla bu adlarla açar; böylece çeviri de her koşuda sınanır.
 SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
             "🛡️ Düşüşte dayananlar", "💼 Fonlar", "🔔 Bildirimler"]
-HISSE_PARCALARI = {"bilanco": ["Bilanço", "Puan", "Adil değer", "Sektör kıyası", "Rapor"],
-                   "fiyat": ["Grafik", "Alım bölgesi", "Teknik", "Neden düştü / yükseldi"],
-                   "haber": ["Haberler ve KAP", "Kurum tahminleri", "Şirket ve endeksler"]}
 
 
 def _ac(at, **durum):
@@ -206,14 +203,6 @@ def _sayfa_ac(at, eski_ad):
     _ac(at, sayfa=sayfa, alt_sayfa=alt)
 
 
-def _hisse_ac(at, bolum, parca):
-    """Hisse sayfasında bir bölümü ve içindeki parçayı açar; ekrandaki metni döndürür."""
-    _ac(at, hisse_acik=bolum)
-    at.pills(key=f"hisse_{bolum}_parca").set_value(parca).run()
-    assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
-    return _sayfa_metni(at)
-
-
 def _hisse_uygulamasi(kod="THYAO"):
     from streamlit.testing.v1 import AppTest
 
@@ -222,60 +211,63 @@ def _hisse_uygulamasi(kod="THYAO"):
     return _ac(at, sayfa="Hisse")
 
 
-def test_dort_sayfa_ve_alt_sayfalar(sahte_veri):
-    """22.12.2026 sade düzen: menüde dört sayfa; Listeler ve Diğer'deki her satır kendi alt sayfasını açar, geri döner."""
+def test_alti_sayfa_ve_digerin_parcalari(sahte_veri):
+    """22.12.2026 açık düzen: menüde altı sayfa; yalnız Diğer'de parça seçimi var, içerik açık gelir."""
     from streamlit.testing.v1 import AppTest
     import streamlit_app as app
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at)
-    assert list(at.button_group(key="sayfa").options) == ["Bugün", "Hisse", "Listeler", "Diğer"]
-    for sayfa, altlar in app.ALT_SAYFALAR.items():
-        _ac(at, sayfa=sayfa, alt_sayfa=None)
-        for alt in altlar:
-            at.button(key=f"satir_dugme_menu_{alt}").click().run()
-            assert not at.exception, (alt, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception])
-            assert at.session_state["alt_sayfa"] == alt and at.query_params["b"] in (alt, [alt])
-            at.button(key="geri").click().run()
-            assert at.session_state["alt_sayfa"] is None and at.session_state["sayfa"] == sayfa
-    assert {a for d in app.ALT_SAYFALAR.values() for a in d} >= {b for _, b in app.ESKI_SAYFALAR.values() if b}
+    assert list(at.button_group(key="sayfa").options) == ["Bugün", "Hisse", "Listeler", "Piyasa", "Fonlar", "Diğer"]
+    _ac(at, sayfa="Diğer")
+    assert at.session_state["alt_sayfa"] == "raporlar"
+    for alt in app.DIGER:
+        at.pills(key="diger_secim").set_value(alt).run()
+        assert not at.exception, (alt, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception])
+        assert at.session_state["alt_sayfa"] == alt and at.query_params["b"] in (alt, [alt])
+    # Başka sayfadayken alt sayfa adrese yazılmaz
+    _ac(at, sayfa="Fonlar")
+    assert "b" not in at.query_params and at.query_params["s"] in ("fonlar", ["fonlar"])
+    assert all(a in app.TASINAN or a in app.DIGER for a in ("takip", "sepet", "dayananlar", "hareketler", "tarama", "piyasa",
+                                                            "emtia", "fonlar", "sektor", "haberler", "raporlar", "veri"))
 
 
 def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
     from streamlit.testing.v1 import AppTest
 
-    for eski, (sayfa, alt) in {"fonlar": ("Diğer", "fonlar"), "tarama": ("Listeler", "tarama"), "ozet": ("Bugün", None),
-                               "dayananlar": ("Listeler", "dayananlar"), "yok": ("Bugün", None)}.items():
+    for (s, b), (sayfa, alt) in {("fonlar", None): ("Fonlar", None), ("tarama", None): ("Listeler", None),
+                                 ("ozet", None): ("Bugün", None), ("dayananlar", None): ("Listeler", None),
+                                 ("yok", None): ("Bugün", None), ("emtia", None): ("Piyasa", None),
+                                 ("diger", "fonlar"): ("Fonlar", None), ("diger", "piyasa"): ("Piyasa", None),
+                                 ("listeler", "sepet"): ("Bugün", None), ("listeler", "takip"): ("Listeler", None),
+                                 ("diger", "veri"): ("Diğer", "veri")}.items():
         at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
-        at.query_params["s"] = eski
+        at.query_params["s"] = s
+        if b:
+            at.query_params["b"] = b
         _ac(at)
-        assert (at.session_state["sayfa"], at.session_state["alt_sayfa"]) == (sayfa, alt), eski
+        assert (at.session_state["sayfa"], at.session_state["alt_sayfa"]) == (sayfa, alt), (s, b)
+    # Açık kalmış oturum: ilk sade düzenin alt sayfası
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"], at.session_state["alt_sayfa"] = "Diğer", "emtia"
+    _ac(at)
+    assert at.session_state["sayfa"] == "Piyasa"
 
 
-def test_hisse_ilk_ekran_sade_bolumler_kapali(sahte_veri, monkeypatch):
-    """İlk ekran: iki kutu, bir alma ve bir almama gerekçesi, üç kapalı bölüm. Kapalı bölümün verisi istenmez."""
-    import streamlit as st
-    from src import kurum_raporlari, seviyeler
-
-    istek = []
-    monkeypatch.setattr(kurum_raporlari, "liste", lambda kod: istek.append("kurum") or {"raporlar": []})
-    asil = seviyeler.analiz
-    monkeypatch.setattr(seviyeler, "analiz", lambda kod: istek.append("seviye") or asil(kod))
-    st.cache_data.clear()
+def test_hisse_sayfasi_acik_ve_sirali(sahte_veri):
+    """Her şey açık: önce puan ve sonuç, sonra gerekçeler, bilanço, fiyat, haberler; en sonda diğer oranlar. Sekme yok,
+    açıklama içinde seçim düğmesi yok."""
     at = _hisse_uygulamasi()
     metin = _sayfa_metni(at)
-    assert "<small>Puan</small>" in metin and "<small>Adil değer</small>" in metin
-    assert "Alma gerekçesi" in metin and "Almama gerekçesi</span><b>borsa tedbiri (VBTS) var" in metin
-    assert [b.label for b in at.button if (b.key or "").startswith("satir_dugme_hisse_acik")] == [
-        "Bilanço", "Fiyat ve seviyeler", "Haberler ve KAP"]
-    assert not at.tabs and not istek
-    for bolum, parcalar in HISSE_PARCALARI.items():
-        _ac(at, hisse_acik=bolum)
-        assert list(at.pills(key=f"hisse_{bolum}_parca").options) == parcalar
-        for parca in parcalar:
-            _hisse_ac(at, bolum, parca)
-    assert {"kurum", "seviye"} <= set(istek)
-    st.cache_data.clear()   # boş kurum listesi sonraki testlere taşınmasın
+    sira = [m.value for m in at.markdown if m.value.startswith("<div class='bolum'")]
+    adlar = [__import__("re").sub(r"<small>.*?</small>|<[^>]+>", "", x) for x in sira]
+    beklenen = ["Neden alınır", "Neden alınmaz", "Bilanço", "Fiyat ve seviyeler", "Haberler ve KAP", "Neden düştü / yükseldi",
+                "Kurum tahminleri", "Sektör", "Şirket ne iş yapıyor", "Diğer oranlar"]
+    assert [a for a in adlar if a in beklenen] == beklenen
+    assert metin.index("class='puan'") < metin.index("Neden alınır")
+    assert "Borsa tedbiri (VBTS) var" in metin and "Kendi payını geri alıyor (son 90 günde 2 bildirim)" in metin
+    assert not at.tabs and not any(e.pills or e.segmented_control for e in at.expander)
+    assert metin.count("Borsa tedbiri (VBTS)") == 1   # uyarının tek yeri
 
 
 def test_gerekceler_mevcut_maddelerden(monkeypatch):
@@ -286,17 +278,56 @@ def test_gerekceler_mevcut_maddelerden(monkeypatch):
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [])
     M = sr.Madde
     r = sr.Rapor("AAA", karar=("uygun", ""), bilanco_maddeleri=[
-        M("Kâr ve satışlar", "iyi", "2025 net kâr 2 mr TL (önceki yıl 1 mr TL)."), M("Borç durumu", "zayif", "x; borç yükü yüksek.")],
-        oran_maddeleri=[M("F/K", "zayif", "F/K 20, sektör ortalaması 10. Sektöre göre %100 daha pahalı.")])
-    assert app.gerekceler("AAA", r, None, 10.0) == ("yıllık net kârı artıyor", "borç yükü yüksek")
-    r.bilanco_maddeleri = []
-    assert app.gerekceler("AAA", r, {"alt": 12.0, "ust": 15.0}, 10.0) == ("fiyatı adil aralığın altında", "F/K sektörüne göre yüksek")
+        M("Borç durumu", "zayif", "x; borç yükü yüksek."), M("Kâr ve satışlar", "iyi", "2025 net kâr 2 mr TL (önceki yıl 1 mr TL).")],
+        oran_maddeleri=[M("F/K", "zayif", "F/K 20, sektör ortalaması 10. Sektöre göre %100 daha pahalı."), M("PD/DD", "orta", "x")])
+    assert app.gerekce_listeleri("AAA", r) == (["yıllık net kârı artıyor"], ["borç yükü yüksek", "F/K sektörüne göre yüksek"])
     r.karar = ("elendi", "Ön filtreden geçemedi: düşük hacim.")
-    assert app.gerekceler("AAA", r, None, 10.0)[1] == "düşük hacim"
+    assert app.gerekce_listeleri("AAA", r)[1][0] == "düşük hacim"
     bos = sr.Rapor("AAA")
-    assert app.gerekceler("AAA", bos, None, None) == ("belirgin güçlü yan yok", "belirgin zayıf yan yok")
+    assert app.gerekce_listeleri("AAA", bos) == ([], [])
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [{"etiket": "Düşen bıçak"}])
-    assert "düşen bıçak" in app.gerekceler("AAA", bos, None, None)[1]
+    monkeypatch.setattr(app, "kap_sinyali", lambda kod: {"tedbir": True, "tedbir_baslik": "Açığa satış yasağı"})
+    assert app.gerekce_listeleri("AAA", bos)[1] == ["borsa tedbiri (VBTS) var: Açığa satış yasağı",
+                                                    "düşen bıçak: fiyatı ve kârı birlikte geriliyor"]
+
+
+def test_fark_ve_kisa_tutar_yazimi():
+    """Renk tek başına anlam taşımaz: artı ve eksi hep yazar; işaret değiştiren kârda yüzde verilmez."""
+    import streamlit_app as app
+
+    assert app.fark_metni(0.0123) == "+%1,2" and app.fark_metni(-0.004) == "−%0,4" and app.fark_metni(0.0) == "%0,0"
+    assert app.fark_metni(None) == "–" and app.fark_metni(float("nan")) == "–"
+    assert "artis" in app.fark_html(0.1) and "dusus" in app.fark_html(-0.1) and "dusus" in app.fark_html(0.1, ters=True)
+    assert app._kisa_tl(40.12e9) == "40,1 mr" and app._kisa_tl(-512.4e6) == "−512 mn" and app._kisa_tl(None) == "–"
+    assert "kâra geçti" in app._yillik_fark(-5, 3) and "zarara geçti" in app._yillik_fark(5, -3)
+    assert "zarar azaldı" in app._yillik_fark(-5, -3) and "+%25" in app._yillik_fark(4, 5)
+    assert "artis" in app._yillik_fark(5, 4, ters=True) and "azaldı" in app._yillik_fark(5, -4, ters=True)   # net borç
+    assert app._yillik_fark(None, 4) == "–"
+
+
+def test_adil_cubugu_uclarda_tasmaz():
+    import re
+    import streamlit_app as app
+
+    for alt, ust, fiyat in ((48.2, 61.3, 52.4), (5.85, 9.5, 41.0), (100, 101, 60), (10, 12, None)):
+        h = app.adil_cubugu(alt, ust, fiyat)
+        yerler = [float(x) for x in re.findall(r"left:([\d.]+)%", h)]
+        assert all(0 <= y <= 100 for y in yerler), (alt, ust, fiyat, yerler)
+        assert ("fiyat " in h.split("aria-label")[1].split(">", 1)[1]) == bool(fiyat)
+
+
+def test_bilanco_karsilastirma_gecen_yil_ayni_donem():
+    import streamlit_app as app
+    from tests.test_temel_ozet import _bilanco, _gelir
+
+    satir, donem = app.bilanco_karsilastirma({"gelir": _gelir() * 1e9, "bilanco": _bilanco() * 1e9}, False)
+    d = {x[0]: x[1:] for x in satir}
+    assert donem == "2026Q3"
+    assert "460 mr" in d["Satışlar"][1]          # 130 + 120 + 110 + 100
+    assert d["Net nakit"][1] == "<b>50,0 mr</b>" and d["Özkaynak"][0] == "380 mr" and "+%32" in d["Özkaynak"][2]
+    borclu = app.bilanco_karsilastirma({"gelir": None, "bilanco": _bilanco(400.0) * 1e9}, False)[0]
+    assert ["Net borç", "250 mr", "<b>250 mr</b>"] in [x[:3] for x in borclu]
+    assert app.bilanco_karsilastirma({"gelir": None, "bilanco": None}, False) == ([], "")
 
 
 def test_bugun_veri_uyarisi_yalniz_sorun_varsa(sahte_veri, monkeypatch):
@@ -317,7 +348,7 @@ def test_bugun_veri_uyarisi_yalniz_sorun_varsa(sahte_veri, monkeypatch):
         if var:
             assert "Faiz (EVDS) güncel değil" in uyari[0].label
             uyari[0].click().run()
-            assert at.session_state["alt_sayfa"] == "veri" and any("Kaynak" in t.value for t in at.dataframe)
+            assert at.session_state["alt_sayfa"] == "veri" and "<th>Kaynak</th>" in _sayfa_metni(at)
     st.cache_data.clear()
 
 
@@ -368,16 +399,16 @@ def test_hisse_sayfasi_teknik_durum(sahte_veri):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "fiyat", "Alım bölgesi")
-    assert "Alım bölgesinde miyiz" in metin
+    metin = _sayfa_metni(at)
+    assert "Alım bölgesi mi?" in metin
     assert "Net değil" in metin
-    assert "Destekler: 298.00" in metin
+    assert "<td>Destek</td><td><b>298,00</b></td><td>−%4</td>" in metin
     # Kurallı giriş zamanı kartı: endeks verisi yokken piyasa yönü bilinmiyor, hisse 40h ortalamanın üstünde
-    assert "Giriş koşulları sağlanıyor" in metin and "Giriş bölgesi 298.00" in metin
+    assert "Giriş koşulları sağlanıyor. Bölge 298,00" in metin and "Giriş bölgesi 298.00" in metin
     assert "osilatör sayımı" in metin
     assert "50 gün 294.07" in metin
-    metin = _hisse_ac(at, "haber", "Kurum tahminleri")
-    assert "Ortalama hedef: 400" in metin and "Aracı kurum analizleri" in metin
+    metin = _sayfa_metni(at)
+    assert "Ortalama hedef</td><td><b>400,00</b>" in metin and "Aracı kurum analizleri" in metin
 
 def _sayfa_metni(at) -> str:
     return "\n".join([m.value for m in at.markdown] + [str(c.value) for c in at.caption]
@@ -549,7 +580,7 @@ def test_sektor_notu_eklenir_hisse_sayfasinda_gorunur_ve_kisiye_ozel(sahte_veri,
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception
-    assert "Yolcu sayısı rekor kırdı" in _hisse_ac(at, "haber", "Haberler ve KAP")
+    assert "Yolcu sayısı rekor kırdı" in _sayfa_metni(at)
 
     # Başka kullanıcı ve sahip görmez
     for eposta in ("b@example.com", "sahip@example.com"):
@@ -694,14 +725,14 @@ def test_hisse_sayfasi_teknik_temel_ve_endeks_rozeti(sahte_veri, temel_sahte):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message + "\n".join(e.stack_trace) for e in at.exception]
-    assert "BIST 30 · BIST 100 · Yıldız Pazar" in _hisse_ac(at, "haber", "Şirket ve endeksler")
-    metin = _hisse_ac(at, "fiyat", "Teknik")
+    assert "BIST 30 · BIST 100 · Yıldız Pazar" in _sayfa_metni(at)
+    metin = _sayfa_metni(at)
     assert "Osilatörler" in metin and "RSI (14)" in metin and "Genel:" in metin
-    metin = _hisse_ac(at, "bilanco", "Bilanço")
+    metin = _sayfa_metni(at)
     assert "F/K" in metin and "6,90" in metin and "Ödenmiş sermaye" in metin
-    assert "Şirket karnesi" in metin and "Kârlılık" in metin and "Hasılattan net kâra" in metin
-    metin = _hisse_ac(at, "fiyat", "Neden düştü / yükseldi")
-    assert "Neden düştü / yükseldi?" in metin and "Şirkete özel" in metin
+    assert "Mali tablo karnesi" in "".join(e.label for e in at.expander) and "Kârlılık" in metin and "Hasılattan net kâra" in metin
+    metin = _sayfa_metni(at)
+    assert "Neden düştü / yükseldi" in metin and "Şirkete özel" in metin
     at.segmented_control(key="hareket_donem").set_value("Aylık").run()
     assert not at.exception and "Aylık:" in _sayfa_metni(at)
     for donem in ("6 Aylık", "1 Yıllık"):
@@ -732,7 +763,6 @@ def test_neden_bolumu_analiz_hata_verirse_cokmez(sahte_veri, monkeypatch):
     at.session_state["sayfa"] = "🔎 Hisse"
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
-    _hisse_ac(at, "fiyat", "Neden düştü / yükseldi")
     at.segmented_control(key="hareket_donem").set_value("Aylık").run()
     assert not at.exception, [e.message for e in at.exception]
     assert "Aylık:" in _sayfa_metni(at) and cagri["n"] >= 2
@@ -751,22 +781,22 @@ def test_haberler_sayfasi_kategoriler(sahte_veri):
         at.segmented_control(key="haber_turu").set_value(tur).run()
         assert not at.exception, [e.message for e in at.exception]
         assert f"{tur} haberleri" in _sayfa_metni(at) and "example.com/h" in _sayfa_metni(at)
-        assert "Neden düştü / yükseldi?" not in _sayfa_metni(at)  # Emtia ve Döviz'e taşındı (14.12.2026)
+        assert "Neden düştü / yükseldi" not in _sayfa_metni(at)  # Emtia ve Döviz'e taşındı (14.12.2026)
 
 
 def test_emtia_doviz_neden_bolumu(sahte_veri):
     """'Neden düştü / yükseldi?' Emtia ve Döviz sayfasında: ons altın, ons gümüş ve dolar (Mustafa 14.12.2026)."""
     at = _uygulama("💱 Emtia ve Döviz", google=False)
-    at.session_state["emtia_acik"] = "neden"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    assert any(b.label.startswith("Neden düştü / yükseldi?") for b in at.button)
+    assert _sayfa_metni(at).count(">Neden düştü / yükseldi<") == 1   # BIST 100 ve emtia tek bölümde
     for varlik in ("Ons altın", "Ons gümüş", "Dolar/TL"):
         at.segmented_control(key="emtia_neden_varlik").set_value(varlik).run()
         for donem in ("Haftalık", "1 Yıllık"):
             at.segmented_control(key="emtia_neden_donem").set_value(donem).run()
             assert not at.exception, [e.message for e in at.exception]
-            assert f"{varlik} · {donem}" in _sayfa_metni(at)
+            metin = _sayfa_metni(at)
+            assert f"**{varlik}** " in metin or f"{varlik} bu dönemde belirgin hareket etmedi" in metin
 
 
 def test_endeks_filtresi_tarama_ve_kap(sahte_veri, temel_sahte):
@@ -815,7 +845,7 @@ def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri, kriter_listesi_
     at.run()
     kod = lambda: at.session_state["sorgu_kodu"] if "sorgu_kodu" in at.session_state else None  # noqa: E731
     secenek = {o.split(" · ")[0]: o for o in at.selectbox(key="hisse_secim").options}
-    takipten = lambda: _ac(at, sayfa="Listeler", alt_sayfa="takip").pills(key="hizli_secim").set_value("ASELS").run()  # noqa: E731
+    takipten = lambda: _ac(at, sayfa="Listeler").button(key="satir_dugme_takip_ASELS").click().run()  # noqa: E731
 
     at.selectbox(key="hisse_secim").set_value(secenek["THYAO"]).run()
     assert kod() == "THYAO"
@@ -841,7 +871,7 @@ def test_hisse_secimi_her_yoldan_yeni_hisseyi_yukler(sahte_veri, kriter_listesi_
     assert not at.exception, [e.message for e in at.exception]
     ust = "\n".join(m.value for m in at.markdown)
     assert 'class="kod">THYAO<' in ust  # hisse üst kartı
-    assert "<small>Puan</small>" in ust
+    assert "class='puan'" in ust
 
 
 def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
@@ -869,9 +899,9 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
     assert "(2 hisse)" in dugme.label  # AKBNK 3,15 eşiğin altında, eski haftanın AAA'sı yok
     assert not at.toggle  # "Eski sabit listeyi de ekle" anahtarı kaldırıldı
     assert not any("sabit liste" in (t.label or "") for t in at.toggle)
-    _ac(at, sayfa="Listeler", alt_sayfa="takip")
-    assert any("08.12.2026" in c.value and "2 hisse" in c.value for c in at.caption)
-    assert [o.split()[0] for o in at.pills(key="hizli_secim").options] == ["CCOLA", "THYAO"]
+    _ac(at, sayfa="Listeler")
+    assert "2 hisse, 08.12.2026 taraması" in _sayfa_metni(at)
+    assert [b.key for b in at.button if (b.key or "").startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA", "satir_dugme_takip_THYAO"]
 
 
 def test_tarama_kaydi_yoksa_sabit_listeye_donmez(sahte_veri, monkeypatch):
@@ -906,7 +936,7 @@ def test_kurum_hedefi_yoksa_rapor_linkleri(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "haber", "Kurum tahminleri")
+    metin = _sayfa_metni(at)
     assert "hedef fiyatı bulunamadı" not in metin or "Kurum raporları" in metin
     assert "Örnek Yatırım" in metin and "r.pdf" in metin
 
@@ -928,8 +958,7 @@ def test_adil_deger_sekmesi(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    _hisse_ac(at, "bilanco", "Adil değer")
-    assert any("puanı ve kararı etkilemez" in i.value for i in at.info)
+    assert any("puanı ve kararı etkilemez" in i.value for i in at.caption)
     assert any(m.value == "+25%" for m in at.metric)
     metin = "\n".join(m.value for m in at.markdown)
     assert "Sektör F/K'sı" in metin and "kullanılmadı" in metin and "opacity:.45" in metin
@@ -988,43 +1017,40 @@ def test_ozet_kutusuna_dokununca_grafik(sahte_veri, monkeypatch):
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    _ac(at, sayfa="Diğer", alt_sayfa="piyasa")
-    secici = at.pills(key="piyasa_grafik_secim")
-    assert "BIST 100" in secici.options
-    secici.set_value("BIST 100").run()
-    assert not at.exception, [e.message for e in at.exception]
+    _ac(at, sayfa="Piyasa")
+    assert at.selectbox(key="piyasa_grafik_secim").value == "BIST 100"   # ilk kalem açık gelir
     metin = "\n".join(m.value for m in at.markdown)
-    assert "**BIST 100** · 1 ay" in metin
+    assert "**BIST 100**, 1 ay" in metin
     assert at.get("arrow_vega_lite_chart") or at.get("vega_lite_chart")
     for donem in ("1 hafta", "3 ay", "6 ay", "1 yıl"):
         at.segmented_control(key="piyasa_grafik_donem").set_value(donem).run()
         assert not at.exception, [e.message for e in at.exception]
-        assert f"**BIST 100** · {donem}" in "\n".join(m.value for m in at.markdown)
+        assert f"**BIST 100**, {donem}" in "\n".join(m.value for m in at.markdown)
     # 1 yılda yaklaşık %29 artış (260 iş günü, günde binde 1)
-    assert "+2" in "\n".join(m.value for m in at.markdown)
+    assert "+%2" in "\n".join(m.value for m in at.markdown)
 
 
-def test_emtia_doviz_sayfasi(sahte_veri, monkeypatch):
-    """Emtia ve Döviz sayfası: yalnız emtia/döviz kutuları ve grafikleri; Piyasa ve faiz'de bunlar yok (13.12.2026)."""
+def test_piyasa_fiyatlari_tek_tabloda(sahte_veri, monkeypatch):
+    """Endeks, döviz, altın ve petrol Piyasa'da tek tabloda; aynı kalem dünya piyasalarında yinelenmez (22.12.2026)."""
     from streamlit.testing.v1 import AppTest
-    from src import piyasa
+    from src import kuresel, piyasa
 
-    kutular = [{"ad": ad, "grup": "Emtia", "deger": 100.0, "degisim_gun": 0.01}
-               for ad in ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")]
-    monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: kutular)
+    adlar = ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")
+    monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: [{"ad": ad, "grup": "Emtia", "deger": 100.0, "degisim_gun": 0.01}
+                                                         for ad in adlar])
+    monkeypatch.setattr(kuresel, "topla", lambda: [
+        {"ad": ad, "grup": g, "tur": "fiyat", "deger": 5.0, "degisim": 0.01, "degisim_bp": None, "zaman": None}
+        for ad, g in (("DAX", "Küresel"), ("Brent petrol ($)", "Petrol"), ("Dolar/TL", "Türkiye"))])
     import streamlit as st
     st.cache_data.clear()
+    st.cache_resource.clear()
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
-    at.run()
-    assert not at.exception, [e.message for e in at.exception]
-    _ac(at, sayfa="Diğer", alt_sayfa="piyasa")
-    assert "Dolar/TL" not in at.pills(key="piyasa_grafik_secim").options
-    _sayfa_ac(at, "💱 Emtia ve Döviz")
-    at.run()
-    assert not at.exception, [e.message for e in at.exception]
-    emtia = at.pills(key="emtia_grafik_secim")
-    assert "Dolar/TL" in emtia.options and "BIST 100" not in emtia.options
-    assert any("altın ve döviz" in m.value for m in at.markdown)
+    _ac(at, sayfa="Piyasa")
+    assert set(adlar) <= set(at.selectbox(key="piyasa_grafik_secim").options)
+    metin = _sayfa_metni(at)
+    # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
+    assert [metin.count(f"<td>{ad.replace('$', '&#36;')}</td><td><b>") for ad in (*adlar, "DAX")] == [1] * 5
+    st.cache_resource.clear()
 
 
 @pytest.mark.parametrize("rsi, beklenen", [(74.0, "Aşırı ısınmış"), (28.0, "Aşırı satım bölgesinde"),
@@ -1042,9 +1068,8 @@ def test_rsi_etiketi_alim_bolgesi_altinda(sahte_veri, monkeypatch, rsi, beklenen
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "fiyat", "Alım bölgesi")
-    assert beklenen in metin and "puanı etkilemez" in metin
-    assert metin.index("Alım bölgesinde miyiz?") < metin.index(beklenen)
+    metin = _sayfa_metni(at)
+    assert beklenen.lower().split(" (")[0] in metin and metin.index("Alım bölgesi mi?") < metin.index("Haftalık RSI</td>")
 
 
 def test_hazir_veri_varsa_rapor_hemen_acilir_ve_tarihi_gorunur(sahte_veri, monkeypatch, tmp_path):
@@ -1114,8 +1139,8 @@ def test_favori_rapordan_eklenir_ve_cikarilir(sahte_veri):
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.session_state["favoriler"] = ["THYAO", "AAAA1"]
-    _ac(at, bugun_acik="takip")
-    assert any("Pay Geri Alım" in c.value or "Özel Durum" in c.value or "Devre Kesici" in c.value for c in at.caption)
+    _ac(at)
+    assert "Devre Kesici" in _sayfa_metni(at) and "Pay Geri Alım" not in _sayfa_metni(at)   # yalnız son 3 gün
     at.button(key="satir_dugme_fav_THYAO").click().run()
     assert at.session_state["sorgu_kodu"] == "THYAO" and at.session_state["sayfa"] == "Hisse"
     at.button(key="fav_rapor_THYAO").click().run()
@@ -1144,14 +1169,13 @@ def test_neden_dustu_olaylar_onem_sirasinda_devre_kesici_neden_sayilmaz(sahte_ve
     at.session_state["sayfa"] = "🔎 Hisse"
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
-    _hisse_ac(at, "fiyat", "Neden düştü / yükseldi")
     at.segmented_control(key="hareket_donem").set_value("Aylık").run()
     assert not at.exception, [e.message for e in at.exception]
     metin = "\n".join(m.value for m in at.markdown)
-    assert "Dönemin önemli olayları" in metin
-    onemli = metin[metin.index("Dönemin önemli olayları"):]
+    assert any(e.label.startswith("Dönemin olayları") for e in at.expander)
+    onemli = metin[metin.index("Aylık:"):]
     assert onemli.index("Pay Geri Alım") < onemli.index("Özel Durum")
-    assert "KAP · Pay geri alımı" in onemli
+    assert "KAP · Pay geri alımı" in onemli.replace("KAP</span>, ", "")
 
 
 def test_adil_deger_cikmazsa_neden_sade_dille(sahte_veri, monkeypatch):
@@ -1170,7 +1194,7 @@ def test_adil_deger_cikmazsa_neden_sade_dille(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "bilanco", "Adil değer")
+    metin = _sayfa_metni(at)
     assert "2 modelden 2 tanesi aşırı uçta kaldı" in metin and "çok sert" in metin and "biri ucuz biri pahalı" in metin
 
 
@@ -1198,8 +1222,8 @@ def test_adil_deger_uygun_emsal_yoksa_model_dusulur_fark_buyukse_belirsiz(sahte_
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    assert "<small>Adil değer</small><b>–</b>" not in _sayfa_metni(at)   # üstteki kutu aynı hesaptan
-    metin = _hisse_ac(at, "bilanco", "Adil değer")
+    assert "class='bant'" in _sayfa_metni(at)   # üstteki çubuk aynı hesaptan
+    metin = _sayfa_metni(at)
     assert any(m.label == "Adil aralık" and " – " in m.value for m in at.metric)
     assert any(m.label == "Belirsizlik" and m.value == "Yüksek" for m in at.metric)
     assert "yıllardır ortalama 12,3 F/K" in metin
@@ -1217,7 +1241,6 @@ def test_geri_tusu_icin_sayfa_ve_hisse_adrese_yazilir(sahte_veri):
     assert not at.exception, [e.message for e in at.exception]
     assert not dict(at.query_params)  # ana sayfada adres boş: geri tuşu uygulamadan çıkar
     at.segmented_control(key="sayfa").set_value("Diğer").run()
-    at.button(key="satir_dugme_menu_raporlar").click().run()
     assert at.query_params["s"] in ("diger", ["diger"]) and at.query_params["b"] in ("raporlar", ["raporlar"])
     # Geri tuşu: tarayıcı önceki adrese (boş) döner, uygulama yeniden çalışır
     at.query_params.clear()
@@ -1251,7 +1274,7 @@ def test_hisse_raporunda_bilgi_etiketleri(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "bilanco", "Puan")
+    metin = _sayfa_metni(at)
     assert "Dinlenmiş büyük" in metin and "son 2 yılda %-10" in metin and "skoru ve kararı etkilemez" in metin
 
 
@@ -1268,13 +1291,13 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    # Bugün: ne yapılacağı ve paylar; neden ve piyasa işareti ilk ekranda yok
+    # Bugün: ne yapılacağı ve paylar; neden ve piyasa işareti Piyasa sayfasında
     assert all(x in metin for x in ("</i>Hisse <b>%40</b>", "</i>Altın <b>%20</b>", "</i>Fon <b>%40</b>"))
     assert "Bugün işlem gerekmiyor" in metin or "Bu ay dengeleme ayı" in metin
-    assert "yatırım tavsiyesi" in metin and "Piyasa işareti" not in metin and "reel faiz" not in metin
-    _ac(at, sayfa="Diğer", alt_sayfa="piyasa")
+    assert metin.lower().count("yatırım tavsiyesi") == 1 and "Piyasa işareti" not in metin and "reel faiz" not in metin
+    _ac(at, sayfa="Piyasa")
     metin = _sayfa_metni(at)
-    assert "Piyasa işareti (bilgi): Zayıf" in metin and "%19 altında" in metin
+    assert "Piyasa işareti: Zayıf" in metin and "%19 altında" in metin
     assert "Kapı kapalıyken yeni hisse alımı" not in metin and "yalnız bilgi" in metin
     assert "reel faiz %5,9" in metin and "%5 ve üstündeyse hisseye %40" in metin
     assert "08.12.2026" in metin
@@ -1313,12 +1336,12 @@ def test_hisse_sayfasi_kapi_yalniz_bilgi(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "fiyat", "Alım bölgesi")
+    metin = _sayfa_metni(at)
     # Kapı yalnız bilgi: "Yeni alım yok" kartı yok, not var
     assert "Yeni alım yok" not in metin and "piyasa kapısı kapalı" not in metin
     assert "yalnız bilgidir" in metin
     # Tek 40 haftalık ortalama: sayfada 301.88 (hazır değer) dışında başka 40h değeri yok
-    assert "40 haftalık ort. 301,88" in metin and "40 hafta 301.88" in metin
+    assert "40 haftalık ort. 301,88" in metin and "40 hafta 301.88" in metin and "<b>301,88</b>" in metin
 
 
 def test_ortak_ticker_ayni_nesneyi_suresince_dondurur():
@@ -1703,8 +1726,8 @@ def test_ozet_kutulari_saatini_yazar_ve_tazele_dugmesi(sahte_veri):
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    _ac(at, sayfa="Diğer", alt_sayfa="piyasa")
-    assert any("itibarıyla" in c.value for c in at.caption)
+    _ac(at, sayfa="Piyasa")
+    assert "itibarıyla" in _sayfa_metni(at)
     at.button(key="piyasa_tazele").click().run()
     assert not at.exception, [e.message for e in at.exception]
     assert "BIST 100" in "\n".join(m.value for m in at.markdown)
@@ -1754,16 +1777,17 @@ def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    _ac(at, sayfa="Listeler", alt_sayfa="sepet")
     metin = _sayfa_metni(at)
+    satirlar = {b.key: b.label for b in at.button if b.key and b.key.startswith("satir_dugme_sepet_")}
+    assert list(satirlar) == ["satir_dugme_sepet_BBBBB", "satir_dugme_sepet_AAAAA"]   # canlı skoru yüksek olan üstte
+    assert "**4,6**" in satirlar["satir_dugme_sepet_BBBBB"]
     assert "getiri bununla ölçülür" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
-    assert metin.index("BBBBB") < metin.index("AAAAA")          # canlı skoru yüksek olan üstte
-    assert "4,6" in metin and "4.6" not in metin and "takip listesinden" in metin.lower()
-    assert "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
-    assert metin.index("Faktör puanı yüksek") < metin.index("CCCCC") and "0,84" in metin
-    assert metin.count("AAAAA") == 1                            # sepetteki hisse faktör bölümünde tekrar etmez
-    assert "son 6 ayda endeksten iyi gitmesi" in metin
-    _ac(at, sayfa="Diğer", alt_sayfa="piyasa")
+    assert "takip listesinden" in metin and "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
+    assert metin.index("Faktör puanı yüksek") < metin.index("CCCCC") and ("0,84" in metin or "0,85" in metin)
+    assert "AAAAA" not in metin                                 # sepetteki hisse faktör bölümünde tekrar etmez
+    _ac(at, sayfa="Listeler")
+    assert not [b for b in at.button if (b.key or "").startswith("satir_dugme_sepet")]   # sepetin tek yeri Bugün
+    _ac(at, sayfa="Piyasa")
     assert "%0 ile %5 arasındaysa hisseye %60" in _sayfa_metni(at)
 
 
@@ -1780,11 +1804,9 @@ def test_ozet_kutusu_eski_veride_renksiz_ve_tarihli(sahte_veri, monkeypatch):
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    _ac(at, bugun_acik="piyasa")
     metin = _sayfa_metni(at)
-    assert "10.795,20" in metin and '<span class="deg asagi">▼ -0,40%</span>' in metin
-    assert '<span class="deg eski">10.12 verisi</span>' in metin and "-3,30%" not in metin
-    assert '<div class="kutu asagi">' not in metin and '<div class="kutu yukari">' not in metin
+    assert "10.795,20" in metin and "<span class='dusus'>−%0,4</span>" in metin
+    assert "<span class='sonuk'>10.12 verisi</span>" in metin and "%3,3" not in metin
 
 
 def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
@@ -1892,8 +1914,8 @@ def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "THYAO"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    metin = _hisse_ac(at, "fiyat", "Grafik")
-    assert "Son 1 yıl fiyat" in metin and "200 günlük ortalama için yeterli fiyat geçmişi yok" in metin
+    metin = _sayfa_metni(at)
+    assert "son 1 yıl" in metin and "200 günlük ortalama için yeterli fiyat geçmişi yok" in metin
 
     # Fiyat geçmişi alınamazsa kısa not, hata yok
     eski = veri.fiyat_gecmisi
@@ -1909,7 +1931,7 @@ def test_hisse_sayfasinda_yillik_fiyat_grafigi(sahte_veri, monkeypatch):
     at.session_state["sorgu_kodu"] = "PGSUS"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    assert "fiyat geçmişi şu an alınamadı" in _hisse_ac(at, "fiyat", "Grafik")
+    assert "fiyat geçmişi şu an alınamadı" in _sayfa_metni(at)
 
 
 def test_canli_liste_simdi_yenile(sahte_veri, kriter_listesi_sahte, tmp_path, monkeypatch):
@@ -1929,7 +1951,6 @@ def test_canli_liste_simdi_yenile(sahte_veri, kriter_listesi_sahte, tmp_path, mo
     st.cache_resource.clear()
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=120)
     at.session_state["sayfa"] = "Listeler"
-    at.session_state["alt_sayfa"] = "takip"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     assert any(e.label.startswith("Canlı liste") for e in at.expander)
@@ -1966,7 +1987,7 @@ def test_izleme_tablosu():
         {"kural": "M2 ilk 10", "baslangic": "2026-12-10", "kalan_ay": 11, "getiri": 0.052, "bist": 0.03,
          "canli_skor": None}]})
     assert list(t.columns) == ["Kural", "Başlangıç", "Getiri", "Canlı karşılığı", "BIST 100", "Kalan ay"]
-    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "%+5.2" and t.iloc[0]["Canlı karşılığı"] == "–"
+    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "+%5,2" and t.iloc[0]["Canlı karşılığı"] == "–"
 
 
 def test_aday_kural_sayilari():
@@ -2012,8 +2033,10 @@ def test_dususte_dayananlar_sekmesi(sahte_veri):
         at.session_state["sayfa"] = "🛡️ Düşüşte dayananlar"
         at.run()
         assert not at.exception, [e.message for e in at.exception]
-        assert any("Süren düşüş" in m.value for m in at.markdown)
-        assert any("THYAO raporunu aç" in b.label for b in at.button)
+        assert "Süren düşüş" in _sayfa_metni(at)
+        metin = _sayfa_metni(at)
+        assert "<b>THYAO</b></td><td><span class='dusus'>−%5,0" in metin and "<b>ASELS</b>" not in metin   # yalnız seçilenler
+        assert any("ASELS" in set(t.value.get("Hisse", [])) for t in at.dataframe)   # hepsi açıklamada
     finally:
         yol.unlink()
 
@@ -2045,8 +2068,8 @@ def test_fonlar_sayfasi(sahte_veri):
         at.session_state["sayfa"] = "💼 Fonlar"
         at.run()
         assert not at.exception, [e.message for e in at.exception]
-        assert any("Öne çıkan: **AAA**" in m.value for m in at.markdown)
-        metin = " ".join(c.value for c in at.caption)
+        metin = _sayfa_metni(at)
+        assert "Öne çıkan <b>AAA</b>" in metin and "<b>AAA</b> ★" in metin and "günde 5 mn" in metin
         assert "temettünün payı yılda yaklaşık 2,8 puandı" in metin and "ESKİ METİN" not in metin   # açıklama koddan
         assert len(at.dataframe) == 3      # iki kova + bir fonun hisse listesi
         assert any("Kasım 2026 sonu, 2 hisse, fon değerinin %25" in m.value for m in at.markdown)
@@ -2077,28 +2100,22 @@ def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, saht
     st.cache_data.clear()
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at)
-    # Bugün: kart ve üç kapalı satır; açılır bölüm, kutu ve tablo yok
-    satir = [b.label for b in at.button if (b.key or "").startswith("satir_dugme_bugun")]
-    assert satir[0].startswith("Sepetim :gray[1 hisse]") and [x.split(" :")[0] for x in satir] == [
-        "Sepetim", "Takip ettiklerimde yeni", "Piyasa bugün"]
-    assert not at.expander and "kutular" not in "".join(m.value for m in at.markdown[1:])
-    _ac(at, bugun_acik="sepet")
+    # Bugün: kart, sepet, takip, piyasa özeti; hepsi açık ve bu sırada
+    metin = _sayfa_metni(at)
+    sira = [metin.index(x) for x in ("class='kart karar'", ">Sepetim<", ">Takip ettiklerimde yeni<", ">Piyasa özeti<")]
+    assert sira == sorted(sira)
     assert any((b.key or "") == "satir_dugme_sepet_AAAAA" for b in at.button)
-    _ac(at, bugun_acik="piyasa")
-    ust = next(m.value for m in at.markdown if m.value.startswith('<div class="kutular">'))
+    ust = metin[metin.index(">Piyasa özeti<"):]
     assert "BIST 100" in ust and "Gram altın" in ust and "Brent" not in ust
-    # Ayrıntı Diğer > Piyasa ve faiz'de; altın, döviz ve Brent orada tekrar etmez
-    _ac(at, sayfa="Diğer", alt_sayfa="piyasa")
-    satir = [b.label for b in at.button if (b.key or "").startswith("satir_dugme_piyasa")]
-    assert "Piyasa değerlemesi: F/K 8,8 olağan · PD/DD 0,99 ucuz" in satir
-    ust = next(m.value for m in at.markdown if m.value.startswith('<div class="kutular">'))
-    assert "BIST 100" in ust and "Gram altın" not in ust
-    for ad in ("degerleme", "reel", "beklenti", "sinyal", "neden", "kapi", "kuresel", "makro"):
-        _ac(at, piyasa_acik=ad)
-        if ad == "degerleme":
-            assert sum("Piyasa değerlemesi (en likit 100" in m.value for m in at.markdown) == 1
-    _ac(at, sayfa="Listeler", alt_sayfa="sepet")
-    assert any(e.label.startswith("Sepet nasıl seçiliyor · sepete girmeyen 1 faktör") for e in at.expander)
+    # Ayrıntı Piyasa'da: değerleme tablosu, reel faiz bantları, beklenti takvimi
+    _ac(at, sayfa="Piyasa")
+    metin = _sayfa_metni(at)
+    assert "<td>F/K</td><td><b>8,8</b></td><td>9,0</td><td>olağan</td>" in metin
+    assert "<td>PD/DD</td><td><b>0,99</b></td><td>1,60</td><td>ucuz</td>" in metin
+    assert metin.count("Piyasa değerlemesi (en likit 100") == 1 and "Brent" in metin
+    for baslik in ("Fiyatlar", "Faiz ve dağılım", "Reel faiz nereye gidiyor", "Piyasa pahalı mı", "Neden düştü / yükseldi",
+                   "Dünya piyasaları"):
+        assert metin.count(f">{baslik}<") == 1, baslik
 
 
 def test_islem_gormeyen_hisse_aciklama_gosterir(sahte_veri, monkeypatch):
@@ -2181,12 +2198,12 @@ def test_ozet_gun_hareketleri_ve_veri_sagligi(sahte_veri, monkeypatch):
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    _ac(at, sayfa="Listeler", alt_sayfa="hareketler")
-    tablolar = [d.value for d in at.dataframe]
+    _ac(at, sayfa="Listeler")
+    metin = _sayfa_metni(at)
+    assert metin.index("En çok yükselen 10") < metin.index("YUKSL") < metin.index("En çok düşen 10") < metin.index("DUSEN")
+    assert "+%10,0" in metin and "−%5,1" in metin
     _ac(at, sayfa="Diğer", alt_sayfa="veri")
-    tablolar += [d.value for d in at.dataframe]
-    assert any("Hisse" in t and "YUKSL" in set(t["Hisse"]) for t in tablolar)
-    assert any("Kaynak" in t and "Fonlar" in set(t["Kaynak"]) for t in tablolar)
+    assert "<th>Son güncelleme</th>" in _sayfa_metni(at) and "Fonlar" in _sayfa_metni(at)
     assert any("veri kaynağı" in m.value for m in at.markdown)
 
 
