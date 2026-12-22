@@ -6,10 +6,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pandas as pd
 from src import tms29, evren, oranlar as o, kap_denetimi as kd, kap_sinyalleri as ks, kap_bilanco as kb
 LISTE = json.loads(Path('kap_liste.json').read_text())
+import os
+TOHUM = json.loads(gzip.decompress(Path('tani/tohum.json.gz').read_bytes()))['rapor'] if os.path.exists('tani/tohum.json.gz') else {}
 par, n = int(sys.argv[1]), int(sys.argv[2])
 assert kd.dene(lambda: tms29.yukle() or 1 / 0)
 ev = kd.dene(lambda: (lambda e: e if len(e) > 550 and e['piyasa_degeri_mn_tl'].notna().sum() > 550 and e['sektor'].notna().sum() > 300 else 1 / 0)(evren.evren_verisi(tanilama=False, hesap_oranlar=False)), 6, 15)
-kodlar = sorted(set(map(str, ev.index)))[par::n]
+kodlar = sorted(set(map(str, ev.index)), key=lambda k: (k in TOHUM, k))[par::n]   # önce indirilecekler, eşit dağılsın
 def y(v): return {k: {q: round(x / 1e3) for q, x in d.items()} for k, d in v.items()}
 def bir(k):
     s = {"kod": k}
@@ -27,7 +29,7 @@ def bir(k):
     except Exception: s["isy_hata"] = traceback.format_exc()[-200:]
     try:
         s["fr"] = LISTE.get(k)
-        r = kd.rapor_sec(LISTE.get(k) or {}, lambda no: kd.dene(lambda: kb.indir(no)))
+        r = TOHUM.get(k) if k in TOHUM and TOHUM[k]['imza'] == kd._imza(LISTE[k]) else kd.rapor_sec(LISTE.get(k) or {}, lambda no: kd.dene(lambda: kb.indir(no)))
         if r:
             s["kap_no"], s["kap_tarih"], s["donem"] = r["no"], r["tarih"], r["donem"]
             s["var"] = [bool(r[a]) for a in ("son", "yil", "gecen")]
@@ -39,7 +41,7 @@ def bir(k):
     except Exception: s["kap_hata"] = traceback.format_exc()[-300:]
     return s
 bas = time.time()
-with ThreadPoolExecutor(2) as h: S = list(h.map(bir, kodlar))
+with ThreadPoolExecutor(3) as h: S = list(h.map(bir, kodlar))
 print(len(S), "hisse", round((time.time() - bas) / 60, 1), "dk", flush=True)
 z = base64.b64encode(gzip.compress(json.dumps(S, default=str).encode(), 9)).decode()
 for i in range(0, len(z), 4000): print("B64", i // 4000, z[i:i + 4000])
