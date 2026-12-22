@@ -44,7 +44,7 @@ kurucu_haric: ["TERA PORTFÖY", "PUSULA PORTFÖY", "HEDEF PORTFÖY", "ATLAS PORT
 ortak_haric: ["SERBEST", "NİTELİKLİ", "ÖZEL FON", "ÖZEL HİSSE", "KALDIRAÇ"]
 # Mustafa'nın elindeki fon: kira kovasında her fon bununla yan yana gösterilir.
 elindeki: KTV
-elindeki_notu: "İçinde faizli araç yok: Kasım 2026 KAP raporunda repo, mevduat ve tahvil %0. Daha önce faizli görünen %21, Hazine kira sertifikasıyla borsada yapılan geri alım taahhütlü işlem. Benzer işlemi para piyasası fonları daha çok yapar; dinen uygunluğuna fonların danışma kurulları karar veriyor."
+elindeki_notu: "KTV'de repo, mevduat ve tahvil yok (Kasım 2026 KAP raporu). TEFAS'ta faizli gibi görünen %21, Hazine kira sertifikasıyla borsada yapılan geri alım taahhütlü işlemdir. İşleyişi repoya benzer; uygunluğuna fonun danışma kurulu karar verir. Para piyasası fonlarında bu işlemin payı daha yüksektir (AIS ve GPN'de yarıdan biraz fazla)."
 
 # FAİZLİ PAY, 22.12.2026 düzeltmesi (KAP kanıtıyla): btas (BİST Taahhütlü İşlem Pazarı) faizli listesinden çıktı.
 # Kasım 2026 portföy raporları: KTV'de repo, Takasbank/Borsa para piyasası ve mevduat %0,00; "faizli" görünen pay
@@ -65,8 +65,8 @@ kovalar:
   kira:
     ad: "Kira sertifikası fonu"
     tur: akran
-    pay_notu: "Fon payının faizsiz, günlük az oynayan kısmı. KTV burada."
-    aciklama: "Parayı devletin ve şirketlerin kira sertifikalarına koyan fon. Aynı şeyi alan fonlar arasında kalıcı farkı ücret ve içindeki şirket riski yapar. Çok yüksek getiri çoğu zaman daha riskli şirketlere borç vermek demektir."
+    pay_notu: "Yeri: fon payınız."
+    aciklama: "Parayı devletin ve şirketlerin kira sertifikalarına koyar. Kalıcı farkı ücret ve içindeki şirket riski yapar."
     kiyas: {tur: akran, ad: "Benzer fonların ortası"}
     stopaj: 0.175
     ad_gruplar: [["KİRA SERTİFİKA"]]
@@ -83,8 +83,8 @@ kovalar:
   katilim:
     ad: "Katılım para piyasası fonu"
     tur: akran
-    pay_notu: "Kısa süre bekleyen para için."
-    aciklama: "Parayı katılım hesabı ve çok kısa vadeli faizsiz araçlarda tutan, en az oynayan fon. Fonlar aşağı yukarı aynı şeyi aldığı için farkı çoğunlukla ücret yapar."
+    pay_notu: "Yeri: fon payınız ya da kısa süre bekleyen para."
+    aciklama: "Parayı katılım hesabı ve çok kısa vadeli araçlarda tutar, en az oynayan türdür. Farkı çoğunlukla ücret yapar."
     kiyas: {tur: akran, ad: "Benzer fonların ortası"}
     stopaj: 0.175
     ad_gruplar: [["KATILIM"], ["PARA PİYASASI"]]
@@ -101,8 +101,8 @@ kovalar:
   yabanci:
     ad: "Yabancı hisse fonu"
     tur: aktif
-    pay_notu: "Dağılım kuralında payı yok. Türkiye dışındaki şirketlere ve dövize açılan tek kova."
-    aciklama: "Amerika, Avrupa ve dünya borsalarındaki şirketleri tutan fon. Türkiye'ye özgü bir sorunda değer kaybını yumuşatır; dolar sakinken geride kalabilir. Tek sektöre bağlı olanlar (teknoloji, sağlık, enerji) alınmaz: getirisi yüksek, inişi de serttir."
+    pay_notu: "Yeri: dağılım kuralında payı yok. İsterseniz hisse payının küçük bir kısmı olabilir."
+    aciklama: "Türkiye dışındaki şirketleri tutar. Türkiye'ye özgü bir sorunda ve kur sıçramasında korur, dolar sakinken geride kalabilir. Yalnız teknoloji, sağlık ya da enerjiye bağlı olanlar alınmadı: inişleri sert."
     kiyas: {tur: dunya, kod: ACWI, ad: "Dünya hisseleri (ACWI, TL, temettü dahil)"}
     stopaj: 0.175
     ad_gruplar: [["YABANCI", "AMERİKA", "AVRUPA", "S&P"], ["HİSSE", "BYF", "FON SEPETİ", "BORSA YATIRIM FON"]]
@@ -122,8 +122,8 @@ kovalar:
   hisse_endeks:
     ad: "Diğer endeks fonları"
     tur: endeks
-    pay_notu: "Hisse payının içinde BIST 30 fonunun yanına çeşit."
-    aciklama: "Temettü ödeyen, katılım ilkelerine uyan ya da en büyük 100 şirketin endeksini olduğu gibi tutan fon. Hisse seçen bir yöneticiye değil, belli bir listeye güvenirsiniz."
+    pay_notu: "Yeri: hisse payının içinde, BIST 30 fonunun yanına çeşit."
+    aciklama: "Katılım ilkelerine uyan, temettü ödeyen ya da en büyük 100 şirketi olduğu gibi tutar. Yöneticiye değil, belli bir listeye güvenirsiniz."
     kiyas: {tur: kendi, ad: "Kendi endeksi (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["TEMETTÜ", "KATILIM", "BIST 100", "BIST-100", "SÜRDÜRÜLEBİLİRLİK", "KURUMSAL YÖNETİM"], ["ENDEKS"]]
@@ -142,8 +142,8 @@ kovalar:
   hisse_aktif:
     ad: "Hisse seçen fonlar"
     tur: aktif
-    pay_notu: "Hisse payının içinde; kendi sepetinizle aynı işi yapar, üstüne değil yerine düşünülür."
-    aciklama: "Hisseleri endekse göre değil yöneticinin kararıyla seçen fon. Geçmişte öne geçen yöneticinin sonra da öne geçeceği gösterilemiyor; bu yüzden burada önce ücret ve kötü dönemde dayanma aranır."
+    pay_notu: "Yeri: hisse payının içinde. Kendi sepetinizle aynı işi yapar, üstüne değil yerine düşünülür."
+    aciklama: "Hisseleri yöneticisi seçer. Geçmişte öne geçenin sonra da geçeceği gösterilemiyor; bu yüzden önce ücrete ve kötü dönemde dayanmasına bakıldı."
     kiyas: {tur: endeks, kod: XU100, ad: "BIST 100 (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["HİSSE SENEDİ"]]
@@ -165,8 +165,8 @@ kovalar:
   bist30:
     ad: "BIST 30 endeks fonu"
     tur: endeks
-    pay_notu: "Hisse payının yarısı (Mustafa 18.12.2026: %50 sepet, %50 BIST 30 endeks fonu)."
-    aciklama: "Borsadaki en büyük 30 şirketi endeksteki oranlarıyla tutan fon. Hisse seçmez, borsanın kendisini alırsınız. İyi fon ucuz, büyük ve endeksine yakın olandır; endeksi çok geçen de iyi değildir, başka bir şey yapıyor demektir."
+    pay_notu: "Yeri: hisse payının yarısı (18.12.2026 kararınız)."
+    aciklama: "En büyük 30 şirketi endeksteki oranlarıyla tutar. İyi fon ucuz, büyük ve endeksine yakın olandır; endeksi çok geçen başka bir şey yapıyor demektir."
     kiyas: {tur: endeks, kod: XU030, ad: "BIST 30 (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["BIST 30", "BIST-30", "BIST30"], ["ENDEKS"]]
