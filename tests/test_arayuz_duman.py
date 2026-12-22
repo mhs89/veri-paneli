@@ -1981,7 +1981,6 @@ def _bildirim_deposu(monkeypatch):
             dosyalar[self.yol] = metin
             return "sha"
     monkeypatch.setattr(pk, "GitHubDeposu", Depo)
-    monkeypatch.setenv("GITHUB_TOKEN", "test")
     return dosyalar
 
 
@@ -1991,6 +1990,7 @@ def test_bildirimler_sayfasi_ekle_cikar_ve_kurulum(sahte_veri, monkeypatch):
 
     dosyalar = _bildirim_deposu(monkeypatch)
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.secrets["GITHUB_TOKEN"] = "sahte"
     at.session_state["sayfa"] = "🔔 Bildirimler"
     at.run()
     assert not at.exception, [e.message for e in at.exception]
