@@ -423,7 +423,7 @@ def _kalite(s: dict) -> None:
     ad, kisa_ad = _bas(kum_adi(son)), kar_adi(son)
     c, zayif, iyi = [], 0, 0
     kar_, zarar_ = ("Yıllık kâr", "Yıllık zarar") if son["ay"] == 12 else (f"{son['ay']} ay kârı", f"{son['ay']} ay zararı")
-    donem = "yılda" if son["ay"] == 12 else f"{son['ay']} ayda"
+    kasa = "Yıllık kasaya giren" if son["ay"] == 12 else f"{son['ay']} ayda kasaya giren"
     if e is None or vo is None:
         c.append("Kârın kaynağı ayrıştırılamadı (raporda gerekli satırlar yok)")
         _satir(s, kar_, "bilinmiyor", "raporda gerekli satırlar yok")
@@ -482,12 +482,12 @@ def _kalite(s: dict) -> None:
             zayif += 1
     if nt is None or cfo is None:
         c.append("İşletme nakit akışı okunamadı")
-        _satir(s, "Kasaya giren", "bilinmiyor", "nakit akışı okunamadı")
+        _satir(s, kasa, "bilinmiyor", "nakit akışı okunamadı")
     elif nt > 0:
         o = cfo / nt
         s["olculer"]["nakit_orani"] = o
-        _satir(s, "Kasaya giren", "iyi" if o >= NAKIT_IYI else "zayif",
-               f"{donem} {tl_kisa(cfo)}, net kârın {yuzde(o)} kadarı" if o >= 0 else f"{donem} {tl_kisa(-cfo)} nakit çıktı")
+        _satir(s, kasa, "iyi" if o >= NAKIT_IYI else "zayif",
+               f"{tl_kisa(cfo)}, net kârın {yuzde(o)} kadarı" if o >= 0 else f"{tl_kisa(-cfo)} nakit çıktı")
         if o >= NAKIT_IYI:
             c.append(f"İşletmeden {tl(cfo)} nakit girdi; {tl(nt)} net kârı destekliyor")
             iyi += 1
@@ -504,8 +504,8 @@ def _kalite(s: dict) -> None:
             _ekle(s, "eksi", "nakit", f"{kisa_ad} nakde dönmedi", f"{ad} net kâra rağmen işletmeden {tl(-cfo)} nakit çıktı")
     else:
         s["olculer"]["nakit_eksi"] = cfo < 0
-        _satir(s, "Kasaya giren", "orta" if cfo > 0 else "zayif",
-               f"{donem} {tl_kisa(cfo)}, zarara rağmen artı" if cfo > 0 else f"{donem} {tl_kisa(-cfo)} nakit çıktı")
+        _satir(s, kasa, "orta" if cfo > 0 else "zayif",
+               f"{tl_kisa(cfo)}, zarara rağmen artı" if cfo > 0 else f"{tl_kisa(-cfo)} nakit çıktı")
         if cfo > 0:
             c.append(f"Net zarara rağmen işletmeden {tl(cfo)} nakit girdi")
         else:

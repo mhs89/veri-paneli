@@ -247,6 +247,7 @@ def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
             at.query_params["b"] = b
         _ac(at)
         assert (at.session_state["sayfa"], at.session_state["alt_sayfa"]) == (sayfa, alt), (s, b)
+        assert "`None`" not in [m.value for m in at.markdown]   # Streamlit boş sonucu sayfaya basmasın
     # Açık kalmış oturum: ilk sade düzenin alt sayfası
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.session_state["sayfa"], at.session_state["alt_sayfa"] = "Diğer", "emtia"
@@ -322,7 +323,7 @@ def test_hisse_sayfasinda_bilanco_analisti(sahte_veri, monkeypatch):
     _sahte_bilanco(monkeypatch)
     metin = _sayfa_metni(_hisse_uygulamasi())
     for parca in ("**Ana iş kârı artıyor", "Fikrimi ne değiştirir", "Net borç (yıl sonuna göre)", "beklenti verisi yok",
-                  "<td>Kasaya giren</td>", "Borsa tedbiri (VBTS) var", ba.NOT):
+                  "ayda kasaya giren" if "ayda kasaya giren" in metin else "Yıllık kasaya giren", "Borsa tedbiri (VBTS) var", ba.NOT):
         assert metin.count(parca) == 1, (parca, metin.count(parca))
     assert "<b>Kâr ve satışlar</b>" not in metin and "Satış ve kâr son 4 çeyreğin toplamı" not in metin
     st.cache_data.clear()
@@ -334,7 +335,7 @@ def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):
 
     _sahte_bilanco(monkeypatch, "2024-09-30")
     metin = _sayfa_metni(_hisse_uygulamasi())
-    assert "2024 4. çeyrek bilançosu KAP'ta görünmüyor" in metin and "Kasaya giren" not in metin and "<b>Kâr ve satışlar</b>" not in metin
+    assert "2024 4. çeyrek bilançosu KAP'ta görünmüyor" in metin and "kasaya giren" not in metin and "<b>Kâr ve satışlar</b>" not in metin
     monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])   # KAP'a ulaşılamadı
     monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
     st.cache_data.clear()
