@@ -121,7 +121,7 @@ st.set_page_config(page_title="Borsa Takip", page_icon="📈", layout="centered"
 st.markdown(
     """
     <style>
-    .block-container {padding-top: 4.2rem; padding-bottom: 3rem; max-width: 760px;}
+    .block-container {padding-top: 3.9rem; padding-bottom: 3rem; max-width: 760px;}
     .kart {border-radius: 14px; padding: 14px 16px; margin: 8px 0; border: 1px solid rgba(128,128,128,.25);}
     .kart h3 {margin: 0 0 4px 0; font-size: 1.05rem;}
     .kart p {margin: 0; font-size: .95rem; line-height: 1.45;}
@@ -211,10 +211,10 @@ st.markdown(
     .st-key-hisse_dugmeler [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
     .st-key-hisse_dugmeler [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
     .st-key-hisse_dugmeler button p {font-size: .95rem; white-space: nowrap;}
-    .st-key-sayfa [data-testid="stButtonGroup"], .st-key-sayfa [data-testid="stButtonGroup"] [role="radiogroup"],
-    .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 6px;
         width: 100%;}
     .st-key-sayfa button {width: 100%; min-width: 0; margin: 0 !important; border-radius: 10px !important;
+        border: 1px solid rgba(128,128,128,.3) !important;
         padding: 6px 4px; justify-content: center;}
     .st-key-sayfa button p {font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
     /* Rapor metinlerindeki başlıklar sayfa başlığını ezmesin */
@@ -260,7 +260,7 @@ st.markdown(
     .hisse-baslik .puan.uygun_degil, .hisse-baslik .puan.elendi {background: rgba(220,38,38,.13);
         border-color: rgba(220,38,38,.45); color: #dc2626;}
     @media (max-width: 640px) {
-        .block-container {padding-top: 4.2rem; padding-left: .8rem; padding-right: .8rem;}
+        .block-container {padding-top: 3.9rem; padding-left: .8rem; padding-right: .8rem;}
         h3 {font-size: 1.3rem !important;}
         .st-key-sayfa button p {font-size: .8rem;}
         /* Hisse raporundaki sekmeler: küçük yazı, daha çok sekme görünsün */
@@ -313,8 +313,9 @@ st.markdown(
     .gerekce span {opacity: .75;}
     .gerekce b {font-weight: 500; text-align: right;}
     button[data-testid="stBaseButton-primary"] {background: #2563eb; border-color: #2563eb; color: #fff;}
-    button[data-testid$="Active"] {border-color: #3b82f6 !important; background: rgba(59,130,246,.14) !important;}
-    button[data-testid$="Active"] p {color: inherit !important; font-weight: 600;}
+    [data-testid="stButtonGroup"] button[data-selected="true"] {border-color: #3b82f6 !important; color: inherit !important;
+        background: rgba(59,130,246,.14) !important;}
+    [data-testid="stButtonGroup"] button[data-selected="true"] p {color: inherit !important; font-weight: 600;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -6753,7 +6754,8 @@ def main() -> None:
     kimlik_degisti_mi()
     adresten_yukle()
     sayfa_durumunu_duzelt()
-    st.segmented_control("Sayfa", SAYFALAR, key="sayfa", label_visibility="collapsed", on_change=_menu_degisti)
+    st.segmented_control("Sayfa", SAYFALAR, key="sayfa", label_visibility="collapsed", on_change=_menu_degisti,
+                         width="stretch")
     sayfa = st.session_state.get("sayfa") or st.session_state.get("_son_sayfa") or SAYFALAR[0]
     st.session_state["_son_sayfa"] = sayfa
     adrese_yaz()
