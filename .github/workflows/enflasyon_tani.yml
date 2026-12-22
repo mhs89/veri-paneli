@@ -60,3 +60,23 @@ jobs:
         with: {run-id: 51082242825, github-token: "${{ github.token }}", merge-multiple: true}
         continue-on-error: true
       - run: for t in eski yeni; do [ -f $t.enc ] && base64 -w 3000 $t.enc | sed "s/^/B64$t /" || true; done   # sifreli dosya, yalniz bu oturum acabilir
+  canli:
+    if: contains(github.event.head_commit.message, '[canli]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: tani}
+      - uses: actions/checkout@v4
+        with: {path: kod, ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+        working-directory: kod
+      - name: Oranlar
+        working-directory: kod
+        run: python -m src.oranlar > ../o.txt 2>&1; tail -1 ../o.txt | cut -c1-200
+      - name: Puan
+        working-directory: kod
+        run: python -u ../tani/tani/canli.py ../sonuc.txt > ../h.txt 2>&1 || (tail -5 ../h.txt; exit 1)
+      - run: openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.txt tani/tani/acik.pem | base64 -w 3000 | sed 's/^/B64 /'
