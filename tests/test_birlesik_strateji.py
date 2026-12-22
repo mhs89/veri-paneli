@@ -20,7 +20,7 @@ def test_dengeleme_takvimi():
     assert bs.dengeleme_gerekli(date(2027, 7, 5), _kayit("2027-01-04"))
 
 
-def test_donem_getirisi_ve_cikis_kurali():
+def test_donem_getirisi_ve_temmuz_yalniz_bilgi():
     k = _kayit("2027-01-04")
     fiyat = {"A": 11.0, "B": 22.0, "BIST100": 130.0, "altin": 1000.0, "fon": 1.0}
     g = bs.donem_getirisi(k, fiyat)
@@ -28,8 +28,10 @@ def test_donem_getirisi_ve_cikis_kurali():
     assert abs(g["sabit"] - 0.18) < 1e-9             # %60 × %30
     deger = bs.toplam_deger([k], fiyat)
     mod, neden = bs.mod_sec(date(2027, 7, 5), [k], deger)
-    assert mod == "sabit" and "Temmuz" in neden
-    assert bs.mod_sec(date(2027, 1, 4), [k], deger)[0] == "birlesik"   # yalnızca Temmuz'da bakılır
+    assert mod == "birlesik" and "yalnız bilgi" in neden and "gerisinde." in neden   # sepet kapanmaz (22.12.2026)
+    assert "Ocak 2028" in neden
+    assert "gerisinde değil" in bs.mod_sec(date(2027, 7, 5), [k], {**deger, "strateji": 2.0})[1]
+    assert bs.mod_sec(date(2027, 1, 4), [k], deger) == ("birlesik", "")
     assert bs.mod_sec(date(2028, 1, 3), [_kayit("2027-07-05", "sabit")], deger)[0] == "sabit"
 
 

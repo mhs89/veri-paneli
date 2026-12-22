@@ -36,6 +36,7 @@ import pandas as pd
 KOK = Path(__file__).resolve().parent.parent
 DOSYA = KOK / "data" / "faiz_evds.csv"
 SERILER = {"politika": "TP.APIFON4", "mevduat": "TP.TRY.MT06", "ticari": "TP.KTF17"}
+POLITIKA_YEDEK = "TP.PY.P02.1H"   # 1 hafta vadeli repo (politika faizi); SERILER["politika"] fonlama maliyetidir
 EK_DOSYA = KOK / "data" / "evds_ek.csv"
 AKIS = {"yabanci_hisse_net": "TP.MKNETHAR.M7", "yabanci_hisse_stok": "TP.MKNETHAR.M1"}   # 2020-09'dan
 AKIS_ARSIV = {"yabanci_hisse_net": "TP.PYUK3", "yabanci_hisse_stok": "TP.PYUK1"}           # öncesi (arşiv)
@@ -165,6 +166,27 @@ def politika_faizi(dosya: Path = DOSYA) -> pd.Series | None:
     except Exception as e:
         print(f"[uyari] politika faizi: {e}", file=sys.stderr)
         return None
+
+
+def politika_faizi_yedek(indir=None) -> float | None:
+    """borsapy (TCMB sayfası) yanıt vermezse güncel politika faizi (1 hafta vadeli repo), ondalık. Dengeleme yedeği."""
+    bas = (pd.Timestamp.today() - pd.Timedelta(days=60)).strftime("%d-%m-%Y")
+    df = cek({"faiz": POLITIKA_YEDEK}, bas=bas, indir=indir)
+    s = df["faiz"].dropna() if df is not None else pd.Series(dtype=float)
+    return float(s.iloc[-1]) / 100 if len(s) else None
+
+
+def tufe_yillik_yedek(indir=None) -> tuple[pd.Timestamp, float] | None:
+    """borsapy yanıt vermezse son yıllık TÜFE (ay sonu, ondalık): EVDS aylık endeksinin 12 aylık değişimi."""
+    bas = (pd.Timestamp.today() - pd.DateOffset(months=30)).strftime("01-%m-%Y")
+    ek = "&frequency=5&aggregationTypes=avg"
+    parca = [cek({"tufe": k}, bas=bas, indir=indir, ek=ek) for k in (MAKRO_ARSIV["tufe"], MAKRO["tufe"][0])]
+    if parca[1] is None:
+        return None
+    yeni = _ay_sonu(parca[1]["tufe"])
+    s = zincirle(_ay_sonu(parca[0]["tufe"]), yeni) if parca[0] is not None else yeni
+    y = s.pct_change(12, fill_method=None).dropna()
+    return (y.index[-1], float(y.iloc[-1])) if len(y) else None
 
 
 def ek_seriler(faiz: pd.DataFrame | None = None, indir=None) -> pd.DataFrame | None:
