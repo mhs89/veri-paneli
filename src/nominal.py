@@ -46,6 +46,14 @@ def _sismemis(kod: str | None, yil: int) -> bool:
     return yil < ILK_SISEN_YIL or yil in ((_ayar(str(LISTE)).get("yil_sonu_buyutulmemis") or {}).get(str(kod).upper()) or [])
 
 
+def _carpan(kod: str | None, birim: tuple[int, int], q: tuple[int, int]) -> float | None:
+    """Kaynağın yıl sonu sütununu büyüttüğü çarpan. Özel hesap dönemli şirkette (ör. yılı Mart'ta biten ARENA) kaynağın
+    'Q4' etiketi takvim çeyreğinden kayıktır: config'teki kayma kadar ileri alınır."""
+    n = int((_ayar(str(LISTE)).get("ozel_donem_kaymasi") or {}).get(str(kod).upper()) or 0)
+    kay = lambda d: ((d[0] * 4 + d[1] - 1 + n) // 4, (d[0] * 4 + d[1] - 1 + n) % 4 + 1)
+    return tms29.carpan(kay(birim), kay(q))
+
+
 def nominal_mi(kod: str | None, grup: str | None) -> bool:
     return grup in NOMINAL_GRUP or (grup in (None, SANAYI_GRUP) and listede_mi(kod))
 
@@ -55,14 +63,14 @@ def _q(sutun) -> tuple[int, int] | None:
     return (int(m[1]), int(m[2] or 4)) if m else None
 
 
-def _olculen(df: pd.DataFrame, sutun, q: tuple[int, int], son: tuple[int, int]) -> float | None:
+def _olculen(kod: str, df: pd.DataFrame, sutun, q: tuple[int, int], son: tuple[int, int]) -> float | None:
     """Yıl sonu sütununun büyütüldüğü çarpan, değişmeyen özkaynak kalemlerinden. Ölçülemezse None."""
     komsu = [c for c in df.columns if _q(c) in ((q[0] + 1, 1), (q[0], 3))]
     adlar = [str(i).strip().lower().replace("i̇", "i") for i in df.index]
     aday, d = {1.0}, q
     while d < son:
         d = (d[0], d[1] + 1) if d[1] < 4 else (d[0] + 1, 1)
-        if k := tms29.carpan(d, q):
+        if k := _carpan(kod, d, q):
             aday.add(k)
     bulunan = []
     for i, ad in enumerate(adlar):
@@ -91,7 +99,7 @@ def yil_sonunu_geri_al(kod: str, df: pd.DataFrame, son: tuple[int, int] | None =
         birim = tms29.kayit_birimi(*q, son=son)
         if birim == q:
             continue
-        k = _olculen(df, c, q, son) or tms29.carpan(birim, q)
+        k = _olculen(kod, df, c, q, son) or _carpan(kod, birim, q)
         out[c] = pd.to_numeric(df[c], errors="coerce") / k if k else float("nan")
     return out
 
@@ -122,6 +130,6 @@ def seriyi_duzelt(kod: str | None, grup: str | None, seri: dict, cekim=None) -> 
             continue
         birim = tms29.kayit_birimi(*q, tms29._cekim(seri, *q, cekim))
         if birim != q:
-            k = tms29.carpan(birim, q)
+            k = _carpan(kod, birim, q)
             out[ad] = v / k if k else None
     return out
