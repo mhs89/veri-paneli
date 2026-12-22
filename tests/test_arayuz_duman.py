@@ -211,14 +211,15 @@ def _hisse_uygulamasi(kod="THYAO"):
     return _ac(at, sayfa="Hisse")
 
 
-def test_alti_sayfa_ve_digerin_parcalari(sahte_veri):
-    """22.12.2026 açık düzen: menüde altı sayfa; yalnız Diğer'de parça seçimi var, içerik açık gelir."""
+def test_yedi_sayfa_ve_digerin_parcalari(sahte_veri):
+    """22.12.2026 açık düzen: menüde yedi sayfa; yalnız Diğer'de parça seçimi var, içerik açık gelir."""
     from streamlit.testing.v1 import AppTest
     import streamlit_app as app
 
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at)
-    assert list(at.button_group(key="sayfa").options) == ["Bugün", "Hisse", "Listeler", "Piyasa", "Fonlar", "Diğer"]
+    assert list(at.button_group(key="sayfa").options) == ["Bugün", "Hisse", "Listeler", "Piyasa", "Emtia", "Fonlar",
+                                                         "Diğer"]
     _ac(at, sayfa="Diğer")
     assert at.session_state["alt_sayfa"] == "raporlar"
     for alt in app.DIGER:
@@ -237,8 +238,8 @@ def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
 
     for (s, b), (sayfa, alt) in {("fonlar", None): ("Fonlar", None), ("tarama", None): ("Listeler", None),
                                  ("ozet", None): ("Bugün", None), ("dayananlar", None): ("Listeler", None),
-                                 ("yok", None): ("Bugün", None), ("emtia", None): ("Piyasa", None),
-                                 ("diger", "fonlar"): ("Fonlar", None), ("diger", "piyasa"): ("Piyasa", None),
+                                 ("yok", None): ("Bugün", None), ("emtia", None): ("Emtia", None),
+                                 ("diger", "fonlar"): ("Fonlar", None), ("diger", "piyasa"): ("Piyasa", None), ("diger", "emtia"): ("Emtia", None),
                                  ("listeler", "sepet"): ("Bugün", None), ("listeler", "takip"): ("Listeler", None),
                                  ("diger", "veri"): ("Diğer", "veri")}.items():
         at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
@@ -252,7 +253,7 @@ def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.session_state["sayfa"], at.session_state["alt_sayfa"] = "Diğer", "emtia"
     _ac(at)
-    assert at.session_state["sayfa"] == "Piyasa"
+    assert at.session_state["sayfa"] == "Emtia"
 
 
 def test_hisse_sayfasi_acik_ve_sirali(sahte_veri):
@@ -843,7 +844,7 @@ def test_emtia_doviz_neden_bolumu(sahte_veri):
     at = _uygulama("💱 Emtia ve Döviz", google=False)
     at.run()
     assert not at.exception, [e.message for e in at.exception]
-    assert _sayfa_metni(at).count(">Neden düştü / yükseldi<") == 1   # BIST 100 ve emtia tek bölümde
+    assert _sayfa_metni(at).count(">Neden düştü / yükseldi<") == 1   # altın, gümüş ve dolar tek bölümde
     for varlik in ("Ons altın", "Ons gümüş", "Dolar/TL"):
         at.segmented_control(key="emtia_neden_varlik").set_value(varlik).run()
         for donem in ("Haftalık", "1 Yıllık"):
@@ -1084,26 +1085,38 @@ def test_ozet_kutusuna_dokununca_grafik(sahte_veri, monkeypatch):
     assert "+%2" in "\n".join(m.value for m in at.markdown)
 
 
-def test_piyasa_fiyatlari_tek_tabloda(sahte_veri, monkeypatch):
-    """Endeks, döviz, altın ve petrol Piyasa'da tek tabloda; aynı kalem dünya piyasalarında yinelenmez (22.12.2026)."""
+def test_emtia_kendi_sayfasinda_piyasada_yinelenmez(sahte_veri, monkeypatch):
+    """Altın, gümüş, petrol ve döviz yalnız Emtia'da; endeksler ve dünya Piyasa'da (Mustafa 22.12.2026 "Emtialarda gene
+    bir ekranda olsa iyiydi")."""
     from streamlit.testing.v1 import AppTest
     from src import kuresel, piyasa
 
-    adlar = ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")
+    emtia = ("Gram altın", "Brent petrol ($)", "Dolar/TL")
     monkeypatch.setattr(piyasa, "ozet", lambda *a, **k: [{"ad": ad, "grup": "Emtia", "deger": 100.0, "degisim_gun": 0.01}
-                                                         for ad in adlar])
+                                                         for ad in ("BIST 100", "Dolar/TL", "Gram altın", "Brent petrol ($)")])
     monkeypatch.setattr(kuresel, "topla", lambda: [
         {"ad": ad, "grup": g, "tur": "fiyat", "deger": 5.0, "degisim": 0.01, "degisim_bp": None, "zaman": None}
-        for ad, g in (("DAX", "Küresel"), ("Brent petrol ($)", "Petrol"), ("Dolar/TL", "Türkiye"))])
+        for ad, g in (("DAX", "Küresel"), ("Brent petrol ($)", "Petrol"), ("Dolar/TL", "Türkiye"),
+                      ("Platin ($)", "Değerli metaller"))])
     import streamlit as st
     st.cache_data.clear()
     st.cache_resource.clear()
+
+    def say(metin, adlar):   # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
+        return [metin.count(f"<td>{ad.replace('$', '&#36;')}</td><td><b>") for ad in adlar]
+
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at, sayfa="Piyasa")
-    assert set(adlar) <= set(at.selectbox(key="piyasa_grafik_secim").options)
+    assert list(at.selectbox(key="piyasa_grafik_secim").options) == ["BIST 100"]
     metin = _sayfa_metni(at)
-    # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
-    assert [metin.count(f"<td>{ad.replace('$', '&#36;')}</td><td><b>") for ad in (*adlar, "DAX")] == [1] * 5
+    assert say(metin, ("BIST 100", "DAX", *emtia, "Platin ($)")) == [1, 1, 0, 0, 0, 0]
+    _ac(at, sayfa="Emtia")
+    assert list(at.selectbox(key="emtia_grafik_secim").options) == ["Gram altın", "Brent petrol ($)", "Dolar/TL"]
+    metin = _sayfa_metni(at)
+    assert say(metin, ("BIST 100", "DAX", *emtia, "Platin ($)")) == [0, 0, 1, 1, 1, 1]
+    assert metin.index("Gram altın") < metin.index("Brent petrol") and not at.tabs
+    at.button(key="emtia_tazele").click().run()
+    assert not at.exception, [e.message for e in at.exception]
     st.cache_resource.clear()
 
 
@@ -2166,8 +2179,8 @@ def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, saht
     metin = _sayfa_metni(at)
     assert "<td>F/K</td><td><b>8,8</b></td><td>9,0</td><td>olağan</td>" in metin
     assert "<td>PD/DD</td><td><b>0,99</b></td><td>1,60</td><td>ucuz</td>" in metin
-    assert metin.count("Piyasa değerlemesi (en likit 100") == 1 and "Brent" in metin
-    for baslik in ("Fiyatlar", "Faiz ve dağılım", "Reel faiz nereye gidiyor", "Piyasa pahalı mı", "Neden düştü / yükseldi",
+    assert metin.count("Piyasa değerlemesi (en likit 100") == 1 and "Brent" not in metin
+    for baslik in ("Endeksler", "Faiz ve dağılım", "Reel faiz nereye gidiyor", "Piyasa pahalı mı", "Neden düştü / yükseldi",
                    "Dünya piyasaları"):
         assert metin.count(f">{baslik}<") == 1, baslik
 
