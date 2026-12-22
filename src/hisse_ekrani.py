@@ -13,6 +13,11 @@ def _renkli(metin: str, iyi: bool | None) -> str:
     return escape(metin) if iyi is None else f"<span class='{'artis' if iyi else 'dusus'}' style='white-space:normal'>{escape(metin)}</span>"
 
 
+def _sayi(metin: str) -> str:
+    """Tutar ile birimi dar ekranda ayrı satıra düşmesin."""
+    return escape(metin).replace(" ", "&nbsp;")
+
+
 def neden_html(liste: list[dict], sinif: str) -> str:
     im = "+" if sinif == "iyi" else "−"
     return "".join(f"<div class='neden {sinif}'><i>{im}</i>{escape(ba._bas(g['kisa']))}</div>" for g in liste)
@@ -23,7 +28,7 @@ def sinir_satirlari(sinirlar: list[dict]) -> list[list[str]]:
 
 
 def bilanco_satirlari(a: dict) -> list[list[str]]:
-    return [[escape(t["ad"]), escape(t["once"]), f"<b>{escape(t['simdi'])}</b>", _renkli(t["fark"], t["iyi"])] for t in a["tablo"]]
+    return [[escape(t["ad"]), _sayi(t["once"]), f"<b>{_sayi(t['simdi'])}</b>", _renkli(t["fark"], t["iyi"])] for t in a["tablo"]]
 
 
 def ozet_satirlari(a: dict) -> list[list[str]]:

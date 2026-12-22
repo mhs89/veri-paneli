@@ -41,9 +41,9 @@ def test_kisa_satirlar_sanayi():
     a = _borc(bakiye(2000, 100, uv=780), bakiye(1800, 100, uv=240))
     assert satir(a, "Borç yükü") == ("zayif", "FAVÖK'ün 4,0 katı, yıl sonunda 1,0")
     assert tablo(a, "Net borç") == ("140 mn", "680 mn", "4,9 katı", False)          # borç artışı kötüdür
-    assert satir(a, "Kasaya giren") == ("iyi", "9 ayda 90 mn, net kârın %112 kadarı") and satir(a, "9 ay kârı") == ("iyi", "ana işten")
+    assert satir(a, "9 ayda kasaya giren") == ("iyi", "90 mn, net kârın %112 kadarı") and satir(a, "9 ay kârı") == ("iyi", "ana işten")
     a = _borc(bakiye(), bakiye(), genel_yonetim=-280, yat_gelir=80, cfo=-30)
-    assert satir(a, "9 ay kârı") == ("zayif", "%80 kadarı yatırım gelirinden") and satir(a, "Kasaya giren") == ("zayif", "9 ayda 30 mn nakit çıktı")
+    assert satir(a, "9 ay kârı") == ("zayif", "%80 kadarı yatırım gelirinden") and satir(a, "9 ayda kasaya giren") == ("zayif", "30 mn nakit çıktı")
     assert satir(a, "Borç yükü") == ("iyi", "yok, nakdi borcundan fazla") and tablo(a, "Net nakit")[:2] == ("100 mn", "100 mn")
     a = _borc(bakiye(), bakiye(), net=-50, vo=-50, fin_gider=-150)
     assert satir(a, "9 ay zararı") == ("zayif", "ana iş kârda, finansman gideri götürdü")
@@ -78,7 +78,7 @@ def test_uygun_olmayan_olcu_kisa_satirda_yazar():
 def test_bilanco_satirlari_ve_not():
     a = analiz(rapor(**IYI), yil(1800))
     s = he.bilanco_satirlari(a)
-    assert s[0][0] == "Satış" and "class='artis'" in s[1][3] and s[0][2].startswith("<b>")
+    assert s[0][0] == "Satış" and "class='artis'" in s[1][3] and "&nbsp;m" in s[0][2]
     o = he.ozet_satirlari(a)
     assert o[-1] == ["Beklentiye göre", "beklenti verisi yok"] and all(len(x["metin"]) <= 75 for x in a["satirlar"])
     assert he.bilanco_notu({"analiz": a, "zaman": ZAMAN}).endswith("KAP raporu 09.11.2026, son bakış 22.12.2026 11:41.")

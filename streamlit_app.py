@@ -6546,7 +6546,10 @@ def adresten_yukle() -> None:
         return
     s, b = adres.get("s", ""), adres.get("b")
     if s in ADRES_SAYFA:
-        alta_git(b) if b in TASINAN else sayfaya_git(ADRES_SAYFA[s], b)
+        if b in TASINAN:   # tek satırlık 'x if … else y' yazma: Streamlit sonucunu (None) sayfaya basar
+            alta_git(b)
+        else:
+            sayfaya_git(ADRES_SAYFA[s], b)
     else:   # eski bağlantılar: ?s=tarama, ?s=emtia
         alta_git(s)
     kod = re.sub(r"[^A-Z0-9]", "", adres.get("h", "").upper())[:10]
