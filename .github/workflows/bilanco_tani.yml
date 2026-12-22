@@ -24,4 +24,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python -u tani/kiyas.py 2>&1 | cut -c1-900
+      - run: python -u tani/nitelik.py 2>&1 | cut -c1-900
