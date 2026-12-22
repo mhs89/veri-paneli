@@ -1,30 +1,26 @@
-import time, sys
+import sys, re, html
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src import hazir_veri as hv, hisse_dosyasi as hd, hisse_ekrani as he, bilanco_analisti as ba, tms29, evren, sirket_raporu as sr
 from playwright.sync_api import sync_playwright
-C = Path("cikti"); C.mkdir(exist_ok=True)
-U = "http://localhost:8501/"
-def bekle(p, n=12):
-    p.wait_for_selector(".st-key-sayfa", timeout=60000)
-    for _ in range(n):
-        time.sleep(1)
-        if not p.locator('[data-testid="stStatusWidget"]').count() and not p.locator('[data-stale="true"]').count(): break
-    time.sleep(1)
-def tik(p, anahtar):
-    p.locator(f'.st-key-satir_dugme_{anahtar} button').click(); time.sleep(.5); bekle(p)
-S = [(k, a, t) for k in sys.argv[1:] for a, t in (("ilk", None), ("dosya", "dosya_alma"), ("bilanco", "hisse_acik_bilanco"))]
+C = Path("cikti"); C.mkdir(exist_ok=True); g = []
+sek = evren.sektor_haritasi()
+for kod in sys.argv[1:]:
+    k = hv.uret([kod]); r, d = k[f"rapor_{kod}"][0], k[f"dosya_{kod}"][0]
+    a = ba.analiz(kod, d["k"], sek.get(kod), tms29.carpan)
+    el = r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip(".") if r.karar and r.karar[0] == "elendi" else None
+    o = [m for m in r.oran_maddeleri if not (ba.listede_mi(kod) and m.baslik in ("F/K", "FD/FAVÖK"))]
+    alma, almama = hd.adaylar(r.bilanco_maddeleri, o, a, None, None, el, sr.skor_uyarilari(r.skor) if r.skor else [])
+    h = f"<h3>{kod}</h3>" + he.neden_html(alma, almama, hd.sinirlar(a)) + "<h4 class='b'>Bilanço</h4>" + he.bilanco_html({"analiz": a, "zaman": d["zaman"]})
+    print("METIN", kod, re.sub(r"(\s*/\s*)+", " / ", html.unescape(re.sub(r"<[^>]+>", " / ", h))), flush=True)
+    g.append((kod, h))
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome")
     for tema in ("light", "dark"):
-        for kod, ad, t in S:
-            if tema == "dark" and kod != "LINK": continue
-            c = b.new_context(viewport={"width": 390, "height": 844 if ad == "ilk" else 1700}, device_scale_factor=2, color_scheme=tema, is_mobile=True, has_touch=True, locale="tr-TR")
-            p = c.new_page(); z = time.time(); p.goto(U + f"?s=hisse&h={kod}")
-            try:
-                p.wait_for_selector(".st-key-satir_dugme_dosya_alma button", timeout=150000); bekle(p); sn = time.time() - z
-                if t: tik(p, t)
-                print(f"{kod} {ad} {tema} {sn:.0f}sn genislik={p.evaluate('document.documentElement.scrollWidth')} istisna={p.locator('[data-testid=stException]').count()}")
-                if ad == "bilanco": time.sleep(6); print("METIN", p.locator(".st-key-icerik_bilanco").inner_text().replace("\n", " / ")[:2200])
-                if ad == "dosya": print("METIN", p.locator(".st-key-satirlar_dosya").inner_text().replace("\n", " / ")[:3000])
-            except Exception as e: print("HATA", kod, ad, str(e)[:300])
-            p.screenshot(path=str(C / f"{kod}_{ad}_{tema}.png")); c.close()
+        for kod, h in g:
+            p = b.new_page(viewport={"width": 390, "height": 600}, device_scale_factor=2)
+            r_ = "#fff;color:#31333f" if tema == "light" else "#0e1117;color:#fafafa"
+            p.set_content(f"<body style='margin:14px;font-family:Source Sans 3,sans-serif;background:{r_}'><style>.b{{font-size:1.05rem;margin:22px 0 4px}}</style>{he.STIL}{h}")
+            print(kod, tema, "genislik", p.evaluate("document.documentElement.scrollWidth"))
+            p.screenshot(path=str(C / f"{kod}_{tema}.png"), full_page=True)
     b.close()

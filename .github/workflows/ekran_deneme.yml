@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   ekran:
-    strategy: {fail-fast: false, matrix: {kod: [THYAO, LINK, ALBRK, KRDMD, KCHOL, EKGYO]}}
+    strategy: {fail-fast: false, matrix: {kod: [THYAO LINK ALBRK KRDMD, KCHOL EKGYO ANSGR SOKM, BIMAS ASELS GARAN ISMEN, KTLEV FROTO SASA KONTR]}}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -14,11 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt playwright
-      - run: |
-          streamlit version
-          python -c "from src import hazir_veri as hv, hisse_dosyasi as hd; k=hv.uret(['${{ matrix.kod }}']); y=hv.yerel_yol(); y.parent.mkdir(exist_ok=True); h=hv.paket_yaz(k); y.write_bytes(h); print('PAKET', len(h), [a for a in k if a.startswith('dosya')])" 2>&1 | grep "PAKET\|dosya_"
-          streamlit run streamlit_app.py --server.headless true --client.toolbarMode minimal --server.port 8501 > st.log 2>&1 &
-          sleep 8; timeout 400 python -u ekran/cek.py ${{ matrix.kod }} || true; echo ---; grep -v "^\s*$" st.log | grep -v "çevrimdışı\|gaierror\|Traceback" | tail -40
+      - run: timeout 600 python -u ekran/cek.py ${{ matrix.kod }} 2>&1 | grep -v '^\[hazir\]\|^\[uyari\]' | tail -40
       - run: |
           pip install -q pillow
           python - <<'P'
