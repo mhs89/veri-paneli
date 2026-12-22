@@ -44,6 +44,7 @@ kurucu_haric: ["TERA PORTFÖY", "PUSULA PORTFÖY", "HEDEF PORTFÖY", "ATLAS PORT
 ortak_haric: ["SERBEST", "NİTELİKLİ", "ÖZEL FON", "ÖZEL HİSSE", "KALDIRAÇ"]
 # Mustafa'nın elindeki fon: kira kovasında her fon bununla yan yana gösterilir.
 elindeki: KTV
+elindeki_notu: "İçinde faizli araç yok: Kasım 2026 KAP raporunda repo, mevduat ve tahvil %0. Daha önce faizli görünen %21, Hazine kira sertifikasıyla borsada yapılan geri alım taahhütlü işlem. Benzer işlemi para piyasası fonları daha çok yapar; dinen uygunluğuna fonların danışma kurulları karar veriyor."
 
 # FAİZLİ PAY, 22.12.2026 düzeltmesi (KAP kanıtıyla): btas (BİST Taahhütlü İşlem Pazarı) faizli listesinden çıktı.
 # Kasım 2026 portföy raporları: KTV'de repo, Takasbank/Borsa para piyasası ve mevduat %0,00; "faizli" görünen pay
@@ -56,6 +57,9 @@ elindeki: KTV
 # Eleme alanları: alt_sinir_tl (büyüklük), en_az_gun (geçmiş), ucret_en_cok (%), ana_varlik + ana_en_az,
 # faizli + faizli_en_cok, sicrama_esik (günlük, sicrama_kiyas'a göre), sapma_en_cok (endeks/akran yıllık fark),
 # dusus_fazla (en büyük düşüş kıyastan bu kadar daha derinse elenir), oynaklik_kat (kıyasın kaç katı),
+# geride_en_cok: SONUÇ GÖRÜLDÜKTEN SONRA eklendi (22.12.2026, ilk tam koşu). Yabancı hissede ilk koşunun birincisi GBC,
+#   dünya hisselerinin yılda 7,8 puan gerisindeydi: ucuz ama işini yapmıyor. Yönetilen fonda kıyasın yılda 5 puandan
+#   fazla gerisi (kira ve para piyasasındaki sapma_en_cok ile aynı sayı) elenir. Geride kalan elenir, öne geçen ödül almaz.
 # icerik_sart: KAP hisse listesi okunmalı; bist100_en_az (BIST 100 hisselerinin payı), tek_hisse_en_cok.
 kovalar:
   kira:
@@ -110,15 +114,16 @@ kovalar:
     ucret_en_cok: 3.0
     sicrama_esik: 0.07
     sicrama_kiyas: akran
+    geride_en_cok: 0.05
     dusus_fazla: 0.10
     oynaklik_kat: 1.4
     agirlik: {ucret: 40, kotu_donem: 30, tutarlilik: 20, buyukluk: 10}
     olcek: {ucret: [1.0, 3.5], kotu_donem: [0.02, -0.01], tutarlilik: [1.0, 0.0], buyukluk: [2.0e10, 3.0e8]}
   hisse_endeks:
-    ad: "Temettü ve katılım endeks fonları"
+    ad: "Diğer endeks fonları"
     tur: endeks
     pay_notu: "Hisse payının içinde BIST 30 fonunun yanına çeşit."
-    aciklama: "Düzenli temettü ödeyen ya da katılım ilkelerine uyan şirketlerin endeksini olduğu gibi tutan fon. Hisse seçen bir yöneticiye değil, belli bir listeye güvenirsiniz."
+    aciklama: "Temettü ödeyen, katılım ilkelerine uyan ya da en büyük 100 şirketin endeksini olduğu gibi tutan fon. Hisse seçen bir yöneticiye değil, belli bir listeye güvenirsiniz."
     kiyas: {tur: kendi, ad: "Kendi endeksi (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["TEMETTÜ", "KATILIM", "BIST 100", "BIST-100", "SÜRDÜRÜLEBİLİRLİK", "KURUMSAL YÖNETİM"], ["ENDEKS"]]
@@ -149,6 +154,7 @@ kovalar:
     en_az_gun: 1200
     ucret_en_cok: 3.0
     sicrama_esik: 0.05
+    geride_en_cok: 0.05
     dusus_fazla: 0.10
     oynaklik_kat: 1.25
     icerik_sart: true

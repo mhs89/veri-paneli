@@ -6131,24 +6131,36 @@ def fon_elenenler(kova: dict) -> str:
                      sorted(grup.items(), key=lambda x: -len(x[1])))
 
 
-def elindeki_metni(kova: dict) -> str:
-    """'KTV mi, başkası mı?' sorusunun cevabı, sayılardan kurulur. Geçen yılın farkı geleceği garanti etmez."""
-    e = kova.get("elindeki")
+def elindeki_bolumu(v: dict, notu: str | None = None) -> None:
+    """'Elimdeki fon iyi mi, daha iyisi var mı?' Cevap sayılardan kurulur (hesap src/fonlar.elindeki_kiyas)."""
+    e = v.get("elindeki")
     if not e:
-        return ""
-    fon = {f["kod"]: f for f in kova["fonlar"]}
+        return
+    tur = {f["kod"]: k["ad"].replace(" fonu", "") for k in v["kovalar"].values() for f in k["fonlar"]}
+    fon = {f["kod"]: f for k in v["kovalar"].values() for f in k["fonlar"]}
     ben, iyi = fon[e["kod"]], [fon[k] for k in e["daha_iyi"]]
+    bolum(f"Elinizdeki fon: {ben['kod']}")
     if not e["uygun"]:
-        return f"<b>{ben['kod']}</b> bu listenin güvenlik elemesine takılıyor: {e['neden']}."
-    if not iyi:
-        return (f"<b>{ben['kod']}</b> için değiştirmeye değer bir fon yok: ücreti düşük, geliri yüksek ve onun kadar "
-                "sakin olan başka fon bulunamadı.")
-    en = iyi[0]
-    fark = (en["net_1y"] - ben["net_1y"]) * 100_000
-    diger = f" Aynı ölçüde iyi olanlar: {', '.join(f['kod'] for f in iyi[1:4])}." if len(iyi) > 1 else ""
-    return (f"<b>{ben['kod']}</b> sağlam ama daha iyisi var: <b>{en['kod']}</b>. Ücreti {_oran(en['ucret'])} "
-            f"({ben['kod']} {_oran(ben['ucret'])}). Son bir yılda 100.000 TL'de vergi sonrası {_sayi_tr(fark, 0)} TL daha "
-            f"fazla kazandırdı, daha fazla oynamadan ve daha fazla şirket riski almadan.{diger}")
+        st.markdown(f"<b>{ben['kod']}</b> güvenlik elemesine takılıyor: {e['neden']}.", unsafe_allow_html=True)
+    elif not iyi:
+        st.markdown(f"<b>{ben['kod']}</b> güvenlik elemesinden geçti ve değiştirmeye değer bir fon bulunamadı.", unsafe_allow_html=True)
+    else:
+        fark = (iyi[0]["net_1y"] - ben["net_1y"]) * 100_000
+        st.markdown(f"<b>{ben['kod']}</b> güvenlik elemesinden geçti, ama daha ucuzu var. <b>{iyi[0]['kod']}</b> son bir yılda "
+                    f"100.000 TL'de vergi sonrası <b>{_sayi_tr(round(fark, -1), 0)} TL</b> daha fazla kazandırdı, daha az şirket "
+                    "riskiyle.", unsafe_allow_html=True)
+    # her türden en çok iki seçenek: yalnız en ucuz tür değil, aynı türden benzer de görünsün
+    sec: list[dict] = []
+    for f in iyi:
+        if sum(tur[x["kod"]] == tur[f["kod"]] for x in sec) < 2:
+            sec.append(f)
+    tablo([[f"<b>{f['kod']}</b><br><span class='sonuk'>{tur[f['kod']]}</span>", _oran(f["ucret"]), fark_html(f.get("net_1y")),
+            "–" if f.get("ozel_ks_pay") is None else _oran(f["ozel_ks_pay"] * 100, 0), _kisa_tl(f.get("buyukluk"))]
+           for f in [ben] + sec[:4]], ["Fon", "Ücret", "1 yıl net", "Şirket payı", "Büyüklük"])
+    st.caption("Şirket payı: paranın özel şirketlerin kira sertifikasındaki kısmı; düşük olan daha güvenli. Geçen yılın farkı "
+               "garanti değil, ama düşük ücret her yıl kalır. Faiz inerken vadesi uzun kira sertifikası fonları öne geçebilir.")
+    if notu:
+        st.markdown(notu)
 
 
 def _ay_metni(ay: str | None) -> str:
@@ -6199,6 +6211,7 @@ def sekme_fonlar() -> None:
         st.caption("Henüz hesaplanmadı (haftalık iş cumartesi çalışır).")
         return
     st.caption(f"★ öne çıkan fon. Ücret yıllıktır ve fonun fiyatından her gün kesilir. Son hesap {_tarih(v.get('tarih'))}.")
+    elindeki_bolumu(v, ayar.get("elindeki_notu"))
     for anahtar, ka in ayar["kovalar"].items():
         kova = v["kovalar"].get(anahtar)
         if not kova:
@@ -6206,11 +6219,6 @@ def sekme_fonlar() -> None:
         bolum(ka["ad"])
         st.markdown(ka["aciklama"])            # açıklama koddan: düzeltilen metin haftalık hesabı beklemesin
         oneri = next((f for f in kova["fonlar"] if f.get("oneri")), None)
-        benim = elindeki_metni(kova)
-        if benim:
-            st.markdown(benim, unsafe_allow_html=True)
-        if ka.get("elindeki_notu"):
-            st.caption(ka["elindeki_notu"])
         if oneri:
             st.markdown(f"Öne çıkan <b>{oneri['kod']}</b>, {_h.escape(oneri.get('ad') or '')}", unsafe_allow_html=True)
         else:

@@ -147,9 +147,16 @@ def sicrama(fon: pd.Series, kiyas: pd.Series | None, yil: float = 3) -> float | 
     k = _temiz(kiyas)
     if k.empty:
         return None
-    rk = k.reindex(k.index.union(f.index)).ffill().reindex(f.index).pct_change(fill_method=None)
-    sapma = pd.concat([(rf - rk).abs(), (rf - rk.shift(1)).abs()], axis=1).min(axis=1).dropna()
+    sapma = pd.concat([(rf - _kaydir(k, f.index, g).pct_change(fill_method=None)).abs() for g in (0, 1)],
+                      axis=1).min(axis=1).dropna()
     return float(sapma.max()) if not sapma.empty else None
+
+
+def _kaydir(k: pd.Series, gunler: pd.DatetimeIndex, g: int) -> pd.Series:
+    """Kıyasın g işlem günü önceki kapanışı, fonun günlerinde. Kaydırma kıyasın kendi takviminde yapılır: TEFAS'ta
+    fiyatı olmayan bir gün hizayı bozup sahte 'sıçrama' üretmesin (22.12.2026: borsa fonlarında %5)."""
+    k = k.shift(g)
+    return k.reindex(k.index.union(gunler)).ffill().reindex(gunler)
 
 
 def gecikme(fon: pd.Series, kiyas: pd.Series, en_cok: int = 3) -> int:
@@ -158,10 +165,9 @@ def gecikme(fon: pd.Series, kiyas: pd.Series, en_cok: int = 3) -> int:
     if len(f) < 60 or k.empty:
         return 0
     rf = f.pct_change(fill_method=None)
-    seviye = k.reindex(k.index.union(f.index)).ffill().reindex(f.index)
     hata = {}
     for g in range(en_cok + 1):
-        d = (rf - seviye.shift(g).pct_change(fill_method=None)).dropna()
+        d = (rf - _kaydir(k, f.index, g).pct_change(fill_method=None)).dropna()
         if len(d) > 30:
             hata[g] = float(d.std())
     return min(hata, key=hata.get) if hata else 0
@@ -172,7 +178,7 @@ def hizala(fon: pd.Series, kiyas: pd.Series, yil: float) -> pd.DataFrame:
     f, k = _temiz(fon), _temiz(kiyas)
     if f.empty or k.empty:
         return pd.DataFrame(columns=["f", "k"], dtype=float)
-    k = k.reindex(k.index.union(f.index)).ffill().reindex(f.index).shift(gecikme(f, kiyas))
+    k = _kaydir(k, f.index, gecikme(f, kiyas))
     d = pd.concat([f, k], axis=1, keys=["f", "k"]).dropna().sort_index()
     return d[d.index >= d.index[-1] - pd.Timedelta(days=round(365.25 * yil))] if len(d) else d
 
@@ -188,6 +194,12 @@ def dalgalanma(fon: pd.Series, akran: pd.Series, yil: float = 3) -> float | None
     d = pd.concat([pencere(_temiz(fon), yil), _temiz(akran)], axis=1, keys=["f", "k"]).dropna().sort_index()
     h = d.resample("W-FRI").last().pct_change(fill_method=None).dropna()
     return float((h["f"] - h["k"]).std() * math.sqrt(52)) if len(h) > 20 else None
+
+
+def en_kotu_hafta(fon: pd.Series, yil: float = 1) -> float | None:
+    """Son `yil` yılın en düşük haftalık getirisi; türü farklı sakin fonları aynı ölçüyle karşılaştırır."""
+    h = pencere(_temiz(fon), yil).resample("W-FRI").last().pct_change(fill_method=None).dropna()
+    return float(h.min()) if len(h) > 20 else None
 
 
 def aktif_olcum(d: pd.DataFrame) -> dict:
@@ -289,6 +301,9 @@ def eleme(s: dict, kova: dict) -> str:
     fark = s.get("takip_fark") if s.get("takip_fark") is not None and kova["tur"] == "endeks" else s.get("akran_fark")
     if kova.get("sapma_en_cok") is not None and fark is not None and abs(fark) > kova["sapma_en_cok"]:
         return "endeksinden çok sapıyor" if kova["tur"] == "endeks" else "benzer fonlardan çok farklı gidiyor"
+    if kova.get("geride_en_cok") is not None and s.get("takip_fark") is not None \
+            and s["takip_fark"] < -kova["geride_en_cok"]:
+        return "kıyasının çok gerisinde kaldı"
     if kova.get("dusus_fazla") is not None and s.get("dusus") is not None and s.get("kiyas_dusus") is not None \
             and s["dusus"] < s["kiyas_dusus"] - kova["dusus_fazla"]:
         return "kötü dönemde piyasadan çok daha fazla düştü"
@@ -354,22 +369,22 @@ def kova_sirala(satirlar: list[dict], kova: dict, ayar: dict, onceki: dict | Non
     return {"fonlar": uygun + diger, "lider": lider, "bekleyen": bekleyen}
 
 
-def elindeki_kiyas(fonlar: list[dict], kod: str) -> dict | None:
-    """Elindeki fonla karşılaştırma. 'Daha iyi' = ücreti düşük ya da eşit, son 1 ve 3 yıl net getirisi yüksek,
-    dalgalanması en çok 0,1 puan fazla ve özel şirket payı en çok 10 puan fazla (ek risk alarak kazanmamış)."""
+def elindeki_kiyas(kovalar: dict[str, dict], kod: str) -> dict | None:
+    """Elindeki fonla karşılaştırma, bütün 'akran' kovalarında (kira sertifikası + katılım para piyasası).
+    'Daha iyi' = ücreti düşük ya da eşit, son 1 yıl (varsa son 3 yıl) net getirisi yüksek, son yılın en kötü haftası en
+    çok 0,1 puan daha kötü ve özel şirket kira sertifikası payı daha fazla değil (ek risk alarak kazanmamış).
+    Sıra: önce ücret (kalıcı fark), sonra büyüklük."""
+    fonlar = [f for k in kovalar.values() if k.get("tur") == "akran" for f in k.get("fonlar", [])]
     ben = next((f for f in fonlar if f["kod"] == kod), None)
     if ben is None or ben.get("net_1y") is None:
         return None
-    iyi = []
-    for f in fonlar:
-        if f is ben or not f.get("uygun") or f.get("net_1y") is None:
-            continue
-        if f["ucret"] <= ben["ucret"] and f["net_1y"] > ben["net_1y"] \
-                and (f.get("net_3y") or -9) > (ben.get("net_3y") or -9) \
-                and (f.get("dalgalanma") or 9) <= (ben.get("dalgalanma") or 0) + 0.001 \
-                and (f.get("ozel_ks_pay") or 0) <= (ben.get("ozel_ks_pay") or 0) + 0.10:
-            iyi.append(f["kod"])
-    return {"kod": kod, "uygun": ben["uygun"], "neden": ben["neden"], "daha_iyi": iyi}
+    iyi = [f for f in fonlar if f is not ben and f.get("uygun") and f.get("net_1y") is not None
+           and f["ucret"] <= ben["ucret"] and f["net_1y"] > ben["net_1y"]
+           and (f.get("net_3y") is None or ben.get("net_3y") is None or f["net_3y"] > ben["net_3y"])
+           and (f.get("kotu_hafta") if f.get("kotu_hafta") is not None else -1) >= (ben.get("kotu_hafta") or 0) - 0.001
+           and (f.get("ozel_ks_pay") or 0) <= (ben.get("ozel_ks_pay") or 0)]
+    iyi.sort(key=lambda f: (round(f["ucret"], 1), -(f.get("buyukluk") or 0)))
+    return {"kod": kod, "uygun": ben["uygun"], "neden": ben["neden"], "daha_iyi": [f["kod"] for f in iyi]}
 
 
 # ------------------------------------------------------------------ veri (Actions'ta)
@@ -588,7 +603,7 @@ def kova_hesapla(kova: dict, ayar: dict, ortak: dict, onceki: dict | None = None
         kiyas = akran if tur == "akran" else endeksler.get(kod) if kod else None
         if tur == "akran":
             s["akran_fark"] = takip(seri, akran, ayar["yil"]).get("fark")
-            s["dalgalanma"] = dalgalanma(seri, akran, ayar["yil"])
+            s["dalgalanma"], s["kotu_hafta"] = dalgalanma(seri, akran, ayar["yil"]), en_kotu_hafta(seri)
         elif kiyas is not None:
             d = hizala(seri, kiyas, ayar["yil"])
             yf, yk = yillik(d["f"]), yillik(d["k"])
@@ -617,8 +632,6 @@ def kova_hesapla(kova: dict, ayar: dict, ortak: dict, onceki: dict | None = None
     out = {"ad": kova["ad"], "tur": kova["tur"], "kiyas": k["ad"], "stopaj": kova["stopaj"], "tarih": bugun,
            "kiyas_yillik": yillik(pencere(ana, ayar["yil"])) if ana is not None else None,
            "taze": f"{taze}/{aday}", **kova_sirala(satirlar, kova, ayar, onceki)}
-    if ayar.get("elindeki") in seriler:
-        out["elindeki"] = elindeki_kiyas(out["fonlar"], ayar["elindeki"])
     return out
 
 
@@ -663,6 +676,7 @@ def hesapla(ayar: dict | None = None, onceki: dict | None = None) -> dict:
         else:
             sonuc["kovalar"][anahtar] = r
         print(f"{anahtar}: {r.get('hata') or 'taze ' + r['taze']}", flush=True)
+    sonuc["elindeki"] = elindeki_kiyas(sonuc["kovalar"], ayar.get("elindeki"))
     xu030 = _dene(lambda: _bp().Index("XU030").components, "XU030")
     if xu030:
         sonuc["endeks_hisseleri"] = {"XU030": sorted(c["symbol"] for c in xu030), "tarih": sonuc["tarih"]}
@@ -682,10 +696,9 @@ def ozet_satirlari(v: dict) -> list[str]:
         sat.append(f"{kova['ad']}: {len(kova['fonlar'])} aday, {len(uygun)} uygun, taze {kova.get('taze')}; öne çıkan "
                    f"{kova.get('lider') or 'yok'}. İlk üç: " + "; ".join(
                        f"{f['kod']} {f['puan']} (ücret %{f['ucret']:.2f})" for f in uygun[:3]))
-        e = kova.get("elindeki")
-        if e:
-            sat.append(f"  {e['kod']}: {'uygun' if e['uygun'] else e['neden']}; her ölçüde daha iyi: "
-                       f"{', '.join(e['daha_iyi']) or 'yok'}")
+    e = v.get("elindeki")
+    if e:
+        sat.append(f"{e['kod']}: {'uygun' if e['uygun'] else e['neden']}; daha iyi: {', '.join(e['daha_iyi']) or 'yok'}")
     for k, n in v.get("bekletilen", {}).items():
         sat.append(f"BEKLETİLDİ {k}: {n} (önceki sağlam sonuç gösterilir)")
     return sat
@@ -694,7 +707,7 @@ def ozet_satirlari(v: dict) -> list[str]:
 def tani_satirlari(v: dict) -> list[str]:
     """Kova başına her fonun ölçütleri (tek satır). Herkese açık fon verisi; kayda basılabilir."""
     alan = [("ana", "ana_pay"), ("faiz", "faizli_pay"), ("osks", "ozel_ks_pay"), ("sic", "sicrama"),
-            ("fark", "takip_fark"), ("akran", "akran_fark"), ("dalga", "dalgalanma"), ("n1", "net_1y"),
+            ("fark", "takip_fark"), ("akran", "akran_fark"), ("dalga", "dalgalanma"), ("hafta", "kotu_hafta"), ("n1", "net_1y"),
             ("n3", "net_3y"), ("reel", "reel_net"), ("kotu", "kotu_donem"), ("tut", "tutarlilik"), ("dd", "dusus"),
             ("kdd", "kiyas_dusus"), ("b100", "bist100_pay"), ("tek", "tek_hisse")]
     sat = []

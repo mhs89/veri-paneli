@@ -161,12 +161,28 @@ def test_lider_iki_kosu_ust_uste_gecilmeden_degismez():
 
 
 def test_elindeki_kiyas_ek_riskle_kazanani_saymaz():
-    ben = {"kod": "KTV", "uygun": True, "neden": "", "ucret": 1.5, "net_1y": 0.33, "net_3y": 0.35, "dalgalanma": 0.004, "ozel_ks_pay": 0.62}
-    f = [ben, {**ben, "kod": "IYI", "ucret": 1.0, "net_1y": 0.35, "net_3y": 0.36},
-         {**ben, "kod": "RISK", "ucret": 1.0, "net_1y": 0.38, "net_3y": 0.38, "ozel_ks_pay": 0.95},
-         {**ben, "kod": "PAHALI", "ucret": 1.8, "net_1y": 0.38, "net_3y": 0.38},
-         {**ben, "kod": "ELENEN", "ucret": 1.0, "net_1y": 0.38, "net_3y": 0.38, "uygun": False}]
-    assert fn.elindeki_kiyas(f, "KTV")["daha_iyi"] == ["IYI"] and fn.elindeki_kiyas(f, "YOK") is None
+    ben = {"kod": "KTV", "uygun": True, "neden": "", "ucret": 1.5, "net_1y": 0.33, "net_3y": 0.35, "kotu_hafta": 0.004,
+           "ozel_ks_pay": 0.62, "buyukluk": 4e10}
+    iyi = {**ben, "ucret": 1.0, "net_1y": 0.36, "net_3y": 0.36, "ozel_ks_pay": 0.5}
+    kira = [ben, {**iyi, "kod": "IYI"}, {**iyi, "kod": "RISK", "ozel_ks_pay": 0.95}, {**iyi, "kod": "PAHALI", "ucret": 1.8},
+            {**iyi, "kod": "ELENEN", "uygun": False}, {**iyi, "kod": "OYNAK", "kotu_hafta": -0.01}]
+    k = {"kira": {"tur": "akran", "fonlar": kira},
+         "katilim": {"tur": "akran", "fonlar": [{**iyi, "kod": "UCUZ", "ucret": 0.4, "net_3y": None, "ozel_ks_pay": 0.0}]},
+         "bist30": {"tur": "endeks", "fonlar": [{**iyi, "kod": "HISSE", "ucret": 0.2}]}}
+    assert fn.elindeki_kiyas(k, "KTV")["daha_iyi"] == ["UCUZ", "IYI"] and fn.elindeki_kiyas(k, "YOK") is None
+
+
+def test_eksik_fiyat_gunu_sahte_sicrama_uretmez():
+    r = np.random.default_rng(1).normal(0, 0.03, 400)
+    k = pd.Series(100 * np.cumprod(1 + r), index=pd.bdate_range("2025-01-01", periods=400))
+    f = k.shift(1).dropna().drop(k.index[[100, 200, 300]])       # fon önceki kapanışı taşır, üç günün fiyatı yok
+    assert fn.sicrama(f, k) < 1e-9
+
+
+def test_kiyasinin_cok_gerisindeki_yonetilen_fon_elenir():
+    a = {"kod": "G", "ucret": 2.0, "buyukluk": 1e9, "gun": 1250, "ana_pay": 0.95, "puan": 50}
+    assert fn.eleme({**a, "takip_fark": -0.04}, K["yabanci"]) == ""
+    assert "gerisinde" in fn.eleme({**a, "takip_fark": -0.08}, K["yabanci"])
 
 
 def _ortak(monkeypatch, bozuk=()):
