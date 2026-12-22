@@ -1,11 +1,15 @@
-"""Canlıdaki kod (main) açık kaynak verisiyle bu hisselere kaç puan veriyor? Gizli depo okunmaz; çıktı şifreli."""
-import os, sys, json
+"""Canlıdaki kod (main) açık kaynak verisiyle bu hisselere kaç puan veriyor, TAVHL ilk 40 adayda mı? Gizli depo okunmaz; çıktı şifreli."""
+import os, sys
 sys.path.insert(0, os.getcwd())
 import pandas as pd
-from src import tarama, temel_skor, evren, nominal
+from src import tarama, temel_skor
 KOD = "TAVHL PGSUS THYAO ISDMR ENKAI BMSTL TRALT SDTTR EREGL".split()
-ev = evren.evren_verisi()
-df = tarama.puanla(KOD, ev)
+asil, aday = tarama.puanla, []
+def az(kodlar, evren_df=None, **k):   # aday seçimi aynen; ayrıntılı puan yalnız bu hisselere (dakikalar yerine saniyeler)
+    aday.extend(kodlar)
+    return asil(KOD, evren_df, **k)
+tarama.puanla = az
+df, likit = tarama.evren_taramasi(temel_skor.kurallari_oku())
 o = pd.read_csv("data/oranlar.csv", index_col="kod")
-c = [k for k in ("fk", "pddd", "fd_favok", "roe") if k in o.columns]
-open(sys.argv[1], "w").write(df[["kod", "skor"]].to_string() + "\n" + o.reindex(KOD)[c].to_string())
+df["aday"] = df["kod"].isin(aday)
+open(sys.argv[1], "w").write(df[["kod", "skor", "aday"]].to_string() + f"\naday {len(aday)}\n" + " ".join(aday) + "\n" + o.to_csv())

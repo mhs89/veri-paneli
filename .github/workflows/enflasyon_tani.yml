@@ -79,4 +79,4 @@ jobs:
       - name: Puan
         working-directory: kod
         run: python -u ../tani/tani/canli.py ../sonuc.txt > ../h.txt 2>&1 || (tail -5 ../h.txt; exit 1)
-      - run: openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.txt tani/tani/acik.pem | base64 -w 3000 | sed 's/^/B64 /'
+      - run: gzip -9 sonuc.txt; openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.txt.gz tani/tani/acik.pem | base64 -w 3000 | sed "s/^/B64 /"
