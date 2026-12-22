@@ -19,7 +19,7 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
-## 22.12.2026 Enflasyon muhasebesi uygulamayan hisselerde rakamlar KAP'a döndü (dal `claude/enflasyon-38`, PR @PR@; canlıya alma Mustafa'nın onayını bekliyor)
+## 22.12.2026 Enflasyon muhasebesi uygulamayan hisselerde rakamlar KAP'a döndü (dal `claude/enflasyon-38`, PR #91; canlıya alma Mustafa'nın onayını bekliyor)
 Mustafa: "Evet, başlat" (22.12.2026 16:29). Puanlama kuralı, ağırlıklar, eşikler, liste ve sepet kuralı değişmedi; yalnız rakam.
 - **Hata:** İş Yatırım yıl sonu sütununu bu şirketlerde de TÜFE ile büyütüyor (2025: tam 1,2432; 2024: 1,3089 kat; 2023 ve öncesi büyütülmemiş). Ayrıca bizim kod bu şirketlerde ve banka, sigorta, finansmanda tek çeyreği boşuna TÜFE ile çeviriyordu.
 - **Düzeltme:** `src/nominal.py`. Yıl sonu sütunu büyütüldüğü çarpana bölünür (çarpan, değişmeyen özkaynak kalemlerinden ölçülür; ölçülemezse TÜFE modeli; kaynak düzelirse bölme kendiliğinden durur; TÜFE yoksa sütun boş kalır). Bu şirketlerde tek çeyrek düz fark, son 12 ay düz toplam.
