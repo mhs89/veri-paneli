@@ -2696,96 +2696,44 @@ def _hepsini_baslat(*isler) -> None:
             pass
 
 
-# Gerekçe satırları (22.12.2026): rapordaki hazır maddelerin (sr.Madde) kısa söylenişi. Yeni hesap ya da puan yok;
-# sıra önem sırasıdır, ilk uyan gösterilir. Ayrıntılı lehte/aleyhte dökümü hisse dosyası işiyle gelecek.
-GEREKCELER = [   # (madde başlığı, iyiyse, zayıfsa)
-    ("Kâr ve satışlar", "yıllık net kârı artıyor", "yıllık net zarar var"),
-    ("Son 4 çeyrek faaliyet kârı", "son 4 çeyreğin hepsinde faaliyet kârı var", "son 4 çeyrekte faaliyet zararı var"),
-    ("Borç durumu", "borç yükü düşük", "borç yükü yüksek"),
-    ("FAVÖK / finansman gideri", "finansman giderini rahat karşılıyor", "finansman gideri kârını zorluyor"),
-    ("Serbest nakit akışı", "nakit üretiyor", "yatırım sonrası nakit üretemiyor"),
-    ("Kâr kalitesi", "kârı nakde dönüyor", "kârının bir kısmı nakde dönmüyor"),
-    ("Kârlılık", "özkaynak kârlılığı yüksek", "özkaynak kârlılığı düşük"),
-    ("Kısa vadeli ödeme gücü", "kısa vadeli borcunu rahat öder", "kısa vadeli borcu dönen varlığından fazla"),
-    ("Esas faaliyet ve finansman", "ana işinden kazanıyor", "ana işinden zarar ediyor"),
-    ("Özkaynak", "özkaynağı güçlü", "özkaynağı zayıf"),
-]
+def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: dict | None) -> None:
+    """Hisse > Neden alınır / Neden alınmaz (en çok üçer satır, önemlisi önce) ve fikri değiştirecek sınırlar. KAP
+    tedbiri, eleme ve puan uyarılarının tek yeri burasıdır; ilk üçe girmeyenler ve rakamlar açıklamada."""
+    from src import bilanco_analisti as ba, hisse_dosyasi as hd, hisse_ekrani as he
 
-
-def _madde_gerekceleri(maddeler_: list, durum: str) -> list[str]:
-    """'iyi' ya da 'zayif' maddelerin kısa söylenişi, önem sırasıyla (GEREKCELER, sonra çarpanlar)."""
-    bul = {m.baslik: m for m in maddeler_ if m.durum == durum}
-    cikti = []
-    for ad, iyi, zayif in GEREKCELER:
-        m = bul.pop(ad, None)
-        if m is None:
-            continue
-        if ad == "Kâr ve satışlar" and durum == "iyi" and "önceki yıl" not in m.metin:
-            cikti.append("yıllık net kârı var")
-        elif ad == "Borç durumu" and "Net nakit" in m.metin:
-            cikti.append("nakdi borcundan fazla")
-        else:
-            cikti.append(iyi if durum == "iyi" else zayif)
-    for m in bul.values():   # çarpanlar: F/K, PD/DD, FD/FAVÖK
-        if "Zararda" in m.metin:
-            cikti.append("son 12 ayda zarar etmiş")
-        elif "negatif" in m.metin:
-            cikti.append("FAVÖK'ü negatif")
-        else:
-            kiyas = "kendi geçmişine" if "kendi geçmişine" in m.metin else "sektörüne"
-            cikti.append(f"{m.baslik} {kiyas} göre {'düşük' if durum == 'iyi' else 'yüksek'}")
-    return list(dict.fromkeys(cikti))
-
-
-def gerekce_listeleri(kod: str, r) -> tuple[list[str], list[str]]:
-    """(neden alınır, neden alınmaz): uygulamadaki mevcut hesap, etiket ve KAP uyarılarından; önemlisi önce. Yeni hesap
-    ya da puan yok. Bu uyarıların tek yeri burasıdır; fiyatın adil değere göre yeri üstteki çubukta."""
-    maddeler_ = list(r.bilanco_maddeleri) + list(r.oran_maddeleri)
-    alinir, alinmaz = [], []
-    try:
-        k = kap_sinyali(kod) or {}
-    except Exception:
-        k = {}
-    if k.get("tedbir"):
-        alinmaz.append("borsa tedbiri (VBTS) var" + (f": {k['tedbir_baslik']}" if k.get("tedbir_baslik") else ""))
-    if r.karar and r.karar[0] == "elendi":
-        alinmaz.append(r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip("."))
-    try:
-        dt = (r.skor or {}).get("deger_tuzagi") if isinstance(r.skor, dict) else None
-        if any(e["etiket"] == "Düşen bıçak" for e in hisse_etiketleri(kod, dt)):
-            alinmaz.append("düşen bıçak: fiyatı ve kârı birlikte geriliyor")
-    except Exception:
-        pass
-    if r.skor:
-        alinmaz += [u[:1].lower() + u[1:].rstrip(".") for u in sr.skor_uyarilari(r.skor)]
-    if k.get("geri_alim_90g") or k.get("geri_alim_program"):
-        n = k.get("geri_alim_90g") or 0
-        alinir.append("kendi payını geri alıyor" + (f" (son 90 günde {n} bildirim)" if n else " (program sürüyor)"))
-    alinir += _madde_gerekceleri(maddeler_, "iyi")
-    alinmaz += _madde_gerekceleri(maddeler_, "zayif")
-    return list(dict.fromkeys(alinir)), list(dict.fromkeys(alinmaz))
-
-
-NEDEN_ILK = 7   # her tarafta; fazlası "Gerekçelerin rakamları" açıklamasında
-
-
-def neden_bolumu(kod: str, r) -> None:
-    """Hisse > Neden alınır / Neden alınmaz. Hisse dosyası (ayrı iş) bu işlevin yerine geçer."""
-    import html as _h
-    kalan: list[str] = []
-    for baslik, liste, sinif, im, bos in zip(("Neden alınır", "Neden alınmaz"), gerekce_listeleri(kod, r),
-                                             ("iyi", "zayif"), ("+", "−"),
-                                             ("Belirgin güçlü yan yok.", "Belirgin zayıf yan yok.")):
+    analiz = (dosya or {}).get("analiz")
+    kalan = ""
+    for baslik, liste, sinif, bos in zip(("Neden alınır", "Neden alınmaz"), dosya_gerekceleri(kod, r, analiz),
+                                         ("iyi", "zayif"), (hd.YOK_ALMA, hd.YOK_ALMAMA)):
         bolum(baslik)
-        if not liste:
-            st.caption(bos)
-        html_ = [f"<div class='neden {sinif}'><i>{im}</i>{_h.escape(m[:1].upper() + m[1:])}</div>" for m in liste]
-        st.markdown("".join(html_[:NEDEN_ILK]), unsafe_allow_html=True)
-        kalan += html_[NEDEN_ILK:]
+        ilk = hd.sec(liste)
+        if ilk:
+            st.markdown(he.neden_html(ilk, sinif), unsafe_allow_html=True)
+        else:
+            st.caption(ba._bas(bos) + ".")
+        kalan += he.neden_html([g for g in liste if g not in ilk], sinif)
+    sinirlar = hd.sinirlar(analiz, aralik, fiyat)
+    if sinirlar:
+        alt_baslik("Fikrimi ne değiştirir")
+        tablo(he.sinir_satirlari(sinirlar), ["Ölçü", "Şimdi", "Şu olursa"])
+        st.caption("Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.")
+    if not analiz or analiz["durum"] == "yok":
+        st.caption("Son bilanço KAP'tan okunamadı; nedenler günlük rapordan.")
+    st.caption(ba.NOT)
+    tamam = bool(analiz) and analiz["durum"] == "tamam"
+    eski = bool(analiz) and analiz["durum"] == "eski"
     with st.expander("Gerekçelerin rakamları"):
         if kalan:
-            st.markdown("".join(kalan), unsafe_allow_html=True)
-        maddeler(list(r.bilanco_maddeleri) + list(r.oran_maddeleri))
+            st.markdown(kalan, unsafe_allow_html=True)
+        maddeler([m for m in list(r.bilanco_maddeleri) + list(r.oran_maddeleri)
+                  if not (eski or tamam and m.baslik in ANALIST_MADDELERI)])
+        if eski:
+            st.caption(analiz["sonuc"])
+
+
+# Bilanço analistinin yeni bilançoyla anlattığı konular, rapordaki eski maddelerle ikinci kez gösterilmez
+ANALIST_MADDELERI = {"Kâr ve satışlar", "Son 4 çeyrek faaliyet kârı", "Borç durumu", "Kâr kalitesi",
+                     "Esas faaliyet ve finansman"}
 
 
 def adil_cubugu(alt: float, ust: float, fiyat: float | None) -> str:
@@ -2900,9 +2848,18 @@ def bilanco_karsilastirma(v: dict, finans: bool) -> tuple[list, str]:
     return [[ad, _kisa_tl(e), f"<b>{_kisa_tl(s)}</b>", _yillik_fark(e, s, t)] for ad, e, s, t in satirlar], donem
 
 
-def bilanco_bolumu(kod: str, r) -> None:
-    """Hisse > Bilanço: geçen yıl, bu yıl, fark. Bilanço analisti (ayrı iş) bu işlevin başına gelir."""
-    from src import temel_ozet as to
+def bilanco_bolumu(kod: str, r, dosya: dict | None = None) -> None:
+    """Hisse > Bilanço: son KAP bilançosunda ne değişti (bilanço analisti). KAP okunamadıysa ya da bilançonun süresi
+    geçtiyse yorum yerine yalnız eldeki mali tablolardan geçen yıl / bu yıl tablosu."""
+    from src import bilanco_analisti as ba, hisse_ekrani as he, temel_ozet as to
+
+    analiz = (dosya or {}).get("analiz")
+    if analiz and analiz["durum"] == "tamam":
+        bolum("Bilanço", analiz["donem"])
+        st.markdown(f"**{analiz['sonuc']}**")
+        tablo(he.bilanco_satirlari(analiz), ["TL", "Geçen yıl", "Bu yıl", "Fark"])
+        tablo(he.ozet_satirlari(analiz))
+        st.caption(he.bilanco_notu(dosya))
 
     yer = st.container()
     try:
@@ -2914,10 +2871,16 @@ def bilanco_bolumu(kod: str, r) -> None:
     else:
         neden = (v.get("hatalar") or {}).get("gelir") or "satış ve kâr kalemleri tanınmadı"
     finans = r.banka or v.get("finans_formati", False) or hisse_sektoru(kod) in sr.FINANS_SEKTORLERI
-    satirlar, donem = bilanco_karsilastirma(v, finans) if v else ([], "")
-    with yer:
-        bolum("Bilanço", f"{donem[:4]}/{int(donem[-1]) * 3} dönemi" if sr.donem_coz(donem) else "")
-    if satirlar:
+    analist = bool(analiz) and analiz["durum"] == "tamam"
+    satirlar, donem = bilanco_karsilastirma(v, finans) if v and not analist else ([], "")
+    if not analist:
+        with yer:
+            bolum("Bilanço", f"{donem[:4]}/{int(donem[-1]) * 3} dönemi" if sr.donem_coz(donem) else "")
+            st.caption(analiz["sonuc"] if analiz and analiz["durum"] == "eski" else
+                       "Son bilanço KAP'tan okunamadı; yorum yazılmadı.")
+    if analist:
+        pass
+    elif satirlar:
         tablo(satirlar, ["TL", "Geçen yıl", "Bu yıl", "Fark"])
         st.caption("Satış ve kâr son 4 çeyreğin toplamı. Tutarlar kendi döneminin parasıyla, fark enflasyonu da içerir.")
     else:
@@ -2926,6 +2889,9 @@ def bilanco_bolumu(kod: str, r) -> None:
     if not gs.empty:
         alt_baslik("Çeyrek çeyrek net kâr")
         gelir_grafigi(gs, finans)
+        if ba.listede_mi(kod):   # kaynak, enflasyon muhasebesi uygulamayan şirketin yıl sonu sütununu da büyütüyor
+            st.caption("Bu şirket enflasyon muhasebesi uygulamıyor, ama grafiğin kaynağı 2024 ve 2025 yıl sonu rakamlarını "
+                       "yine de enflasyonla büyütüyor: o yılların 4. çeyreği olduğundan yüksek görünür.")
     with st.expander("Bütün çeyrekler ve kârın yolu"):
         if not gs.empty:
             kalemler = gelir_kalemleri(gs, finans)
@@ -3147,7 +3113,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     _hepsini_baslat((hisse_etiketleri, (kod, dt)), (kap_sinyali, (kod,)), (temel_veri, (kod, r.banka)),
                     (seviye_analizi, (kod,)), (sektor_ozeti, (kod,)), (hisse_haberleri, (kod, r.ad)),
                     (kap_bildirim_listesi, (kod,)), (fiyat_gecmisi_1y, (kod,)), (endeks_1y, ("XU100",)),
-                    (dis_etken_serileri, ()), (kurum_raporlari, (kod,)))
+                    (dis_etken_serileri, ()), (kurum_raporlari, (kod,)), (bilanco_dosyasi, (kod, hisse_sektoru(kod))))
     fiyat = degisim = None
     try:
         fiyat, degisim = son_fiyat(kod)  # Bugün'deki favorilerle aynı kaynak (anlık); alınamazsa rapordaki kapanış
@@ -3157,18 +3123,32 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     hisse_basligi(kod, r.ad, fiyat, degisim, sr.kisa_alt_sektor(r.alt_sektor) or r.sektor)
     dogrulama_rozeti(kod)   # bozuk ya da eski veri ilk ekranda söylenir; tutarlıysa hiçbir şey yazmaz
     aralik = hisse_sonucu(kod, r, fiyat)
-    neden_bolumu(kod, r)
+    neden_yeri = st.empty()
     hisse_dugmeleri(kod, hazir_zaman)
 
     yerler = {ad: st.container() for ad in ("bilanco", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
                                             "adil", "son")}
-    isler = {"bilanco": lambda: bilanco_bolumu(kod, r), "fiyat": lambda: fiyat_bolumu(kod, r, aralik),
+    isler = {"fiyat": lambda: fiyat_bolumu(kod, r, aralik),
              "oran": lambda: oranlar_bolumu(kod, r), "adil": lambda: _adil_aciklamasi(kod, r),
              "sirket": lambda: sirket_bolumu(kod, r), "son": lambda: hisse_sonu(kod, r, hazir_zaman),
              "haber": lambda: haber_bolumu(kod, r), "kurum": lambda: kurum_raporlari_bolumu(kod, r),
              "sektor": lambda: sektor_bolumu(kod), "hareket": lambda: hareket_bolumu(kod, r.ad)}
-    for ad, is_ in isler.items():
-        with yerler[ad]:
+    # Gerekçeler ve bilanço KAP'taki son raporu ister: hazırsa hemen, değilse sayfanın kalanı çizildikten sonra dolar
+    yerler["neden"] = neden_yeri
+    dosya = {"d": dosya_al(kod, hisse_sektoru(kod), DOSYA_ILK)}
+    isler["neden"] = lambda: neden_bolumu(kod, r, aralik, fiyat, dosya["d"])
+    isler["bilanco"] = lambda: bilanco_bolumu(kod, r, dosya["d"])
+    once = ["neden", "bilanco"]
+    sira = [*once, *(a for a in isler if a not in once)]
+    if dosya["d"] is None:
+        neden_yeri.caption("Son bilanço KAP'tan okunuyor…")
+        sira = [*(a for a in isler if a not in once), "_bekle", *once]
+    for ad in sira:
+        if ad == "_bekle":
+            dosya["d"] = dosya_al(kod, hisse_sektoru(kod))
+            continue
+        is_ = isler[ad]
+        with yerler[ad].container():
             try:   # bir bölümdeki hata sayfanın geri kalanını düşürmesin
                 is_()
             except Exception as e:
@@ -5177,6 +5157,71 @@ def karne_grafigi(maddeler: list[dict]) -> None:
     st.markdown("".join(satirlar), unsafe_allow_html=True)
 
 
+# ---------------------------------------------------------------- bilanço analisti ve hisse dosyası (22.12.2026)
+# Kurallar src/bilanco_analisti.py ve src/hisse_dosyasi.py'de, satırlar src/hisse_ekrani.py'de; yapay zeka yok, puana ve
+# listelere girmez. Sayfadaki yeri: `neden_bolumu` ve `bilanco_bolumu`.
+
+@st.cache_data(ttl=7 * 86400, max_entries=300, show_spinner=False)
+def kap_bilanco_oku(no: str) -> dict | None:
+    """KAP'taki tek finansal raporun özeti. Yayımlanmış bildirim değişmez, bu yüzden uzun saklanır."""
+    from src import kap_bilanco as kb
+    return kb.indir(no)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
+    """{analiz, zaman}: KAP listesi yarım saatte bir okunur, yeni bilanço böyle kendiliğinden girer.
+    Bilanço hazır veri paketinde varsa ve yenisi çıkmadıysa yeniden indirilmez; KAP kapalıysa son okunan gösterilir."""
+    from src import bilanco_analisti as ba, hisse_dosyasi as hd, tms29
+
+    ad = f"dosya_{kod}"
+    kayit = hazir_kayit(ad)
+    d = hd.kap_oku(kod, kayit[0] if kayit else None, kap_bilanco_oku)
+    if not kayit or d is not kayit[0]:
+        yerel_kaydet(ad, d)
+    tms29_hazirla()
+    return {"analiz": ba.analiz(kod, d["k"], sektor, tms29.carpan), "zaman": d["zaman"]}
+
+
+DOSYA_ILK, DOSYA_BEKLE = 3, 20   # sn; ikinci bekleme sırasında sayfanın geri kalanı görünür
+
+
+def dosya_al(kod: str, sektor: str | None, bekle: float = DOSYA_BEKLE) -> dict | None:
+    """Hazırsa hemen, değilse en çok `bekle` saniyede; alınamazsa None (sayfa rapordaki hazır maddelerle açılır)."""
+    try:
+        return arka_plan(bilanco_dosyasi, kod, sektor).result(timeout=bekle)
+    except Exception as e:
+        print(f"[uyari] bilanço dosyası {kod}: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def dosya_gerekceleri(kod: str, r, analiz: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """(alma, almama) gerekçeleri, önem sırasıyla. Fiyatın adil değere göre yeri burada yazmaz: üstteki çubukta."""
+    from src import bilanco_analisti as ba, hisse_dosyasi as hd
+
+    k, bicak = {}, False
+    try:
+        k = kap_sinyali(kod) or {}
+    except Exception:
+        pass
+    try:
+        dt = (r.skor or {}).get("deger_tuzagi") if isinstance(r.skor, dict) else None
+        bicak = any(e["etiket"] == "Düşen bıçak" for e in hisse_etiketleri(kod, dt))
+    except Exception:
+        pass
+    n = k.get("geri_alim_90g") or 0
+    geri_alim = (f"son 90 günde {n} bildirim" if n else "program sürüyor" if k.get("geri_alim_program") else None)
+    elendi = (r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip(".")
+              if r.karar and r.karar[0] == "elendi" else None)
+    eski = (analiz or {}).get("durum") == "eski"   # süresi geçmiş bilançodan gerekçe yazılmaz
+    oranlar = [] if eski else r.oran_maddeleri
+    if ba.listede_mi(kod):   # kaynağın yıl sonu kârı bu şirketlerde şişkin: son 12 aya dayanan ucuzluk gerekçe yazılmaz
+        oranlar = [m for m in oranlar if m.baslik not in ("F/K", "FD/FAVÖK")]
+    return hd.adaylar([] if eski else r.bilanco_maddeleri, oranlar, analiz, elendi,
+                      sr.skor_uyarilari(r.skor) if r.skor else [],
+                      (k.get("tedbir_baslik") or "") if k.get("tedbir") else None, bicak, geri_alim)
+
+
 # ---------------------------------------------------------------- sektörler
 
 def sektor_gruplari() -> list[str]:
@@ -6534,7 +6579,10 @@ def adresten_yukle() -> None:
         return
     s, b = adres.get("s", ""), adres.get("b")
     if s in ADRES_SAYFA:
-        alta_git(b) if b in TASINAN else sayfaya_git(ADRES_SAYFA[s], b)
+        if b in TASINAN:   # tek satırlık 'x if … else y' yazma: Streamlit sonucunu (None) sayfaya basar
+            alta_git(b)
+        else:
+            sayfaya_git(ADRES_SAYFA[s], b)
     else:   # eski bağlantılar: ?s=tarama
         alta_git(s)
     kod = re.sub(r"[^A-Z0-9]", "", adres.get("h", "").upper())[:10]

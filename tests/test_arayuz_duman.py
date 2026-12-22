@@ -248,6 +248,7 @@ def test_eski_baglantilar_yeni_sayfayi_acar(sahte_veri):
             at.query_params["b"] = b
         _ac(at)
         assert (at.session_state["sayfa"], at.session_state["alt_sayfa"]) == (sayfa, alt), (s, b)
+        assert "`None`" not in [m.value for m in at.markdown]   # Streamlit boş sonucu sayfaya basmasın
     # Açık kalmış oturum: ilk sade düzenin alt sayfası
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.session_state["sayfa"], at.session_state["alt_sayfa"] = "Diğer", "emtia"
@@ -272,24 +273,77 @@ def test_hisse_sayfasi_acik_ve_sirali(sahte_veri):
 
 
 def test_gerekceler_mevcut_maddelerden(monkeypatch):
+    """Analist yokken rapordaki hazır maddeler; kaynağın kârı şişirdiği hissede F/K ucuzluğu gerekçe yazılmaz."""
     import streamlit_app as app
     from src import sirket_raporu as sr
 
     monkeypatch.setattr(app, "kap_sinyali", lambda kod: None)
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [])
     M = sr.Madde
+    kisa = lambda *a: tuple([g["kisa"] for g in l] for l in app.dosya_gerekceleri(*a))  # noqa: E731
     r = sr.Rapor("AAA", karar=("uygun", ""), bilanco_maddeleri=[
         M("Borç durumu", "zayif", "x; borç yükü yüksek."), M("Kâr ve satışlar", "iyi", "2025 net kâr 2 mr TL (önceki yıl 1 mr TL).")],
         oran_maddeleri=[M("F/K", "zayif", "F/K 20, sektör ortalaması 10. Sektöre göre %100 daha pahalı."), M("PD/DD", "orta", "x")])
-    assert app.gerekce_listeleri("AAA", r) == (["yıllık net kârı artıyor"], ["borç yükü yüksek", "F/K sektörüne göre yüksek"])
+    assert kisa("AAA", r) == (["yıllık net kârı artıyor"], ["borç yükü yüksek", "F/K sektörüne göre yüksek"])
+    assert kisa("THYAO", r)[1] == ["borç yükü yüksek"]
+    assert kisa("AAA", r, {"durum": "eski"}) == ([], [])          # süresi geçmiş bilançodan gerekçe yok
     r.karar = ("elendi", "Ön filtreden geçemedi: düşük hacim.")
-    assert app.gerekce_listeleri("AAA", r)[1][0] == "düşük hacim"
-    bos = sr.Rapor("AAA")
-    assert app.gerekce_listeleri("AAA", bos) == ([], [])
+    assert kisa("AAA", r)[1][0] == "düşük hacim"
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [{"etiket": "Düşen bıçak"}])
     monkeypatch.setattr(app, "kap_sinyali", lambda kod: {"tedbir": True, "tedbir_baslik": "Açığa satış yasağı"})
-    assert app.gerekce_listeleri("AAA", bos)[1] == ["borsa tedbiri (VBTS) var: Açığa satış yasağı",
-                                                    "düşen bıçak: fiyatı ve kârı birlikte geriliyor"]
+    assert kisa("AAA", sr.Rapor("AAA"))[1] == ["borsa tedbiri (VBTS) var: Açığa satış yasağı",
+                                                "düşen bıçak: fiyatı ve kârı birlikte geriliyor"]
+
+
+def _sahte_bilanco(monkeypatch, bitis=None):
+    """KAP raporu yerine elle kurulmuş, süresi geçmemiş bilanço."""
+    from datetime import date, datetime, timedelta
+    import streamlit as st
+    from src import kap_bilanco as kb
+    from test_bilanco_analisti import IYI, akim, bakiye, rapor
+
+    if bitis is None:   # testin çalıştığı günden önceki son çeyrek
+        b = date.today().replace(day=1) - timedelta(days=1)
+        while b.month % 3:
+            b = b.replace(day=1) - timedelta(days=1)
+        bitis = b.isoformat()
+    ay = int(bitis[5:7])
+    son = rapor(**IYI, c=IYI["kum"] if ay == 3 else akim(1000, 300, 120, 150, genel_yonetim=-90),
+                c0=akim(800, 200, 90, 110, genel_yonetim=-90), bil=bakiye(2000, 100, uv=2000), ay=ay, bitis=bitis)
+    y = rapor(IYI["kum"], IYI["kum0"], bil=bakiye(1500), ay=12, bitis=f"{int(bitis[:4]) - 1}-12-31")
+    monkeypatch.setattr(kb, "topla", lambda *a, **kw: {"no": "1", "tarih": datetime.now() - timedelta(days=9), "son": son,
+                                                      "yil": y, "dokuz": None})
+    st.cache_data.clear()
+
+
+def test_hisse_sayfasinda_bilanco_analisti(sahte_veri, monkeypatch):
+    """Sonuç cümlesi, tablo, kısa satırlar ve sınırlar açıkta; analistin anlattığı eski maddeler ikinci kez yok."""
+    import streamlit as st
+    from src import bilanco_analisti as ba
+
+    _sahte_bilanco(monkeypatch)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    for parca in ("**Ana iş kârı artıyor", "Fikrimi ne değiştirir", "Net borç (yıl sonuna göre)", "beklenti verisi yok",
+                  "ayda kasaya giren" if "ayda kasaya giren" in metin else "Yıllık kasaya giren", "Borsa tedbiri (VBTS) var", ba.NOT):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    assert "<b>Kâr ve satışlar</b>" not in metin and "Satış ve kâr son 4 çeyreğin toplamı" not in metin
+    st.cache_data.clear()
+
+
+def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):
+    import streamlit as st
+    from src import kap_anlasma, kap_sinyalleri
+
+    _sahte_bilanco(monkeypatch, "2024-09-30")
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert "2024 4. çeyrek bilançosu KAP'ta görünmüyor" in metin and "kasaya giren" not in metin and "<b>Kâr ve satışlar</b>" not in metin
+    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])   # KAP'a ulaşılamadı
+    monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
+    st.cache_data.clear()
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert "nedenler günlük rapordan" in metin and "yorum yazılmadı" in metin and "<b>Kâr ve satışlar</b>" in metin
+    assert "Satış ve kâr son 4 çeyreğin toplamı" in metin or "Çeyreklik mali tablolar alınamadı" in metin
+    st.cache_data.clear()
 
 
 def test_fark_ve_kisa_tutar_yazimi():

@@ -277,6 +277,8 @@ def uret(kodlar: list[str] | None = None, es_zamanli: int = 4) -> dict[str, tupl
         skor = getattr(r, "skor", None) if r is not None else None
         dt = skor.get("deger_tuzagi") if isinstance(skor, dict) else None
         koy(f"etiket_{kod}", lambda: etiketler.hisse_etiketleri(kod, sira.get(kod), deger_tuzagi=dt))
+        # Bilanço analisti ve hisse dosyası: son KAP raporu ve bildirimler (sayfa açılırken 5 MB'lık raporlar inmesin)
+        koy(f"dosya_{kod}", lambda: __import__("src.hisse_dosyasi", fromlist=["kap_oku"]).kap_oku(kod))
 
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         list(h.map(hisse, kodlar))

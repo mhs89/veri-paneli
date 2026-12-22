@@ -68,7 +68,18 @@ Mustafa: "Site baya karışık oldu heryerde bilgi var görsel olarak iyi değil
 - Taslaktaki menü altta idi; Streamlit bulut rozeti sağ alt köşede durduğu için menü üstte bırakıldı (yayındaki rozet bu oturumda görülmedi, bilinen davranışa göre).
 - Eski `?s=` adresleri ve açık kalmış oturumlar yeni sayfaya çevrilir. Eskiden Bildirimler'in adresi yoktu, düzeldi.
 - Telefon görüntüleri (390 px, açık/koyu) uydurma veriyle: test dalı `claude/sade-duzen-ekran` (`ekran/ornek.py`, `ekran/cek.py`, itince Actions'ta koşar; birleştirilmez). Gerçek veriyle ve yayındaki uygulamada denenmedi.
-- Sıradaki: bilanço analisti ve hisse dosyası Hisse > Bilanço içine yeni parça olarak.
+
+## 22.12.2026 Bilanço analisti ve hisse dosyası (dal claude/bilanco-analisti; PR #88, canlıya alma Mustafa'nın onayını bekliyor)
+Mustafa: "Yapay zeka kullanımı zorunlu olmadan 1 ve 2 yi yap" (22.12.2026). Metinler kuralla yazılır, çalışırken yapay zeka, anahtar ya da ücret yok. Puan, liste, sepet, dağılım, kilitli kurallar değişmedi; test edilmiş al/sat sinyali değildir (ekranda yazar).
+- Yer (PR #89'daki açık düzen üstüne): Hisse > Neden alınır / Neden alınmaz (en çok üçer satır, altında "Fikrimi ne değiştirir" tablosu) ve Bilanço (sonuç cümlesi, geçen yıl-bu yıl tablosu, kısa satırlar; altında eski çeyrek grafiği ve döküm). Son 4 çeyrek toplamlı eski tablo yalnız KAP okunamazsa ya da bilançonun süresi geçtiyse görünür; analistin anlattığı eski maddeler "Gerekçelerin rakamları"ndan çıktı.
+- Rakam kaynağı KAP raporunun kendisi. Kıyas (KAP - İş Yatırım, 19 hisse, 2026/3): 9 aylık satış ve net kâr aynı; farklar açıklanıyor (KCHOL, TCELL satışı finans kolu dahil; KRDMD'de İş Yatırım her rakamın %68'ini veriyor, D grubu payı gibi görünüyor; GARAN, EKGYO'da İş Yatırım konsolide olmayan raporu veriyor).
+- **Kaynakta bulunan hatalar (bu işte DÜZELTİLMEDİ, puanı etkileyebilir; ayrı iş ve onay ister):**
+  1. İş Yatırım yıl sonu sütununu enflasyon muhasebesi uygulamayan şirketlerde de TÜFE ile büyütüyor (tarama: 38 hisse, `config/enflasyon_muhasebesi_yok.yaml`). THYAO 2025 satışı 1.187,8 mr TL görünüyor, KAP'ta 955,5; 2024 975,7 / 745,4. Son 12 ay FAVÖK 191 mr yerine 152,6 mr: F/K ve FD/FAVÖK bu hisselerde olduğundan ucuz.
+  2. Bu şirketlerde ve banka/sigortada tek çeyrek rakamları TÜFE ile çevriliyor; gerekmiyor (GARAN 3. çeyrek net kâr 29,9 / KAP 33,2 mr; ALBRK 1,60 / 1,82).
+  3. borsapy 4. çeyreği ancak Mart'ta istiyor: Şubat'ta açıklanan yıl sonu bilançosu puana 1 Mart'tan önce girmiyor. Analist KAP'tan okuduğu için etkilenmez.
+- Ücretsiz bilanço beklentisi verisi bulunamadı; ekranda "beklenti verisi yok" yazar.
+- KAP bildirim listesi son ~1 yılı verir; önceki yıl sonu raporu listeden düşerse borç/FAVÖK "hesaplanamadı" yazar.
+- Testler: `test_kap_bilanco.py`, `test_bilanco_analisti.py`, `test_hisse_dosyasi.py`, `test_hisse_ekrani.py`, duman testi. Tanı ve ekran dalları (birleştirilmez): `claude/bilanco-analisti-tani`, `claude/bilanco-analisti-ekran`.
 
 ## 21.12.2026 Fonlar sayfası (PR #83 main'de, 44c3e45, Mustafa "Canlıya al" 22.12.2026 07:36)
 Mustafa: "fonları benzeri şekilde entegre edelim"; "spek fonlardan uzak duralım, fon krizi gibi olmasın"; "fonlardaki hisse içeriğini de almak istiyorum". Yalnız bilgi: dağılım, puan, liste, sepet değişmez.
