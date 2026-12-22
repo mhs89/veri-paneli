@@ -14,19 +14,17 @@ def satirlar(url, azami=60):
     d = sayfa(url); out = []
     m = re.search(r"Sunum Para Birimi(.{0,600})", re.sub(r"<[^>]*>", "|", d)); 
     out.append(("PARA", re.findall(r"[\d\.]*\s?(?:TL|USD|EUR)", m.group(1))[:2] if m else None))
+    t = [re.sub(r"\s+", " ", html.unescape(x)).strip() for x in re.sub(r"<[^>]*>", "\n", d).split("\n")]
+    t = [x for x in t if x]
     say = {}
-    for p in d.split("<tr")[1:]:
-        p = p[:20000].split("</tr>")[0]
-        p = re.sub(r'<div class="gwt-Label taxonomy-label-field.*?</div>', "|", p, flags=re.S) if False else p
-        t = [re.sub(r"\s+", " ", html.unescape(x)).strip() for x in re.sub(r"<[^>]*>", "\n", p).split("\n")]
-        t = [x for x in t if x]
-        if not t: continue
-        for e in ETIKET:
-            i = next((k for k, x in enumerate(t[:6]) if x.lower().startswith(e.lower())), None)
-            if i is None: continue
-            s = [x for x in t[i:] if SAYI.match(x)]
-            if len(s) >= 2 and say.get(t[i], 0) < 3:
-                say[t[i]] = say.get(t[i], 0) + 1
-                out.append((t[i][:60], s[:6]))
-            break
+    for i, x in enumerate(t):
+        if len(x) > 110 or not any(x.lower().startswith(e.lower()) for e in ETIKET) or say.get(x, 0) >= 3: continue
+        s = []
+        for y in t[i + 1:i + 40]:
+            if SAYI.match(y): s.append(y)
+            elif s and not re.match(r"^[\d,\-\. ]+$", y): break
+        if len(s) >= 2:
+            say[x] = say.get(x, 0) + 1; out.append((x[:60], s[:7]))
+        elif x.startswith("Hasılat") and not say.get("_h"):
+            say["_h"] = 1; out.append(("HAM", t[i:i + 40]))
     return out[:azami]
