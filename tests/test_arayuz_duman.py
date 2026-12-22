@@ -265,7 +265,9 @@ def test_hisse_ilk_ekran_sade_bolumler_kapali(sahte_veri, monkeypatch):
     at = _hisse_uygulamasi()
     metin = _sayfa_metni(at)
     assert "<small>Puan</small>" in metin and "<small>Adil değer</small>" in metin
-    assert "Alma gerekçesi" in metin and "Almama gerekçesi</span><b>borsa tedbiri (VBTS) var" in metin
+    satir = {b.key: b.label for b in at.button if (b.key or "").startswith("satir_dugme_dosya_")}
+    assert satir["satir_dugme_dosya_alma"].startswith("Alma gerekçesi") and "borsa tedbiri (VBTS) var" in satir["satir_dugme_dosya_almama"]
+    assert "Son KAP bildirimleri" not in metin   # dosya kapalı
     assert [b.label for b in at.button if (b.key or "").startswith("satir_dugme_hisse_acik")] == [
         "Bilanço", "Fiyat ve seviyeler", "Haberler ve KAP"]
     assert not at.tabs and not istek
@@ -297,6 +299,69 @@ def test_gerekceler_mevcut_maddelerden(monkeypatch):
     assert app.gerekceler("AAA", bos, None, None) == ("belirgin güçlü yan yok", "belirgin zayıf yan yok")
     monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [{"etiket": "Düşen bıçak"}])
     assert "düşen bıçak" in app.gerekceler("AAA", bos, None, None)[1]
+
+
+def _sahte_bilanco(monkeypatch, bitis=None):
+    """KAP raporu yerine elle kurulmuş, süresi geçmemiş 9 aylık bilanço."""
+    from datetime import date, datetime, timedelta
+    import streamlit as st
+    from src import kap_bilanco as kb
+    from test_bilanco_analisti import akim, bakiye, rapor
+
+    bugun = date.today()
+    ay = (bugun.month - 1) // 3 * 3 or 12       # biten son çeyrek
+    yil_ = bugun.year - (bugun.month <= 3)
+    bitis = bitis or f"{yil_}-{ay:02d}-{31 if ay in (3, 12) else 30}"
+    k = akim(1200, 400, 200, 260, 240, 40, genel_yonetim=-100)
+    k0 = akim(900, 250, 90, 120, 60, 30, genel_yonetim=-100)
+    son = rapor(k, k0, k, k0, bakiye(2000, 100, uv=2000), bakiye(1800, 100, uv=900), ay=ay, bitis=bitis)
+    y = rapor(k, k0, bil=bakiye(1500), ay=12, bitis=f"{int(bitis[:4]) - 1}-12-31")
+    monkeypatch.setattr(kb, "topla", lambda *a, **kw: {"no": "1", "tarih": datetime.now() - timedelta(days=9), "son": son,
+                                                      "yil": y, "dokuz": None})
+    st.cache_data.clear()
+
+
+def test_bilanco_analisti_ve_hisse_dosyasi(sahte_veri, monkeypatch):
+    """Bilanço bölümü tek cümle sonuçla başlar; iki gerekçe satırı aynı dosyayı açar, aynı anda tek bölüm açık durur."""
+    import streamlit as st
+    from src import bilanco_analisti as ba
+
+    _sahte_bilanco(monkeypatch)
+    at = _hisse_uygulamasi()
+    assert "ana iş kârı artıyor" in at.button(key="satir_dugme_dosya_alma").label
+    _hisse_ac(at, "bilanco", "Bilanço")
+    metin = _sayfa_metni(at)
+    for parca in ("class='sonuc'", "Ana iş kârı artıyor", "Kâr ve satış", "Kâr gerçek mi", "beklenti verisi yok", ba.NOT):
+        assert parca in metin, parca
+    assert "<b>Kâr ve satışlar</b>" not in metin and "<b>Borç durumu</b>" not in metin    # aynı bilgi iki kez yok
+    for ad in ("alma", "almama"):
+        _ac(at, hisse_acik=None)
+        at.button(key=f"satir_dugme_dosya_{ad}").click().run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert at.session_state["hisse_acik"] == "dosya"
+        metin = _sayfa_metni(at)
+        for parca in ("class='dosya'", "Şu olursa fikir değişir", "Son KAP bildirimleri", "itibarıyla", "Özel Durum Açıklaması", ba.NOT):
+            assert parca in metin, parca
+        assert "Devre Kesici" not in metin and "class='sonuc'" not in metin
+    st.cache_data.clear()
+
+
+def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):
+    import streamlit as st
+    from src import kap_sinyalleri
+
+    _sahte_bilanco(monkeypatch, "2024-09-30")
+    at = _hisse_uygulamasi()
+    _hisse_ac(at, "bilanco", "Bilanço")
+    assert any("bilançosu KAP'ta görünmüyor" in i.value for i in at.info) and "class='sonuc'" not in _sayfa_metni(at)
+    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])   # KAP'a ulaşılamadı
+    st.cache_data.clear()
+    at = _hisse_uygulamasi()
+    _ac(at, hisse_acik="dosya")
+    assert "KAP şu an okunamadı" in _sayfa_metni(at) and "class='dosya'" in _sayfa_metni(at)
+    _hisse_ac(at, "bilanco", "Bilanço")
+    assert "KAP'tan okunamadı" in _sayfa_metni(at)
+    st.cache_data.clear()
 
 
 def test_bugun_veri_uyarisi_yalniz_sorun_varsa(sahte_veri, monkeypatch):
