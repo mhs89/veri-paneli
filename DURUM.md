@@ -41,9 +41,9 @@ Mustafa: "Site baya karışık oldu heryerde bilgi var görsel olarak iyi değil
 - Eski `?s=` adresleri ve açık kalmış oturumlar yeni sayfaya çevrilir. Eskiden Bildirimler'in adresi yoktu, düzeldi.
 - Telefon görüntüleri (390 px, açık/koyu) uydurma veriyle: test dalı `claude/sade-duzen-ekran` (`ekran/ornek.py`, `ekran/cek.py`, itince Actions'ta koşar; birleştirilmez). Gerçek veriyle ve yayındaki uygulamada denenmedi.
 
-## 22.12.2026 Bilanço analisti ve hisse dosyası (dal claude/bilanco-analisti, PR açık; canlıya alma onayı bekliyor)
+## 22.12.2026 Bilanço analisti ve hisse dosyası (dal claude/bilanco-analisti; yerleştirme yeni düzeni, canlıya alma Mustafa'nın onayını bekliyor)
 Mustafa: "Yapay zeka kullanımı zorunlu olmadan 1 ve 2 yi yap" (22.12.2026). Metinler kuralla yazılır, çalışırken yapay zeka, anahtar ya da ücret yok. Puan, liste, sepet, dağılım, kilitli kurallar değişmedi; test edilmiş al/sat sinyali değildir (ekranda yazar).
-- Yer: Hisse > Bilanço'nun başı (analist); alma/almama satırına dokununca açılan dosya. İlk ekrana yeni öğe eklenmedi. Kaldırılan yinelemeler: Bilanço'daki eski maddelerden analistin anlattıkları, Haberler'deki "Son KAP bildirimleri" listesi (dosyaya taşındı).
+- **Ekrana henüz konmadı.** Sayfa düzeni yeniden değişiyor (Mustafa: "çok saklamışsın", "önemli bilgiler önde olmalı"): içerik düz başlıklar altında açık duracak. Hesap, cümleler ve iki çizim işlevi hazır: `neden_bolumu` (Neden alınır / alınmaz / Fikrimi ne değiştirir), `bilanco_bolumu` (sonuç cümlesi, geçen yıl-bu yıl tablosu, kısa satırlar). Düzen işi birleşince sayfaya çağrılarak konacak; aynı bilgiyi veren eski maddeler o zaman kalkacak.
 - Rakam kaynağı KAP raporunun kendisi. Kıyas (KAP - İş Yatırım, 19 hisse, 2026/3): 9 aylık satış ve net kâr aynı; farklar açıklanıyor (KCHOL, TCELL satışı finans kolu dahil; KRDMD'de İş Yatırım her rakamın %68'ini veriyor, D grubu payı gibi görünüyor; GARAN, EKGYO'da İş Yatırım konsolide olmayan raporu veriyor).
 - **Kaynakta bulunan hatalar (bu işte DÜZELTİLMEDİ, puanı etkileyebilir; ayrı iş ve onay ister):**
   1. İş Yatırım yıl sonu sütununu enflasyon muhasebesi uygulamayan şirketlerde de TÜFE ile büyütüyor (tarama: 38 hisse, `config/enflasyon_muhasebesi_yok.yaml`). THYAO 2025 satışı 1.187,8 mr TL görünüyor, KAP'ta 955,5; 2024 975,7 / 745,4. Son 12 ay FAVÖK 191 mr yerine 152,6 mr: F/K ve FD/FAVÖK bu hisselerde olduğundan ucuz.
@@ -51,7 +51,7 @@ Mustafa: "Yapay zeka kullanımı zorunlu olmadan 1 ve 2 yi yap" (22.12.2026). Me
   3. borsapy 4. çeyreği ancak Mart'ta istiyor: Şubat'ta açıklanan yıl sonu bilançosu puana 1 Mart'tan önce girmiyor. Analist KAP'tan okuduğu için etkilenmez.
 - Ücretsiz bilanço beklentisi verisi bulunamadı; ekranda "beklenti verisi yok" yazar.
 - KAP bildirim listesi son ~1 yılı verir; önceki yıl sonu raporu listeden düşerse borç/FAVÖK "hesaplanamadı" yazar.
-- Testler: `test_kap_bilanco.py`, `test_bilanco_analisti.py`, `test_hisse_dosyasi.py`, duman testi. Tanı ve ekran dalları (birleştirilmez): `claude/bilanco-analisti-tani`, `claude/bilanco-analisti-ekran`.
+- Testler: `test_kap_bilanco.py`, `test_bilanco_analisti.py`, `test_hisse_dosyasi.py`, `test_hisse_ekrani.py`. Tanı ve ekran dalları (birleştirilmez): `claude/bilanco-analisti-tani`, `claude/bilanco-analisti-ekran`.
 
 ## 21.12.2026 Fonlar sayfası (PR #83 main'de, 44c3e45, Mustafa "Canlıya al" 22.12.2026 07:36)
 Mustafa: "fonları benzeri şekilde entegre edelim"; "spek fonlardan uzak duralım, fon krizi gibi olmasın"; "fonlardaki hisse içeriğini de almak istiyorum". Yalnız bilgi: dağılım, puan, liste, sepet değişmez.

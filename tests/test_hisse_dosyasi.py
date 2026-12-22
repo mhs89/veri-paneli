@@ -58,34 +58,35 @@ def test_en_cok_uc_gerekce_ve_fiyata_yer():
     assert [x["konu"] for x in hd.sec(l[:4])] == ["kar", "borc", "nakit"]
 
 
+def _s(*a, **k):
+    return [(x["yon"], x["olcu"], x["simdi"], x["sinir"]) for x in hd.sinirlar(*a, **k)]
+
+
 def test_borc_siniri_iki_yonde():
-    s = hd.sinirlar(analiz(net_borc=1e9, borc_favok=1.24))
-    assert s == [{"yon": "zayiflatir", "metin": "net borç/FAVÖK 3,0 katı geçerse (şimdi 1,2)"}]
-    s = hd.sinirlar(analiz(net_borc=1e9, borc_favok=4.5))
-    assert s[0]["yon"] == "guclendirir" and "3,0 katın altına inerse (şimdi 4,5)" in s[0]["metin"]
-    assert "net nakit biterse" in hd.sinirlar(analiz(net_borc=-2e9))[0]["metin"]
+    assert _s(analiz(net_borc=1e9, borc_favok=1.24)) == [("zayiflatir", "Net borç/FAVÖK", "1,2", "3,0 üstüne çıkarsa")]
+    assert _s(analiz(net_borc=1e9, borc_favok=4.5)) == [("guclendirir", "Net borç/FAVÖK", "4,5", "3,0 altına inerse")]
+    assert _s(analiz(net_borc=-2e9)) == [("zayiflatir", "Net nakit", "2,0 mr", "biterse")]
 
 
-@pytest.mark.parametrize("m, m0, yon, parca", [
-    (0.12, 0.10, "zayiflatir", "geçen yılki %10,0 düzeyinin altına düşerse (şimdi %12,0)"),
-    (0.04, -0.02, "zayiflatir", "eksiye dönerse (şimdi %4,0)"), (0.08, 0.10, "guclendirir", "%10,0 düzeyine dönerse (şimdi %8,0)"),
-    (-0.03, 0.05, "guclendirir", "sıfırın üstüne çıkarsa (şimdi −%3,0)")])
-def test_marj_siniri(m, m0, yon, parca):
-    s = hd.sinirlar(analiz(marj=m, marj0=m0))
-    assert s[0]["yon"] == yon and parca in s[0]["metin"]
+@pytest.mark.parametrize("m, m0, beklenen", [
+    (0.12, 0.10, ("zayiflatir", "%12,0", "%10,0 altına inerse")), (0.04, -0.02, ("zayiflatir", "%4,0", "eksiye dönerse")),
+    (0.08, 0.10, ("guclendirir", "%8,0", "%10,0 üstüne çıkarsa")), (-0.03, 0.05, ("guclendirir", "−%3,0", "artıya geçerse"))])
+def test_marj_siniri(m, m0, beklenen):
+    (yon, olcu, simdi, sinir), = _s(analiz(marj=m, marj0=m0))
+    assert (yon, simdi, sinir) == beklenen and olcu == "Ana iş kâr marjı"
 
 
 def test_banka_siniri_enflasyon_ve_nakit_siniri():
-    assert "enflasyonun (%30) altına inerse (şimdi %40)" in hd.sinirlar(analiz(roe=0.4, enflasyon=0.3))[0]["metin"]
-    assert hd.sinirlar(analiz(roe=0.2, enflasyon=0.3))[0]["yon"] == "guclendirir"
-    assert "%80 altına inerse (şimdi %120)" in hd.sinirlar(analiz(nakit_orani=1.2))[0]["metin"]
-    assert "nakit çıkışı var" in hd.sinirlar(analiz(nakit_orani=-0.5))[0]["metin"]
+    assert _s(analiz(roe=0.4, enflasyon=0.3)) == [("zayiflatir", "Özkaynak kârlılığı", "%40", "enflasyonun (%30) altına inerse")]
+    assert _s(analiz(roe=0.2, enflasyon=0.3))[0][0] == "guclendirir"
+    assert _s(analiz(nakit_orani=1.2)) == [("zayiflatir", "Kasaya giren / net kâr", "%120", "%80 altına inerse")]
+    assert _s(analiz(nakit_orani=-0.5))[0][2:] == ("eksi", "%80 üstüne çıkarsa")
 
 
 def test_sinir_en_cok_uc_ve_sonuncusu_fiyat():
-    s = hd.sinirlar(analiz(net_borc=1e9, borc_favok=2, marj=0.1, marj0=0.08, nakit_orani=1.0), {"alt": 5.0, "ust": 8.0}, 6.0)
-    assert len(s) == 3 and "8,00 TL'yi geçerse (şimdi 6,00 TL)" in s[2]["metin"]
-    assert hd.sinirlar(analiz(), {"alt": 5.0, "ust": 8.0}, 9.0)[0]["yon"] == "guclendirir"
+    s = _s(analiz(net_borc=1e9, borc_favok=2, marj=0.1, marj0=0.08, nakit_orani=1.0), {"alt": 5.0, "ust": 8.0}, 6.0)
+    assert len(s) == 3 and s[2] == ("zayiflatir", "Fiyat (TL)", "6,00", "8,00 üstüne çıkarsa")
+    assert _s(analiz(), {"alt": 5.0, "ust": 8.0}, 9.0) == [("guclendirir", "Fiyat (TL)", "9,00", "8,00 altına inerse")]
     assert hd.sinirlar(None) == [] and hd.sinirlar(analiz(durum="eski", borc_favok=2, net_borc=1)) == []
 
 
