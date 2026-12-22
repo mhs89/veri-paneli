@@ -5,13 +5,36 @@ on:
 permissions:
   contents: read
 jobs:
-  tani:
-    strategy: {fail-fast: false, matrix: {parca: [0, 1, 2, 3, 4, 5, 6, 7]}}
+  puan:
+    if: contains(github.event.head_commit.message, '[puan]')
+    strategy: {fail-fast: false, matrix: {taraf: [eski, yeni]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: tani}
+      - uses: actions/checkout@v4
+        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && 'main' || 'claude/enflasyon-38' }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+        working-directory: kod
+      - name: Oranlar
+        working-directory: kod
+        run: python -m src.oranlar > ../o.txt 2>&1; tail -1 ../o.txt | cut -c1-200
+      - name: Puan
+        working-directory: kod
+        run: python -u ../tani/tani/puan.py ../sonuc.pkl ../tani/tani/kodlar.txt 2> ../h.txt || (tail -5 ../h.txt; exit 1)
+      - run: openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.pkl -out ${{ matrix.taraf }}.enc tani/tani/acik.pem
+      - uses: actions/upload-artifact@v4
+        with: {name: "${{ matrix.taraf }}", path: "${{ matrix.taraf }}.enc", retention-days: 3}
+  kap:
+    if: contains(github.event.head_commit.message, '[kap]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
+        with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
-      - run: python -u tani/evren_tara.py ${{ matrix.parca }} 8 2>&1 | grep -v uyari | cut -c1-9000
+      - run: python -u tani/kap_son.py 2>&1 | grep -v uyari | cut -c1-900
