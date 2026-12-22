@@ -152,6 +152,41 @@ def favori_yerel_oku() -> list[str]:
     return favori_ayristir(yol.read_text(encoding="utf-8")) if yol.exists() else []
 
 
+# ---------------------------------------------------------------- telefon bildirimleri (src/bildirim.py)
+
+BILDIRIM_YOL = "portfoy/bildirim.yaml"
+BILDIRIM_ESIK = 5.0          # gün içi değişim, % (bizim önerimiz; uygulamadan değiştirilir)
+BILDIRIM_ESIK_ARALIK = (2.0, 10.0)
+BILDIRIM_EN_COK = 40
+
+
+def bildirim_dogrula(a: dict) -> dict:
+    esik = float(a.get("esik") or BILDIRIM_ESIK)
+    alt, ust = BILDIRIM_ESIK_ARALIK
+    if not alt <= esik <= ust:
+        raise ValueError(f"Eşik %{alt:g} ile %{ust:g} arasında olmalı")
+    kodlar = list(dict.fromkeys(favori_dogrula(k) for k in (a.get("hisseler") or [])))
+    if len(kodlar) > BILDIRIM_EN_COK:
+        raise ValueError(f"En çok {BILDIRIM_EN_COK} hisse izlenebilir")
+    return {"acik": bool(a.get("acik", True)), "esik": esik, "hisseler": kodlar, "kod": str(a.get("kod") or "") or None}
+
+
+def bildirim_ayristir(metin: str | None) -> dict:
+    return bildirim_dogrula(yaml.safe_load(metin or "") or {})
+
+
+def bildirim_metni(a: dict) -> str:
+    return ("# Telefon bildirimleri (uygulamadaki Bildirimler sayfasından düzenlenir)\n"
+            + yaml.safe_dump(bildirim_dogrula(a), allow_unicode=True, default_flow_style=None))
+
+
+def bildirim_kodu() -> str:
+    """Telegram eşleşme kodu: tahmin edilemez, karışan harf yok (0/O, 1/I)."""
+    import secrets
+
+    return "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+
+
 # ---------------------------------------------------------------- sektör notları
 
 SEKTOR_NOT_YOL = "portfoy/sektor_notlari.yaml"

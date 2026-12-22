@@ -312,7 +312,7 @@ def giris_kontrolu() -> bool:
     return False
 
 
-KISISEL_ANAHTARLAR = ("favoriler", "favori_sha", "sektor_notlari", "sektor_not_sha")
+KISISEL_ANAHTARLAR = ("favoriler", "favori_sha", "sektor_notlari", "sektor_not_sha", "bildirim", "bildirim_sha")
 
 
 def google_girisi_kurulu() -> bool:
@@ -1504,7 +1504,7 @@ def bilanco_rakamlari(b: dict) -> None:
 # ---------------------------------------------------------------- sekmeler
 
 SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
-            "🛡️ Düşüşte dayananlar", "💼 Fonlar"]
+            "🛡️ Düşüşte dayananlar", "💼 Fonlar", "🔔 Bildirimler"]
 
 
 def hisseye_git(kod: str) -> None:
@@ -2770,6 +2770,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
                   use_container_width=True)
     else:
         k2.button("🔄 Verileri yenile", key="yenile_hisse_ust", on_click=rapor.clear, use_container_width=True)
+    bildirim_dugmesi(kod)
     fiyat_grafigi_bolumu(kod)
 
     # Önce karar: kriterlere uyuyor mu?
@@ -2866,10 +2867,10 @@ def _gh_istek(token: str, yol: str, veri: dict | None = None) -> tuple[int, dict
         return yanit.status, (json.loads(govde) if govde else None)
 
 
-def github_tetikle(token: str, ayar: dict, is_akisi: str | None = None) -> tuple[bool, str]:
+def github_tetikle(token: str, ayar: dict, is_akisi: str | None = None, girdi: dict | None = None) -> tuple[bool, str]:
     try:
         durum, _ = _gh_istek(token, f"repos/{ayar['repo']}/actions/workflows/{is_akisi or ayar['is_akisi']}/dispatches",
-                             {"ref": ayar["dal"]})
+                             {"ref": ayar["dal"], **({"inputs": girdi} if girdi else {})})
         return durum == 204, f"HTTP {durum}"
     except Exception as e:
         return False, str(e)
@@ -3523,6 +3524,179 @@ def favorileri_kaydet(kodlar: list[str], mesaj: str) -> None:
     st.session_state["favoriler"] = kodlar
 
 
+# ---------------------------------------------------------------- telefon bildirimleri (src/bildirim.py)
+
+def bildirim_depo():
+    """Yalnız uygulama sahibi: liste gizli repoda, bildirimi GitHub'daki iş gönderir. Token yoksa None."""
+    from src import portfoy_kayit as pk
+
+    ayar = sr.ayarlari_oku()["github"]
+    if not sahip_mi() or not _sir("GITHUB_TOKEN") or not ayar.get("kisisel_repo"):
+        return None
+    return pk.GitHubDeposu(_sir("GITHUB_TOKEN"), *pk.kisisel_repo(ayar), yol=pk.BILDIRIM_YOL)
+
+
+def bildirim_yukle() -> dict | None:
+    """Ayar {acik, esik, hisseler, kod}; okunamazsa None (o zaman kayıt da yapılmaz, liste silinmesin)."""
+    from src import portfoy_kayit as pk
+
+    if "bildirim" not in st.session_state:
+        depo = bildirim_depo()
+        if depo is None:
+            return None
+        try:
+            metin, sha = depo.ham_oku()
+            st.session_state["bildirim"], st.session_state["bildirim_sha"] = pk.bildirim_ayristir(metin), sha
+        except Exception as e:
+            print(f"[uyari] bildirim ayarı: {type(e).__name__}", file=sys.stderr)
+            return None
+    return st.session_state["bildirim"]
+
+
+def bildirim_degistir(degisim) -> None:
+    """degisim(ayar) -> yeni ayar. Önce güncel dosya okunur: başka cihazdan eklenen hisse silinmez."""
+    from src import portfoy_kayit as pk
+
+    depo = bildirim_depo()
+    if depo is None:
+        return
+    try:
+        metin, sha = depo.ham_oku()
+        yeni = pk.bildirim_dogrula(degisim(pk.bildirim_ayristir(metin)))
+        st.session_state["bildirim_sha"] = depo.ham_yaz(pk.bildirim_metni(yeni), sha, "Bildirim ayarı")
+        st.session_state["bildirim"] = yeni
+    except Exception as e:
+        st.session_state["bildirim_hata"] = f"Kaydedilemedi: {e}"
+
+
+def bildirim_ekle(kodlar: list[str]) -> None:
+    bildirim_degistir(lambda a: {**a, "hisseler": [*a["hisseler"], *kodlar]})
+
+
+def bildirim_cikar(kod: str) -> None:
+    bildirim_degistir(lambda a: {**a, "hisseler": [k for k in a["hisseler"] if k != kod]})
+
+
+def _bildirim_secimden_ekle() -> None:
+    secim = st.session_state.get("bildirim_ara")
+    st.session_state["bildirim_ara"] = None
+    if secim:
+        bildirim_ekle([_secimden_kod(secim)])
+
+
+def _bildirim_esik_kaydet() -> None:
+    esik = float(st.session_state["bildirim_esik"])
+    bildirim_degistir(lambda a: {**a, "esik": esik})
+
+
+def _bildirim_ac_kapa() -> None:
+    acik = bool(st.session_state["bildirim_acik"])
+    bildirim_degistir(lambda a: {**a, "acik": acik})
+
+
+def bildirim_dugmesi(kod: str) -> None:
+    """Hisse sayfası: telefona bildirim ekle / çıkar (yalnız sahip)."""
+    if not sahip_mi():
+        return
+    a = bildirim_yukle()
+    if a is None:
+        return
+    if st.session_state.get("bildirim_hata"):
+        st.error(st.session_state.pop("bildirim_hata"))
+    if kod in a["hisseler"]:
+        st.button("🔕 Bildirimi kapat", key=f"bil_rapor_{kod}", on_click=bildirim_cikar, args=(kod,), use_container_width=True)
+    else:
+        st.button("🔔 Bildirim gelsin", key=f"bil_rapor_{kod}", on_click=bildirim_ekle, args=([kod],), use_container_width=True,
+                  help="Sert fiyat hareketinde ve yeni KAP bildiriminde telefonuna Telegram mesajı gelir")
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def telegram_bagli_mi() -> bool | None:
+    from src import bildirim, portfoy_kayit as pk
+
+    try:
+        depo = bildirim_depo()
+        metin, _ = pk.GitHubDeposu(depo.token, depo.repo, depo.dal, yol=bildirim.SOHBET_YOL).ham_oku()
+        return bool(metin and json.loads(metin).get("sohbet"))
+    except Exception:
+        return None
+
+
+def telegram_kurulumu(a: dict) -> None:
+    """Üç adım: bot aç, anahtarı GitHub'a koy, kodu bota yaz ve bağla. Anahtar uygulamaya ya da sohbete yazılmaz."""
+    from src import portfoy_kayit as pk
+
+    ayar = sr.ayarlari_oku()["github"]
+    if not a.get("kod"):
+        kod = pk.bildirim_kodu()
+        bildirim_degistir(lambda x: {**x, "kod": x.get("kod") or kod})
+        a = st.session_state.get("bildirim") or a
+    st.markdown(
+        "1. Telegram'da **@BotFather**'ı aç, **/newbot** yaz, bota bir ad ver. Sana uzun bir anahtar verecek.\n"
+        f"2. GitHub'da [{ayar['repo']} gizli ayarları](https://github.com/{ayar['repo']}/settings/secrets/actions/new) "
+        "sayfasını aç. Name kutusuna `TELEGRAM_BOT_TOKEN`, Secret kutusuna anahtarı yapıştır, **Add secret**'a bas. "
+        "Anahtarı başka hiçbir yere yazma.\n"
+        "3. Telegram'da kendi botunu aç, **Start**'a bas ve şu kodu gönder:")
+    st.code(a.get("kod") or "kod oluşturulamadı", language=None)
+    if st.button("🔗 Bağla ve deneme mesajı gönder", key="bildirim_bagla", use_container_width=True):
+        ok, mesaj = github_tetikle(_sir("GITHUB_TOKEN"), ayar, "bildirim.yml", {"mod": "bagla"})
+        telegram_bagli_mi.clear()
+        if ok:
+            st.success("Başlatıldı. 1-2 dakika içinde Telegram'a deneme mesajı gelir; gelmezse kodu bota yeniden yazıp tekrar bas.")
+        elif "403" in mesaj:
+            st.error("İzin yok: GitHub token'ına 'Actions: Read and write' izni eklenmeli.")
+        else:
+            st.error(f"Başlatılamadı: {mesaj}")
+
+
+def sekme_bildirimler() -> None:
+    """Telefona gelecek bildirimler: hisse listesi, eşik ve Telegram kurulumu."""
+    from src import portfoy_kayit as pk
+
+    st.subheader("Bildirimler")
+    if not sahip_mi():
+        st.info("Bildirimler yalnız uygulama sahibi için çalışır.")
+        return
+    a = bildirim_yukle()
+    if a is None:
+        st.warning("Bildirim ayarları okunamadı. Streamlit ayarlarında GITHUB_TOKEN tanımlı olmalı; tanımlıysa birkaç dakika sonra yeniden dene.")
+        return
+    if st.session_state.get("bildirim_hata"):
+        st.error(st.session_state.pop("bildirim_hata"))
+        a = st.session_state["bildirim"]
+    bagli = telegram_bagli_mi()
+    if bagli:
+        c = son_calisma(_sir("GITHUB_TOKEN"), sr.ayarlari_oku()["github"]["repo"], "bildirim.yml")
+        st.success(f"Telegram bağlı. {_calisma_metni(c)}")
+    elif bagli is None:
+        st.caption("Telegram bağlantısı şu an kontrol edilemedi.")
+    else:
+        st.info("Telegram henüz bağlı değil. Hisselerini şimdi seçebilirsin, mesajlar bağladıktan sonra gelir.")
+    with st.expander("Telegram'ı yeniden bağla" if bagli else "Telegram'ı bağla (3 adım)", expanded=bagli is False):
+        telegram_kurulumu(a)
+    st.markdown(f"##### Seçtiğin hisseler ({len(a['hisseler'])})")
+    st.selectbox("Hisse ekle", hisse_listesi(), index=None, key="bildirim_ara", on_change=_bildirim_secimden_ekle,
+                 placeholder="🔎 Bildirim gelsin istediğin hisse…", label_visibility="collapsed")
+    favoriler = [k for k in favorileri_yukle() if k not in a["hisseler"]]
+    if favoriler:
+        st.button(f"⭐ Favorilerimi ekle ({len(favoriler)})", key="bildirim_favori", on_click=bildirim_ekle, args=(favoriler,),
+                  use_container_width=True)
+    if not a["hisseler"]:
+        st.caption("Henüz hisse seçmedin. Hisse sayfasındaki 🔔 düğmesiyle de ekleyebilirsin.")
+    for kod in a["hisseler"]:
+        k1, k2 = st.columns([5, 1])
+        k1.button(f"🔎 {kod}", key=f"bil_ac_{kod}", on_click=hisseye_git, args=(kod,), use_container_width=True)
+        k2.button("✕", key=f"bil_sil_{kod}", on_click=bildirim_cikar, args=(kod,), help=f"{kod} bildirimini kapat")
+    alt, ust = pk.BILDIRIM_ESIK_ARALIK
+    st.slider("Sert hareket sınırı (gün içi değişim, %)", alt, ust, float(a["esik"]), 0.5, key="bildirim_esik",
+              on_change=_bildirim_esik_kaydet)
+    st.toggle("Bildirimler açık", value=a["acik"], key="bildirim_acik", on_change=_bildirim_ac_kapa)
+    st.caption("Seçtiğin hisselerde sert hareket ve yeni KAP bildirimi ayrı mesaj olarak gelir; aynı hisse aynı yönde günde "
+               "bir kez yazılır. Takip listesi, sepet, Düşüşte dayananlar ve izlemedeki kurallar akşam 18:30'dan sonra tek "
+               "mesajda toplanır. Anlık değildir: seansta yaklaşık 15 dakikada bir bakılır, GitHub'ın yoğunluğuna göre daha "
+               "geç gelebilir. 23:00-08:00 arasında mesaj gelmez. Mesajlar al ya da sat sinyali değildir.")
+
+
 @st.cache_data(ttl=600, show_spinner=False)
 def son_fiyat(kod: str) -> tuple[float | None, float | None]:
     """(son kapanış, günlük değişim oranı)."""
@@ -4117,15 +4291,94 @@ def makro_bolumu() -> None:
             st.caption(f"Makro raporu okunamadı: {e}")
 
 
+HAREKET_TAZE_SN = 5 * 60
+
+
+@st.cache_data(ttl=HAREKET_TAZE_SN, show_spinner=False)
+def gun_hareketleri_verisi() -> tuple[pd.DataFrame | None, datetime | None]:
+    """(tablo, alınma zamanı): TradingView BIST taraması; alınamazsa hazır paketteki ya da diskteki son kayıt."""
+    from src import gun_hareketleri as gh
+
+    try:
+        df = gh.cek()
+        yerel_kaydet("ortak_hareketler", df)
+        return df, datetime.now(TR_SAAT)
+    except Exception as e:
+        print(f"[uyari] günün hareketleri: {type(e).__name__}: {e}", file=sys.stderr)
+    hazir = hazir_kayit("ortak_hareketler")
+    return hazir if hazir is not None else (None, None)
+
+
+def hareket_tablosu(d: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame({"Hisse": d.index, "Değişim": [_degisim(v) for v in d["degisim"]],
+                         "Fiyat (TL)": [_sayi_tr(v) for v in d["fiyat"]],
+                         "İşlem (mn TL)": [_sayi_tr(v / 1e6, 0) for v in d["islem_tl"]]})
+
+
+def gun_hareketleri_bolumu() -> None:
+    """Günün en çok yükselen ve düşen 10'ar hissesi (22.12.2026, Mustafa). Yalnız bilgi."""
+    from src import gun_hareketleri as gh
+
+    with st.expander("📊 Günün en çok yükselenleri ve düşenleri"):
+        df, zaman = gun_hareketleri_verisi()
+        if df is None:
+            st.caption("Hisse fiyatları şu an alınamadı, birkaç dakika sonra yeniden denenir.")
+            return
+        tum = hazir_kayit("ortak_endeks_XUTUM")   # BIST Tüm üyeleri; paket yoksa süzmeden (sayfa beklemesin)
+        u = gh.uclar(df, uyeler=set(tum[0]) if tum is not None and tum[0] else None)
+        if u["gun"] is None or u["hisse"] == 0:
+            st.caption("Son işlem gününe ait fiyat bulunamadı.")
+            return
+        st.caption(f"{u['gun']:%d.%m.%Y} işlemleri, bir önceki kapanışa göre, {u['hisse']} hisse içinden. "
+                   f"Veri {zaman:%d.%m %H:%M} itibarıyla, yaklaşık 15 dk gecikmeli olabilir.")
+        for baslik, t in (("**En çok yükselen 10**", u["yukselen"]), ("**En çok düşen 10**", u["dusen"])):
+            st.markdown(baslik)
+            if t.empty:
+                st.caption("Bu yönde hareket eden hisse yok.")
+            else:
+                st.dataframe(hareket_tablosu(t), hide_index=True, use_container_width=True)
+        st.caption("Yalnız bilgi, alım sinyali değildir: testlerimizde günlük sert hareketin peşinden gitmek rastgele "
+                   "seçimden iyi çıkmadı. İşlem tutarı küçük hisselerde fiyat az parayla oynar. Yatırım tavsiyesi değildir.")
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def veri_sagligi_durumu(gun: str) -> list[dict]:
+    from src import veri_sagligi as vs
+
+    paket = [k[1] for ad, k in hazir_paket().items() if ad.startswith("ortak_")]
+    ek = [("Hazır hisse raporları ve oranlar", max(paket) if paket else None, vs.GUNLUK, "hafta içi günde 2 kez")]
+    return vs.durum(datetime.fromisoformat(gun).date(), ek=ek)
+
+
+def veri_sagligi_satiri() -> None:
+    """Her veri kaynağının son güncellenme tarihi (22.12.2026): eski veriyle karar verilmesin."""
+    from src import veri_sagligi as vs
+
+    try:
+        d = veri_sagligi_durumu(datetime.now(TR_SAAT).date().isoformat())
+    except Exception as e:
+        print(f"[uyari] veri sağlığı: {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    with st.expander(vs.satir(d)):
+        isaret = {"güncel": "✅", "gecikti": "⚠️", "okunamadı": "❔"}
+        st.dataframe(pd.DataFrame([{"": isaret[x["durum"]], "Kaynak": x["ad"],
+                                    "Son güncelleme": f"{x['tarih']:%d.%m.%Y}" if x["tarih"] else "okunamadı",
+                                    "Ne sıklıkla": x["siklik"]} for x in d]), hide_index=True, use_container_width=True)
+        st.caption("Tarih, kaynağın kendi içindeki son gündür. Piyasa kutularının saati kendi altında yazar. "
+                   "Geciken bir kaynak varsa ona dayanan bölümü yenilenene kadar esas alma.")
+
+
 def sekme_ozet() -> None:
     """Telefonda önce önemli satırlar (15.12.2026, Mustafa): karar kartı, piyasa kutuları, piyasa değerlemesi
     özeti, kayıtlı sepet. Geri kalanı Ayrıntılar altında açılır bölümlerde."""
     canli_ozet()
+    veri_sagligi_satiri()
     piyasa_degerleme_bolumu()
     sepet_bolumu()
     st.markdown("##### Ayrıntılar")
     karar_ayrintilari()
     canli_liste_bolumu()
+    gun_hareketleri_bolumu()
     with st.expander("⭐ Favoriler ve hisse arama"):
         favori_bolumu()
     kuresel_karti()
@@ -5559,6 +5812,12 @@ def izleme_bolumu() -> None:
                    "dağılım kuralında canlı dağılım (hisse ayağı BIST 100 fiyatı). "
                    f"Son hesap: {pd.Timestamp(veri.get('tarih')).strftime('%d.%m.%Y')}. Yatırım tavsiyesi değildir.")
         st.dataframe(tablo, hide_index=True, use_container_width=True)
+        if veri.get("esit_agirlik"):
+            from src import esit_agirlik
+            st.markdown("**Puan işe yarıyor mu?** " + esit_agirlik.satir(veri["esit_agirlik"]))
+            st.caption("Sepetle aynı kalıp (6 BIST 30 + 4 diğer, sektörde en çok 2, eşit ağırlık), ama hisseler puanla "
+                       "değil kurayla seçilir; 500 kuranın ortalaması. Sepet kuraların yarısı civarındaysa puan bir şey "
+                       "katmıyor demektir. Yalnız kıyas: 2027 karar kurallarını değiştirmez.")
     aday_hisseleri_bolumu(veri.get("hisseler") or [])
 
 
@@ -5732,8 +5991,10 @@ def sekme_fonlar() -> None:
         st.markdown(
             "- Puan kova içinde: BIST 30 ve altında %50 kıyasa göre fark, %25 ücret, %25 büyüklük; katılım para "
             "piyasasında %60 ücret, %40 büyüklük. Ağırlıklar sonuçlara bakmadan yazıldı (`config/fonlar.yaml`).\n"
-            "- BIST 30 kıyası fiyat endeksi: fonlar temettüyü içeride tuttuğu için fark artı çıkabilir; aynı kıyas "
-            "olduğu için fonlar arası sıra adil.\n"
+            "- BIST 30 kıyası fiyat endeksi. Temettü bu farkın yalnız bir kısmıdır: Aralık 2023 - Aralık 2026 arasında "
+            "temettülü BIST 30 getiri endeksi fiyat endeksini yılda 2,8 puan geçti. Üstündeki fark fonun endeksten "
+            "farklı davranmasından gelir (hisse ağırlıkları, nakit ve vadeli işlem payı); beceri kanıtı değildir, "
+            "ileride sürmesi beklenmemeli.\n"
             "- Eşit ağırlıklı BIST 30 fonu (Z30EA) farklı endeksi izler, sıralamaya girmez, ayrıca gösterilir.\n"
             "- Borsa yatırım fonlarının (BYF) yönetim ücreti TEFAS listesinde yok: \"doğrulanamadı\"; fark zaten "
             "gideri içerir. Alım-satımda aracı kurum komisyonu ve alış-satış farkı ayrıca ödenir.\n"
@@ -6169,7 +6430,7 @@ def main() -> None:
     {
         SAYFALAR[0]: sekme_ozet, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_emtia_doviz, SAYFALAR[3]: sekme_tarama,
         SAYFALAR[4]: sekme_sektorler, SAYFALAR[5]: sekme_haberler, SAYFALAR[6]: sekme_raporlar,
-        SAYFALAR[7]: sekme_dayananlar, SAYFALAR[8]: sekme_fonlar,
+        SAYFALAR[7]: sekme_dayananlar, SAYFALAR[8]: sekme_fonlar, SAYFALAR[9]: sekme_bildirimler,
     }[sayfa]()
     adrese_yaz()
     st.divider()

@@ -1,0 +1,61 @@
+name: Telefon bildirimleri
+
+# src/bildirim.py: seçilen hisselerde sert hareket ve yeni KAP bildirimi -> Telegram; akşam diğer listeler tek mesaj.
+# Kurulum: Secrets'ta TELEGRAM_BOT_TOKEN yoksa ya da Telegram bağlanmadıysa iş birkaç saniyede çıkar.
+# Hisse listesi, sohbet kimliği ve durum gizli repoda (portfoy/bildirim*.{yaml,json}); kayda yalnız sayılar basılır.
+# Saat: zamanlayici.yml yarım saatte bir başlatır. GitHub zamanlamaları bu repoda saatlerce geç çalışabildiği için her
+# koşu seans içinde 15 dk arayla en çok 45 dk kontrol eder; seans dışında tek kontrol yapıp biter.
+on:
+  workflow_dispatch:
+    inputs:
+      mod:
+        description: "Boş: normal kontrol. bagla: uygulamadaki kodla Telegram'ı bağla. tani: yalnız kaynak denemesi, mesaj göndermez."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bildirim-${{ inputs.mod || 'kontrol' }}
+  cancel-in-progress: false
+
+jobs:
+  bildirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Kurulu mu
+        id: kurulu
+        env:
+          BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MOD: ${{ inputs.mod }}
+        run: |
+          if [ -n "$BOT" ] || [ "$MOD" = "tani" ]; then echo "evet=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$MOD" = "bagla" ]; then echo "::error::TELEGRAM_BOT_TOKEN secret'ı eklenmemiş"; exit 1; fi
+          echo "TELEGRAM_BOT_TOKEN yok: bildirimler kurulmamış, çıkılıyor."
+      - uses: actions/checkout@v4
+        if: steps.kurulu.outputs.evet == '1'
+      - uses: actions/setup-python@v5
+        if: steps.kurulu.outputs.evet == '1'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.kurulu.outputs.evet == '1'
+        run: pip install -q -r requirements.txt
+      - uses: ./.github/actions/kisisel-al     # akşam özeti için listeler (data/, raporlar/)
+        if: steps.kurulu.outputs.evet == '1' && inputs.mod != 'tani'
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - name: Kontrol
+        if: steps.kurulu.outputs.evet == '1'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          KISISEL_TOKEN: ${{ secrets.KISISEL_TOKEN }}
+          MOD: ${{ inputs.mod }}
+        run: |
+          case "$MOD" in
+            bagla) python -m src.bildirim --bagla ;;
+            tani)  python -m src.bildirim --tani ;;
+            *)     python -m src.bildirim ;;
+          esac

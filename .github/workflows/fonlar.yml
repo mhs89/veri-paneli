@@ -6,6 +6,7 @@ name: Fonlar
 on:
   workflow_dispatch: {}   # cumartesi 07:30 zamanlayici.yml başlatır
   push:
+    branches: [main]   # test dalı uygulamadaki canlı fonlar.json'u yazmasın
     paths: ["src/fonlar.py", "src/fon_icerik.py", "config/fonlar.yaml", ".github/workflows/fonlar.yml"]
 
 permissions:

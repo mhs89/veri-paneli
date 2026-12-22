@@ -88,6 +88,8 @@ def sahte_veri(monkeypatch, sahte_raporlar):
     monkeypatch.setattr(evren, "evren_verisi", cevrimdisi)
     from src import kap_anlasma
     monkeypatch.setattr(kap_anlasma, "_getir", cevrimdisi)
+    from src import gun_hareketleri
+    monkeypatch.setattr(gun_hareketleri, "ham", cevrimdisi)
     monkeypatch.setattr(kap_anlasma, "kurlar", lambda *a, **k: {})
     import borsapy as bp
 
@@ -176,7 +178,7 @@ def sahte_veri(monkeypatch, sahte_raporlar):
 
 
 SAYFALAR = ["🏠 Özet", "🔎 Hisse", "💱 Emtia ve Döviz", "📋 Tarama", "🏭 Sektör", "📰 Haberler", "📄 Raporlar",
-            "🛡️ Düşüşte dayananlar", "💼 Fonlar"]
+            "🛡️ Düşüşte dayananlar", "💼 Fonlar", "🔔 Bildirimler"]
 
 
 @pytest.mark.parametrize("sayfa", SAYFALAR)
@@ -1960,3 +1962,85 @@ def test_islem_gormeyen_hisse_aciklama_gosterir(sahte_veri, monkeypatch):
     assert not at.exception, [e.message for e in at.exception]
     assert any("ADBNK borsada işlem görmüyor" in i.value for i in at.info)
     assert not at.error
+
+
+def _bildirim_deposu(monkeypatch):
+    """Gizli depo yerine bellekte dosyalar."""
+    from src import portfoy_kayit as pk, sirket_raporu as sr
+
+    dosyalar = {}
+
+    class Depo:
+        def __init__(self, token, repo, dal="main", yol=""):
+            self.token, self.repo, self.dal, self.yol = token, repo, dal, yol
+
+        def ham_oku(self):
+            return dosyalar.get(self.yol), "sha" if self.yol in dosyalar else None
+
+        def ham_yaz(self, metin, sha, mesaj):
+            dosyalar[self.yol] = metin
+            return "sha"
+    monkeypatch.setattr(pk, "GitHubDeposu", Depo)
+    return dosyalar
+
+
+def test_bildirimler_sayfasi_ekle_cikar_ve_kurulum(sahte_veri, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from src import portfoy_kayit as pk
+
+    dosyalar = _bildirim_deposu(monkeypatch)
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.secrets["GITHUB_TOKEN"] = "sahte"
+    at.session_state["sayfa"] = "🔔 Bildirimler"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    kod = pk.bildirim_ayristir(dosyalar[pk.BILDIRIM_YOL])["kod"]
+    assert kod and any(kod == c.value for c in at.code)            # eşleşme kodu ekranda ve gizli dosyada aynı
+    assert any("TELEGRAM_BOT_TOKEN" in m.value for m in at.markdown)
+    # hisse sayfasındaki düğmeyle ekle
+    at.session_state["sorgu_kodu"] = "THYAO"
+    at.session_state["sayfa"] = "🔎 Hisse"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    at.button(key="bil_rapor_THYAO").click().run()
+    a = pk.bildirim_ayristir(dosyalar[pk.BILDIRIM_YOL])
+    assert a["hisseler"] == ["THYAO"] and a["kod"] == kod
+    # sayfadan eşik ve çıkarma
+    at.session_state["sayfa"] = "🔔 Bildirimler"
+    at.run()
+    at.slider(key="bildirim_esik").set_value(7.0).run()
+    at.button(key="bil_sil_THYAO").click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    a = pk.bildirim_ayristir(dosyalar[pk.BILDIRIM_YOL])
+    assert a["hisseler"] == [] and a["esik"] == 7.0
+
+
+def test_ozet_gun_hareketleri_ve_veri_sagligi(sahte_veri, monkeypatch):
+    from datetime import date
+    from streamlit.testing.v1 import AppTest
+    from src import gun_hareketleri as gh
+
+    monkeypatch.setattr(gh, "cek", lambda: pd.DataFrame(
+        {"fiyat": [10.0, 20.0], "degisim": [0.0998, -0.051], "islem_tl": [5e6, 2e6], "gun": [date(2026, 12, 21)] * 2}, index=["YUKSL", "DUSEN"]))
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    tablolar = [d.value for d in at.dataframe]
+    assert any("Hisse" in t and "YUKSL" in set(t["Hisse"]) for t in tablolar)
+    assert any("Kaynak" in t and "Fonlar" in set(t["Kaynak"]) for t in tablolar)
+    assert any("veri kaynağı" in e.label for e in at.expander)
+
+
+def test_izleme_puansiz_kiyas_satiri(sahte_veri, sahte_raporlar):
+    import json
+    from streamlit.testing.v1 import AppTest
+
+    (sahte_raporlar / "izleme.json").write_text(json.dumps({
+        "tarih": "2027-02-04", "kurallar": [{"kural": "M2 ilk 10", "baslangic": "2026-12-10", "getiri": 0.1, "kalan_ay": 10}], "hisseler": [],
+        "esit_agirlik": {"kural": "Puansız eşit ağırlıklı 10 hisse", "donem": 1, "getiri": 0.05, "alt": -0.02, "ust": 0.12, "sepet": 0.06,
+                         "sepet_yuzdelik": 0.6, "durum": "Ara sonuç"}}), encoding="utf-8")
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.session_state["sayfa"] = "📄 Raporlar"
+    at.run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("Puansız eşit ağırlıklı 10 hisse" in m.value and "%60'inden iyi" in m.value for m in at.markdown)
