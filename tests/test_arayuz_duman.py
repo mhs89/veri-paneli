@@ -900,7 +900,7 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
     assert not any("sabit liste" in (t.label or "") for t in at.toggle)
     _ac(at, sayfa="Listeler")
     assert "2 hisse, 08.12.2026 taraması" in _sayfa_metni(at)
-    assert [b.key for b in at.button if b.key.startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA", "satir_dugme_takip_THYAO"]
+    assert [b.key for b in at.button if (b.key or "").startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA", "satir_dugme_takip_THYAO"]
 
 
 def test_tarama_kaydi_yoksa_sabit_listeye_donmez(sahte_veri, monkeypatch):
@@ -1026,7 +1026,7 @@ def test_ozet_kutusuna_dokununca_grafik(sahte_veri, monkeypatch):
         assert not at.exception, [e.message for e in at.exception]
         assert f"**BIST 100**, {donem}" in "\n".join(m.value for m in at.markdown)
     # 1 yılda yaklaşık %29 artış (260 iş günü, günde binde 1)
-    assert "+2" in "\n".join(m.value for m in at.markdown)
+    assert "+%2" in "\n".join(m.value for m in at.markdown)
 
 
 def test_piyasa_fiyatlari_tek_tabloda(sahte_veri, monkeypatch):
@@ -1047,7 +1047,8 @@ def test_piyasa_fiyatlari_tek_tabloda(sahte_veri, monkeypatch):
     _ac(at, sayfa="Piyasa")
     assert set(adlar) <= set(at.selectbox(key="piyasa_grafik_secim").options)
     metin = _sayfa_metni(at)
-    assert all(metin.count(f"<td>{ad}</td>") == 1 for ad in (*adlar, "DAX"))
+    # fiyat hücresi kalın yazılır; "Neden" tablosundaki etken adı fiyat değildir
+    assert [metin.count(f"<td>{ad}</td><td><b>") for ad in (*adlar, "DAX")] == [1] * 5
     st.cache_resource.clear()
 
 
@@ -1985,7 +1986,7 @@ def test_izleme_tablosu():
         {"kural": "M2 ilk 10", "baslangic": "2026-12-10", "kalan_ay": 11, "getiri": 0.052, "bist": 0.03,
          "canli_skor": None}]})
     assert list(t.columns) == ["Kural", "Başlangıç", "Getiri", "Canlı karşılığı", "BIST 100", "Kalan ay"]
-    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "%+5.2" and t.iloc[0]["Canlı karşılığı"] == "–"
+    assert t.iloc[0]["Başlangıç"] == "10.12.2026" and t.iloc[0]["Getiri"] == "+%5,2" and t.iloc[0]["Canlı karşılığı"] == "–"
 
 
 def test_aday_kural_sayilari():

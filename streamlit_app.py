@@ -1447,6 +1447,11 @@ def tablo(satirlar: list, basliklar: list[str] | None = None, sinif: str = "") -
     st.markdown(f"<table class='tb {sinif}'>{bas}<tbody>{govde}</tbody></table>", unsafe_allow_html=True)
 
 
+def eksi(metin: str) -> str:
+    """Hesap modüllerinden gelen metinde rakamın önündeki kısa çizgi gerçek eksi olur: '-%4,8' -> '−%4,8'."""
+    return re.sub(r"(?<![\w%.,-])-(?=%?\d)", "−", metin or "")
+
+
 def _md_fark(v) -> str:
     m = fark_metni(v)
     return f":green[{m}]" if m[0] == "+" else f":red[{m}]" if m[0] == "−" else f":gray[{m}]"
@@ -2752,29 +2757,33 @@ def gerekce_listeleri(kod: str, r) -> tuple[list[str], list[str]]:
         pass
     if r.skor:
         alinmaz += [u[:1].lower() + u[1:].rstrip(".") for u in sr.skor_uyarilari(r.skor)]
-    alinir += _madde_gerekceleri(maddeler_, "iyi")
-    alinmaz += _madde_gerekceleri(maddeler_, "zayif")
     if k.get("geri_alim_90g") or k.get("geri_alim_program"):
         n = k.get("geri_alim_90g") or 0
         alinir.append("kendi payını geri alıyor" + (f" (son 90 günde {n} bildirim)" if n else " (program sürüyor)"))
+    alinir += _madde_gerekceleri(maddeler_, "iyi")
+    alinmaz += _madde_gerekceleri(maddeler_, "zayif")
     return list(dict.fromkeys(alinir)), list(dict.fromkeys(alinmaz))
 
 
-NEDEN_ILK = 5
+NEDEN_ILK = 7   # her tarafta; fazlası "Gerekçelerin rakamları" açıklamasında
 
 
 def neden_bolumu(kod: str, r) -> None:
     """Hisse > Neden alınır / Neden alınmaz. Hisse dosyası (ayrı iş) bu işlevin yerine geçer."""
     import html as _h
+    kalan: list[str] = []
     for baslik, liste, sinif, im, bos in zip(("Neden alınır", "Neden alınmaz"), gerekce_listeleri(kod, r),
                                              ("iyi", "zayif"), ("+", "−"),
                                              ("Belirgin güçlü yan yok.", "Belirgin zayıf yan yok.")):
         bolum(baslik)
         if not liste:
             st.caption(bos)
-        st.markdown("".join(f"<div class='neden {sinif}'><i>{im}</i>{_h.escape(m[:1].upper() + m[1:])}</div>"
-                            for m in liste[:NEDEN_ILK]), unsafe_allow_html=True)
+        html_ = [f"<div class='neden {sinif}'><i>{im}</i>{_h.escape(m[:1].upper() + m[1:])}</div>" for m in liste]
+        st.markdown("".join(html_[:NEDEN_ILK]), unsafe_allow_html=True)
+        kalan += html_[NEDEN_ILK:]
     with st.expander("Gerekçelerin rakamları"):
+        if kalan:
+            st.markdown("".join(kalan), unsafe_allow_html=True)
         maddeler(list(r.bilanco_maddeleri) + list(r.oran_maddeleri))
 
 
@@ -4533,7 +4542,7 @@ def sekme_veri_sagligi() -> None:
         return
     st.markdown(vs.satir(d))
     tablo([[x["ad"] + ("" if x["durum"] == "güncel" else f" <span class='uyarirenk'>{x['durum']}</span>"),
-            f"<b>{x['tarih']:%d.%m.%Y}</b>" if x["tarih"] else "okunamadı", f"<span class='sonuk'>{x['siklik']}</span>"]
+            f"<b>{x['tarih']:%d.%m.%Y}</b>" if x["tarih"] else "okunamadı", f"<span class='sonuk'>{x['siklik'].replace(' her gün', '')}</span>"]
            for x in d], ["Kaynak", "Son güncelleme", "Ne sıklıkla"])
     st.caption("Tarih, kaynağın kendi içindeki son gündür. Fiyatların saati kendi başlığında yazar. "
                "Geciken bir kaynak varsa ona dayanan bölümü yenilenene kadar esas alma.")
@@ -4572,7 +4581,7 @@ def bugun_takip(favoriler: list[str], sepettekiler: set[str]) -> None:
     if kalan:
         fiyat, deg, gun = _hisse_fiyatlari()
         puan = {u["kod"]: u["skor"] for u in kriter_listesi()[1]}
-        st.markdown("<div style='height:.6rem'></div>", unsafe_allow_html=True)
+        alt_baslik("Sepette olmayanların fiyatı")
         hisse_satirlari("fav", [{"kod": k, "fiyat": fiyat.get(k), "degisim": deg.get(k), "puan": puan.get(k)}
                                 for k in kalan], gun)
     if len(kalan) < len(favoriler):
@@ -4919,7 +4928,7 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
         st.caption("Bu dönem için hareket açıklanamadı (veri hatası). Diğer dönemleri deneyebilirsiniz.")
         return
     toplam = s["toplam"]
-    st.markdown(f"**{donem}:** {fark_html(toplam)}. {s['ozet']}", unsafe_allow_html=True)
+    st.markdown(f"**{donem}:** {fark_html(toplam)}. {eksi(s['ozet'])}", unsafe_allow_html=True)
     try:
         son_gun = hisse.index[-1]
         st.caption(f"Son fiyat günü: {son_gun:%d.%m.%Y}, kapanış {_sayi_tr(float(hisse['Close'].iloc[-1]), 2)} TL"
@@ -5824,8 +5833,9 @@ def emtia_neden_bolumu() -> None:
     if not r or r.get("toplam") is None:
         st.caption("Bu varlık için veri alınamadı (Yahoo Finance/FRED). Bir süre sonra yeniden deneyin.")
         return
-    st.markdown(f"**{varlik}, {donem.lower()}:** {fark_html(r['toplam'])}. {r['ozet']}", unsafe_allow_html=True)
-    satirlar = [[f["ad"], fa.degisim_metni(f).removeprefix(f["ad"]).lstrip(": "),
+    st.markdown(eksi(r["ozet"].replace(f"{varlik} {fa._yuzde(r['toplam'])}", f"**{varlik}** {fark_html(r['toplam'])}", 1)),
+                unsafe_allow_html=True)
+    satirlar = [[f["ad"], eksi(fa.degisim_metni(f).removeprefix(f["ad"]).lstrip(": ")),
                  "<span class='sonuk'>ilişki zayıf</span>" if f["katki"] is None else fark_html(f["katki"])]
                 for f in r["satirlar"]]
     if r.get("aciklanamayan") is not None:
@@ -6015,16 +6025,16 @@ def dayananlar_metni(v: dict) -> tuple[str, str]:
         return "2008'den beri BIST 100'de %15'lik düşüş dönemi bulunamadı.", ""
     if d["suren"]:
         donem = (f"Süren düşüş: BIST 100 {_tarih(d['zirve'])} zirvesinden {_tarih(d['dip'])} dibine "
-                 f"%{d['derinlik'] * 100:.1f} düştü.")
+                 f"%{_sayi_tr(d['derinlik'] * 100, 1)} düştü.")
         tetik = (f"Toparlanma tetiği henüz yok: BIST 100'ün dipten %10 yükselip {_fmt(d['toparlanma_esigi'], 0)} "
-                 f"üstüne çıkması gerekiyor (şu an {_fmt(v['endeks_son'], 0)}, %{d['esige_kalan'] * 100:.1f} uzakta). "
+                 f"üstüne çıkması gerekiyor (şu an {_fmt(v['endeks_son'], 0)}, %{_sayi_tr(d['esige_kalan'] * 100, 1)} uzakta). "
                  "Tetik gelince o haftanın en iyi 10'u kuralın seçimi olur.")
     else:
         donem = (f"Son tamamlanan düşüş: BIST 100 {_tarih(d['zirve'])} zirvesinden {_tarih(d['dip'])} dibine "
-                 f"%{d['derinlik'] * 100:.1f} düştü, {_tarih(d['sinyal'])} haftasında dipten %10 toparlandı (tetik).")
+                 f"%{_sayi_tr(d['derinlik'] * 100, 1)} düştü, {_tarih(d['sinyal'])} haftasında dipten %10 toparlandı (tetik).")
         z = v.get("zirve") or {}
         yeni = (f" Yeni düşüş dönemi için BIST 100'ün {_fmt(z['dusus_esigi'], 0)} altına inmesi gerekir "
-                f"(zirveden şu an %{z['zirveden'] * 100:.1f})." if z else "")
+                f"(zirveden şu an {fark_metni(z['zirveden'])})." if z else "")
         tetik = ((f"Kural bu 10 hisseyi {_tarih(d['tutma_bitis'])} tarihine kadar tutar." if d.get("tutuluyor")
                   else "Kuralın 52 haftalık tutma süresi bitti; şu an elinde hisse yok.") + yeni)
     return donem, tetik
@@ -6648,6 +6658,7 @@ def main() -> None:
     adrese_yaz()
     dict(zip(SAYFALAR, (sekme_bugun, sekme_hisse, sekme_listeler, sekme_piyasa, sekme_fonlar, sekme_diger)))[sayfa]()
     adrese_yaz()
+    st.markdown("<div style='height:1.2rem'></div>", unsafe_allow_html=True)
     st.caption("Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.")
     surum_satiri()
 
