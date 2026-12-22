@@ -9,18 +9,15 @@ on:
   workflow_dispatch:
     inputs:
       mod:
-        description: "Boş: normal kontrol. bagla: uygulamadaki kodla Telegram sohbetini bağla ve deneme mesajı gönder."
+        description: "Boş: normal kontrol. bagla: uygulamadaki kodla Telegram'ı bağla. tani: yalnız kaynak denemesi, mesaj göndermez."
         required: false
         default: ""
-  push:
-    branches: [claude/bildirim-ve-ekler]   # yalnız kaynak denemesi (--tani): mesaj göndermez, gizli dosya okumaz
-    paths: ["src/bildirim.py", "src/gun_hareketleri.py", ".github/workflows/bildirim.yml"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: bildirim-${{ inputs.mod || github.event_name == 'push' && 'tani' || 'kontrol' }}
+  group: bildirim-${{ inputs.mod || 'kontrol' }}
   cancel-in-progress: false
 
 jobs:
@@ -32,11 +29,11 @@ jobs:
         id: kurulu
         env:
           BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: if [ -n "$BOT" ] || [ "${{ github.event_name }}" = "push" ]; then echo "evet=1" >> "$GITHUB_OUTPUT"; else echo "TELEGRAM_BOT_TOKEN yok, çıkılıyor."; fi
-      - name: Kurulum bekleniyor
-        if: steps.kurulu.outputs.evet != '1' && inputs.mod == 'bagla'
+          MOD: ${{ inputs.mod }}
         run: |
-          echo "::error::TELEGRAM_BOT_TOKEN secret'ı eklenmemiş"; exit 1
+          if [ -n "$BOT" ] || [ "$MOD" = "tani" ]; then echo "evet=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$MOD" = "bagla" ]; then echo "::error::TELEGRAM_BOT_TOKEN secret'ı eklenmemiş"; exit 1; fi
+          echo "TELEGRAM_BOT_TOKEN yok: bildirimler kurulmamış, çıkılıyor."
       - uses: actions/checkout@v4
         if: steps.kurulu.outputs.evet == '1'
       - uses: actions/setup-python@v5
@@ -47,16 +44,18 @@ jobs:
       - if: steps.kurulu.outputs.evet == '1'
         run: pip install -q -r requirements.txt
       - uses: ./.github/actions/kisisel-al     # akşam özeti için listeler (data/, raporlar/)
-        if: steps.kurulu.outputs.evet == '1' && github.event_name != 'push'
+        if: steps.kurulu.outputs.evet == '1' && inputs.mod != 'tani'
         with:
           token: ${{ secrets.KISISEL_TOKEN }}
       - name: Kontrol
         if: steps.kurulu.outputs.evet == '1'
         env:
-          TELEGRAM_BOT_TOKEN: ${{ github.event_name != 'push' && secrets.TELEGRAM_BOT_TOKEN || '' }}
-          KISISEL_TOKEN: ${{ github.event_name != 'push' && secrets.KISISEL_TOKEN || '' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          KISISEL_TOKEN: ${{ secrets.KISISEL_TOKEN }}
           MOD: ${{ inputs.mod }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then python -m src.bildirim --tani
-          elif [ "$MOD" = "bagla" ]; then python -m src.bildirim --bagla
-          else python -m src.bildirim; fi
+          case "$MOD" in
+            bagla) python -m src.bildirim --bagla ;;
+            tani)  python -m src.bildirim --tani ;;
+            *)     python -m src.bildirim ;;
+          esac
