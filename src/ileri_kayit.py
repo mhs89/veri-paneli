@@ -21,6 +21,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src import dengeleme_kosulu as dk
+
 KOK = Path(__file__).resolve().parent.parent
 KLASOR = KOK / "data" / "ileri_kayit"
 ILK_KAYIT = date(2026, 12, 10)
@@ -342,6 +344,30 @@ def _on_kayit(yol: Path = ON_KAYIT_2027) -> dict:
     return yaml.safe_load(yol.read_text(encoding="utf-8"))
 
 
+def dengeleme_bilgisi(bugun: date) -> dict:
+    """Kayıttaki sepetin hangi dengelemeden ve hangi ayın TÜFE'siyle geldiği (22.12.2026)."""
+    from src import birlesik_strateji as bs
+
+    s = bs.hedef() or {}
+    return {"tarih": s.get("tarih"), "tufe_ay": s.get("tufe_ay"), "bekliyor": dk.dengeleme_gerekli(bugun, s or None)}
+
+
+def sektor_tamamla(kayit: dict, bugun: date) -> bool:
+    """Kayıttaki hisselerden sektörü yazılmamış olanları ekler (kayıttan sonra en çok dk.EK_GUN gün); yazılmış sektör
+    değişmez. 4 Ocak kaydı yarıda kalırsa 6 Ocak yedeği tamamlar (config/ileri_kayit_2027_ek.yaml)."""
+    if not dk.tamamlanabilir(kayit, bugun):
+        return False
+    eski = kayit.get("sektor") or {}
+    kodlar = set(kayit.get("evren") or []) | {k for v in (kayit.get("listeler") or {}).values() for k in v}
+    if kodlar <= set(eski):
+        return False
+    yeni = {k: s for k, s in sektor_yaz(kayit).items() if k not in eski}
+    if not yeni:
+        return False
+    kayit["sektor"] = dict(sorted({**eski, **yeni}.items()))
+    return True
+
+
 def sektor_yaz(kayit: dict) -> dict[str, str]:
     """Kayıt günü sektör haritası (evren + listelerdeki hisseler); sektör eşli rastgele için dondurulur."""
     from src import evren
@@ -498,13 +524,13 @@ def rapor(satirlar: list[dict]) -> tuple[str, list[str]]:
     return metin, ozet
 
 
-def main() -> int:
+def veri_al():
+    """Haftalık kapanış, BIST 100, TÜFE, temettü katkısı ve 26 haftalık ortalama işlem tutarı."""
     import borsapy as bp
 
     from src import temel_skor
     from src import toplam_getiri as tg
 
-    bugun = date.today()
     evren_tum = [c["symbol"] for c in bp.Index(temel_skor.kurallari_oku()["geri_test"].get("evren_endeks", "XUTUM")).components]
     fiyatlar, endeks, enflasyon, katki, _ = tg.uzun_veri_toplam(evren_tum, "2024-01-01")
     fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
@@ -512,6 +538,14 @@ def main() -> int:
     tutar = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in fiyatlar.items() if "Volume" in v}).reindex(
         index=endeks.index, columns=kapanis.columns)
     tutar_ort = tutar.rolling(26, min_periods=13).mean()
+    return kapanis, endeks, enflasyon, katki, tutar_ort
+
+
+def main() -> int:
+    from src import birlesik_strateji
+
+    bugun = date.today()
+    kapanis, endeks, enflasyon, katki, tutar_ort = veri_al()
     tufe = enflasyon.reindex(endeks.index, method="ffill")
 
     KLASOR.mkdir(parents=True, exist_ok=True)
@@ -519,14 +553,17 @@ def main() -> int:
     for gun in ([ILK_KAYIT] if not ks else []) + [bugun]:
         if ay_kayitli(ks, gun):
             continue
+        if gun == bugun and dk.kayit_beklesin(bugun, birlesik_strateji.hedef()):
+            print("[bilgi] ayın kaydı yazılmadı: önce bu yarıyılın dengelemesi", file=sys.stderr)
+            continue
         k = kayit_kur(gun, kapanis, tutar_ort)
         if k:
+            if gun == bugun:
+                k["dengeleme"] = dengeleme_bilgisi(bugun)
             (KLASOR / f"kayit_{gun.isoformat()}.json").write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")
             ks.append(k)
     yaz = bool(ks) and izlemeyi_ekle(ks[-1], bugun, kapanis, tutar_ort)
-    if ks and ks[-1]["tarih"] == bugun.isoformat() and "sektor" not in ks[-1]:
-        ks[-1]["sektor"] = sektor_yaz(ks[-1])
-        yaz = True
+    yaz = (bool(ks) and sektor_tamamla(ks[-1], bugun)) or yaz
     try:  # puansız kıyasın havuzu (22.12.2026); alınamazsa ayın kaydı yine yazılır, yedek koşu tamamlar
         from src import esit_agirlik
         yaz = (bool(ks) and esit_agirlik.havuz_ekle(ks[-1], bugun)) or yaz
@@ -564,7 +601,10 @@ def main() -> int:
         print("\n".join(ileri_olcum.yaz(ks, kapanis, katki, endeks, tufe, KOK, LISTELER, bugun)))
     except Exception as e:
         print(f"[uyari] ek ölçüm yazılamadı: {type(e).__name__}: {e}")
-    return 0
+    eksik = dk.kayit_eksikleri(ks[-1]) if ks and dk.tamamlanabilir(ks[-1], bugun) else []
+    if eksik:   # yazılan kayıt eksik: iş kırmızı olsun ki yedek koşudan önce görülsün
+        print(f"[hata] ayın kaydı eksik: {', '.join(eksik)}")
+    return 1 if eksik else 0
 
 
 if __name__ == "__main__":

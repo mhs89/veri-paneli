@@ -1,0 +1,7 @@
+# TÜFE açıklama günleri (TÜİK, 10.00). Dengeleme Ocak'ta Aralık, Temmuz'da Haziran TÜFE'sini bekler
+# (src/dengeleme_kosulu.py). Burada olmayan ay için bir sonraki ayın 5'i sayılır (2026'da en geç gün 5'iydi).
+# TÜİK 2027 takvimini 22.12.2026'da henüz yayımlamamıştı (2026 takvimi 1 Ocak 2026'da çıktı); 4 Ocak basında
+# yazan beklenen gün. Resmi takvim çıkınca kontrol edilir; farklıysa yalnız "gecikti" uyarısının günü değişir,
+# dengeleme her durumda verinin kendisini bekler.
+aciklama:
+  "2026-12": 2027-01-04

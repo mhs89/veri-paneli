@@ -156,7 +156,7 @@ def test_bu_haftanin_listesi_yoksa_dengeleme_yapilmaz(ortam, monkeypatch, tmp_pa
 def kayit_ortami(ortam, tmp_path, monkeypatch):
     """ik.main'i geçici klasörde koşturur; Aralık kaydı var, Ocak kaydı yok."""
     import borsapy as bp
-    from src import esit_agirlik, evren
+    from src import esit_agirlik, evren, ileri_olcum
     from src import toplam_getiri as tg
 
     klasor = tmp_path / "data" / "ileri_kayit"
@@ -189,6 +189,7 @@ def kayit_ortami(ortam, tmp_path, monkeypatch):
     monkeypatch.setattr(ik, "y_satiri", lambda *a: {"kural": "Y"})
     monkeypatch.setattr(ik, "y_hisseleri", lambda *a: [])
     monkeypatch.setattr(evren, "sektor_haritasi", lambda *a, **k: {"A": "Banka", "B": "Enerji", "YENI": "Gıda", "ESKI": "Gıda"})
+    monkeypatch.setattr(ileri_olcum, "yaz", lambda *a: [])      # ayrı testi var; ağa çıkıyor
     monkeypatch.setattr(esit_agirlik, "havuz", lambda: {"bist30": ["A"], "diger": ["B"]})
     return klasor
 
@@ -286,3 +287,51 @@ def test_yedek_kosu_eksik_sektoru_tamamlar(kayit_ortami, monkeypatch):
 def test_gecmis_kayda_sektor_yazilmaz(kayit_ortami):
     ik.main()   # 10 Aralık kaydı 3 günden eski
     assert "sektor" not in _oku(kayit_ortami, "kayit_2026-12-10.json")
+
+
+# ------------------------------------------------ prova ve Temmuz karşılaştırması
+def test_prova_hicbir_kayda_yazmaz(kayit_ortami, monkeypatch, tmp_path):
+    from src import evds, prova
+    _borsapy(monkeypatch, tufe=(("2026-11-01", 30.08),))
+    monkeypatch.setattr(prova, "date", _gun(2026, 12, 29))
+    monkeypatch.setattr(prova, "OZET", tmp_path / "ozet.txt")
+    monkeypatch.setattr(evds, "politika_faizi_yedek", lambda *a, **k: 0.36)
+    monkeypatch.setattr(evds, "tufe_yillik_yedek", lambda *a, **k: (pd.Timestamp("2026-11-30"), 0.3008))
+    once = {p: p.read_bytes() for p in (tmp_path / "data").rglob("*") if p.is_file()}
+    prova.main()
+    assert {p: p.read_bytes() for p in (tmp_path / "data").rglob("*") if p.is_file()} == once
+    m = (tmp_path / "ozet.txt").read_text(encoding="utf-8")
+    assert "04.01.2027 dengelemesi Aralık 2026 TÜFE'sini bekler" in m and "eldeki Kasım 2026" in m
+    assert "YENI" not in m and "ESKI" not in m      # özet herkese açık: hisse kodu yok
+
+
+def test_temmuzda_geride_kalan_sepet_kapanmaz(ortam, monkeypatch):
+    """8 Aralık kuralı Temmuz'da gerideyse sepeti kalıcı kapatıyordu; artık yalnız bilgi (Mustafa 22.12.2026)."""
+    from src import canli_takip
+    _borsapy(monkeypatch, tufe=(("2027-06-01", 28.0),))
+    monkeypatch.setattr(bs, "date", _gun(2027, 7, 5))
+    monkeypatch.setattr(canli_takip, "listeler", lambda *a: {date(2027, 7, 5): pd.DataFrame({"kod": ["YENI"]})})
+    monkeypatch.setattr(bs, "toplam_deger", lambda *a: {"strateji": 1.05, "sabit": 1.30, "bist100": 1.4})
+    assert bs.main() == 0
+    h = bs.hedef(ortam)
+    assert h["mod"] == "birlesik" and [x["kod"] for x in h["hisseler"]] == ["YENI"] and "Ocak 2028" in h["not"]
+
+
+def test_karar_karti_beklemeyi_ve_nedenini_yazar(ortam, monkeypatch):
+    from datetime import datetime
+
+    import streamlit_app as sa
+    _borsapy(monkeypatch, tufe=(("2026-11-01", 30.08),))
+    bs.main()
+
+    class Saat(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2027, 1, 4, 9, 0, tzinfo=tz)
+    yazilan = []
+    monkeypatch.setattr(sa, "datetime", Saat)
+    monkeypatch.setattr(sa.st, "markdown", lambda m, **k: yazilan.append(m))
+    sa.karar_karti({"kapi": {"rejim": "yukselis", "fark": 0.05}})
+    m = " ".join(yazilan)
+    assert "Aralık 2026 TÜFE'si bekleniyor" in m and "08.12" in m or "8 Aralık" in m
+    assert "%40" in m and "%60" not in m
