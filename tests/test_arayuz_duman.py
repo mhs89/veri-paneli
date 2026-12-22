@@ -2108,26 +2108,35 @@ def test_dususte_dayananlar_sekmesi(sahte_veri):
         yol.unlink()
 
 
+def _fon(kod, **d):
+    return {"kod": kod, "ad": f"{kod} PORTFÖY <FON>", "uygun": True, "neden": "", "oneri": False, "puan": 50.0, "ucret": 1.5,
+            "buyukluk": 4e9, "net_1y": 0.343, "net_3y": 0.403, "dalgalanma": 0.0017, "kotu_hafta": 0.005, "ozel_ks_pay": 0.62, **d}
+
+
 def test_fonlar_sayfasi(sahte_veri):
-    """Hesap haftalık işte (src/fonlar); sayfa yalnız raporlar/fonlar.json'u gösterir."""
+    """Hesap haftalık işte (src/fonlar); sayfa yalnız raporlar/fonlar.json'u gösterir. Altın kovası 22.12.2026'da kalktı."""
     from streamlit.testing.v1 import AppTest
     import json as _json
     import os
 
-    v = {"tarih": "2026-12-21", "yil": 3, "eksik": [], "endeks_hisseleri": {"XU030": ["AKBNK", "ASELS"],
-                                                                          "tarih": "2026-12-21"}, "kovalar": {
-        "bist30": {"ad": "BIST 30 endeks fonu", "pay_notu": "Hisse payının yarısı", "aciklama": "ESKİ METİN", "kiyas": "BIST 30 fiyat endeksi",
-                   "kiyas_yillik": 0.3, "stopaj": 0.0, "fonlar": [
-                       {"kod": "AAA", "ad": "A PORTFÖY BIST 30", "puan": 80.0, "oneri": True, "uygun": True,
-                        "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "reel_net": 0.01, "neden": "",
-                        "icerik": {"ay": "2026-11", "yayin": "02.12.2026 16:32:56", "bildirim": "1",
-                                   "hisseler": [{"kod": "ASELS", "oran": 0.1342}, {"kod": "TUPRS", "oran": 0.1167}]}},
-                       {"kod": "Z30EA", "ad": "Z30EA (borsa yatırım fonu)", "byf": True, "islem_tl": 5e6,
-                        "puan": None, "uygun": False, "ucret": None, "takip_fark": 0.1,
-                        "neden": "farklı endeks (eşit ağırlık)", "icerik": {"hata": "raporun biçimi okunamadı"}}]},
-        "katilim": {"ad": "Katılım para piyasası fonu", "kiyas": "Kovadaki fonların ortancası", "stopaj": 0.175,
-                    "fonlar": [{"kod": "KTV", "ad": "K", "puan": 60.0, "oneri": True, "uygun": True, "ucret": 1.0,
-                                "buyukluk": 1e10, "akran_fark": 0.005, "reel_net": -0.02, "neden": ""}]}}}
+    akran = {"tur": "akran", "kiyas": "Benzer fonların ortası", "stopaj": 0.175, "tarih": "2026-12-21"}
+    v = {"surum": 2, "tarih": "2026-12-21", "yil": 3, "bekletilen": {},
+         "endeks_hisseleri": {"XU030": ["AKBNK", "ASELS"], "tarih": "2026-12-21"},
+         "elindeki": {"kod": "KTV", "uygun": True, "neden": "", "daha_iyi": ["UCUZ", "BENZER"]},
+         "kovalar": {
+             "kira": {**akran, "ad": "Kira sertifikası fonu", "fonlar": [
+                 _fon("BENZER", ucret=1.0, net_1y=0.36, oneri=True, puan=70.0), *[_fon(f"K{i}", puan=60.0 - i) for i in range(6)],
+                 _fon("KTV", puan=40.0), _fon("PAHALI", uygun=False, neden="ücreti yüksek", ucret=2.4, puan=None)]},
+             "katilim": {**akran, "tarih": "2026-12-14", "ad": "Katılım para piyasası fonu",
+                         "fonlar": [_fon("UCUZ", ucret=0.4, net_1y=0.373, ozel_ks_pay=0.02, oneri=True)]},
+             "hisse_aktif": {"tur": "aktif", "ad": "Hisse seçen fonlar", "kiyas": "BIST 100 (temettü dahil)", "stopaj": 0.0,
+                             "tarih": "2026-12-21", "fonlar": [_fon("SECEN", uygun=False, neden="fon küçük", kotu_donem=0.01)]},
+             "bist30": {"tur": "endeks", "ad": "BIST 30 endeks fonu", "kiyas": "BIST 30 (temettü dahil)", "stopaj": 0.0,
+                        "tarih": "2026-12-21", "fonlar": [
+                            _fon("AAA30", byf=True, ucret=0.25, ucret_yaklasik=True, takip_fark=-0.007, oneri=True,
+                                 icerik={"ay": "2026-11", "yayin": "02.12.2026 16:32:56", "bildirim": "1",
+                                         "hisseler": [{"kod": "ASELS", "oran": 0.1342}, {"kod": "TUPRS", "oran": 0.1167}]}),
+                            _fon("BBB", takip_fark=0.01, icerik={"hata": "raporun biçimi okunamadı"})]}}}
     yol = Path(os.environ["RAPOR_KLASORU"]) / "fonlar.json"
     yol.write_text(_json.dumps(v), encoding="utf-8")
     try:
@@ -2136,11 +2145,18 @@ def test_fonlar_sayfasi(sahte_veri):
         at.run()
         assert not at.exception, [e.message for e in at.exception]
         metin = _sayfa_metni(at)
-        assert "Öne çıkan <b>AAA</b>" in metin and "<b>AAA</b> ★" in metin and "günde 5 mn" in metin
-        assert "temettünün payı yılda yaklaşık 2,8 puandı" in metin and "ESKİ METİN" not in metin   # açıklama koddan
-        assert len(at.dataframe) == 3      # iki kova + bir fonun hisse listesi
+        assert ">Altın fonu" not in metin and metin.index("Elinizdeki fon: KTV") < metin.index(">Kira sertifikası fonu")
+        assert "100.000 TL'de vergi sonrası <b>3.000 TL</b>" in metin and "repo, mevduat ve tahvil yok" in metin
+        assert "Öne çıkan <b>BENZER</b>" in metin and "<b>BENZER</b> ★" in metin and "&lt;FON&gt;" in metin
+        assert "<b>KTV</b> <span class='simdi'>sizde</span>" in metin           # sırası geride olsa da açıkta
+        assert "≈%0,25" in metin and "**Ücreti yüksek:** PAHALI" in metin and "**Fon küçük:** SECEN" in metin
+        assert "Bu türde bütün ölçütleri geçen fon yok" in metin and "Bu tür 14.12.2026 verisiyle" in metin
         assert any("Kasım 2026 sonu, 2 hisse, fon değerinin %25" in m.value for m in at.markdown)
         assert any("okunamadı" in m.value for m in at.markdown)
+        # eski biçim (21.12.2026) ya da dosya yokken depodaki ilk sonuç gösterilir, sayfa çökmez
+        yol.write_text(_json.dumps({"tarih": "2026-12-21", "kovalar": {"altin": {"ad": "Altın fonu", "fonlar": []}}}), encoding="utf-8")
+        at.run()
+        assert not at.exception and "Altın fonu" not in _sayfa_metni(at)
     finally:
         yol.unlink()
 

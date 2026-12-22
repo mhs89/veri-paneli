@@ -31,10 +31,16 @@ def pdf_hisseleri(metin: str, bilinen: set[str]) -> tuple[str | None, list[dict]
     Kurucuya göre biçim değişiyor; ortak nokta: her pay satırında ISIN var ve satırın oranı (fon portföy değerine
     göre %) ISIN'den hemen önce yazılı. Hisse kodu ISIN'den önceki parçada (ya da hemen ardından yapışık) geçen,
     `bilinen` BIST kodlarından biri. Aynı kod birden çok satırda geçerse oranlar toplanır."""
+    satir = re.findall(r"^([A-Z][A-Z0-9]{2,5})\.E\s.*\s(\d{1,3},\d{2})%\s*$", metin, re.M)   # "KOD.E ... Grup% Toplam%"
+    satir = [(k, o) for k, o in satir if k in bilinen]
     m = _AY.search(metin)
     ay = f"{m.group(2)}-{AYLAR[m.group(1)]:02d}" if m else None
     duz = re.sub(r"\s+", " ", metin)
     hisseler: dict[str, float] = {}
+    for k, o in satir:
+        hisseler[k] = hisseler.get(k, 0.0) + float(o.replace(",", ".")) / 100
+    if satir:
+        return ay, sorted(({"kod": k, "oran": round(v, 4)} for k, v in hisseler.items()), key=lambda x: -x["oran"])
     onceki = 0
     for mi in _ISIN.finditer(duz):
         once = duz[onceki:mi.start()]
@@ -57,6 +63,18 @@ def pdf_hisseleri(metin: str, bilinen: set[str]) -> tuple[str | None, list[dict]
         hisseler[kod] = hisseler.get(kod, 0.0) + float(mo.group(1).replace(",", ".")) / 100
     liste = sorted(({"kod": k, "oran": round(v, 4)} for k, v in hisseler.items()), key=lambda x: -x["oran"])
     return ay, liste
+
+
+def yonetim_ucreti(metin: str, yil: int | None, ay: int | None) -> float | None:
+    """Raporun "Fon Yönetim Ücreti <tutar> <oran> %" satırından yaklaşık yıllık ücret (%): aylık oran × yıl/ay günü.
+    TEFAS borsa yatırım fonlarının ücretini vermiyor; bu gerçekleşen kesintidir."""
+    from calendar import monthrange
+    m = re.search(r"Yönetim\s+Ücreti\s+([\d.]+,\d{2})\s+(\d+,\d+)\s*%", metin) \
+        or re.search(r"\bd\)\s*Yönetim\s+Ücreti\s+([\d.]+,\d{2})\s+(0,\d{3,})", metin)      # Ziraat biçimi
+    if not m or not yil or not ay:
+        return None
+    u = float(m.group(2).replace(",", ".")) * 365 / monthrange(int(yil), int(ay))[1]
+    return round(u, 2) if 0 < u < 6 else None
 
 
 def gecerli_mi(hisseler: list[dict], en_az: float = 0.5) -> bool:

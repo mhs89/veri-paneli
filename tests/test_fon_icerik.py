@@ -72,3 +72,20 @@ def test_gecerlilik():
 def test_bilinmeyen_kod_ve_tahvil_alinmaz():
     _, h = fi.pdf_hisseleri(METIN, {"AKBNK"})
     assert [x["kod"] for x in h] == ["AKBNK"]
+
+
+def test_yonetim_ucreti_aylik_kesintiden():
+    # KTV Kasım 2026 raporu: ayda %0,1184 -> yılda yaklaşık %1,44 (TEFAS'taki ücret %1,50)
+    m = "Satımlarda Ödenen Komisyonlar\n2.227.550,70 0,0056 %\nFon Yönetim Ücreti 46.922.276,51 0,1184 %\nKayda Alma Ücreti 635.485,08 0,0016 %"
+    assert fi.yonetim_ucreti(m, 2026, 11) == 1.44
+    z = "c) Takasa Borçlar 0,00 0,000000\nd) Yönetim Ücreti      18.402.048,35        0,042836\n"
+    assert fi.yonetim_ucreti(z, 2026, 11) == 0.52          # ZPX30
+    assert fi.yonetim_ucreti("boş", 2026, 11) is None and fi.yonetim_ucreti(m, None, 11) is None
+
+
+def test_kod_e_bicimi_satir_sonu_toplam_yuzde():
+    m = """III-FON PORTFÖY DEĞERİ TABLOSU
+AGESA.E AGESA HAYAT VE EMEKLİLİK A.Ş. TRECUHE00019 0,00% 0 42.960,00 231,24 22.05.2026 0,00% 0 0 200,3 8.604.888,00 0,29% 0,28%
+AGESA.E AGESA HAYAT VE EMEKLİLİK A.Ş. TRECUHE00019 0,00% 0 24.145,00 231,38 25.05.2026 0,00% 0 0 200,3 4.836.243,50 0,16% 0,16%
+AKBNK.E AKBANK TRAAKBNK91N6 0,00% 0 1,00 1,00 25.05.2026 0,00% 0 0 1 1,00 9,00% 8,50%"""
+    assert fi.pdf_hisseleri(m, {"AGESA", "AKBNK"})[1] == [{"kod": "AKBNK", "oran": 0.085}, {"kod": "AGESA", "oran": 0.0044}]

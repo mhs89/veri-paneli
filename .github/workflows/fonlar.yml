@@ -1,7 +1,7 @@
 name: Fonlar
 
-# src/fonlar.py: dağılımın her payı için aday fonlar (BIST 30 endeks, altın, katılım para piyasası), kalıcı
-# ölçütlerle sıralama (takip farkı, ücret, büyüklük) -> raporlar/fonlar.json (uygulamada "Fonlar" sayfası).
+# src/fonlar.py: altı fon kovası (kira sertifikası, katılım para piyasası, yabancı hisse, temettü/katılım endeksi,
+# hisse seçen, BIST 30 endeks), sabit ölçekli puan -> raporlar/fonlar.json (uygulamada "Fonlar" sayfası).
 # Yalnız bilgi: dağılım, puan, liste ve sepet değişmez. Veri herkese açık fon verisi; özet kayda da basılır.
 on:
   workflow_dispatch: {}   # cumartesi 07:30 zamanlayici.yml başlatır
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: cat raporlar/fonlar_ozet.txt raporlar/fonlar_tani.txt 2>/dev/null || echo "özet yok"
       - name: Çıktıları gizli repoya kaydet
-        if: success() && env.KISISEL_REPO != ''   # veri hatasında önceki sonuç kalır
+        if: success() && env.KISISEL_REPO != '' && github.ref == 'refs/heads/main'   # veri hatasında önceki sonuç kalır
         uses: ./.github/actions/kisisel-kaydet
         with:
           yollar: "raporlar/fonlar.json raporlar/fonlar_ozet.txt"
