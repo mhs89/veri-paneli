@@ -1,30 +1,24 @@
-import sys, re, html
+import sys, time
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src import hazir_veri as hv, hisse_dosyasi as hd, hisse_ekrani as he, bilanco_analisti as ba, tms29, evren, sirket_raporu as sr
 from playwright.sync_api import sync_playwright
-C = Path("cikti"); C.mkdir(exist_ok=True); g = []
-sek = evren.sektor_haritasi()
-tms29.yukle(); T = __import__("time").time()
-with __import__("concurrent.futures", fromlist=["x"]).ThreadPoolExecutor(4) as h:
-    R = dict(zip(sys.argv[1:], h.map(lambda q: (sr.olustur(q), hd.kap_oku(q)), sys.argv[1:])))
-print("sure", round(__import__("time").time() - T), flush=True)
-for kod in sys.argv[1:]:
-    r, d = R[kod]
-    a = ba.analiz(kod, d["k"], sek.get(kod), tms29.carpan)
-    el = r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip(".") if r.karar and r.karar[0] == "elendi" else None
-    o = [m for m in r.oran_maddeleri if not (ba.listede_mi(kod) and m.baslik in ("F/K", "FD/FAVÖK"))]
-    alma, almama = hd.adaylar(r.bilanco_maddeleri, o, a, None, None, el, sr.skor_uyarilari(r.skor) if r.skor else [])
-    h = f"<h3>{kod}</h3>" + he.neden_html(alma, almama, hd.sinirlar(a)) + "<h4 class='b'>Bilanço</h4>" + he.bilanco_html({"analiz": a, "zaman": d["zaman"]})
-    print("METIN", kod, re.sub(r"(\s*/\s*)+", " / ", html.unescape(re.sub(r"<[^>]+>", " / ", h))), flush=True)
-    g.append((kod, h))
+C = Path("cikti"); C.mkdir(exist_ok=True); U = "http://localhost:8501/"
+kod = sys.argv[1]
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome")
     for tema in ("light", "dark"):
-        for kod, h in g:
-            p = b.new_page(viewport={"width": 390, "height": 600}, device_scale_factor=2)
-            r_ = "#fff;color:#31333f" if tema == "light" else "#0e1117;color:#fafafa"
-            p.set_content(f"<body style='margin:14px;font-family:Source Sans 3,sans-serif;background:{r_}'><style>.b{{font-size:1.05rem;margin:22px 0 4px}}</style>{he.STIL}{h}")
-            print(kod, tema, "genislik", p.evaluate("document.documentElement.scrollWidth"))
-            p.screenshot(path=str(C / f"{kod}_{tema}.png"), full_page=True)
+        c = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1.5, color_scheme=tema, is_mobile=True, has_touch=True, locale="tr-TR")
+        p = c.new_page(); t = time.time(); p.goto(U + f"?s=hisse&h={kod}")
+        try:
+            p.wait_for_selector(".neden", timeout=150000); ilk = time.time() - t
+            for _ in range(60):
+                time.sleep(1)
+                if not p.locator('[data-testid="stStatusWidget"]').count(): break
+            tam = time.time() - t
+            boy = p.evaluate("Math.max(...[...document.querySelectorAll('[data-testid=stMain],section')].map(e=>e.scrollHeight))")
+            p.set_viewport_size({"width": 390, "height": min(int(boy) + 60, 9000)}); time.sleep(2)
+            m = p.locator("[data-testid=stMain]").inner_text()
+            print(f"SAYFA {kod} {tema} ilk={ilk:.0f}sn tam={tam:.0f}sn boy={boy} istisna={p.locator('[data-testid=stException]').count()}")
+            if tema == "light": print("METIN", m[m.find("Neden alınır"):][:2600].replace("\n", " / "))
+        except Exception as e: print("HATA", kod, tema, str(e)[:300])
+        p.screenshot(path=str(C / f"{kod}_{tema}.png")); c.close()
     b.close()
