@@ -3,8 +3,31 @@
 15.12.2026 (PR #72): CI'da yavaş koşan arayüz duman testi zaman aşımına uğrayınca uygulama TCMB'den endeksi yükleyip
 modül değişkeninde bıraktı; sonraki mali tablo testleri rakamları enflasyona göre çevirdi ve kırıldı. Endeks gereken
 test onu kendisi verir (tms29.ayarla) ya da monkeypatch ile kurar.
+
+22.12.2026: bütün testler ağsız koşar. Sahte veriyle değiştirilmemiş tek bir çağrı, kaynak yavaşken duman testini 60 sn
+zaman aşımına düşürdü; aylık ileri kayıt önce testleri koştuğu için o gün kayıt da yazılmazdı. Ad çözümü kapalı:
+unutulan çağrı hemen hata verir, kod kaynağa ulaşılamamış gibi davranır.
 """
+import socket
+
 import pytest
+
+_COZ = socket.getaddrinfo
+_YEREL = {"localhost", "127.0.0.1", "::1", None, ""}
+
+
+def _agsiz(host, *a, **k):
+    if host in _YEREL:
+        return _COZ(host, *a, **k)
+    raise socket.gaierror("testte ağ kapalı")
+
+
+@pytest.fixture(autouse=True)
+def _ag_kapali(monkeypatch):
+    for ad in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"):
+        monkeypatch.delenv(ad, raising=False)
+        monkeypatch.delenv(ad.lower(), raising=False)
+    monkeypatch.setattr(socket, "getaddrinfo", _agsiz)
 
 
 @pytest.fixture(autouse=True)

@@ -5978,10 +5978,13 @@ def sekme_fonlar() -> None:
     except (OSError, ValueError):
         st.caption("Henüz hesaplanmadı (haftalık iş cumartesi çalışır).")
         return
-    for kova in v.get("kovalar", {}).values():
+    from src import fonlar as fn
+    guncel = fn.ayar_oku()["kovalar"]   # açıklama koddan: düzeltilen metin haftalık hesabı beklemesin
+    for anahtar, kova in v.get("kovalar", {}).items():
         st.markdown(f"**{kova['ad']}** · {kova.get('pay_notu') or ''}")
-        if kova.get("aciklama"):
-            st.caption(kova["aciklama"])
+        aciklama = (guncel.get(anahtar) or {}).get("aciklama") or kova.get("aciklama")
+        if aciklama:
+            st.caption(aciklama)
         tablo = fon_tablosu(kova)
         if tablo.empty:
             st.caption("Bu payda aday fon bulunamadı.")
