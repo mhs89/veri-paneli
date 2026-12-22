@@ -15,8 +15,8 @@ bul, adlar = canli_takip.etiket_bulucu()
 t = df.drop_duplicates("kod")
 out["kalan"], out["cikan"] = canli_takip.canli_secim(t.copy(), bul); out["adlar"] = adlar; an("liste")
 out["b30"] = evren.endeks_uyeleri("XU030"); out["sepet"] = sf.sepet(out["kalan"]); an("sepet")
-eksik = [k for k in kodlar + ["AKBNK", "GARAN", "YKBNK", "ISCTR", "HALKB", "VAKBN", "TSKB", "ALBRK", "ANSGR", "TURSG", "ANHYT", "AGESA"] if k not in set(t["kod"])]
+eksik = [k for k in "THYAO EREGL ENKAI PGSUS TAVHL BRSAN BRYAT ISDMR HUNER BESTE MARTI MEGMT BIGEN BMSTL ODINE DOFRB KLYPV EGEEN SDTTR CLEBI".split() + ["AKBNK", "GARAN", "YKBNK", "ISCTR", "HALKB", "VAKBN", "TSKB", "ALBRK", "ANSGR", "TURSG", "ANHYT", "AGESA"] if k not in set(t["kod"])]
 out["ek"] = tarama.puanla(eksik, likit); an(f"ek {len(eksik)}")
-out["etiket"] = {k: metrikler._guvenli(lambda k=k: etiketler.temel_canli(k)) for k in sorted(set(kodlar) | set(t["kod"]))}; an("etiket")
+out["etiket"] = {k: metrikler._guvenli(lambda k=k: etiketler.temel_canli(k)) for k in sorted(set(t["kod"]))}; an("etiket")
 out["oranlar"] = pd.read_csv("data/oranlar.csv", index_col="kod")
 Path(sys.argv[1]).write_bytes(pickle.dumps(out)); an("bitti")
