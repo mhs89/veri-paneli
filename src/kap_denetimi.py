@@ -230,6 +230,17 @@ def bayraklar(r: dict) -> list[str]:
     return out
 
 
+def _kar_degisimi(r: dict, nominal: bool) -> float | None:
+    """Son 12 ay net kârın bir yıl önceki son 12 aya göre reel değişimi; tanım temel_test.reel_kar_degisim ile aynı."""
+    from src import oranlar
+
+    L, ky = etiket(r["son"]), kalemler(r, nominal)
+    net, net0 = (oranlar.soy(ky, "ana_net", t, L, hedef=L, nominal=nominal) for t in (L, (L[0] - 1, L[1])))
+    if net is None or net0 is None or net0 <= 0:
+        return None
+    return -1.0 if net <= 0 else round(net / net0 - 1, 4)
+
+
 def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, nominal: bool) -> tuple[dict, dict]:
     """Tek hisse: (kullanılacak oranlar, {veri_durumu, veri_notu, kap_no, kap_tarih, kap_bayrak}).
 
@@ -253,7 +264,7 @@ def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, 
             return h, {**ek, "veri_durumu": TUTUYOR}
         if kod in PAY_GRUBU:
             return h, {**ek, "veri_durumu": BOS if bos else TUTMUYOR, "veri_notu": fark_metni(f) or "mali tablo boş geldi"}
-        return k, {**ek, "veri_durumu": KAPTAN,
+        return k, {**ek, "veri_durumu": KAPTAN, "kap_kar_degisim": _kar_degisimi(r, n),
                    "veri_notu": "kaynağın mali tablosu boş geldi, rakamlar KAP raporundan" if bos else f"rakamlar KAP raporundan ({fark_metni(f)})"}
     if bos:
         return h, {**ek, "veri_durumu": BOS, "veri_notu": "kaynağın mali tablosu boş geldi, KAP raporları son 12 aya yetmiyor"}
@@ -280,6 +291,17 @@ def engelliler(df=None) -> dict[str, str]:
         return {}
     kotu = df[~df["veri_durumu"].map(kullanilir_mi)]
     return {str(k): str(n) if isinstance(n, str) and n else OKUNAMADI for k, n in kotu["veri_notu"].items()}
+
+
+def kar_degisimi(kod: str) -> tuple[bool, float | None]:
+    """(rakamı KAP'tan mı, reel kâr değişimi): kaynağın tablosu kullanılamayan hissede düşen bıçak kontrolü de KAP kârıyla."""
+    from src import oranlar
+
+    df = oranlar.oku()
+    if df is None or "veri_durumu" not in df or kod not in df.index or df.at[kod, "veri_durumu"] != KAPTAN:
+        return False, None
+    v = df.at[kod, "kap_kar_degisim"] if "kap_kar_degisim" in df else None
+    return True, None if v is None or v != v else float(v)
 
 
 # ---------------------------------------------------------------- KAP'tan alma

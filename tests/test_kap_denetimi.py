@@ -76,6 +76,8 @@ def test_konsolide_olmayan_rakam_kaptan_duzelir():
     ky, h = _kaynak(solo)
     h2, ek = kd.kontrol("EKGYO", h, ky, r, 5e9, "GYO", False)
     assert ek["veri_durumu"] == kd.KAPTAN and h2["net_soy"] == pytest.approx(90e6 + 100e6 * K3 - 60e6, abs=1)
+    k = kd.hesapla(r, 5e9, "GYO")
+    assert ek["kap_kar_degisim"] == pytest.approx(k["net_kar_buyume_reel"], abs=1e-3)      # düşen bıçak kontrolü de KAP kârıyla
     assert "net kâr" in ek["veri_notu"] and kd.kullanilir_mi(ek["veri_durumu"])
 
 
@@ -190,3 +192,22 @@ def test_bos_bilancoda_bayrak_kaptan_kap_yoksa_hisse_bos_sayilir():
     assert m["kirmizi_bayraklar"] == ["kaynaktan"]
     tarama._kap_bayraklari(m, {}, pd.Series({"veri_durumu": kd.OKUNAMADI, "kap_bayrak": float("nan")}))
     assert m["veri_durumu"] == kd.BOS
+
+
+def test_baska_nitelikteki_yil_sonu_raporu_ancak_rakami_baglanirsa():
+    """TRALT, JANTS: yıl sonu raporu "Konsolide Olmayan", yeni rapor konsolide; açılış özkaynağı aynıysa aynı tabandır."""
+    r = _rapor()
+    rap = {"10": [2025, 4, "2026-03-10"], "20": [2026, 3, "2026-11-05"]}
+    for oz, beklenen in ((800e6, True), (650e6, False)):
+        yil = {**r["yil"], "nitelik": "Konsolide Olmayan", "bil": _bil(oz)}
+        x = kd.rapor_sec(rap, lambda no: copy.deepcopy({"10": yil, "20": r["son"]}[no]))
+        assert bool(x["yil"]) is beklenen
+
+
+def test_ara_donem_bilancosu_ve_ozel_hesap_yili():
+    assert kd._takvim("2026-08-31") == (2026, 3) and kd._takvim("2026-10-31") == (2026, 3) and kd._takvim("2026-01-31") == (2025, 4)
+    r = _rapor()
+    r["son"]["bil0"] = _bil(800e6 * K3 * 1.01)                       # şirketin kendi çevirdiği yıl sonu: çarpan ondan ölçülür
+    assert kd._yil_carpani(r) == pytest.approx(K3 * 1.01)
+    r["son"]["bil0"] = _bil(800e6 * K3 * 1.2)                        # düzeltilmiş rapor: TÜFE modeli
+    assert kd._yil_carpani(r) == pytest.approx(K3)
