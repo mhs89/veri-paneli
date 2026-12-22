@@ -2079,7 +2079,7 @@ def test_fonlar_sayfasi(sahte_veri):
         assert not at.exception, [e.message for e in at.exception]
         metin = _sayfa_metni(at)
         assert ">Altın fonu" not in metin and metin.index("Elinizdeki fon: KTV") < metin.index(">Kira sertifikası fonu")
-        assert "100.000 TL'de vergi sonrası <b>3.000 TL</b>" in metin and "repo, mevduat ve tahvil %0" in metin
+        assert "100.000 TL'de vergi sonrası <b>3.000 TL</b>" in metin and "repo, mevduat ve tahvil yok" in metin
         assert "Öne çıkan <b>BENZER</b>" in metin and "<b>BENZER</b> ★" in metin and "&lt;FON&gt;" in metin
         assert "<b>KTV</b> <span class='simdi'>sizde</span>" in metin           # sırası geride olsa da açıkta
         assert "≈%0,25" in metin and "**Ücreti yüksek:** PAHALI" in metin and "**Fon küçük:** SECEN" in metin
