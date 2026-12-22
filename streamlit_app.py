@@ -6099,6 +6099,11 @@ FON_NOTU = {
 FON_ACIK = 5        # kova başına açık satır; kalanı katlı
 
 
+def _fon_adi(ad: str | None) -> str:
+    """'... FONU (HİSSE SENEDİ YOĞUN FON)' -> parantezsiz ad."""
+    return " ".join(re.sub(r"\([^)]*\)", " ", ad or "").replace("HİSSE SENEDİ YOĞUN BORSA", "BORSA").split())
+
+
 def fon_satiri(f: dict, tur: str, elde: str | None) -> list[str]:
     """Fonlar tablosunun bir satırı (hesap src/fonlar.py). elde: Mustafa'nın elindeki fonun kodu."""
     ad = f"<b>{f['kod']}</b>" + (" ★" if f.get("oneri") else "") + (" <span class='simdi'>sizde</span>" if f["kod"] == elde else "")
@@ -6136,7 +6141,7 @@ def elindeki_bolumu(v: dict, notu: str | None = None) -> None:
     e = v.get("elindeki")
     if not e:
         return
-    tur = {f["kod"]: k["ad"].replace(" fonu", "") for k in v["kovalar"].values() for f in k["fonlar"]}
+    tur = {f["kod"]: k["ad"].replace(" fonu", "").replace("Katılım para", "Para") for k in v["kovalar"].values() for f in k["fonlar"]}
     fon = {f["kod"]: f for k in v["kovalar"].values() for f in k["fonlar"]}
     ben, iyi = fon[e["kod"]], [fon[k] for k in e["daha_iyi"]]
     bolum(f"Elinizdeki fon: {ben['kod']}")
@@ -6217,17 +6222,20 @@ def sekme_fonlar() -> None:
         if not kova:
             continue
         bolum(ka["ad"])
-        st.markdown(ka["aciklama"])            # açıklama koddan: düzeltilen metin haftalık hesabı beklemesin
         oneri = next((f for f in kova["fonlar"] if f.get("oneri")), None)
         if oneri:
-            st.markdown(f"Öne çıkan <b>{oneri['kod']}</b>, {_h.escape(oneri.get('ad') or '')}", unsafe_allow_html=True)
+            reel = "" if oneri.get("reel_net") is None else (
+                f" {'Son 3 yılda' if (oneri.get('gun') or 0) >= 725 else 'Kurulduğundan beri'} vergi ve enflasyondan sonra "
+                f"yılda {fark_html(oneri['reel_net'])}.")
+            st.markdown(f"Öne çıkan <b>{oneri['kod']}</b>, {_h.escape(_fon_adi(oneri.get('ad')))}.{reel}", unsafe_allow_html=True)
         else:
             st.markdown("<span class='uyarirenk'>Bu türde bütün ölçütleri geçen fon yok.</span>", unsafe_allow_html=True)
         acik, kalan = fon_satirlari(kova, elde)
         tablo(acik, FON_SUTUN[kova["tur"]])
         st.caption(FON_NOTU[kova["tur"]].format(kiyas=kova["kiyas"], stopaj=_sayi_tr(kova["stopaj"] * 100, 1 if kova["stopaj"] * 100 % 1 else 0))
                    + (f" Bu tür {_tarih(kova['tarih'])} verisiyle." if kova.get("tarih") != v.get("tarih") else ""))
-        st.markdown(f"<span class='sonuk'>{_h.escape(ka['pay_notu'])}</span>", unsafe_allow_html=True)
+        # açıklama koddan: düzeltilen metin haftalık hesabı beklemesin
+        st.markdown(f"{ka['aciklama']} <span class='sonuk'>{_h.escape(ka['pay_notu'])}</span>", unsafe_allow_html=True)
         with st.expander("Diğer fonlar ve elenenler"):
             if kalan:
                 tablo(kalan, FON_SUTUN[kova["tur"]])
