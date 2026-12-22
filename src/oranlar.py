@@ -169,7 +169,9 @@ def kalemleri_ayikla(df: pd.DataFrame, tur: str) -> dict[str, dict[str, float]]:
     for ad, adaylar in KALEMLER[tur].items():
         yedek = None
         for aday in adaylar:
-            idx = [i for i, a in enumerate(adlar) if a.startswith(_norm(aday))]
+            # Toplanan kalemde ad TAM eşleşir: "Finansal Borçlardaki Değişim" (nakit akışı) borca ekleniyordu, net borç
+            # ve FD/FAVÖK sanayi şirketlerinin %85'inde yanlıştı (KAP karşılaştırması, 22.12.2026).
+            idx = [i for i, a in enumerate(adlar) if (a == _norm(aday) if ad in TOPLA else a.startswith(_norm(aday)))]
             if not idx:
                 continue
             satirlar = df.iloc[idx if ad in TOPLA else idx[:1]].apply(pd.to_numeric, errors="coerce")
