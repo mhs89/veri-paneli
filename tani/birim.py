@@ -7,7 +7,7 @@ from src import tms29, evren
 tms29.yukle(); K34 = tms29.carpan((2026, 3), (2025, 4)); K32 = tms29.carpan((2026, 3), (2026, 2)); K31 = tms29.carpan((2026, 3), (2026, 1))
 from borsapy._providers.isyatirim import get_isyatirim_provider
 p = get_isyatirim_provider(); par, n = int(sys.argv[1]), int(sys.argv[2])
-kodlar = sorted(set(evren.endeks_uyeleri("XUTUM")))[par::n]
+kodlar = (Path(__file__).parent / "kalan.txt").read_text().split()[par::n]
 AD = ("Hisse Senedi İhraç Primleri", "Kardan Ayrılan Kısıtlanmış Yedekler")
 def bir(k):
     try:
@@ -29,9 +29,13 @@ def bir(k):
             if abs(q4 / q3 / K34 - 1) < .004: kanit.append("N")
             elif abs(q4 / q3 - 1) < .002: kanit.append("E")
     return k, "".join(kanit) or "belirsiz"
-with ThreadPoolExecutor(8) as h: s = dict(h.map(bir, kodlar))
+with ThreadPoolExecutor(3) as h: s = dict(h.map(bir, kodlar))
 g = {}
 for k, v in s.items():
     t = v if v in ("hata", "yok", "belirsiz") else ("NOMINAL" if "E" not in v else "TMS29" if "N" not in v else "KARISIK")
     g.setdefault(t, []).append(k + (":" + v if t == "KARISIK" else ""))
 for t, l in g.items(): print("SONUC", t, len(l), " ".join(l) if t != "TMS29" else "")
+
+for k in ("THYAO", "EREGL", "BIMAS"):
+    d = p._fetch_financial_table(symbol=k, table_name="", financial_group="XI_29", periods=[(2024, 12), (2023, 12), (2024, 9), (2023, 9)])
+    d.index = [str(i).strip() for i in d.index]; print("ESKI", k, d.loc["Satış Gelirleri"].to_dict())

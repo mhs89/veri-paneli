@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src import kap_bilanco as kb, bilanco_analisti as ba, kap_sinyalleri as ks, tms29, evren, oranlar as o, sirket_raporu as sr, metrikler
 tms29.yukle(); h_ = evren.sektor_haritasi()
-KOD = "THYAO LINK ALBRK GARAN KCHOL TUPRS EREGL EKGYO ANSGR ISMEN PETKM BIMAS ASELS SASA FROTO TCELL".split()
+KOD = "THYAO LINK ALBRK GARAN KCHOL TUPRS EREGL EKGYO ANSGR ISMEN PETKM BIMAS ASELS SASA FROTO TCELL KRDMD SOKM ISGYO".split()
 def f(v): return "-" if v is None else f"{v/1e6:.0f}"
 def bir(k):
     try:
@@ -27,5 +27,5 @@ def bir(k):
                 f" | NB {f(a['olculer'].get('net_borc'))}/{f(d.get('net_borc'))} | FAVOK12 {f(fk)}/{f(d.get('favok_soy'))} | ozk {f(s['bil']['ozkaynak'])}/{f((ky.get('ozkaynak_ana') or {}).get('2026Q3'))}")
     except Exception as e:
         import traceback; return f"KIYAS {k} HATA " + traceback.format_exc()[-400:].replace("\n", " ")
-with ThreadPoolExecutor(6) as h:
+with ThreadPoolExecutor(3) as h:
     for r in h.map(bir, KOD): print(r, flush=True)
