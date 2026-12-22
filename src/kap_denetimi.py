@@ -37,8 +37,10 @@ BORC = ("borc_kv", "borc_uv_kv", "borc_uv")
 # ---------------------------------------------------------------- KAP özetleri -> oranlar kalemleri
 
 def _takvim(gun: str) -> tuple[int, int]:
+    """Tarihe en yakın çeyrek sonu: TÜFE endeksi çeyrekliktir (hesap yılı Mayıs ya da Ocak'ta biten şirketler için)."""
     d = date.fromisoformat(gun)
-    return d.year, (d.month + 2) // 3
+    c = round(d.month / 3)
+    return (d.year, c) if c else (d.year - 1, 4)
 
 
 def etiket(o: dict) -> tuple[int, int]:
@@ -58,8 +60,24 @@ def nominal_mi(r: dict) -> bool | None:
     k = tms29.carpan(_takvim(son["bitis"]), _takvim(yil["bitis"])) if a and b else None
     if not k:
         return None
-    oran = a / b
-    return True if abs(oran - 1) < 0.004 else False if abs(oran / k - 1) < 0.004 else None
+    oran = a / b      # uygulamayanda rakam birebir aynıdır; binde birkaç fark düzeltilmiş rapordur (ZGYO), kanıt sayılmaz
+    return True if abs(oran - 1) < 0.0005 else False if abs(oran / k - 1) < 0.004 else None
+
+
+def _yil_carpani(r: dict) -> float | None:
+    """Yıl sonu raporunun TL'sinden son raporun TL'sine çarpan: şirketin kendi çevirdiği yıl sonu özkaynağından ölçülür (hesap
+    yılı çeyrekle bitmeyenlerde model kabadır); ölçülen modelden %3'ten fazla ayrılırsa (düzeltilmiş rapor) TÜFE modeli."""
+    from src import tms29
+
+    son, yil = r["son"], r.get("yil") or {}
+    if not yil:
+        return None
+    model = tms29.carpan(_takvim(son["bitis"]), _takvim(yil["bitis"]))
+    a, b = (son.get("bil0") or {}).get("ozkaynak_toplam"), (yil.get("bil") or {}).get("ozkaynak_toplam")
+    olculen = a / b if a and b and a / b > 0 else None
+    if olculen and (abs(olculen / model - 1) < 0.03 if model else 1.0 < olculen < 1.6):
+        return olculen
+    return model
 
 
 def kalemler(r: dict, nominal: bool) -> dict[str, dict[str, float]]:
@@ -79,8 +97,8 @@ def kalemler(r: dict, nominal: bool) -> dict[str, dict[str, float]]:
         if nominal:
             k = 1.0
         else:
-            a = tms29.carpan(_takvim(son["bitis"]), _takvim(kaynak["bitis"])) if kaynak is not son else 1.0
-            birim = tms29.kayit_birimi(*q, son=L)
+            a = 1.0 if kaynak is son else yil_k if kaynak is r.get("yil") else tms29.carpan(_takvim(son["bitis"]), _takvim(kaynak["bitis"]))
+            birim = oranlar.kayit_birimi("satis" if akim else "ozkaynak", q, L)
             b = tms29.carpan(L, birim) if birim != L else 1.0
             if not a or not b:
                 return
@@ -93,6 +111,7 @@ def kalemler(r: dict, nominal: bool) -> dict[str, dict[str, float]]:
             out.setdefault("fin_borc", {}).setdefault(ad, sum(veri.get(x) or 0.0 for x in BORC) * k)
 
     once = lambda q: (q[0] - 1, q[1])
+    yil_k = None if nominal else _yil_carpani(r)
     koy(L, son, son["kum"], True)
     koy(L, son, son["bil"], False)
     koy(once(L), son, son["kum0"], True)
@@ -187,10 +206,11 @@ def fark_metni(f: dict) -> str:
     return "; ".join(f"{ad} {_mn(a)} / KAP {_mn(b)}" for ad, (a, b) in f.items())
 
 
-def tamam_mi(k: dict | None) -> bool:
-    """KAP hesabı kaynağın yerine geçebilecek kadar dolu mu (son 12 ay kârı, özkaynak; sanayide satış)."""
+def tamam_mi(k: dict | None, r: dict) -> bool:
+    """KAP hesabı kaynağın yerine geçebilecek kadar dolu mu: son 12 ay kârı, özkaynak; satışı olan sanayi şirketinde satış."""
+    satissiz = k is not None and (r["son"].get("kum") or {}).get("satis") is None      # ECZYT, UFUK: raporda hasılat satırı yok
     return bool(k) and k.get("net_soy") is not None and k.get("ozkaynak") is not None and (
-        k.get("finans_turu") != "sanayi" or k.get("satis_soy") is not None)
+        k.get("finans_turu") != "sanayi" or satissiz or k.get("satis_soy") is not None)
 
 
 def bayraklar(r: dict) -> list[str]:
@@ -227,7 +247,7 @@ def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, 
     ceyrek = lambda x: tuple(map(int, str(x["son_ceyrek"]).split("Q")))
     if k and k.get("son_ceyrek") and not bos and ceyrek(k) < ceyrek(h):
         return h, {**ek, "veri_durumu": OKUNAMADI, "veri_notu": f"{h['son_ceyrek']} raporu KAP'tan okunamadı, rakamlar karşılaştırılamadı"}
-    if tamam_mi(k):
+    if tamam_mi(k, r):
         f = {} if bos else farklar(h, k)
         if not bos and (not f or (kod in PAY_GRUBU and _tek_oran(f))):
             return h, {**ek, "veri_durumu": TUTUYOR}
@@ -339,6 +359,16 @@ def _olcekle(o: dict, k: float) -> dict:
     return {a: ({x: (v * k if v is not None else None) for x, v in d.items()} if isinstance(d, dict) else d) for a, d in o.items()}
 
 
+def _bagli(son: dict, o: dict, a, b) -> bool:
+    """a: son rapordaki önceki dönem rakamı, b: o dönemin kendi raporundaki rakam. Aynı ya da yalnız TÜFE oranı kadar büyük mü?"""
+    from src import tms29
+
+    if not a or not b:
+        return False
+    k = tms29.carpan(_takvim(son["bitis"]), _takvim(o["bitis"]))
+    return abs(a / b - 1) < 0.0005 or bool(k) and abs(a / b / k - 1) < 0.01
+
+
 def rapor_sec(raporlar: dict, indir) -> dict | None:
     """Bir şirketin bildirimlerinden {no, tarih, son, yil, gecen}. raporlar: liste_guncelle'nin o koddaki kaydı.
     Aynı dönem için birden çok rapor varsa konsolide olan, aynı nitelikte ise en yenisi (düzeltilmiş rapor) alınır."""
@@ -349,15 +379,17 @@ def rapor_sec(raporlar: dict, indir) -> dict | None:
     if not donem:
         return None
 
-    def bul(q, nitelik=None, bitis=None):
+    def bul(q, son=None, bitis=None, ayni=None):
+        """son verilmişse: aynı nitelikteki rapor; yoksa rakamları son rapora bağlanan (ayni) başka nitelikteki rapor."""
         ilk = None
         for gun, no in sorted(donem.get(q, []), reverse=True)[:kb.EN_COK + 1]:
             o = _duzelt(indir(str(no)))
-            if o is None or (bitis and o["bitis"] != bitis) or (nitelik and o["nitelik"] != nitelik):
+            if o is None or (bitis and o["bitis"] != bitis):
                 continue
-            if nitelik or o["nitelik"] == "Konsolide":
+            if o["nitelik"] == (son["nitelik"] if son else "Konsolide"):
                 return str(no), gun, o
-            ilk = ilk or (str(no), gun, o)
+            if ilk is None and (son is None or ayni(o)):
+                ilk = str(no), gun, o
         return ilk
 
     q = max(donem)
@@ -367,8 +399,10 @@ def rapor_sec(raporlar: dict, indir) -> dict | None:
     no, gun, son = x
     d = date.fromisoformat(son["bitis"])
     once = date(d.year - 1, d.month, 29 if (d.month, d.year % 4) == (2, 1) else min(d.day, 28) if d.month == 2 else d.day).isoformat()
-    yil = bul((q[0] - 1, 4), son["nitelik"], son["bil0_tarih"])
-    gecen = bul((q[0] - 1, q[1]), son["nitelik"], once) if q[1] != 4 else yil
+    # Şirket "Konsolide Olmayan" iken konsolideye geçmiş ya da etiketi değiştirmiş olabilir (TRALT, JANTS): son raporun
+    # önceki dönem sütunu o raporun rakamıyla aynıysa (ya da TÜFE oranı kadar büyükse) aynı tabandır.
+    yil = bul((q[0] - 1, 4), son, son["bil0_tarih"], lambda o: _bagli(son, o, (son.get("bil0") or {}).get("ozkaynak_toplam"), (o.get("bil") or {}).get("ozkaynak_toplam")))
+    gecen = bul((q[0] - 1, q[1]), son, once, lambda o: _bagli(son, o, (son.get("kum0") or {}).get("net_toplam"), (o.get("kum") or {}).get("net_toplam"))) if q[1] != 4 else yil
     yil, gecen = (z[2] if z else None for z in (yil, gecen))
     a, b = ((son.get("bil0") or {}).get("ozkaynak_toplam"), ((yil or {}).get("bil") or {}).get("ozkaynak_toplam"))
     if a and b and 500 < a / b < 2000:   # VAKFN 2025 raporu "bin TL" yerine "TL" diye yüklenmiş: rakamlar 1000 kat küçük
@@ -398,6 +432,8 @@ def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_s
 
     KAP'a ulaşılamazsa depodaki raporlarla devam edilir (kontrol sürer). Süre dolarsa kalanlar sonraki koşuya kalır; yeni
     çeyreği okunamayan hisse kontrol()'de "okunamadı" olur, eski rapor yeni rakamın yerine geçmez."""
+    from src import tms29
+
     bugun = bugun or date.today()
     indir = indir or (lambda no: dene(lambda: kb.indir(no)))
     depo = depo_oku(yol)
@@ -411,15 +447,20 @@ def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_s
     sinir = (bugun - timedelta(days=GERIYE + 60)).isoformat()
     liste = {k: {no: v for no, v in d.items() if str(v[2]) >= sinir} for k, d in liste.items() if k in set(kodlar)}
     yeni = [k for k in kodlar if liste.get(k) and (not (rapor.get(k) or {}).get("son") or rapor[k].get("imza") != _imza(liste[k]))]
-    bitis = time.monotonic() + sure_sn
+    if yeni and not tms29.yuklu_mu() and not tms29.yukle():
+        print("[uyari] TÜFE yüklenemedi, yeni KAP raporları bu koşuda okunmuyor", file=sys.stderr)   # yanlış eşleşme saklanmasın
+        yeni = []
+    bitis, hata = time.monotonic() + sure_sn, [0]
 
     def bir(k):
-        if time.monotonic() > bitis:
+        if time.monotonic() > bitis or hata[0] >= 5:      # KAP bağlantıyı kesiyorsa (bir adresten ~200 sayfa) kalanı yarına
             return k, None
         try:
             r = rapor_sec(liste[k], indir)
+            hata[0] = 0
             return k, {**r, "imza": _imza(liste[k])} if r else None
         except Exception as e:
+            hata[0] += 1
             print(f"[uyari] {k} KAP raporu: {type(e).__name__}: {e}", file=sys.stderr)
             return k, None
     with ThreadPoolExecutor(es_zamanli) as h:

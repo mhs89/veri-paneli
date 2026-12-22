@@ -959,6 +959,29 @@ def test_tarama_takip_listesi_son_taramadan(sahte_veri, tmp_path, monkeypatch):
     assert [b.key for b in at.button if (b.key or "").startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA", "satir_dugme_takip_THYAO"]
 
 
+def test_rakami_dogrulanamayan_hisse_uyariyla_listeden_cikar(sahte_veri, tmp_path, monkeypatch):
+    """KAP ile tutmayan ya da boş gelen hisse listede yer almaz, adı uyarıyla yazılır; kendi sayfasında uyarı çıkar."""
+    from datetime import date
+
+    from src import canli_takip, evren, kap_denetimi as kd
+    import streamlit as st
+
+    monkeypatch.setattr(canli_takip, "listeler", lambda *a, **k: {date(2026, 12, 8): pd.DataFrame(
+        {"kod": ["CCOLA", "THYAO"], "bolum": "BIST 100", "skor": [4.21, 3.88], "kapanis": [80, 309]})})
+    monkeypatch.setattr(kd, "engelliler", lambda df=None: {"THYAO": "satış 10 / KAP 20"})
+    monkeypatch.setattr(evren, "evren_verisi", lambda *a, **k: pd.DataFrame(
+        {"fk": [3.1, 9.5], "veri_durumu": [kd.TUTMUYOR, kd.TUTUYOR], "veri_notu": ["satış 10 / KAP 20", ""]}, index=["THYAO", "PGSUS"]))
+    st.cache_data.clear()
+    at = _hisse_uygulamasi()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("puanına güvenme: satış 10 / KAP 20" in w.value for w in at.warning)
+    _ac(at, sayfa="Listeler")
+    assert not at.exception, [e.message for e in at.exception]
+    assert [b.key for b in at.button if (b.key or "").startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA"]
+    assert any("listede değil: THYAO" in w.value for w in at.warning)
+    st.cache_data.clear()
+
+
 def test_tarama_kaydi_yoksa_sabit_listeye_donmez(sahte_veri, monkeypatch):
     """Tarama kaydı yokken eski sabit liste kullanılmaz: takip listesi boş, tarama düğmesi kapalı."""
     from src import canli_takip, tarama
