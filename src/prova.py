@@ -2,6 +2,7 @@
 
 Kısa özet prova_ozet.txt'ye (iş akışında herkese açık kayda basılır): yalnız sayılar, tarih ve faiz/TÜFE; hisse kodu yok.
     python -m src.prova        (GitHub: "Aylik ileri kayit" işi, prova = evet)
+    python -m src.prova --mali (prova = mali): yalnız mali tablo kaynağının hızlı kontrolü
 """
 from __future__ import annotations
 
@@ -49,6 +50,53 @@ def veri_satirlari(bugun: date, hedef_gun: date, vr: dict, yedek_faiz: float | N
     if yedek_faiz is not None and vr["faiz"] is not None and abs(yedek_faiz - vr["faiz"]) > 0.0005:
         eksik.append("EVDS faizi borsapy ile aynı değil")
     return sat, eksik
+
+
+def mali_kontrol() -> int:
+    """Hızlı kontrol (birkaç dk): son kaydın evreninde son çeyrek neden var ya da yok; yalnız sayılar."""
+    import json
+
+    from src import ileri_kayit as ik
+    from src import temel_test as tt
+
+    bugun = date.today()
+    son = tt.aciklanmis_son_ceyrek(bugun)
+    q = tt.anahtar(*son)
+    evren = ik.kayitlar()[-1]["evren"]
+
+    def say(ad):
+        dosya = denendi = var = 0
+        for k in evren:
+            y = tt.ARSIV / f"{k}.json"
+            if y.exists():
+                v = json.loads(y.read_text(encoding="utf-8"))
+                dosya, denendi = dosya + 1, denendi + (q in v.get("_ceyrekler", []))
+                var += (v.get("net") or {}).get(q) is not None
+        return f"{ad}: {len(evren)} hisse, arşiv dosyası {dosya}, {q} 'alındı' işaretli {denendi}, {q} net kârı dolu {var}."
+    sat = [f"Mali veri kontrolü {bugun:%d.%m.%Y}, son çeyrek {q}. Hiçbir kayıt yazılmadı.", say("Önce")]
+    from borsapy._providers.isyatirim import get_isyatirim_provider
+    p = get_isyatirim_provider()
+    for kod, grup in (("THYAO", "XI_29"), ("BIMAS", "XI_29"), ("GARAN", "UFRS_K")):
+        for parca in ([son], [son, tt.onceki(*son)]):
+            t = time.monotonic()
+            try:
+                df = tt._ceyrek_sutunu(p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
+                                                                periods=[(y, c * 3) for y, c in parca]), parca)
+                net = {a: len(v) for a, v in tt.kalemleri_ayikla(df).items() if a in ("net", "satis")}
+                r = f"{len(df)} satır, sütun {list(df.columns)}, dolu {int(df.notna().any(axis=1).sum()) if len(df) else 0}, kalem {net}"
+            except Exception as e:
+                r = f"{type(e).__name__}: {str(e)[:90]}"
+            sat.append(f"{kod} {len(parca)} dönem: {r}; {time.monotonic() - t:.1f} sn.")
+    t = time.monotonic()
+    for k in evren[:25]:
+        try:
+            tt.mali_veri(k, ik._ceyrekler(son, 12))
+        except Exception as e:
+            sat.append(f"hata: {type(e).__name__}")
+    sat += [f"İlk 25 hisse yeniden istendi: {time.monotonic() - t:.0f} sn.", say("Sonra")]
+    OZET.write_text("\n".join(sat) + "\n", encoding="utf-8")
+    print("\n".join(sat))
+    return 0
 
 
 def main() -> int:
@@ -129,4 +177,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(mali_kontrol() if "--mali" in sys.argv else main())

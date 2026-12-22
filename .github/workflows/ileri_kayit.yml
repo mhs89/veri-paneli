@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       prova:
-        description: "Prova: kayda yazmadan listeleri, sektörü, havuzu ve enflasyon ayını kontrol et (evet/hayir)"
+        description: "Prova: kayda yazmadan listeleri, sektörü, havuzu ve enflasyon ayını kontrol et (evet/hayir; mali = yalnız mali tablo kaynağı, birkaç dk)"
         required: false
         default: "hayir"
       gerekirse:
@@ -29,7 +29,7 @@ defaults:
 
 jobs:
   durum:
-    if: inputs.prova != 'evet'
+    if: inputs.prova != 'evet' && inputs.prova != 'mali'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -89,7 +89,7 @@ jobs:
           mesaj: "Aylık ileri kayıt"
 
   prova:
-    if: inputs.prova == 'evet'
+    if: inputs.prova == 'evet' || inputs.prova == 'mali'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -105,7 +105,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Prova (kayda yazmaz)
-        run: python -m src.prova
+        run: python -m src.prova ${{ inputs.prova == 'mali' && '--mali' || '' }}
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Özet                # yalnız sayılar; hisse kodu ve sepet yazılmaz
