@@ -295,6 +295,7 @@ st.markdown(
     [class*="st-key-satir_"][class*="_genis"] button p::after {transform: rotate(90deg);}
     [class*="st-key-satir_uyari"] button {border-left: 4px solid #ca8a04 !important; padding-left: .6rem;}
     [class*="st-key-satirlar_"] {gap: 0 !important;}
+    .st-key-satirlar_takip [data-testid="stCaptionContainer"] {padding-bottom: .5rem;}
     [class*="st-key-icerik_"] {padding: .2rem 0 1rem 0;}
     /* Üst sayfaya dönüş */
     .st-key-geri button {border: none; background: transparent; padding: 0; min-height: 2rem; opacity: .8;}
@@ -1418,8 +1419,8 @@ def kart(sinif: str, baslik: str, metin: str) -> None:
     st.markdown(f'<div class="kart {sinif}"><h3>{baslik}</h3><p>{metin}</p></div>', unsafe_allow_html=True)
 
 
-PUAN_KISA = {"uygun": "Uyuyor", "sinirda": "Sınırda", "uygun_degil": "Uymuyor",
-             "elendi": "Elendi", "veri_yok": "Veri yetersiz"}
+PUAN_NOTU = {"uygun": "kriterlere uyuyor", "sinirda": "sınırda", "uygun_degil": "kriterlere uymuyor",
+             "elendi": "ön filtrede elendi", "veri_yok": "veri yetersiz"}
 
 
 def hisse_basligi(kod: str, ad: str | None, fiyat, degisim, sektor: str | None, anahtar: str = "hisse_serit") -> None:
@@ -2889,7 +2890,7 @@ def hisse_ozeti(kod: str, r, fiyat: float | None) -> None:
     else:
         adil, konum = "–", "belirsiz" if aralik and aralik.get("modeller") else "hesaplanamadı"
     alma, almama = gerekceler(kod, r, aralik, fiyat)
-    st.markdown(f"<div class='ikikutu'><div><small>Puan</small><b>{puan}</b><small>{PUAN_KISA.get(sinif, '').lower()}</small></div>"
+    st.markdown(f"<div class='ikikutu'><div><small>Puan</small><b>{puan}</b><small>{PUAN_NOTU.get(sinif, '')}</small></div>"
                 f"<div><small>Adil değer</small><b>{adil}</b><small>{konum}</small></div></div>"
                 f"<div class='gerekce'><span>Alma gerekçesi</span><b>{html.escape(alma)}</b></div>"
                 f"<div class='gerekce'><span>Almama gerekçesi</span><b>{html.escape(almama)}</b></div>",
