@@ -43,7 +43,7 @@ def _seri(df: pd.DataFrame | None, adaylar: tuple[str, ...], akim: bool = True) 
     if df is None or df.empty:
         return []
     ham = [kalem(df, *adaylar, sutun=i) for i in range(len(df.columns))]
-    return ceyreklestir(ham, df.columns) if akim else ham
+    return ceyreklestir(ham, df.columns, bool(df.attrs.get("nominal"))) if akim else ham
 
 
 def _birikimli(df: pd.DataFrame | None, adaylar: tuple[str, ...]) -> dict:
@@ -56,6 +56,8 @@ def _birikimli(df: pd.DataFrame | None, adaylar: tuple[str, ...]) -> dict:
         if d is None:
             return {}
         seri[tms29.anahtar(*d)] = kalem(df, *adaylar, sutun=i)
+    if df.attrs.get("nominal"):
+        seri["_nominal"] = True
     return seri
 
 

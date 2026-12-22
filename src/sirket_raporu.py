@@ -215,7 +215,7 @@ def donem_coz(sutun) -> tuple[int, int] | None:
     return (int(m[1]), int(m[2])) if m else None
 
 
-def ceyreklestir(degerler: list[float | None], sutunlar) -> list[float | None]:
+def ceyreklestir(degerler: list[float | None], sutunlar, nominal: bool = False) -> list[float | None]:
     """İş Yatırım çeyreklik gelir/nakit tablolarında değerler yıl başından birikimlidir
     (Q2 = 6 aylık, Q3 = 9 aylık, Q4 = yıllık). Her çeyreği yalnızca o çeyreğe ait tutara çevirir:
     Qn − Q(n−1) (aynı yıl). Önceki çeyreği olmayan dönem None olur. Sütunlar çeyrek değilse dokunmaz.
@@ -223,6 +223,7 @@ def ceyreklestir(degerler: list[float | None], sutunlar) -> list[float | None]:
     TMS 29 dönemi (2023Q4 sonrası): her rapor kendi dönem sonunun TL'siyle yazıldığı için Q(n−1) önce
     TÜFE oranıyla Qn sonunun TL'sine taşınır (src/tms29.tek_ceyrek). Basit çıkarma tek çeyrek satış ve kârı
     %8-19 şişkin gösteriyordu (en çok 4. çeyrekte). TÜFE yüklenmemişse eski basit hesap kullanılır.
+    nominal: enflasyon muhasebesi uygulamayan şirket (df.attrs['nominal'], src/nominal.py): düz fark.
     """
     from src import tms29
 
@@ -230,6 +231,8 @@ def ceyreklestir(degerler: list[float | None], sutunlar) -> list[float | None]:
     if not donemler or any(d is None for d in donemler):
         return list(degerler)
     seri = {tms29.anahtar(*d): v for d, v in zip(donemler, degerler)}
+    if nominal:
+        seri["_nominal"] = True
     return [tms29.tek_ceyrek(seri, *d) for d in donemler]
 
 
@@ -288,7 +291,7 @@ def bilanco_ozeti(bilanco: pd.DataFrame, gelir_yillik: pd.DataFrame | None = Non
     if gelir_ceyrek is not None and not gelir_ceyrek.empty and not banka:
         ham = [kalem(gelir_ceyrek, "FAALİYET KARI (ZARARI)", "Esas Faaliyet Karı", "Net Faaliyet Kar/Zararı",
                      sutun=i) for i in range(len(gelir_ceyrek.columns))]
-        fk = [v for v in ceyreklestir(ham, gelir_ceyrek.columns) if v is not None][:4]
+        fk = [v for v in ceyreklestir(ham, gelir_ceyrek.columns, bool(gelir_ceyrek.attrs.get("nominal"))) if v is not None][:4]
         if fk:
             o["faaliyet_kari_son4"] = fk
     return o
@@ -339,6 +342,18 @@ def _grup_sirasi(banka: bool) -> tuple[str, ...]:
             else (GRUP_SANAYI, GRUP_FINANS_K, GRUP_FINANS, GRUP_FINANS_DIGER))
 
 
+def istenecek_donemler(simdi, adet: int) -> list[tuple[int, int]]:
+    """İstenecek [(yıl, ay)], en yeni ilk. borsapy ile aynı takvim, tek fark: yıl sonu tablosu Mart yerine Şubat başında
+    istenir (erken açıklayanların bilançosu bir ay beklemesin). Kaynakta henüz olmayan dönem boş gelir ve atılır."""
+    y, ay = simdi.year, simdi.month
+    y, a = ((y - 1, 9) if ay == 1 else (y - 1, 12) if ay <= 5 else (y, 3) if ay <= 8 else (y, 6) if ay <= 11 else (y, 9))
+    out = []
+    while len(out) < adet:
+        out.append((y, a))
+        y, a = (y, a - 3) if a > 3 else (y - 1, 12)
+    return out
+
+
 def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFrame:
     """İş Yatırım'dan `adet` çeyreklik tablo (en yeni ilk sütunda).
 
@@ -359,7 +374,7 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
     from borsapy._providers.isyatirim import get_isyatirim_provider
 
     p = get_isyatirim_provider()
-    donemler = p._get_periods(datetime.now().year, True, count=5)[:adet]
+    donemler = istenecek_donemler(datetime.now(), adet)
     parcalar: list[pd.DataFrame] = []
     for i in range(0, len(donemler), 4):
         try:
@@ -386,7 +401,10 @@ def uzun_ceyrekler(kod: str, grup: str, adet: int = CEYREK_ADEDI) -> pd.DataFram
         sonuc = pd.concat([ilk] + [_anahtarli(d).reindex(ilk.index) for d in parcalar[1:]], axis=1)
         sonuc.index = parcalar[0].index
         sonuc = sonuc.loc[:, ~sonuc.columns.duplicated()].dropna(axis=1, how="all")
-    _UZUN_ONBELLEK[anahtar] = (time.time(), sonuc)
+    from src import nominal, tms29
+    sonuc = nominal.tabloyu_duzelt(kod, grup, sonuc)   # enflasyon muhasebesi uygulamayanlar: KAP'taki rakamlar
+    if tms29.yuklu_mu() or not nominal.listede_mi(kod):   # TÜFE gelmediyse yıl sonu boş kaldı: saklama, yeniden dene
+        _UZUN_ONBELLEK[anahtar] = (time.time(), sonuc)
     return sonuc.copy()
 
 
@@ -397,6 +415,8 @@ def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.Data
     faktoring, leasing…) XI_29K formatındadır. Çeyreklikte 12 çeyrek istenir (kaynak birikimli verir;
     çeyreğe çevirmek için `ceyreklestir`). Dönüş: (tablo, kullanılan_format, hata_metni).
     """
+    from src import nominal
+
     fn = {"bilanco": ticker.get_balance_sheet, "gelir": ticker.get_income_stmt, "nakit": ticker.get_cashflow}[tur]
     kod = getattr(ticker, "_symbol", None)
     hatalar = []
@@ -415,7 +435,7 @@ def tablo_getir(ticker, tur: str, ceyreklik: bool, banka: bool) -> tuple[pd.Data
         try:
             df = fn(quarterly=ceyreklik, financial_group=grup)
             if isinstance(df, pd.DataFrame) and not df.empty:
-                return df, grup, None
+                return (nominal.tabloyu_duzelt(kod, grup, df) if isinstance(kod, str) else df), grup, None
             hatalar.append(f"{grup}: boş")
         except Exception as e:
             hatalar.append(f"{grup}: {type(e).__name__}")

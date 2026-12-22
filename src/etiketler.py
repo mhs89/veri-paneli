@@ -60,32 +60,30 @@ ETIKETLER = {
 }
 
 
-def _net_serisi(v: dict) -> dict:
-    """Net kâr serisi. Bankalar (UFRS / UFRS_K grubu) TMS 29 uygulamaz: rakamları nominaldir, yeniden yazılmış sayılmaz
-    (13.12.2026 etiket denetimi: GARAN reel kârı +%12 çıkıyordu, doğrusu yaklaşık −%9)."""
+def _net_serisi(v: dict, kod: str | None = None) -> dict:
+    """Net kâr serisi. Enflasyon muhasebesi uygulamayanlarda (banka, sigorta, finansman; kod verilirse THYAO gibi listedekiler)
+    rakamlar KAP'taki haliyle, çevrilmeden kullanılır (src/nominal.py)."""
+    from src import nominal
     from src import temel_test as tt
 
-    s = tt._seri(v, "net")
-    if v.get("_grup") in ("UFRS", "UFRS_K"):
-        s["_nominal"] = True
-    return s
+    return nominal.seriyi_duzelt(kod, v.get("_grup"), tt._seri(v, "net"), tt.ESKI_ARSIV_CEKIM)
 
 
-def _tek_ceyrek(v: dict, y: int, c: int) -> float | None:
+def _tek_ceyrek(v: dict, y: int, c: int, kod: str | None = None) -> float | None:
     """Yıl başından birikimli net kârdan tek çeyrek net kâr (TMS 29 döneminde aynı TL birimine çevrilerek)."""
     from src import temel_test as tt
     from src import tms29
 
-    return tms29.tek_ceyrek(_net_serisi(v), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
+    return tms29.tek_ceyrek(_net_serisi(v, kod), y, c, cekim=tt.ESKI_ARSIV_CEKIM)
 
 
-def bilanco_surprizi(v: dict, y: int, c: int) -> tuple[bool | None, str]:
+def bilanco_surprizi(v: dict, y: int, c: int, kod: str | None = None) -> tuple[bool | None, str]:
     """v: temel_test.mali_veri çıktısı; (y, c): o gün açıklanmış son çeyrek. (sonuç, açıklama); veri yoksa None."""
     from src import temel_test as tt
 
-    son = _tek_ceyrek(v, y, c)
-    gecen = _tek_ceyrek(v, *tt.onceki(y, c, 4))
-    onceki4 = [_tek_ceyrek(v, *tt.onceki(y, c, k)) for k in range(1, 5)]
+    son = _tek_ceyrek(v, y, c, kod)
+    gecen = _tek_ceyrek(v, *tt.onceki(y, c, 4), kod)
+    onceki4 = [_tek_ceyrek(v, *tt.onceki(y, c, k), kod) for k in range(1, 5)]
     if son is None or gecen is None or any(x is None for x in onceki4):
         return None, ""
     ort = float(np.mean(onceki4))
@@ -96,7 +94,7 @@ def bilanco_surprizi(v: dict, y: int, c: int) -> tuple[bool | None, str]:
                                     f"önceki 4 çeyrek ortalamasının {oran(son, ort)}.")
 
 
-def reel_kar_degisim(v: dict, y: int, c: int) -> float | None:
+def reel_kar_degisim(v: dict, y: int, c: int, kod: str | None = None) -> float | None:
     """Son 12 ay net kârın bir yıl önceki son 12 aya göre reel değişimi. TÜFE yoksa None (nominal kıyas yanıltır)."""
     from src import temel_test as tt
     from src import tms29
@@ -107,7 +105,7 @@ def reel_kar_degisim(v: dict, y: int, c: int) -> float | None:
         k = tms29.carpan((y, c), once)
     if k is None:
         return None
-    s = _net_serisi(v)
+    s = _net_serisi(v, kod)
     net = tms29.ttm(s, y, c, cekim=tt.ESKI_ARSIV_CEKIM)
     net0 = tms29.ttm(s, *once, cekim=tt.ESKI_ARSIV_CEKIM)
     return tt.reel_kar_degisim(net, net0, (y, c), once)
@@ -331,9 +329,9 @@ def temel_canli(kod: str, surpriz: bool = True) -> tuple[bool | None, str, float
         return None, "", None
     y, c = canli_ceyrek(v, bugun)
     SON_CEYREK[kod] = (y, c)
-    sp, ac = bilanco_surprizi(v, y, c) if surpriz else (None, "")
+    sp, ac = bilanco_surprizi(v, y, c, kod) if surpriz else (None, "")
     try:
-        kar = reel_kar_degisim(v, y, c)
+        kar = reel_kar_degisim(v, y, c, kod)
     except Exception:
         kar = None
     return sp, ac, kar
