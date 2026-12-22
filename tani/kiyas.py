@@ -9,7 +9,7 @@ LISTE = json.loads(Path('kap_liste.json').read_text())
 import os
 TOHUM = json.loads(gzip.decompress(Path('tani/tohum.json.gz').read_bytes()))['rapor'] if os.path.exists('tani/tohum.json.gz') else {}
 par, n = int(sys.argv[1]), int(sys.argv[2])
-assert kd.dene(lambda: tms29.yukle() or 1 / 0)
+kd.dene(lambda: tms29.yukle() or 1 / 0, 8, 15)
 ev = kd.dene(lambda: (lambda e: e if len(e) > 550 and e['piyasa_degeri_mn_tl'].notna().sum() > 550 and e['sektor'].notna().sum() > 300 else 1 / 0)(evren.evren_verisi(tanilama=False, hesap_oranlar=False)), 6, 15)
 kodlar = sorted(set(map(str, ev.index)), key=lambda k: (k in TOHUM, k))[par::n]   # önce indirilecekler, eşit dağılsın
 def y(v): return {k: {q: round(x / 1e3) for q, x in d.items()} for k, d in v.items()}
