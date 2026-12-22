@@ -1878,7 +1878,7 @@ def test_fonlar_sayfasi(sahte_veri):
 
     v = {"tarih": "2026-12-21", "yil": 3, "eksik": [], "endeks_hisseleri": {"XU030": ["AKBNK", "ASELS"],
                                                                           "tarih": "2026-12-21"}, "kovalar": {
-        "bist30": {"ad": "BIST 30 endeks fonu", "pay_notu": "Hisse payının yarısı", "kiyas": "BIST 30 fiyat endeksi",
+        "bist30": {"ad": "BIST 30 endeks fonu", "pay_notu": "Hisse payının yarısı", "aciklama": "ESKİ METİN", "kiyas": "BIST 30 fiyat endeksi",
                    "kiyas_yillik": 0.3, "stopaj": 0.0, "fonlar": [
                        {"kod": "AAA", "ad": "A PORTFÖY BIST 30", "puan": 80.0, "oneri": True, "uygun": True,
                         "ucret": 1.5, "buyukluk": 3e9, "takip_fark": 0.02, "reel_net": 0.01, "neden": "",
@@ -1898,6 +1898,8 @@ def test_fonlar_sayfasi(sahte_veri):
         at.run()
         assert not at.exception, [e.message for e in at.exception]
         assert any("Öne çıkan: **AAA**" in m.value for m in at.markdown)
+        metin = " ".join(c.value for c in at.caption)
+        assert "temettünün payı yılda yaklaşık 2,8 puandı" in metin and "ESKİ METİN" not in metin   # açıklama koddan
         assert len(at.dataframe) == 3      # iki kova + bir fonun hisse listesi
         assert any("Kasım 2026 sonu, 2 hisse, fon değerinin %25" in m.value for m in at.markdown)
         assert any("okunamadı" in m.value for m in at.markdown)
