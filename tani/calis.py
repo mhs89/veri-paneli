@@ -1,14 +1,23 @@
-import re, collections, sys
+import sys, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import httpx
-from src import kap_anlasma as ka, kap_bilanco as kb
-m = httpx.get(kb.URL.format(no=1693431), headers=ka.BASLIK, timeout=30, follow_redirects=True).text
-r = kb.ayristir(m); print("BICIM", r["bicim"], {k: (len(t["satirlar"]), t["sutunlar"]) for k, t in r["tablolar"].items()})
-for rol, t in r["tablolar"].items():
-    if rol[0] == "3" or rol[:2] == "21":
-        for a, v in t["satirlar"].items():
-            if any(v): print(" ", rol, a, v)
-d = m
-for a, b in kb._KACIS: d = d.replace(a, b)
-print("ROL", collections.Counter(re.sub(r"\d+", "N", x) for x in re.findall(r'<tr class="([^"]*)"', d)).most_common(6))
+from src import kap_bilanco as kb, bilanco_analisti as ba, kap_sinyalleri as ks, tms29, evren
+B0 = time.time(); tms29.yukle(); h_ = evren.sektor_haritasi(); print("hazir", round(time.time() - B0))
+KOD = sys.argv[1:] or "THYAO LINK ALBRK GARAN KCHOL TUPRS EREGL EKGYO ANSGR KTLEV ISMEN PETKM BIMAS ASELS SASA VESTL FROTO SAHOL AKGRT TCELL".split()
+def bir(k):
+    t = time.time(); s = [f"##### {k} · {h_.get(k)}"]
+    try:
+        x = kb.topla(ks.bildirimler(k, limit=1000)); a = ba.analiz(k, x, h_.get(k), tms29.carpan)
+        s.append(f"{a['durum']} {a['donem']} no {a['no']} {a['tarih']:%d.%m.%Y} sure {time.time()-t:.1f}")
+        if x and x["son"]: s.append(f"tms/carpan {ba.endeksleme(x, k)} yil {bool(x['yil'])} {x['son']['nitelik']}")
+        s.append("SONUC: " + a["sonuc"])
+        for m in a["maddeler"]: s.append(f"  [{m['durum']}] {m['baslik']}: {m['metin']}")
+        for n in a["notlar"]: s.append("  not: " + n)
+        s.append("  + " + " | ".join(g["kisa"] for g in a["arti"])); s.append("  - " + " | ".join(g["kisa"] for g in a["eksi"]))
+        s.append("  " + str({q: (round(v, 3) if isinstance(v, float) and abs(v) < 1e4 else v) for q, v in a["olculer"].items()}))
+    except Exception as e:
+        import traceback; s.append("HATA " + traceback.format_exc()[-700:])
+    return "\n".join(s)
+with ThreadPoolExecutor(6) as h:
+    for r in h.map(bir, KOD): print(r, flush=True)
