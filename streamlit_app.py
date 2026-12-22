@@ -6247,8 +6247,7 @@ def sekme_fonlar() -> None:
             "- **Kararlılık:** öne çıkan fon ancak başka bir fon onu iki hafta üst üste 5 puandan fazla geçerse değişir. "
             "Veri eksik gelirse önceki sağlam sonuç durur.\n"
             "- **≈ işareti:** borsa yatırım fonunun ücreti TEFAS'ta yok; KAP'taki son aylık kesintiden hesaplandı. Bu "
-            "fonlar hisse gibi borsadan alınır, komisyon ayrıca ödenir. Fiyatı bazı günler gerçek değerinden %3-5 "
-            "sapıp geri döner: piyasa emri yerine limit emir verin, sert hareketli günde almayın.\n"
+            "fonlar hisse gibi borsadan alınır, komisyon ayrıca ödenir.\n"
             "- **Stopaj:** TEFAS'taki hisse yoğun fonlarda %0, diğerlerinde kazançtan %17,5 (genel oran; fon türü tek "
             "tek doğrulanamadı).")
     st.caption("Kaynak: TEFAS, BIST, KAP.")
