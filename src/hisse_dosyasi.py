@@ -31,7 +31,7 @@ ANALIST_KONULARI = {"kar", "ana_is", "nakit", "borc"}
 
 # Bilgi taşımayan otomatik borsa/aracı duyuruları listeye alınmaz (şirketin kendi açıklaması değil)
 RUTIN = ("spk işlem yasağı", "kamuyu aydınlatma platformu duyurusu", "bistech", "devre kesici", "likidite sağlayıcı",
-         "piyasa yapıcılığı", "varant", "bist pay endeksleri", "borsada işlem gören tipe dönüşüm", "faiz içeren", "faizsiz")
+         "piyasa yapıcılığı", "varant", "viop", "bist pay endeksleri", "borsada işlem gören tipe dönüşüm", "faiz içeren", "faizsiz")
 
 
 def _g(konu: str, kisa: str, uzun: str | None = None) -> dict:
@@ -206,3 +206,33 @@ def kap_satirlari(bildirimler: list[dict], adet: int = KAP_ADET) -> list[dict]:
         if len(out) >= adet:
             break
     return out
+
+
+def kap_oku(kod: str, kayit: dict | None = None, oku=None) -> dict:
+    """{k: kap_bilanco.topla() çıktısı, kap: son bildirimler, ilk: son finansal raporun numarası, zaman}.
+
+    kayit: önceki sonuç (sabah/akşam hazır veri paketinden ya da diskten). Yeni finansal rapor yoksa bilanço yeniden
+    indirilmez; KAP'a hiç ulaşılamazsa kayit olduğu gibi döner (zamanı eski kalır, ekranda o yazar). İkisi de yoksa hata."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from src import kap_anlasma as ka, kap_bilanco as kb, kap_sinyalleri
+
+    def liste_al() -> list[dict]:
+        l = kap_sinyalleri.bildirimler(kod, limit=1000)   # yıl sonu raporu listenin eskilerinde kalabilir
+        if not l:   # bildirimler() ağ hatasını boş liste olarak verir
+            raise RuntimeError("KAP bildirim listesi boş")
+        return l
+    try:
+        liste = ka._yeniden(liste_al, deneme=3, bekle=1.5)
+        raporlar = kb.finansal_raporlar(liste)
+        ilk = raporlar[0]["no"] if raporlar else None
+        if ilk and kayit and kayit.get("ilk") == ilk and (kayit.get("k") or {}).get("son"):
+            k = kayit["k"]
+        else:
+            k = kb.topla(liste, oku or kb.indir)
+    except Exception:
+        if kayit:
+            return kayit
+        raise
+    return {"k": k, "kap": kap_satirlari(liste), "ilk": ilk, "zaman": datetime.now(ZoneInfo("Europe/Istanbul"))}
