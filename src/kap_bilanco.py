@@ -247,9 +247,11 @@ def indir(no: str) -> dict | None:
     import httpx
     from src import kap_anlasma as ka
 
-    y = httpx.get(URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True)
-    y.raise_for_status()
-    return ozetle(ayristir(y.text))
+    def al():
+        y = httpx.get(URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True)
+        y.raise_for_status()
+        return y.text
+    return ozetle(ayristir(ka._yeniden(al, deneme=3, bekle=1.5)))   # KAP arada bağlantıyı kapatıyor
 
 
 ES_GUN = 10      # konsolide ve konsolide olmayan rapor bu kadar gün arayla yayımlanabilir
