@@ -275,6 +275,7 @@ def test_hisse_ilk_ekran_sade_bolumler_kapali(sahte_veri, monkeypatch):
         for parca in parcalar:
             _hisse_ac(at, bolum, parca)
     assert {"kurum", "seviye"} <= set(istek)
+    st.cache_data.clear()   # boş kurum listesi sonraki testlere taşınmasın
 
 
 def test_gerekceler_mevcut_maddelerden(monkeypatch):

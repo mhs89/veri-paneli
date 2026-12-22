@@ -121,7 +121,7 @@ st.set_page_config(page_title="Borsa Takip", page_icon="📈", layout="centered"
 st.markdown(
     """
     <style>
-    .block-container {padding-top: 2.6rem; padding-bottom: 3rem; max-width: 760px;}
+    .block-container {padding-top: 4.2rem; padding-bottom: 3rem; max-width: 760px;}
     .kart {border-radius: 14px; padding: 14px 16px; margin: 8px 0; border: 1px solid rgba(128,128,128,.25);}
     .kart h3 {margin: 0 0 4px 0; font-size: 1.05rem;}
     .kart p {margin: 0; font-size: .95rem; line-height: 1.45;}
@@ -163,7 +163,7 @@ st.markdown(
         border-bottom: 1px solid rgba(128,128,128,.15);}
     .sepet .hs .grup {font-size: .8rem; opacity: .7; margin-left: 6px;}
     .sepet .hs .puan {text-align: right; font-weight: 700; font-variant-numeric: tabular-nums;}
-    .sepet .hs .puan small {display: block; font-weight: 400; opacity: .7; font-size: .8rem;}
+    .sepet .hs .puan small { font-weight: 400; opacity: .7; font-size: .8rem;}
     .yukari {background: rgba(34,197,94,.10); border-color: rgba(34,197,94,.45);} .yukari .deg {color: #16a34a;}
     .asagi {background: rgba(239,68,68,.09); border-color: rgba(239,68,68,.40);} .asagi .deg {color: #dc2626;}
     .kuresel {display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px;}
@@ -207,13 +207,13 @@ st.markdown(
     /* Markdown tabloları telefonda taşmasın: yatay kaydırma */
     div[data-testid="stMarkdownContainer"] table {display: block; overflow-x: auto; white-space: nowrap; font-size: .8rem;}
     /* Sayfa menüsü: dört eşit düğme, tek satır */
-    .st-key-sayfa [data-testid="stButtonGroup"] {width: 100%; overflow: visible !important; padding-right: 2px;}
     /* Telefonda da yan yana kalan düğme çifti */
     .st-key-hisse_dugmeler [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
     .st-key-hisse_dugmeler [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
     .st-key-hisse_dugmeler button p {font-size: .95rem; white-space: nowrap;}
-    .st-key-sayfa [data-testid="stButtonGroup"] > div {display: grid !important; grid-template-columns: repeat(4, 1fr);
-        gap: 4px; width: 100%;}
+    .st-key-sayfa [data-testid="stButtonGroup"], .st-key-sayfa [data-testid="stButtonGroup"] [role="radiogroup"],
+    .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 4px;
+        width: 100%;}
     .st-key-sayfa button {width: 100%; min-width: 0; margin: 0 !important; border-radius: 10px !important;
         padding: 6px 4px; justify-content: center;}
     .st-key-sayfa button p {font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
@@ -229,7 +229,7 @@ st.markdown(
     button[data-testid^="stBaseButton"] {min-height: 2.75rem; border-radius: 12px;}
     [data-testid="stExpander"] details {border-radius: 14px;}
     [data-testid="stExpander"] summary {padding-top: .75rem; padding-bottom: .75rem;}
-    [data-testid="stExpander"] summary p {font-weight: 600;}
+    [data-testid="stExpander"] summary p {font-weight: 400; font-size: 1.05rem;}
     [data-testid="stAlertContainer"] {border-radius: 12px; padding: .7rem .9rem;}
     [data-testid="stAlertContainer"] p {font-size: .95rem;}
     [data-testid="stTextInputRootElement"], [data-baseweb="select"] > div {border-radius: 12px;}
@@ -260,7 +260,7 @@ st.markdown(
     .hisse-baslik .puan.uygun_degil, .hisse-baslik .puan.elendi {background: rgba(220,38,38,.13);
         border-color: rgba(220,38,38,.45); color: #dc2626;}
     @media (max-width: 640px) {
-        .block-container {padding-top: 2.2rem; padding-left: .8rem; padding-right: .8rem;}
+        .block-container {padding-top: 4.2rem; padding-left: .8rem; padding-right: .8rem;}
         h3 {font-size: 1.3rem !important;}
         .st-key-sayfa button p {font-size: .8rem;}
         /* Hisse raporundaki sekmeler: küçük yazı, daha çok sekme görünsün */
@@ -291,8 +291,8 @@ st.markdown(
         overflow: hidden; text-overflow: ellipsis;}
     [class*="st-key-satir_"] button p::after {content: "›"; opacity: .5; font-size: 1.3rem; line-height: 1;}
     [class*="st-key-satir_"] button p:not(:has(> span))::after {margin-left: auto;}
-    [class*="st-key-satir_"][class*="_acik"] button p {font-weight: 600;}
-    [class*="st-key-satir_"][class*="_acik"] button p::after {transform: rotate(90deg);}
+    [class*="st-key-satir_"][class*="_genis"] button p {font-weight: 600;}
+    [class*="st-key-satir_"][class*="_genis"] button p::after {transform: rotate(90deg);}
     [class*="st-key-satir_uyari"] button {border-left: 4px solid #ca8a04 !important; padding-left: .6rem;}
     [class*="st-key-satirlar_"] {gap: 0 !important;}
     [class*="st-key-icerik_"] {padding: .2rem 0 1rem 0;}
@@ -1569,7 +1569,7 @@ def _menu_degisti() -> None:
 
 def satir_dugmesi(baslik: str, sag: str = "", anahtar: str = "", acik: bool = False, **dugme) -> bool:
     """Tam genişlikte satır: başlık solda, kısa bilgi sağda (gri), ok en sağda. Görünüm `.st-key-satir_*` stilinde."""
-    with st.container(key=f"satir_{anahtar}" + ("_acik" if acik else "")):
+    with st.container(key=f"satir_{anahtar}" + ("_genis" if acik else "")):
         return st.button(f"{baslik} :gray[{sag}]" if sag else baslik, key=f"satir_dugme_{anahtar}",
                          use_container_width=True, **dugme)
 
@@ -3023,12 +3023,14 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
         dogrulama_rozeti(kod)
     hisse_ozeti(kod, r, fiyat)
 
+    satirlar = st.container(key="satirlar_hisse")
     for ad, baslik, bolum in (("bilanco", "Bilanço", hisse_bilanco_bolumu),
                               ("fiyat", "Fiyat ve seviyeler", hisse_fiyat_bolumu),
                               ("haber", "Haberler ve KAP", hisse_haber_bolumu)):
-        if acilir_satir("hisse_acik", ad, baslik):
-            with st.container(key=f"icerik_{ad}"):
-                bolum(kod, r)
+        with satirlar:
+            if acilir_satir("hisse_acik", ad, baslik):
+                with st.container(key=f"icerik_{ad}"):
+                    bolum(kod, r)
 
     try:
         favoriler = favorileri_yukle()
@@ -4203,10 +4205,18 @@ def karar_karti(pv: dict | None = None) -> None:
     st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
 
 
-def karar_nedeni_bolumu(kapi: dict, h: dict | None) -> None:
+def karar_nedeni_bolumu() -> None:
     """Dağılımın nedeni ve piyasa işareti (22.12.2026: Bugün kartından buraya taşındı). Yalnız bilgi."""
     from src import birlesik_strateji as bs
 
+    try:
+        kapi = piyasa_kapisi() or {}
+    except Exception:
+        kapi = {}
+    try:
+        h = bs.hedef()
+    except Exception:
+        h = None
     satirlar = []
     if h and h.get("dagilim"):
         satirlar.append(_reel_faiz_nedeni(h))
@@ -4241,7 +4251,6 @@ def karar_ayrintilari(pv: dict | None = None) -> None:
         h = bs.hedef()
     except Exception:
         h = None
-    karar_nedeni_bolumu(kapi, h)
     piyasa_degerleme_bolumu()
     try:
         ne_olursa_paneli(h, bugun)
@@ -4296,7 +4305,7 @@ def _sepet_satirlari(hisseler: list[dict], ondalik: int, diger: str) -> str:
                       else "–")
         satirlar.append(f"<div class='hs'><div><b>{x.get('kod', '')}</b><span class='grup'>"
                         f"{'BIST 30' if x.get('bist30') else diger}</span></div>"
-                        f"<div class='puan'>{puan_metni}<small>puan</small></div></div>")
+                        f"<div class='puan'><small>puan</small> {puan_metni}</div></div>")
     return "<div class='sepet'>" + "".join(satirlar) + "</div>"
 
 
@@ -4411,9 +4420,11 @@ def sekme_piyasa() -> None:
     """Diğer > Piyasa ve faiz: endeks kutuları, dağılımın nedeni ve dokununca açılan bilgi satırları."""
     st.subheader("Piyasa ve faiz")
     canli_kutular("piyasa")
-    karar_ayrintilari()
-    kuresel_karti()
-    makro_bolumu()
+    karar_nedeni_bolumu()
+    with st.container(key="satirlar_piyasa"):
+        karar_ayrintilari()
+        kuresel_karti()
+        makro_bolumu()
 
 
 def emtia_dagilim_bilgisi() -> None:
@@ -4455,10 +4466,12 @@ def sekme_emtia_doviz() -> None:
         st.caption(f"Piyasa verisi alınamadı: {e}")
         pv = {}
     piyasa_kutulari(pv, yalniz=EMTIA_DOVIZ, grafik="emtia")
-    if acilir_satir("emtia_acik", "neden", "Neden düştü / yükseldi?", "altın, gümüş, dolar"):
-        emtia_neden_bolumu(EMTIA_NEDEN, baslik=False)
-    if acilir_satir("emtia_acik", "petrol", "Petrol düşerse / yükselirse kim etkilenir?"):
-        st.markdown(PETROL_NOTU)
+    with st.container(key="satirlar_emtia"):
+        if acilir_satir("emtia_acik", "neden", "Neden düştü / yükseldi?", "altın, gümüş, dolar"):
+            with st.container(key="icerik_emtia_neden"):
+                emtia_neden_bolumu(EMTIA_NEDEN, baslik=False)
+        if acilir_satir("emtia_acik", "petrol", "Petrol düşerse / yükselirse kim etkilenir?"):
+            st.markdown(PETROL_NOTU)
     st.markdown("##### Dağılımda altın ve döviz")
     emtia_dagilim_bilgisi()
 
@@ -4626,19 +4639,19 @@ def sekme_bugun() -> None:
     uyarı ve dokununca açılan üç satır. Eski Özet'in geri kalanı Listeler ve Diğer'de."""
     karar_karti(_kapi_verisi())
     veri_sagligi_uyarisi(veri_sagligi_oku())
-    v = sepet_verisi()
-    if v is not None and acilir_satir("bugun_acik", "sepet", "Sepetim",
-                                      "endeks fonu" if v["sabit"] else f"{len(v['hisseler'])} hisse"):
-        with st.container(key="icerik_sepet"):
-            bugun_sepet(v)
-    favoriler = favorileri_yukle()
-    if acilir_satir("bugun_acik", "takip", "Takip ettiklerimde yeni", f"{len(favoriler)} hisse" if favoriler else ""):
-        with st.container(key="icerik_takip"):
-            bugun_takip(favoriler)
-    if acilir_satir("bugun_acik", "piyasa", "Piyasa bugün", "BIST, dolar, altın"):
-        with st.container(key="icerik_piyasa"):
-            canli_kutular("bugun")
-            satir_dugmesi("Piyasa ve faiz", "Diğer", "piyasa_ayrinti", on_click=alta_git, args=("piyasa",))
+    v, favoriler = sepet_verisi(), favorileri_yukle()
+    with st.container(key="satirlar_bugun"):
+        if v is not None and acilir_satir("bugun_acik", "sepet", "Sepetim",
+                                          "endeks fonu" if v["sabit"] else f"{len(v['hisseler'])} hisse"):
+            with st.container(key="icerik_sepet"):
+                bugun_sepet(v)
+        if acilir_satir("bugun_acik", "takip", "Takip ettiklerimde yeni", f"{len(favoriler)} hisse" if favoriler else ""):
+            with st.container(key="icerik_takip"):
+                bugun_takip(favoriler)
+        if acilir_satir("bugun_acik", "piyasa", "Piyasa bugün", "BIST, dolar, altın"):
+            with st.container(key="icerik_piyasa"):
+                canli_kutular("bugun")
+                satir_dugmesi("Piyasa ve faiz", "Diğer", "piyasa_ayrinti", on_click=alta_git, args=("piyasa",))
 
 
 def alt_sayfa_goster(sayfa: str, islevler: dict, sag: dict) -> None:
@@ -6746,7 +6759,6 @@ def main() -> None:
     adrese_yaz()
     {SAYFALAR[0]: sekme_bugun, SAYFALAR[1]: sekme_hisse, SAYFALAR[2]: sekme_listeler, SAYFALAR[3]: sekme_diger}[sayfa]()
     adrese_yaz()
-    st.divider()
     surum_satiri()
 
 
