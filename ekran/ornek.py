@@ -30,6 +30,8 @@ def kur():
         d = pd.DataFrame({"Open": fiy, "High": fiy * 1.01, "Low": fiy * .99, "Close": fiy, "Volume": rng.integers(1e6, 4e6, 520).astype(float)}, index=gun)
         return d.tail(n)
     mp.setattr(veri, "fiyat_gecmisi", gecmis)
+    from src import seviyeler
+    mp.setattr(seviyeler, "analiz", lambda kod: seviyeler.seviye_analizi(gecmis(kod)))
     sepet = [{"kod": k, "puan": round(4.4 - i * .08, 2), "bist30": i < 6} for i, k in enumerate(KOD[:10])]
     mp.setattr(bs, "hedef", lambda *a, **k: {"tarih": "2026-12-08", "reel_faiz": 0.059, "kaynak": "takip", "hisseler": sepet,
         "faktor_adaylari": [{"kod": "ORNP", "puan": .84, "bist30": True}], "dagilim": {"hisse": .4, "altin": .2, "fon": .4}})
@@ -93,10 +95,17 @@ def kur():
         return r
     mp.setattr(sr, "olustur", olustur)
     import test_temel_ozet as tt
+    DON = [f"{y}Q{q}" for y in (2026, 2025, 2024, 2023) for q in (4, 3, 2, 1)][1:13]
     class T:
         def __init__(self, kod): self.info = dict(trailingPE=7.7, priceToBook=1.15, enterpriseToEbitda=10.07, marketCap=43e9, floatShares=17.47)
-        def get_balance_sheet(self, **k): return tt._bilanco()
-        def get_income_stmt(self, **k): return tt._gelir()
+        def get_balance_sheet(self, **k):
+            b = tt._bilanco(420.0) * 6.4e7; return pd.DataFrame({d: (b.iloc[:, 0] if i < 4 else b.iloc[:, 4] * .86) for i, d in enumerate(DON)})
+        def get_income_stmt(self, **k):
+            c = [130, 120, 110, 100, 90, 85, 80, 75, 71, 66, 60, 55]
+            bir = {}; prev = None
+            for d, v in zip(DON[::-1], c[::-1]): bir[d] = (0 if d.endswith("Q1") else bir.get(prev, 0)) + v; prev = d
+            g = tt._gelir(); kat = g.iloc[:, 0] / g.iloc[0, 0]
+            return pd.DataFrame({d: kat * bir[d] * 8.7e7 for d in DON})
         def get_cashflow(self, **k): raise RuntimeError("yok")
     mp.setattr(bp, "Ticker", T)
     st.cache_data.clear()
