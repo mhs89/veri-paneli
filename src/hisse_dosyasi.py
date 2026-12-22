@@ -89,6 +89,7 @@ def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None =
     if tedbir:
         almama.append(_g("tedbir", "borsa tedbiri (VBTS) var"))
     if elendi:
+        elendi = elendi[:1].lower() + elendi[1:]
         almama.append(_g("on_eleme", elendi, f"Ön elemeden geçmedi: {elendi}"))
     if dusen_bicak:
         almama.append(_g("bicak", "düşen bıçak: fiyatı ve kârı birlikte geriliyor"))

@@ -311,9 +311,10 @@ st.markdown(
     .ikikutu b {display: block; font-size: 1.3rem; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums;}
     .st-key-satirlar_dosya button p {display: grid; grid-template-columns: 8.6rem 1fr auto;}
     .st-key-satirlar_dosya button p > span {white-space: normal !important; color: inherit !important;}
-    .dosya {display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: .9rem; line-height: 1.4;}
-    .dosya ul {margin: 6px 0 0; padding-left: 1rem;}
-    .dosya li {margin: 0 0 8px; font-size: .9rem;}
+    .dosya {display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: .9rem; line-height: 1.4;
+        margin-top: 8px;}
+    .dosya ul {margin: 6px 0 0 !important; padding-left: .95rem !important;}
+    .dosya li {margin: 0 0 8px !important; padding-left: 0 !important; font-size: .9rem !important; line-height: 1.4;}
     .dosya_baslik {font-weight: 600; margin: 14px 0 2px;}
     .sonuc {padding: 2px 0 10px;}
     .sonuc small {display: block; opacity: .7; margin-bottom: 4px;}
@@ -2806,11 +2807,14 @@ def kap_bilanco_oku(no: str) -> dict | None:
 def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     """{analiz, kap, zaman}: KAP listesi yarım saatte bir okunur, yeni bilanço ya da bildirim böyle kendiliğinden girer.
     KAP'a ulaşılamazsa hata yükselir (yanlışlıkla 'bildirim yok' diye saklanmasın)."""
-    from src import bilanco_analisti as ba, hisse_dosyasi as hd, kap_bilanco as kb, tms29
+    from src import bilanco_analisti as ba, hisse_dosyasi as hd, kap_anlasma as ka, kap_bilanco as kb, kap_sinyalleri, tms29
 
-    liste = kap_bildirim_listesi(kod, 1000)   # yıl sonu raporu listenin eskilerinde kalabilir
-    if not liste:
-        raise RuntimeError("KAP bildirim listesi boş")
+    def liste_al() -> list[dict]:   # önbellekli kap_bildirim_listesi kullanılmaz: o, hatayı boş liste diye saklar
+        l = kap_sinyalleri.bildirimler(kod, limit=1000)   # yıl sonu raporu listenin eskilerinde kalabilir
+        if not l:
+            raise RuntimeError("KAP bildirim listesi boş")
+        return l
+    liste = ka._yeniden(liste_al, deneme=3, bekle=1.5)
     tms29_hazirla()
     analiz = ba.analiz(kod, kb.topla(liste, kap_bilanco_oku), sektor, tms29.carpan)
     return {"analiz": analiz, "kap": hd.kap_satirlari(liste), "zaman": datetime.now(TR_SAAT)}
@@ -2900,8 +2904,8 @@ def hisse_dosyasi_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, 
                else html.escape(k["baslik"])) + "</div>" for k in kap)
     st.markdown(govde, unsafe_allow_html=True)
     if not dosya:
-        st.caption("KAP şu an okunamadı: gerekçeler günlük rapordaki hazır maddelerden; sınırlar ve son bildirimler "
-                   "gösterilemiyor.")
+        st.caption("KAP şu an okunamadı: gerekçeler günlük rapordaki hazır maddelerden; bilanço sınırları ve son "
+                   "bildirimler gösterilemiyor.")
     elif analiz["durum"] != "tamam":
         st.caption(analiz["sonuc"])
     st.caption(((f"Bilanço: {analiz['donem']}, KAP'ta {analiz['tarih']:%d.%m.%Y}. " if analiz["durum"] == "tamam" else "")
