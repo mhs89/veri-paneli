@@ -124,3 +124,10 @@ def test_istenecek_donemler_subatta_yil_sonu():
 def test_listedeki_kodlar():
     assert nominal.nominal_mi("THYAO", "XI_29") and nominal.nominal_mi("KTLEV", "XI_29K")
     assert not nominal.nominal_mi("BIMAS", "XI_29")
+
+
+def test_hesap_yili_martta_biten_sirket():
+    # ARENA: kaynak '2025Q4' sütunu Mart 2026 sonu; 26Q2 etiketi Eylül 2026. KAP özkaynağı 2.080,4, kaynakta 2.350,3
+    df = pd.DataFrame({"2026Q2": [1500.0], "2026Q1": [1700.0], "2025Q4": [2350.3], "2025Q3": [2500.0]},
+                      index=["Ana Ortaklığa Ait Özkaynaklar"])
+    assert nominal.yil_sonunu_geri_al("ARENA", df)["2025Q4"].iloc[0] == pytest.approx(2080.4, rel=5e-4)

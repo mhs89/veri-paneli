@@ -1,11 +1,15 @@
 # Mali tablolarını enflasyon muhasebesiyle (TMS 29) düzeltmeyen sanayi/hizmet şirketleri: çoğunun hesap para birimi
-# dolar ya da avrodur (THYAO, PGSUS, EREGL, ENKAI...). Bilanço analisti bunu önce KAP raporlarından anlar (son rapordaki
-# yıl sonu özkaynağı ile yıl sonu raporundaki aynı tutar eşitse düzeltme yoktur); eski rapor okunamazsa bu liste kullanılır.
-# Kaynak: 22.12.2026 taraması (575 BIST hissesi, hisse senedi ihraç primi ve kısıtlanmış yedekler çeyrekten çeyreğe
-# TÜFE kadar büyümüyor). Puana, takip listesine ve sepete girmez.
+# dolar ya da avrodur (THYAO, PGSUS, EREGL, ENKAI...). İki yerde kullanılır:
+#   1. src/nominal.py: oranlar, etiketler ve ekranlar bu şirketlerin KAP'taki rakamlarını kullanır (PUANI ETKİLER).
+#   2. src/bilanco_analisti.py: önce KAP raporlarından anlar, eski rapor okunamazsa bu listeye bakar.
+# Ölçüt (22.12.2026, 618 BIST hissesi KAP ile tek tek): son rapordaki önceki yıl sonu özkaynağı yıl sonu raporundakiyle aynı
+# ve "net parasal pozisyon" satırı sıfır; İş Yatırım'ın yıl sonu sütunu ise tam TÜFE oranı kadar (1,2432) büyük.
+# Aynı taramada çıkanlar: EGEEN, SDTTR, RUBNS, SAMAT, LXGYO (enflasyon muhasebesi uyguluyorlar). PKENT'in KAP raporu
+# okunamadı, kaynaktaki değişmeyen özkaynak kalemlerinden anlaşıldı. ATATR belirsiz, listeye alınmadı.
 kodlar:
   - A1YEN
   - ALCTL
+  - ARENA
   - ARFYE
   - BESTE
   - BIGEN
@@ -15,30 +19,40 @@ kodlar:
   - CLEBI
   - DOFRB
   - DOKTA
-  - EGEEN
   - EKDMR
   - ENKAI
   - ERCB
   - EREGL
   - FMIZP
   - HTTBT
+  - HUNER
   - INGRM
   - ISDMR
   - KLMSN
+  - KLYPV
   - KOPOL
   - KORDS
-  - LXGYO
   - MARBL
+  - MARTI
   - MEGMT
+  - MRGYO
   - NETAS
   - ODINE
   - PARSN
   - PENTA
   - PGSUS
   - PKENT
-  - RUBNS
-  - SAMAT
-  - SDTTR
+  - SEKUR
   - TATEN
   - TAVHL
   - THYAO
+
+# Hesap yılı Mart'ta biten şirketlerde kaynağın '2025Q4' etiketi Mart 2026'dır: TÜFE çarpanı bu kadar çeyrek ileriden alınır.
+ozel_donem_kaymasi:
+  ARENA: 1
+  MARTI: 1
+  MRGYO: 1
+
+# Kaynağın büyütmediği yıl sonu (halka arz öncesi).
+yil_sonu_buyutulmemis:
+  DOFRB: [2024]
