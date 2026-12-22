@@ -380,16 +380,12 @@ def _rastgele(rng, havuz: list[str], kodlar: list[str], sektor: dict | None) -> 
     return secilen
 
 
-def donem_degerlendir(ks: list[dict], kapanis: pd.DataFrame, endeks: pd.Series, tufe: pd.Series,
-                      on_kayit: dict | None = None, rng=None) -> list[dict]:
-    """Ön kayıt 2027: her liste için çeyreklik zincir getirisi, rastgele ve sektör eşli rastgele yüzdelik, kademe.
-    Pencere bitmediyse son dönem bugüne kadar sayılır ve kademe 'ara sonuç' olur."""
-    ok = on_kayit or _on_kayit()
+def karar_donemleri(ks: list[dict], kapanis: pd.DataFrame, ok: dict) -> tuple[list[tuple], bool]:
+    """Kilitli ön kaydın çeyreklik dönemleri: [(giriş kaydı, başlangıç haftası, bitiş haftası)], pencere tamam mı."""
     pen = ok["karar_penceresi"]
     aylar = [*pen["ceyrek_aylari"], pen["bitis_ayi"]]
     # Kaydı olmayan ay atlanır: önceki dönemin listesi bir sonraki kayda kadar tutulur
     noktalar = [k for k in donem_kayitlari(ks, aylar) if k is not None and pd.Timestamp(k["hafta"]) in kapanis.index]
-    rng = rng or np.random.default_rng(DONEM_TOHUM)
     son = kapanis.index[-1]
     donemler = []
     for i, g in enumerate(noktalar):
@@ -404,6 +400,16 @@ def donem_degerlendir(ks: list[dict], kapanis: pd.DataFrame, endeks: pd.Series, 
     sonuncu = donem_kayitlari(ks, aylar[-1:])[0]
     tamam = bool(donemler) and sonuncu is not None and donemler[-1][2] == pd.Timestamp(sonuncu["hafta"]) and \
         str(donemler[0][0]["tarih"])[:7] == aylar[0]
+    return donemler, tamam
+
+
+def donem_degerlendir(ks: list[dict], kapanis: pd.DataFrame, endeks: pd.Series, tufe: pd.Series,
+                      on_kayit: dict | None = None, rng=None) -> list[dict]:
+    """Ön kayıt 2027: her liste için çeyreklik zincir getirisi, rastgele ve sektör eşli rastgele yüzdelik, kademe.
+    Pencere bitmediyse son dönem bugüne kadar sayılır ve kademe 'ara sonuç' olur."""
+    ok = on_kayit or _on_kayit()
+    donemler, tamam = karar_donemleri(ks, kapanis, ok)
+    rng = rng or np.random.default_rng(DONEM_TOHUM)
     kararli = [x["ad"] for x in ok["kurallar"]["izlemede"]]
     adlar = [*ok["kurallar"]["kiyas"], *[a for a in kararli if a in LISTELER]]
     esik = ok["esikler"]
@@ -521,6 +527,11 @@ def main() -> int:
     if ks and ks[-1]["tarih"] == bugun.isoformat() and "sektor" not in ks[-1]:
         ks[-1]["sektor"] = sektor_yaz(ks[-1])
         yaz = True
+    try:  # puansız kıyasın havuzu (22.12.2026); alınamazsa ayın kaydı yine yazılır, yedek koşu tamamlar
+        from src import esit_agirlik
+        yaz = (bool(ks) and esit_agirlik.havuz_ekle(ks[-1], bugun)) or yaz
+    except Exception as e:
+        print(f"[uyari] puansız kıyas havuzu: {type(e).__name__}: {e}", file=sys.stderr)
     if yaz:
         (KLASOR / f"kayit_{ks[-1]['tarih']}.json").write_text(json.dumps(ks[-1], ensure_ascii=False, indent=1), encoding="utf-8")
     rng = np.random.default_rng(2026)
@@ -531,13 +542,20 @@ def main() -> int:
         if d.get("getiri") is not None:
             ozet.insert(-2, f"Ön kayıt 2027 {d['kural']}: {_y(d['getiri'])} ({d['donem']} dönem), karar yüzdeliği "
                             f"{'–' if d.get('karar_yuzdeligi') is None else f'%{d['karar_yuzdeligi']*100:.0f}'}, {d['kademe']}")
+    esit = None
+    try:
+        from src import esit_agirlik
+        esit = esit_agirlik.degerlendir(ks, kapanis)
+        ozet.insert(-2, "Kıyas: " + esit_agirlik.satir(esit))
+    except Exception as e:
+        print(f"[uyari] puansız kıyas ölçülemedi: {type(e).__name__}: {e}", file=sys.stderr)
     (KOK / "raporlar").mkdir(exist_ok=True)
     (KOK / "raporlar" / "ileri_kayit.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / "izleme.json").write_text(
         json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun) + [y_satiri(kapanis, endeks, bugun),
                                                                                   dagilim_satiri(endeks, bugun)],
                     "hisseler": (aday_hisseleri(ks[-1]) if ks else []) + y_hisseleri(),
-                    "on_kayit_2027": donem},
+                    "on_kayit_2027": donem, "esit_agirlik": esit},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")
     print("\n".join(ozet))

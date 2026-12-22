@@ -1,0 +1,62 @@
+name: Telefon bildirimleri
+
+# src/bildirim.py: seçilen hisselerde sert hareket ve yeni KAP bildirimi -> Telegram; akşam diğer listeler tek mesaj.
+# Kurulum: Secrets'ta TELEGRAM_BOT_TOKEN yoksa ya da Telegram bağlanmadıysa iş birkaç saniyede çıkar.
+# Hisse listesi, sohbet kimliği ve durum gizli repoda (portfoy/bildirim*.{yaml,json}); kayda yalnız sayılar basılır.
+# Saat: zamanlayici.yml yarım saatte bir başlatır. GitHub zamanlamaları bu repoda saatlerce geç çalışabildiği için her
+# koşu seans içinde 15 dk arayla en çok 45 dk kontrol eder; seans dışında tek kontrol yapıp biter.
+on:
+  workflow_dispatch:
+    inputs:
+      mod:
+        description: "Boş: normal kontrol. bagla: uygulamadaki kodla Telegram sohbetini bağla ve deneme mesajı gönder."
+        required: false
+        default: ""
+  push:
+    branches: [claude/bildirim-ve-ekler]   # yalnız kaynak denemesi (--tani): mesaj göndermez, gizli dosya okumaz
+    paths: ["src/bildirim.py", "src/gun_hareketleri.py", ".github/workflows/bildirim.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bildirim-${{ inputs.mod || github.event_name == 'push' && 'tani' || 'kontrol' }}
+  cancel-in-progress: false
+
+jobs:
+  bildirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Kurulu mu
+        id: kurulu
+        env:
+          BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: if [ -n "$BOT" ] || [ "${{ github.event_name }}" = "push" ]; then echo "evet=1" >> "$GITHUB_OUTPUT"; else echo "TELEGRAM_BOT_TOKEN yok, çıkılıyor."; fi
+      - name: Kurulum bekleniyor
+        if: steps.kurulu.outputs.evet != '1' && inputs.mod == 'bagla'
+        run: |
+          echo "::error::TELEGRAM_BOT_TOKEN secret'ı eklenmemiş"; exit 1
+      - uses: actions/checkout@v4
+        if: steps.kurulu.outputs.evet == '1'
+      - uses: actions/setup-python@v5
+        if: steps.kurulu.outputs.evet == '1'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.kurulu.outputs.evet == '1'
+        run: pip install -q -r requirements.txt
+      - uses: ./.github/actions/kisisel-al     # akşam özeti için listeler (data/, raporlar/)
+        if: steps.kurulu.outputs.evet == '1' && github.event_name != 'push'
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - name: Kontrol
+        if: steps.kurulu.outputs.evet == '1'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ github.event_name != 'push' && secrets.TELEGRAM_BOT_TOKEN || '' }}
+          KISISEL_TOKEN: ${{ github.event_name != 'push' && secrets.KISISEL_TOKEN || '' }}
+          MOD: ${{ inputs.mod }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then python -m src.bildirim --tani
+          elif [ "$MOD" = "bagla" ]; then python -m src.bildirim --bagla
+          else python -m src.bildirim; fi

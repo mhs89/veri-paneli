@@ -1,0 +1,22 @@
+# Puansız eşit ağırlık kıyası: 2027 ileri kaydına eklenen KIYAS çizgisi (Mustafa 22.12.2026, "İkisini de sıraya koy").
+# KİLİTLİ: ilk kayıttan (04.01.2027) önce yazıldı, sonuç görüldükten sonra değiştirilmez.
+# config/ileri_kayit_2027.yaml (kararlar, eşikler, kurallar) DEĞİŞMEZ; bu çizgi hiçbir kararı etkilemez.
+#
+# Soru: sepetin getirisi puandan mı, yoksa yalnız eşit ağırlık + 6 BIST 30 + 4 diğer kalıbından mı geliyor?
+ad: "Puansız eşit ağırlıklı 10 hisse"
+havuz: >-
+  Kayıt günü taramanın puandan ÖNCEKİ evreni (tarama.evren_taramasi ile aynı süzgeç): BIST 100 üyeleri ve
+  3 aylık ortalama hacmi >= min_hacim_mn_usd, piyasa değeri >= min_piyasa_degeri_mn_tl olan hisseler
+  (config/kurallar.yaml tarama). Skor, spekülatif, tedbir ve düşen bıçak süzgeçleri uygulanmaz: onlar da
+  ölçülen seçim zincirinin parçasıdır. BIST 30 üyeliği ve sektör haritası o gün kayda dondurulur.
+secim: >-
+  Puan yerine kura: her hisseye rastgele sayı verilir, sepetin kendi kodu (birlesik_strateji.sektorle_sinirla,
+  birlesik_test.hisse_sec) aynen uygulanır: 6 BIST 30 + 4 diğer, aynı sektörden en çok 2, eşit ağırlık.
+kura: 500
+tohum: 20270104
+donem: "Kilitli ön kayıttaki çeyreklik dönemler ve zincir; her dönemde yeni kura."
+getiri: "Haftalık kapanıştan fiyat getirisi (temettü ve maliyet hariç, sepetle aynı); dönem başında ya da sonunda fiyatı olmayan hisse dışarıda."
+cizgi: "500 kuranın zincir getirisi ortalaması; yanında %5-%95 aralığı ve sepetin bu kuralardaki yüzdeliği."
+yorum: >-
+  Yalnız bilgi. Sepet yüzdeliği %50 civarındaysa puan bu yıl kuradan fazlasını katmamış demektir. Tek yıl az
+  veridir; bu çizgiyle kural, puan ya da sepet değiştirilmez.
