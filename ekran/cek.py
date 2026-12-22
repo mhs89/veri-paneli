@@ -5,9 +5,12 @@ from src import hazir_veri as hv, hisse_dosyasi as hd, hisse_ekrani as he, bilan
 from playwright.sync_api import sync_playwright
 C = Path("cikti"); C.mkdir(exist_ok=True); g = []
 sek = evren.sektor_haritasi()
-k = hv.uret(sys.argv[1:])
+tms29.yukle(); T = __import__("time").time()
+with __import__("concurrent.futures", fromlist=["x"]).ThreadPoolExecutor(4) as h:
+    R = dict(zip(sys.argv[1:], h.map(lambda q: (sr.olustur(q), hd.kap_oku(q)), sys.argv[1:])))
+print("sure", round(__import__("time").time() - T), flush=True)
 for kod in sys.argv[1:]:
-    r, d = k[f"rapor_{kod}"][0], k[f"dosya_{kod}"][0]
+    r, d = R[kod]
     a = ba.analiz(kod, d["k"], sek.get(kod), tms29.carpan)
     el = r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip(".") if r.karar and r.karar[0] == "elendi" else None
     o = [m for m in r.oran_maddeleri if not (ba.listede_mi(kod) and m.baslik in ("F/K", "FD/FAVÖK"))]
