@@ -348,17 +348,19 @@ def test_bilanco_analisti_ve_hisse_dosyasi(sahte_veri, monkeypatch):
 
 def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):
     import streamlit as st
-    from src import kap_sinyalleri
+    from src import kap_anlasma, kap_sinyalleri
 
     _sahte_bilanco(monkeypatch, "2024-09-30")
     at = _hisse_uygulamasi()
     _hisse_ac(at, "bilanco", "Bilanço")
     assert any("bilançosu KAP'ta görünmüyor" in i.value for i in at.info) and "class='sonuc'" not in _sayfa_metni(at)
-    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])   # KAP'a ulaşılamadı
+    n = []
+    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: n.append(1) or [])   # KAP'a ulaşılamadı
+    monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
     st.cache_data.clear()
     at = _hisse_uygulamasi()
     _ac(at, hisse_acik="dosya")
-    assert "KAP şu an okunamadı" in _sayfa_metni(at) and "class='dosya'" in _sayfa_metni(at)
+    assert len(n) >= 3 and "KAP şu an okunamadı" in _sayfa_metni(at) and "class='dosya'" in _sayfa_metni(at)
     _hisse_ac(at, "bilanco", "Bilanço")
     assert "KAP'tan okunamadı" in _sayfa_metni(at)
     st.cache_data.clear()
