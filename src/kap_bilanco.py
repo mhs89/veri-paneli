@@ -22,7 +22,7 @@ from datetime import date, datetime
 URL = "https://www.kap.org.tr/tr/Bildirim/{no}"
 BASLIK = "finansal rapor"
 _KACIS = (("\\u003c", "<"), ("\\u003e", ">"), ("\\u0026", "&"), ('\\"', '"'), ("\\n", " "), ("\\t", " "), ("\\r", " "))
-_SATIR = re.compile(r'<tr class="(?:[\w-]+ )*?([a-z_]+?)_role_(\d+)-row-\d+[^"]*data-input-row[^"]*">')
+_SATIR = re.compile(r'<tr class="(?:[\w-]+ )*?([\w-]+?)_role_(\d+)-row-\d+[^"]*data-input-row[^"]*">')
 _ALAN = re.compile(r'taxonomy-field-name">([^<|]+)')
 _HUCRE = re.compile(r'<td class="taxonomy-context-value[^"]*">(.*?)</td>', re.S)
 _ETIKET = re.compile(r"<[^>]*>")
