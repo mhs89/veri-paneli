@@ -15,6 +15,10 @@ gecikirse: >-
   TÜFE beklenen günde açıklanmazsa her gün yeniden denenir. Ayın 15'ine kadar gelmezse aylık kayıt eldeki sepetle
   yazılır (dengeleme.bekliyor = true). Dengeleme o ayın sonuna kadar beklemeyi sürdürür; o ay hiç gelmezse eski hedef
   sonraki dengelemeye kadar kalır.
+mali_veri: >-
+  Kayıt günü likit 100 hissenin en az %80'inde son açıklanan çeyreğin net kârı okunamıyorsa (kaynak yanıt vermiyorsa)
+  aylık kayıt o gün yazılmaz, iş kırmızı biter ve ertesi gün yeniden denenir; ayın 15'inden itibaren eldeki veriyle
+  yazılır. Kuralların tanımı değişmez, yalnız eksik veriyle seçim yapılması önlenir.
 sektor_tamamlama: >-
   Kayıt günü sektör haritası alınamazsa ya da eksikse, kayıttan sonraki 3 gün içindeki koşu yalnız eksik hisseleri
   ekler; yazılmış sektör değiştirilmez. 3 günden sonra ekleme yapılmaz ve kilitli dosyadaki kural geçerlidir

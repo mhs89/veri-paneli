@@ -44,6 +44,7 @@ ON_KAYIT_2027 = KOK / "config" / "ileri_kayit_2027.yaml"
 DONEM_TOHUM = 2027
 PARALEL = 6
 BICAK_SKOR = 3.2
+MALI_ALT = 0.8   # likit 100'ün en az bu kadarında son çeyrek kârı yoksa ayın kaydı yazılmaz, ertesi gün denenir
 
 
 def kayitlar(klasor: Path = KLASOR) -> list[dict]:
@@ -344,6 +345,23 @@ def _on_kayit(yol: Path = ON_KAYIT_2027) -> dict:
     return yaml.safe_load(yol.read_text(encoding="utf-8"))
 
 
+def mali_kapsama(evren: list[str], gun: date) -> int:
+    """Evrende son açıklanan çeyreğin net kârı okunabilen hisse sayısı. M2, Q ve P bu veriden seçer: kaynak yanıt
+    vermezken seçilen liste kalıcı kayda girmesin (22.12.2026 provası)."""
+    from src import temel_test as tt
+
+    son = tt.aciklanmis_son_ceyrek(gun)
+    ceyrekler = _ceyrekler(son, 12)      # m2_sec ile aynı istek
+
+    def var(k):
+        try:
+            return (tt.mali_veri(k, ceyrekler).get("net") or {}).get(tt.anahtar(*son)) is not None
+        except Exception as e:
+            print(f"[uyari] {k} mali veri: {type(e).__name__}", file=sys.stderr)
+            return False
+    return sum(var(k) for k in evren)
+
+
 def dengeleme_bilgisi(bugun: date) -> dict:
     """Kayıttaki sepetin hangi dengelemeden ve hangi ayın TÜFE'siyle geldiği (22.12.2026)."""
     from src import birlesik_strateji as bs
@@ -550,6 +568,7 @@ def main() -> int:
 
     KLASOR.mkdir(parents=True, exist_ok=True)
     ks = kayitlar()
+    mali_eksik = False
     for gun in ([ILK_KAYIT] if not ks else []) + [bugun]:
         if ay_kayitli(ks, gun):
             continue
@@ -557,6 +576,12 @@ def main() -> int:
             print("[bilgi] ayın kaydı yazılmadı: önce bu yarıyılın dengelemesi", file=sys.stderr)
             continue
         k = kayit_kur(gun, kapanis, tutar_ort)
+        if k and gun == bugun and bugun.day < dk.KAYIT_SON_GUN:
+            n = mali_kapsama(k["evren"], bugun)
+            if n < MALI_ALT * len(k["evren"]):
+                print(f"[hata] ayın kaydı yazılmadı: son çeyrek kârı {len(k['evren'])} hissenin yalnız {n} tanesinde var")
+                mali_eksik = True
+                continue
         if k:
             if gun == bugun:
                 k["dengeleme"] = dengeleme_bilgisi(bugun)
@@ -604,7 +629,7 @@ def main() -> int:
     eksik = dk.kayit_eksikleri(ks[-1]) if ks and dk.tamamlanabilir(ks[-1], bugun) else []
     if eksik:   # yazılan kayıt eksik: iş kırmızı olsun ki yedek koşudan önce görülsün
         print(f"[hata] ayın kaydı eksik: {', '.join(eksik)}")
-    return 1 if eksik else 0
+    return 1 if eksik or mali_eksik else 0
 
 
 if __name__ == "__main__":

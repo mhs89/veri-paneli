@@ -156,6 +156,14 @@ def kalemleri_ayikla(df: pd.DataFrame) -> dict[str, dict[str, float]]:
     return sonuc
 
 
+def _ceyrek_sutunu(df, parca: list[tuple[int, int]]):
+    """Tek dönemlik istekte borsapy sütunu yıllık sayıp '2026' yazar; çeyrek adına çevrilir (22.12.2026: yalnız son
+    çeyrek eksikken gelen rakam atılıyor, arşiv 2026Q3'ü hiç almıyordu)."""
+    if df is None or len({c for _, c in parca}) != 1:
+        return df
+    return df.rename(columns={str(y): anahtar(y, c) for y, c in parca})
+
+
 def _birlestir(a: dict, b: dict) -> dict:
     for k, v in b.items():
         a.setdefault(k, {}).update(v)
@@ -199,7 +207,7 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
                 parca = eksik[i:i + ISTEK_DONEM]
                 donemler = [(y, c * 3) for y, c in parca]
                 try:
-                    df = getir(kod, donemler, grup)
+                    df = _ceyrek_sutunu(getir(kod, donemler, grup), parca)
                 except Exception as e:
                     print(f"[uyari] {kod} mali tablo {parca[0]}..: {type(e).__name__}: {e}", file=sys.stderr)
                     df = None
@@ -208,7 +216,7 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
                     # Toplu istek boş döndüyse dönemleri tek tek dene
                     for q in parca:
                         try:
-                            k = _birlestir(k, kalemleri_ayikla(getir(kod, [(q[0], q[1] * 3)], grup)))
+                            k = _birlestir(k, kalemleri_ayikla(_ceyrek_sutunu(getir(kod, [(q[0], q[1] * 3)], grup), [q])))
                         except Exception:
                             pass
                 _birlestir(veri, k)

@@ -179,6 +179,7 @@ def kayit_ortami(ortam, tmp_path, monkeypatch):
     monkeypatch.setattr(tg, "uzun_veri_toplam", lambda *a: (fiyat, s, s, {}, None))
     monkeypatch.setattr(ik, "takip_son", lambda gun: ["A"])
     monkeypatch.setattr(ik, "m2_sec", lambda *a: ["B"])
+    monkeypatch.setattr(ik, "mali_kapsama", lambda ev, g: len(ev), raising=False)
 
     def ekle(k, gun, *a):
         eksik = [ad for ad in ik.LISTELER[3:] if ad not in k["listeler"]]
@@ -297,7 +298,7 @@ def test_prova_hicbir_kayda_yazmaz(kayit_ortami, monkeypatch, tmp_path):
     monkeypatch.setattr(prova, "OZET", tmp_path / "ozet.txt")
     monkeypatch.setattr(evds, "politika_faizi_yedek", lambda *a, **k: 0.36)
     monkeypatch.setattr(evds, "tufe_yillik_yedek", lambda *a, **k: (pd.Timestamp("2026-11-30"), 0.3008))
-    monkeypatch.setattr(prova, "mali_kapsama", lambda ev, g: len(ev))
+    monkeypatch.setattr(ik, "mali_kapsama", lambda ev, g: len(ev))
     monkeypatch.setattr(ik, "kayit_kur", lambda gun, *a: {
         "tarih": gun.isoformat(), "hafta": "2026-12-25", "evren": ["A", "B"],
         "listeler": {ik.LISTELER[0]: ["A"], ik.LISTELER[1]: [], ik.LISTELER[2]: ["B"]}})
@@ -342,3 +343,27 @@ def test_karar_karti_beklemeyi_ve_nedenini_yazar(ortam, monkeypatch):
     m = " ".join(yazilan)
     assert "Aralık 2026 TÜFE'si bekleniyor" in m and "08.12" in m or "8 Aralık" in m
     assert "%40" in m and "%60" not in m
+
+
+# ------------------------------------------------ provada bulunan beşinci açık: tek eksik çeyrek
+def test_tek_eksik_ceyrek_arsive_girer(tmp_path):
+    """Arşivde yalnız son çeyrek eksikse istek tek dönemlik olur; borsapy sütuna '2026' yazıyordu, çeyrek atılıyordu
+    (22.12.2026 provası: 100 hissenin 9'unda 2026Q3 vardı, M2 ve Q eksik veriyle seçiliyordu)."""
+    from borsapy._providers.isyatirim import get_isyatirim_provider
+    from src import temel_test as tt
+
+    def getir(kod, donemler, grup):
+        satir = {"itemDescTr": "Satış Gelirleri", **{f"value{i}": 10.0 * i for i, _ in enumerate(donemler, 1)}}
+        return get_isyatirim_provider()._parse_financial_response({"value": [satir]}, donemler)
+    tt.mali_veri("X", [(2026, 1), (2026, 2)], getir=getir, arsiv=tmp_path)
+    v = tt.mali_veri("X", [(2026, 1), (2026, 2), (2026, 3)], getir=getir, arsiv=tmp_path)
+    assert set(v["satis"]) == {"2026Q1", "2026Q2", "2026Q3"} and "2026Q3" in v["_ceyrekler"]
+
+
+def test_mali_veri_eksikken_kayit_yazilmaz(kayit_ortami, monkeypatch):
+    _borsapy(monkeypatch)
+    bs.main()
+    monkeypatch.setattr(ik, "mali_kapsama", lambda ev, g: 1)          # 2 hissenin 1'i
+    assert ik.main() == 1 and not list(kayit_ortami.glob("kayit_2027*"))
+    monkeypatch.setattr(ik, "mali_kapsama", lambda ev, g: 2)
+    assert ik.main() == 0 and list(kayit_ortami.glob("kayit_2027*"))

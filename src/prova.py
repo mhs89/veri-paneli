@@ -14,7 +14,6 @@ import pandas as pd
 
 from src import dengeleme_kosulu as dk
 
-MALI_ALT = 0.9   # evrenin en az bu kadarında mali veri olmalı
 OZET = Path(__file__).resolve().parent.parent / "prova_ozet.txt"
 
 
@@ -50,25 +49,6 @@ def veri_satirlari(bugun: date, hedef_gun: date, vr: dict, yedek_faiz: float | N
     if yedek_faiz is not None and vr["faiz"] is not None and abs(yedek_faiz - vr["faiz"]) > 0.0005:
         eksik.append("EVDS faizi borsapy ile aynı değil")
     return sat, eksik
-
-
-def mali_kapsama(evren: list[str], bugun: date) -> int:
-    """Evrende son açıklanan çeyreğin ve bir yıl öncesinin net kârı okunabilen hisse sayısı: M2, Q ve P bu veriden
-    seçer; boş liste veri eksikliğinden mi kuraldan mı geliyor, bu sayı gösterir."""
-    from src import agirlik_testi as ag
-    from src import ileri_kayit as ik
-    from src import temel_test as tt
-
-    son = tt.aciklanmis_son_ceyrek(bugun)
-    ceyrekler = ik._ceyrekler(son, 7)     # q_sec ile aynı çeyrekler: arşivden okunur, yeniden indirilmez
-
-    def var(k):
-        try:
-            v = tt.mali_veri(k, ceyrekler)
-            return all(ag._tek_ceyrek_hedefte(v, "net", q, son) is not None for q in (son, tt.onceki(*son, 4)))
-        except Exception:
-            return False
-    return sum(var(k) for k in evren)
 
 
 def main() -> int:
@@ -130,12 +110,12 @@ def main() -> int:
         sat.append(f"Evren {len(k['evren'])} hisse, giriş haftası {k['hafta']}; sektörü yazılan {len(k.get('sektor') or {})}/"
                    f"{len(kodlar)}; puansız havuz {len(h.get('bist30', []))} BIST 30 + {len(h.get('diger', []))} diğer.")
         eksik.extend(dk.kayit_eksikleri(k))
-        n = mali_kapsama(k["evren"], bugun)
+        n = ik.mali_kapsama(k["evren"], bugun)
         bos = [ad for ad, v in k["listeler"].items() if not v]
-        sat.append(f"Mali veri: evrendeki {len(k['evren'])} hissenin {n}'inde son çeyrek ve bir yıl öncesi var."
-                   + (f" Boş liste: {', '.join(bos)}" + (" (veri tam, kural bu ay hisse seçmedi)." if n >= MALI_ALT * len(k["evren"])
+        sat.append(f"Mali veri: evrendeki {len(k['evren'])} hisseden {n} tanesinde son çeyrek kârı var."
+                   + (f" Boş liste: {', '.join(bos)}" + (" (veri tam, kural bu ay hisse seçmedi)." if n >= ik.MALI_ALT * len(k["evren"])
                                                        else ".") if bos else ""))
-        if n < MALI_ALT * len(k["evren"]):
+        if n < ik.MALI_ALT * len(k["evren"]):
             eksik.append("mali veri")
 
     vr = bolum("faiz ve TÜFE", veri)
