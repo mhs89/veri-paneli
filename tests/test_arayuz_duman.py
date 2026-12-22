@@ -1200,10 +1200,13 @@ def test_hisse_aramasi_yalnizca_raporu_acar_favoriye_eklemez(sahte_veri):
     assert 'class="kod">BIMAS<' in "\n".join(m.value for m in at.markdown)  # hisse üst kartı
 
 
-def test_favori_rapordan_eklenir_ve_cikarilir(sahte_veri):
+def test_favori_rapordan_eklenir_ve_cikarilir(sahte_veri, monkeypatch):
     """Favoriler Bugün > Takip ettiklerimde yeni'de; ekleme ve çıkarma hisse sayfasındaki düğmeyle."""
+    from src import birlesik_strateji
     from streamlit.testing.v1 import AppTest
 
+    # Gizli depoyu kopyalayan işlerde gerçek sepet okunur; sepetteki favori bu listede satır almaz (22.12.2026)
+    monkeypatch.setattr(birlesik_strateji, "hedef", lambda *a, **k: None)
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     at.session_state["favoriler"] = ["THYAO", "AAAA1"]
     _ac(at)
