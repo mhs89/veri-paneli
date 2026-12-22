@@ -31,6 +31,16 @@ Mustafa: "İkisini de sıraya koy", "günlük olarak en çok yükselen düşen h
 - **Uyanık tutma KURULMADI**: Streamlit kullanım şartları (streamlit.io/terms, madde 7/6) hizmete, Snowflake'in verdiği araçlar ve sıradan tarayıcılar dışında robot/otomatik araçla erişimi yasaklıyor; Community Cloud da "Streamlit Services" tanımında. Forumda Streamlit çalışanı görünen biri 10 saatte bir boş commit önermiş (2025), ama bu uyuyan uygulamayı uyandırmıyor.
 - **Fonlar metni**: MMH'nin BIST 30 fiyat endeksine farkı yılda +5,7; temettülü getiri endeksi (XU030_CFNNTLTL) fiyat endeksini aynı 3 yılda yalnız 2,8 puan geçti (21,3'e 18,5). Kalan +2,9 temettü değil; AKU +1,6, YEF +1,7, TIE -1,4 (getiri endeksine göre). Metin düzeltildi, sıralama değişmedi. **Açık soru:** puanın yarısı "kıyası geçme" olduğu için endeksten sapan fon ödüllendiriliyor; ayrıca TEFAS fiyatı bir önceki günün kapanışını taşır, `takip` aynı güne hizalıyor (3 yılda etkisi küçük). `fonlar.yml` artık yalnız main'de push ile koşar.
 
+## 22.12.2026 Sade düzen: 10 sayfa 4'e indi (dal claude/sade-duzen, PR açık, Mustafa'nın birleştirme onayını bekliyor)
+Mustafa: "Site baya karışık oldu heryerde bilgi var görsel olarak iyi değil"; taslağa "Evet, böyle yap" (22.12.2026 10:00). Hiçbir hesap ya da veri silinmedi, yalnız yerleri değişti; puan, liste, sepet, dağılım, kilitli kurallar ve Fonlar sıralaması aynı.
+- Bugün (kart + üç satır), Hisse (iki kutu, iki gerekçe, üç bölüm), Listeler (5), Diğer (9). Ayrıntı MIMARI.md > Arayüz.
+- Kapalı bölüm hesaplanmaz ve verisini istemez; hisse sayfası artık açılışta 10 sekmenin verisini yüklemez, Bugün piyasa verisini beklemez.
+- Kalkan yinelemeler: Özet'teki ikinci hisse araması ve "Ara" düğmesi (kutudan seçmek yeter), üst karttaki puan rozeti (kutuda), favori satırındaki ✕ (çıkarma hisse sayfasında), kutulardaki altın/döviz (Emtia ve döviz'de; Bugün'de yalnız dolar ve gram altın).
+- Taslaktaki menü altta idi; Streamlit bulut rozeti sağ alt köşede durduğu için menü üstte bırakıldı (yayındaki rozet bu oturumda görülmedi, bilinen davranışa göre).
+- Eski `?s=` adresleri ve açık kalmış oturumlar yeni sayfaya çevrilir. Eskiden Bildirimler'in adresi yoktu, düzeldi.
+- Telefon görüntüleri (390 px, açık/koyu) uydurma veriyle: test dalı `claude/sade-duzen-ekran` (`ekran/ornek.py`, `ekran/cek.py`, itince Actions'ta koşar; birleştirilmez). Gerçek veriyle ve yayındaki uygulamada denenmedi.
+- Sıradaki: bilanço analisti ve hisse dosyası Hisse > Bilanço içine yeni parça olarak.
+
 ## 21.12.2026 Fonlar sayfası (PR #83 main'de, 44c3e45, Mustafa "Canlıya al" 22.12.2026 07:36)
 Mustafa: "fonları benzeri şekilde entegre edelim"; "spek fonlardan uzak duralım, fon krizi gibi olmasın"; "fonlardaki hisse içeriğini de almak istiyorum". Yalnız bilgi: dağılım, puan, liste, sepet değişmez.
 - Kod `src/fonlar.py` (ayar `config/fonlar.yaml`), `src/fon_icerik.py`; iş `fonlar.yml` (cumartesi 07:30, zamanlayıcı); çıktı gizli repoda `raporlar/fonlar.json`; özet ve fon başına eleme satırları iş kaydının "Özet" adımında (herkese açık fon verisi). Uygulamada "💼 Fonlar" sayfası (`sekme_fonlar`, `fon_tablosu`, `fon_icerik_bolumu`).
