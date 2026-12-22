@@ -2020,6 +2020,8 @@ def test_ozet_gun_hareketleri_ve_veri_sagligi(sahte_veri, monkeypatch):
     from streamlit.testing.v1 import AppTest
     from src import gun_hareketleri as gh
 
+    import streamlit as st
+    st.cache_data.clear()   # önceki testin "alınamadı" sonucu 5 dk önbellekte kalır
     monkeypatch.setattr(gh, "cek", lambda: pd.DataFrame(
         {"fiyat": [10.0, 20.0], "degisim": [0.0998, -0.051], "islem_tl": [5e6, 2e6], "gun": [date(2026, 12, 21)] * 2}, index=["YUKSL", "DUSEN"]))
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
