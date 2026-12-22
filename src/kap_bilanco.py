@@ -151,6 +151,7 @@ AKIM = {
 BAKIYE = {
     "varlik": ["ifrs-full_Assets"],
     "ozkaynak": ["ifrs-full_EquityAttributableToOwnersOfParent", "ifrs-full_Equity"],
+    "ozkaynak_toplam": ["ifrs-full_Equity"],
     "nakit": ["ifrs-full_CashAndCashEquivalents"],
     "?fin_yatirim": ["kap-fr_CurrentFinancialInvestments"],
     "?borc_kv": ["kap-fr_CurrentBorowings"], "?borc_uv_kv": ["kap-fr_CurrentPortionOfNoncurrentBorrowings"],

@@ -24,4 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python -u tani/calis.py 2>&1 | cut -c1-1500 | tail -900
+      - run: |
+          python -u tani/calis.py > a.txt 2>&1 &
+          python -u tani/kiyas.py > b.txt 2>&1 &
+          python -u tani/calis.py KRDMD HEKTS GUBRF ARCLK SISE ZOREN ODAS KCAER SOKM ULKER DOHOL ALARK TKFEN KONTR CIMSA OYAKC AKSEN ISGYO TRGYO YEOTK MGROS PGSUS KTLEV TAVHL > c.txt 2>&1 &
+          wait; cat a.txt b.txt c.txt | cut -c1-1500
