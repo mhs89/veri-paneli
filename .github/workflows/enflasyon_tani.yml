@@ -57,6 +57,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
-        with: {run-id: 51102404035, github-token: "${{ github.token }}", merge-multiple: true}
+        with: {run-id: 51130850331, github-token: "${{ github.token }}", merge-multiple: true}
         continue-on-error: true
       - run: for t in eski yeni; do [ -f $t.enc ] && base64 -w 3000 $t.enc | sed "s/^/B64$t /" || true; done   # sifreli dosya, yalniz bu oturum acabilir
