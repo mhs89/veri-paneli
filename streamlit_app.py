@@ -162,12 +162,12 @@ st.markdown(
   background:rgba(127,127,127,.15); border:1px solid rgba(127,127,127,.3);}
     /* Markdown tabloları telefonda taşmasın: yatay kaydırma */
     div[data-testid="stMarkdownContainer"] table {display: block; overflow-x: auto; white-space: nowrap; font-size: .8rem;}
-    /* Sayfa menüsü: altı başlık, tek satır; açık sayfa mavi ve altı çizili */
+    /* Sayfa menüsü: yedi başlık, tek satır; açık sayfa mavi ve altı çizili */
     /* Telefonda da yan yana kalan düğme çifti */
     .st-key-hisse_dugmeler [data-testid="stHorizontalBlock"], .st-key-kap_suz [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
     .st-key-hisse_dugmeler [data-testid="stColumn"], .st-key-kap_suz [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
     .st-key-hisse_dugmeler button p {font-size: .95rem; white-space: nowrap;}
-    .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(6, auto); gap: 0;
+    .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(7, auto); gap: 0;
         width: 100%; justify-content: space-between; border-bottom: 1px solid var(--cizgi);}
     .st-key-sayfa [role="radiogroup"] button {min-width: 0; margin: 0 0 -1px 0 !important; border: none !important;
         border-bottom: 3px solid transparent !important; border-radius: 0 !important; background: transparent !important;
@@ -209,7 +209,8 @@ st.markdown(
     @media (max-width: 640px) {
         .block-container {padding-top: 3.9rem; padding-left: .8rem; padding-right: .8rem;}
         h3 {font-size: 1.3rem !important;}
-        .st-key-sayfa button p {font-size: .84rem;}
+        .st-key-sayfa [role="radiogroup"] button {padding: 6px 0;}
+        .st-key-sayfa button p {font-size: clamp(.7rem, 3.65vw, .84rem);}
         .kart h3 {font-size: 1.05rem !important;}
         .kart p, .madde {font-size: .95rem;}
         /* Dönem ve kalem seçimleri tek satıra sığsın */
@@ -1559,9 +1560,9 @@ def bilanco_rakamlari(b: dict) -> None:
 
 # ---------------------------------------------------------------- sekmeler
 
-# Altı sayfa (22.12.2026, Mustafa "iç içe olmuş, çok saklamışsın"): içerik açık durur, düz başlıklar altında kaydırılarak
+# Yedi sayfa (22.12.2026, Mustafa "iç içe olmuş, çok saklamışsın"; Emtia ayrıca "gene bir ekranda olsa iyiydi"): içerik açık durur, düz başlıklar altında kaydırılarak
 # okunur; her bilginin tek yeri vardır (liste MIMARI.md > Arayüz). Yalnız Diğer'de parça seçimi var (`alt_sayfa`).
-SAYFALAR = ["Bugün", "Hisse", "Listeler", "Piyasa", "Fonlar", "Diğer"]
+SAYFALAR = ["Bugün", "Hisse", "Listeler", "Piyasa", "Emtia", "Fonlar", "Diğer"]
 
 
 DIGER = {"raporlar": "Raporlar", "haberler": "Haberler", "sektor": "Sektörler", "bildirimler": "Bildirimler",
@@ -1569,17 +1570,17 @@ DIGER = {"raporlar": "Raporlar", "haberler": "Haberler", "sektor": "Sektörler",
 
 
 TASINAN = {"takip": "Listeler", "sepet": "Bugün", "dayananlar": "Listeler", "hareketler": "Listeler",
-           "tarama": "Listeler", "piyasa": "Piyasa", "emtia": "Piyasa", "fonlar": "Fonlar"}
+           "tarama": "Listeler", "piyasa": "Piyasa", "emtia": "Emtia", "fonlar": "Fonlar"}
 
 
 def sayfaya_git(sayfa: str, alt: str | None = None) -> None:
     """Düğme geri çağrısı: sayfayı (Diğer'de ayrıca parçasını) açar."""
     st.session_state["sayfa"] = sayfa
-    st.session_state["alt_sayfa"] = alt if sayfa == SAYFALAR[5] and alt in DIGER else None
+    st.session_state["alt_sayfa"] = alt if sayfa == "Diğer" and alt in DIGER else None
 
 
 def alta_git(alt: str) -> None:
-    sayfaya_git(SAYFALAR[5] if alt in DIGER else TASINAN.get(alt, SAYFALAR[0]), alt)
+    sayfaya_git("Diğer" if alt in DIGER else TASINAN.get(alt, SAYFALAR[0]), alt)
 
 
 def _menu_degisti() -> None:
@@ -3573,10 +3574,11 @@ def _kuresel_degisim(k: dict) -> tuple[str, str]:
     return fark_metni(k.get("degisim")), _yon(k.get("degisim"))
 
 
-def kuresel_karti(gosterilen: set[str] = frozenset()) -> None:
-    """Piyasa > Dünya piyasaları: borsalar, dolar ve ABD faizi, tahviller, metaller. Yukarıdaki fiyat tablosunda olan
-    kalemler burada yinelenmez. Skora girmez."""
-    bolum("Dünya piyasaları")
+def kuresel_karti(gosterilen: set[str] = frozenset(), yalniz: list[str] | None = None,
+                  baslik: str = "Dünya piyasaları") -> None:
+    """Piyasa > Dünya piyasaları (borsalar, dolar endeksi, faizler) ve `yalniz` verilirse Emtia'nın metal ve parite
+    tablosu. `gosterilen` başka yerde duran kalemlerdir, burada yinelenmez. Skora girmez."""
+    bolum(baslik)
     try:
         from src.kuresel import GRUPLAR
         veri, canli = kuresel_veri()
@@ -3588,23 +3590,27 @@ def kuresel_karti(gosterilen: set[str] = frozenset()) -> None:
         return
     try:
         from src.kuresel import risk_havasi
-        if (hava := risk_havasi(veri)):
+        if yalniz is None and (hava := risk_havasi(veri)):
             st.markdown(f"**Genel hava:** {hava}")
     except Exception as e:
         print(f"[uyari] risk havası: {type(e).__name__}: {e}", file=sys.stderr)
     satirlar = []
     for grup in GRUPLAR:
         for k in veri:
-            if k.get("grup") != grup or str(k.get("ad", "")) in gosterilen:
+            ad = str(k.get("ad", ""))
+            if k.get("grup") != grup or ad in gosterilen or (yalniz is not None and ad not in yalniz):
                 continue
             deg, yon = _kuresel_degisim(k)
             satirlar.append([k.get("ad", ""), f"<b>{_kuresel_deger(k)}</b>",
                              deg if k.get("tur") == "faiz" else
                              f"<span class='{ {'yukari': 'artis', 'asagi': 'dusus'}.get(yon, 'sonuk') }'>{deg}</span>"])
+    if not satirlar:
+        st.caption("Bu kalemler şu an alınamadı; birkaç dakika sonra sayfayı yenileyin.")
+        return
     tablo(satirlar, ["", "Değer", "Bugün"])
     zamanlar = [k["zaman"] for k in veri if isinstance(k.get("zaman"), datetime)]
     son = f" Son veri: {max(zamanlar):%d.%m.%Y}." if zamanlar else ""
-    st.caption("Günlük değişim önceki kapanışa göre; faizlerde baz puan (bp)." + son
+    st.caption("Günlük değişim önceki kapanışa göre" + ("; faizlerde baz puan (bp)." if yalniz is None else ".") + son
                + ("" if canli else " Canlı veri alınamadı; sabah ve akşam hazırlanan kayıt."))
 
 
@@ -3675,9 +3681,12 @@ def _eski_etiketi(k: dict) -> str:
 
 
 BUGUN_FIYATLAR = ["BIST 100", "Dolar/TL", "Gram altın"]   # Bugün > Piyasa özeti: üç satır
+# Emtia sayfasının kalemleri, bu sırayla; Piyasa'da yalnız endeksler kalır (22.12.2026)
+EMTIA_DOVIZ = ["Gram altın", "Ons altın ($)", "Gram gümüş", "Ons gümüş ($)", "Brent petrol ($)", "Dolar/TL", "Euro/TL"]
+EMTIA_EK = ["Platin ($)", "Paladyum ($)", "Altın/gümüş oranı", "EUR/USD"]   # küresel kayıttan, Emtia'nın ikinci tablosu
 
 
-def fiyat_tablosu(d: dict | None, yalniz: list[str] | None = None) -> list[str]:
+def fiyat_tablosu(d: dict | None, yalniz: list[str] | None = None, haric: list[str] = ()) -> list[str]:
     """Endeks, döviz, altın ve petrol fiyatları tek tabloda; döner: gösterilen adlar. Kaynak bugünün verisini
     vermediyse değişim yerine verinin günü yazar (eski rakam canlı sanılmasın, 11.12.2026)."""
     veri = list((d or {}).get("kutular") or [])
@@ -3689,7 +3698,8 @@ def fiyat_tablosu(d: dict | None, yalniz: list[str] | None = None) -> list[str]:
     yer = next((i for i, k in enumerate(veri) if "100" in str(k.get("ad", ""))), -1) + 1
     veri[yer:yer] = [k for k in ((d or {}).get("ek") or []) if str(k.get("ad", "")).lower() not in mevcut]
     if yalniz is not None:
-        veri = [k for k in veri if str(k.get("ad", "")) in yalniz]
+        veri = sorted((k for k in veri if str(k.get("ad", "")) in yalniz), key=lambda k: yalniz.index(str(k["ad"])))
+    veri = [k for k in veri if str(k.get("ad", "")) not in haric]
     satirlar = []
     for k in veri:
         ad, eski = str(k.get("ad", "")), _eski_etiketi(k)
@@ -4424,39 +4434,58 @@ def _kapi_verisi() -> dict:
 @st.fragment(run_every=PIYASA_EKRAN_SN)
 def canli_kutular(yer: str) -> None:
     """Piyasa fiyatları: sayfa açıkken dakikada bir kendiliğinden yeniden çizilir; veri arka planda 5 dakikada bir
-    tazelenir. yer: 'bugun' (üç satırlık özet) ya da 'piyasa' (hepsi)."""
+    tazelenir. yer: 'bugun' (üç satırlık özet), 'piyasa' (endeksler) ya da 'emtia' (altın, gümüş, petrol, döviz)."""
     pv = piyasa_verisi()
     z = pv.get("zaman") or 0
     saat = f"{datetime.fromtimestamp(z, TR_SAAT):%H:%M} itibarıyla" if z else ""
-    bolum("Piyasa özeti" if yer == "bugun" else "Fiyatlar", saat)
-    fiyat_tablosu(pv, BUGUN_FIYATLAR if yer == "bugun" else None)
-    if yer == "piyasa":
+    bolum({"bugun": "Piyasa özeti", "piyasa": "Endeksler"}.get(yer, "Fiyatlar"), saat)
+    fiyat_tablosu(pv, {"bugun": BUGUN_FIYATLAR, "emtia": EMTIA_DOVIZ}.get(yer), EMTIA_DOVIZ if yer == "piyasa" else ())
+    if yer != "bugun":
         st.caption("Kendiliğinden tazelenir, borsa verisi yaklaşık 15 dk gecikmeli olabilir.")
-        if st.button("Fiyatları şimdi tazele", key="piyasa_tazele", use_container_width=True):
+        if st.button("Fiyatları şimdi tazele", key=f"{yer}_tazele", use_container_width=True):
             with st.spinner("Fiyatlar tazeleniyor…"):
                 piyasa_verisi(bekle=20, zorla=True)
             st.rerun(scope="fragment")
 
 
-NEDEN_VARLIKLARI = ["BIST 100", "Ons altın", "Ons gümüş", "Dolar/TL"]
+EMTIA_NEDEN = ["Ons altın", "Ons gümüş", "Dolar/TL"]   # config/faktorler.yaml 'emtia'; BIST 100'ünki Piyasa'da
+
+
+def _kalem_adlari(pv: dict) -> list[str]:
+    return list(dict.fromkeys(str(k.get("ad", "")) for k in [*(pv.get("kutular") or []), *(pv.get("ek") or [])]))
+
+
+def _bolumleri_ciz(sayfa: str, *bolumler) -> None:
+    """Bilgi bölümlerini sırayla çizer; birindeki hata sayfayı düşürmez."""
+    for ad, is_ in bolumler:
+        try:
+            is_()
+        except Exception as e:
+            print(f"[uyari] {sayfa} {ad}: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def sekme_piyasa() -> None:
-    """Piyasa: fiyatlar, grafik, faiz ve dağılım, değerleme, hareketin nedeni, sinyaller, dünya. Hepsi açık."""
+    """Piyasa: endeksler, grafik, faiz ve dağılım, değerleme, hareketin nedeni, sinyaller, dünya. Hepsi açık.
+    Altın, gümüş, petrol ve döviz Emtia sayfasında."""
     canli_kutular("piyasa")
     pv = piyasa_verisi(bekle=0)
-    adlar = [str(k.get("ad", "")) for k in [*(pv.get("kutular") or []), *(pv.get("ek") or [])]]
-    piyasa_grafik_bolumu(sorted(dict.fromkeys(adlar), key=lambda a: list(PIYASA_KAYNAK).index(a)
-                                if a in PIYASA_KAYNAK else 99))
-    for ad, is_ in (("faiz", lambda: faiz_ve_dagilim_bolumu(pv)),
-                    ("beklenti", lambda: beklenti_takvimi_paneli(datetime.now(TR_SAAT).date())),
-                    ("değerleme", piyasa_degerleme_bolumu), ("neden", emtia_neden_bolumu),
-                    ("sinyaller", piyasa_sinyalleri_bolumu), ("bağlam", bist_baglam_bolumu),
-                    ("dünya", lambda: kuresel_karti(set(adlar)))):
-        try:   # bilgi bölümü; hata sayfayı düşürmesin
-            is_()
-        except Exception as e:
-            print(f"[uyari] piyasa {ad}: {type(e).__name__}: {e}", file=sys.stderr)
+    adlar = _kalem_adlari(pv)
+    piyasa_grafik_bolumu([a for a in PIYASA_KAYNAK if a in adlar and a not in EMTIA_DOVIZ])
+    _bolumleri_ciz("piyasa", ("faiz", lambda: faiz_ve_dagilim_bolumu(pv)),
+                   ("beklenti", lambda: beklenti_takvimi_paneli(datetime.now(TR_SAAT).date())),
+                   ("değerleme", piyasa_degerleme_bolumu), ("neden", lambda: emtia_neden_bolumu(["BIST 100"], "bist")),
+                   ("sinyaller", piyasa_sinyalleri_bolumu), ("bağlam", bist_baglam_bolumu),
+                   ("dünya", lambda: kuresel_karti({*adlar, *EMTIA_DOVIZ, *EMTIA_EK})))
+
+
+def sekme_emtia() -> None:
+    """Emtia: altın, gümüş, petrol ve döviz tek ekranda (Mustafa 22.12.2026 "Emtialarda gene bir ekranda olsa iyiydi"):
+    fiyatlar, grafik, hareketin nedeni, diğer metaller. Hepsi açık; dağılımdaki altın payının yeri Bugün ve Piyasa."""
+    canli_kutular("emtia")
+    adlar = _kalem_adlari(piyasa_verisi(bekle=0))
+    piyasa_grafik_bolumu([a for a in EMTIA_DOVIZ if a in adlar], "emtia_grafik")
+    _bolumleri_ciz("emtia", ("neden", lambda: emtia_neden_bolumu(EMTIA_NEDEN, "emtia")),
+                   ("metaller", lambda: kuresel_karti(set(adlar), [*EMTIA_DOVIZ, *EMTIA_EK], "Diğer metaller ve parite")))
     _aciklama("Petrol düşerse ya da yükselirse kim etkilenir", PETROL_NOTU)
 
 
@@ -5676,7 +5705,7 @@ def kap_listesi(gun: int) -> list[dict] | None:
 
 
 HABER_TURLERI = ["KAP", "Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse"]
-# "Neden düştü / yükseldi" varlıkları (config/faktorler.yaml 'emtia') Piyasa sayfasında: NEDEN_VARLIKLARI
+# "Neden düştü / yükseldi" varlıkları (config/faktorler.yaml 'emtia') Emtia sayfasında: EMTIA_NEDEN
 AYRISMA_ACIKLANAMAYAN = ("haberler, merkez bankası alımları, fon akışları, spekülatif pozisyonlar gibi ölçülemeyen "
                          "etkenler")
 BIST_ACIKLANAMAYAN = "yerel siyaset, faiz kararları, yabancı akışı, şirket haberleri gibi ölçülemeyen etkenler"
@@ -5687,7 +5716,7 @@ PETROL_NOTU = (
     "ucuz girdi), taşımacılık.\n"
     "- **Karışık:** Tüpraş (elindeki stok değer kaybeder, asıl kazanç rafineri marjından gelir).\n"
     "- **Düşüşten kaybedenler:** petrol arama ve üretim şirketleri.\n\n"
-    "Genel ilişkiyi anlatan bilgi notudur, al-sat işareti değildir. Yatırım tavsiyesi değildir.")
+    "Genel ilişkiyi anlatan bilgi notudur, al-sat işareti değildir.")
 EMTIA_DONEMLER = {"Haftalık": 7, "Aylık": 30, "3 Aylık": 91, "6 Aylık": 182, "1 Yıllık": 365}
 
 
@@ -5823,14 +5852,15 @@ def faiz_ve_dagilim_bolumu(pv: dict | None = None) -> None:
             st.markdown(f"- {s}")
 
 
-def emtia_neden_bolumu() -> None:
-    """Piyasa > Neden düştü / yükseldi: BIST 100, altın, gümüş ve dolar için etkenlerin ölçülen katkısı ve
-    açıklanamayan kısım. Tek yer (eskiden iki ayrı bölümdü)."""
+def emtia_neden_bolumu(varliklar: list[str], anahtar: str) -> None:
+    """Neden düştü / yükseldi: etkenlerin ölçülen katkısı ve açıklanamayan kısım. BIST 100 Piyasa'da, altın, gümüş ve
+    dolar Emtia'da; tek varlıkta seçim düğmesi çıkmaz."""
     from src import faktor_ayristirma as fa
-    anahtar = "emtia"
-    bolum("Neden düştü / yükseldi")
-    varlik = st.segmented_control("Varlık", NEDEN_VARLIKLARI, default=NEDEN_VARLIKLARI[0], key="emtia_neden_varlik",
-                                  label_visibility="collapsed") or NEDEN_VARLIKLARI[0]
+    bolum("Neden düştü / yükseldi", varliklar[0] if len(varliklar) == 1 else "")
+    varlik = varliklar[0]
+    if len(varliklar) > 1:
+        varlik = st.segmented_control("Varlık", varliklar, default=varlik, key=f"{anahtar}_neden_varlik",
+                                      label_visibility="collapsed") or varlik
     aciklanamayan = BIST_ACIKLANAMAYAN if varlik == "BIST 100" else AYRISMA_ACIKLANAMAYAN
     donem = st.segmented_control("Dönem", list(EMTIA_DONEMLER), default="Aylık", key=f"{anahtar}_neden_donem",
                                  label_visibility="collapsed") or "Aylık"
@@ -6437,7 +6467,8 @@ def sekme_yardim() -> None:
 - **Bugün:** Bugün işlem gerekip gerekmediği, hedef dağılım, sepetin, takip ettiklerindeki yenilikler ve kısa piyasa özeti.
 - **Hisse:** Kodu ya da şirket adını yaz, listeden seç. Üstte puan, sonuç ve adil değer; altında neden alınır, neden alınmaz, bilanço, fiyat, haberler ve diğer oranlar.
 - **Listeler:** Takip listesi, günün yükselen ve düşenleri, düşüşte dayananlar, tarama. Haftalık tarama her pazartesi kendiliğinden çalışır.
-- **Piyasa:** Fiyatlar ve grafikler, faiz ve dağılım, piyasanın değerlemesi, hareketin nedeni, dünya piyasaları.
+- **Piyasa:** Endeksler ve grafikleri, faiz ve dağılım, piyasanın değerlemesi, hareketin nedeni, dünya piyasaları.
+- **Emtia:** Altın, gümüş, petrol, dolar ve euro: fiyat, grafik, hareketin nedeni.
 - **Fonlar:** Dağılımın her payı için aday fonlar.
 - **Diğer:** Raporlar, haberler, sektörler, bildirimler, veri sağlığı.
 - **Puan:** 1–5 arası, 5 en iyi. 3,5 ve üstü kriterlere uyuyor, 3,0–3,5 sınırda, altı uymuyor.
@@ -6453,14 +6484,14 @@ Veriler herkese açık sitelerden borsapy ile alınır; gecikmeli veya hatalı o
 
 # Telefonun geri tuşu: sayfa, alt sayfa ve hisse adres çubuğuna yazılır (?s=hisse&h=THYAO, ?s=diger&b=fonlar). Streamlit adres değişince
 # tarayıcı geçmişine kayıt ekler; geri tuşu önceki adrese döner ve uygulama o sayfayı yeniden açar.
-SAYFA_ADRES = dict(zip(SAYFALAR, ["bugun", "hisse", "listeler", "piyasa", "fonlar", "diger"]))
+SAYFA_ADRES = dict(zip(SAYFALAR, ["bugun", "hisse", "listeler", "piyasa", "emtia", "fonlar", "diger"]))
 ADRES_SAYFA = {**{v: k for k, v in SAYFA_ADRES.items()}, "ozet": SAYFALAR[0]}
 # 22.12.2026 öncesinin sayfa adları: açık kalmış oturumlar bu adları taşır, eski bağlantılar (?s=fonlar) çalışmaya devam eder
 ESKI_SAYFALAR = {"🏠 Özet": (SAYFALAR[0], None), "🔎 Hisse": (SAYFALAR[1], None),
-                 "💱 Emtia ve Döviz": (SAYFALAR[3], None), "📋 Tarama": (SAYFALAR[2], None),
-                 "🏭 Sektör": (SAYFALAR[5], "sektor"), "📰 Haberler": (SAYFALAR[5], "haberler"),
-                 "📄 Raporlar": (SAYFALAR[5], "raporlar"), "🛡️ Düşüşte dayananlar": (SAYFALAR[2], None),
-                 "💼 Fonlar": (SAYFALAR[4], None), "🔔 Bildirimler": (SAYFALAR[5], "bildirimler")}
+                 "💱 Emtia ve Döviz": ("Emtia", None), "📋 Tarama": (SAYFALAR[2], None),
+                 "🏭 Sektör": ("Diğer", "sektor"), "📰 Haberler": ("Diğer", "haberler"),
+                 "📄 Raporlar": ("Diğer", "raporlar"), "🛡️ Düşüşte dayananlar": (SAYFALAR[2], None),
+                 "💼 Fonlar": ("Fonlar", None), "🔔 Bildirimler": ("Diğer", "bildirimler")}
 
 
 def sayfa_durumunu_duzelt() -> None:
@@ -6482,7 +6513,7 @@ def _adres_durumu() -> dict[str, str]:
     if sayfa != SAYFALAR[0]:
         d["s"] = SAYFA_ADRES[sayfa]
     alt = st.session_state.get("alt_sayfa")
-    if sayfa == SAYFALAR[5] and alt in DIGER:
+    if sayfa == "Diğer" and alt in DIGER:
         d["b"] = alt
     kod = st.session_state.get("sorgu_kodu")
     if sayfa == SAYFALAR[1] and kod:
@@ -6502,7 +6533,7 @@ def adresten_yukle() -> None:
     s, b = adres.get("s", ""), adres.get("b")
     if s in ADRES_SAYFA:
         alta_git(b) if b in TASINAN else sayfaya_git(ADRES_SAYFA[s], b)
-    else:   # eski bağlantılar: ?s=tarama, ?s=emtia
+    else:   # eski bağlantılar: ?s=tarama
         alta_git(s)
     kod = re.sub(r"[^A-Z0-9]", "", adres.get("h", "").upper())[:10]
     if kod:
@@ -6666,7 +6697,7 @@ def main() -> None:
     sayfa = st.session_state.get("sayfa") or st.session_state.get("_son_sayfa") or SAYFALAR[0]
     st.session_state["_son_sayfa"] = sayfa
     adrese_yaz()
-    dict(zip(SAYFALAR, (sekme_bugun, sekme_hisse, sekme_listeler, sekme_piyasa, sekme_fonlar, sekme_diger)))[sayfa]()
+    dict(zip(SAYFALAR, (sekme_bugun, sekme_hisse, sekme_listeler, sekme_piyasa, sekme_emtia, sekme_fonlar, sekme_diger)))[sayfa]()
     adrese_yaz()
     st.markdown("<div style='height:1.2rem'></div>", unsafe_allow_html=True)
     st.caption("Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.")
