@@ -40,7 +40,7 @@ _SURE = {3: 60, 6: 55, 9: 80, 12: 55}   # anahtar: eldeki raporun ayı; değer: 
 FINANS_SEKTOR = ("Aracı kurum", "Yatırım ortaklığı")
 NOT = ("Kurallarla yazılmış bilgidir; puana ve listelere girmez, geçmişte denenmiş bir al ya da sat sinyali değildir. "
        "Yatırım tavsiyesi değildir.")
-BEKLENTI_YOK = "Beklentiye göre: beklenti verisi yok (ücretsiz kaynaklarda bilanço beklentisi yayımlanmıyor)."
+BEKLENTI_YOK = "beklenti verisi yok"
 
 
 # ---------------------------------------------------------------- yazım
@@ -105,6 +105,25 @@ def kar_metni(ad: str, simdi: float, once: float | None, d: float | None) -> tup
     if once > 0:
         return m, "zarara_dondu"
     return m, "zarar_kuculdu" if simdi > once else "zarar_buyudu"
+
+
+def tl_kisa(v: float) -> str:
+    """Tablo hücresi: '396 mr', '61,5 mr', '380 mn'."""
+    return tl(v).replace(" milyar TL", " mr").replace(" milyon TL", " mn")
+
+
+def fark_metni(simdi: float | None, once: float | None, d: float | None) -> tuple[str, bool | None]:
+    """Tablonun fark hücresi ve yönü (True iyi, False kötü, None yansız). d: iki dönem de artıdayken (reel) değişim."""
+    if simdi is None or once is None:
+        return "–", None
+    if d is not None and simdi > 0:
+        return (f"{kat(d + 1)} katı" if d >= 2 else f"{'+' if d > 0 else '−'}{yuzde(d)}" if abs(d) >= 0.005 else "%0",
+                None if abs(d) < YATAY else d > 0)
+    if simdi > 0:
+        return "kâra geçti", True
+    if once > 0:
+        return "zarara döndü", False
+    return ("zarar küçüldü", True) if simdi > once else ("zarar büyüdü", False)
 
 
 # ---------------------------------------------------------------- dönem ve birim
@@ -217,11 +236,13 @@ def _tufe_yok(hedef, kaynak):
 def analiz(kod: str, k: dict | None, sektor: str | None = None, tufe=None, bugun: date | None = None) -> dict:
     """k: kap_bilanco.topla() çıktısı. tufe(hedef, kaynak): çeyrek sonu TL'leri arasında çarpan (tms29.carpan) ya da None.
 
-    {durum: 'tamam'|'eski'|'yok', sonuc, maddeler, olculer, donem, notlar, arti, eksi, no, tarih}
+    {durum: 'tamam'|'eski'|'yok', sonuc, tablo, tablo_notu, satirlar, maddeler, olculer, donem, notlar, arti, eksi, no, tarih}
+    Ekranda sonuc + tablo [{ad, once, simdi, fark, iyi}] + satirlar [{ad, durum, metin}] durur; maddeler aynı şeyin tam
+    cümleli açıklamasıdır (hesap dökümü, testler ve kıyas bunu denetler).
     arti / eksi: hisse dosyasının kullandığı gerekçeler [{konu, kisa, uzun}], önem sırasıyla."""
     bugun = bugun or date.today()
     tufe = tufe or _tufe_yok
-    bos = {"kod": kod, "sonuc": "", "maddeler": [], "olculer": {}, "donem": None, "notlar": [], "arti": [], "eksi": [],
+    bos = {"kod": kod, "sonuc": "", "tablo": [], "tablo_notu": "", "satirlar": [], "maddeler": [], "olculer": {}, "donem": None, "notlar": [], "arti": [], "eksi": [],
            "no": (k or {}).get("no"), "tarih": (k or {}).get("tarih")}
     if not k or not k.get("son"):
         return bos | {"durum": "yok", "sonuc": "Son bilanço KAP'tan okunamadı; yorum yazılmadı."}
@@ -234,7 +255,7 @@ def analiz(kod: str, k: dict | None, sektor: str | None = None, tufe=None, bugun
     q = ceyrek_no(son)
     enf = tufe(q, (q[0] - 1, q[1])) if q else None
     s = {"kod": kod, "k": k, "son": son, "tms": tms, "carpan": carpan, "enf": enf - 1 if enf else None,
-         "sektor": sektor or "", "maddeler": [], "arti": [], "eksi": [], "olculer": {}, "notlar": []}
+         "sektor": sektor or "", "tablo": [], "satirlar": [], "maddeler": [], "arti": [], "eksi": [], "olculer": {}, "notlar": []}
     s["c1"], s["c0"], s["yaklasik"] = _ceyrekler(k, tufe, tms)
     if son["bicim"] == kb.GENEL:
         _kar_genel(s)
@@ -242,6 +263,7 @@ def analiz(kod: str, k: dict | None, sektor: str | None = None, tufe=None, bugun
             s["maddeler"].append(_madde("Kâr gerçek mi ve borç", "bilinmiyor",
                                         f"{sektor} için nakit akışı, FAVÖK ve borç ölçüleri uygun değil: borç ve nakit işin "
                                         "kendisidir"))
+            _satir(s, "Nakit, borç", "bilinmiyor", f"{sektor} için uygun ölçü değil")
         else:
             _kalite(s)
             _borc(s)
@@ -252,13 +274,38 @@ def analiz(kod: str, k: dict | None, sektor: str | None = None, tufe=None, bugun
         s["notlar"].append("Rakamlar yalnız ana şirkete ait (konsolide olmayan rapor).")
     if s["yaklasik"]:
         s["notlar"].append("4. çeyrek, 12 aylık rapordan 9 aylık rapor düşülerek bulundu; yaklaşıktır.")
-    return {"kod": kod, "durum": "tamam", "sonuc": _sonuc(s), "maddeler": s["maddeler"], "olculer": s["olculer"],
+    return {"kod": kod, "durum": "tamam", "sonuc": _sonuc(s), "tablo": s["tablo"], "tablo_notu": _tablo_notu(s),
+            "satirlar": s["satirlar"], "maddeler": s["maddeler"], "olculer": s["olculer"],
             "donem": ceyrek_adi(son), "notlar": s["notlar"], "arti": s["arti"], "eksi": s["eksi"], "no": k["no"],
             "tarih": k["tarih"]}
 
 
 def _ekle(s: dict, yon: str, konu: str, kisa: str, uzun: str) -> None:
     s[yon].append({"konu": konu, "kisa": kisa, "uzun": uzun})
+
+
+def _satir(s: dict, ad: str, durum: str, metin: str) -> None:
+    """Ekrandaki tek satır: en çok yedi sekiz kelime."""
+    s["satirlar"].append({"ad": ad, "durum": durum, "metin": metin})
+
+
+def _tablo_satiri(s: dict, ad: str, simdi: float | None, once: float | None) -> None:
+    """Fark, enflasyondan arındırılmıştır (TÜFE yoksa TL değişimi; _tablo_notu hangisi olduğunu yazar)."""
+    if simdi is None:
+        return
+    d = degisim(simdi, once)
+    fark, iyi = fark_metni(simdi, once, d if _reel(s, d) is None else _reel(s, d))
+    s["tablo"].append({"ad": ad, "once": tl_kisa(once) if once is not None else "–", "simdi": tl_kisa(simdi), "fark": fark,
+                       "iyi": iyi})
+
+
+def _tablo_notu(s: dict) -> str:
+    bas = _donemler(s)[2]
+    if s["tms"]:
+        return f"{bas}. Rakamlar enflasyondan arındırılmış"
+    if s["enf"] is None:
+        return f"{bas}. Farktan enflasyon düşülmedi (TÜFE alınamadı)"
+    return f"{bas}. Farktan yıllık enflasyon ({yuzde(s['enf'])}) düşüldü"
 
 
 def _reel(s: dict, d: float | None) -> float | None:
@@ -353,6 +400,10 @@ def _kar_genel(s: dict) -> None:
     if r is not None and abs(r) >= 0.10 and not finans:
         _ekle(s, "arti" if r > 0 else "eksi", "satis", f"satışı {'büyüyor' if r > 0 else 'küçülüyor'}",
               f"Satış enflasyon düşülünce {gecen} göre {degisim_metni(r)}")
+    if not finans:
+        _tablo_satiri(s, "Satış", satis, satis0)
+        _tablo_satiri(s, "Ana iş kârı", e, e0)
+    _tablo_satiri(s, "Net kâr", n, n0)
     kotu = {"dustu", "zarara_dondu", "zarar_buyudu", "zarar_kuculdu"}
     iyi = {"artti", "kara_gecti"}
     asil = ny if finans or ey == "bilinmiyor" else ey
@@ -372,8 +423,10 @@ def _kalite(s: dict) -> None:
     e, vo, nt, cfo = ana_is(d), d.get("vergi_oncesi"), d.get("net_toplam"), d.get("cfo")
     ad, kisa_ad = _bas(kum_adi(son)), kar_adi(son)
     c, zayif, iyi = [], 0, 0
+    donem = "yılda" if son["ay"] == 12 else f"{son['ay']} ayda"
     if e is None or vo is None:
         c.append("Kârın kaynağı ayrıştırılamadı (raporda gerekli satırlar yok)")
+        _satir(s, "Kârın kaynağı", "bilinmiyor", "raporda gerekli satırlar yok")
     else:
         yat, par, fin = d["yat_gelir"] + d["yat_gider"], d["parasal"], d["fin_gelir"] + d["fin_gider"]
         s["olculer"] |= {"yatirim_pay": yat / vo if vo > 0 else None, "parasal_pay": par / vo if vo > 0 else None}
@@ -389,10 +442,12 @@ def _kalite(s: dict) -> None:
                     _ekle(s, "eksi", konu, f"{kisa_ad}nın {'çoğu' if v <= vo else 'tamamı'} {nereden}",
                           f"{ad} vergi öncesi kârın {miktar(v)} {nereden} geldi")
             temiz = True
+            kaynak = []
             if yat / vo >= TEK_PAY:
                 c.append(f"Bu kârın {miktar(yat)} yatırım gelirlerinden ({tl(yat)}: faiz, menkul kıymet, varlık satışı ya da "
                          "değer artışı); her yıl tekrarlamayabilir")
                 yargi(yat / vo, "yatirim", "yatırım gelirlerinden", yat)
+                kaynak.append(f"{miktar(yat)} yatırım gelirinden")
                 temiz = False
             if par / vo >= TEK_PAY:
                 # Borçlu şirkette parasal kazanç, enflasyonun erittiği borçtur; önce finansman giderini karşılar.
@@ -404,25 +459,34 @@ def _kalite(s: dict) -> None:
                 c.append(m)
                 if kalan / vo >= TEK_PAY:
                     yargi(kalan / vo, "parasal", "parasal kazançtan", kalan)
+                    kaynak.append(f"{miktar(kalan)} nakit getirmeyen parasal kazançtan")
                     temiz = False
             if e > 0 and temiz:
                 iyi += 1
+            _satir(s, "Kârın kaynağı", "zayif" if e <= 0 or zayif >= 2 else "orta" if kaynak else "iyi",
+                   (_birlestir(kaynak) + (", ana iş zararda" if e <= 0 else "")) if kaynak else
+                   "ana iş" if e > 0 else "ana iş dışı; ana iş zararda")
             for ad_, v in (("Parasal kayıp", par), ("Yatırım zararı", yat)):
                 if v < 0 and -v >= TEK_PAY * vo:
                     c.append(f"{ad_} kârı {tl(-v)} azalttı")
         else:
             zayif += 1
+            neden = ""
             if e > 0:
                 v, neden = min((fin, "finansman gideri"), (par, "parasal kayıp"), (yat, "yatırım zararı"))
                 if v < 0:
                     c.append(f"Ana iş kârını en çok {neden} eritti ({tl(-v)})")
+            _satir(s, "Zararın kaynağı", "zayif", "ana iş" if e <= 0 else f"ana iş kârda, {neden}")
         if e <= 0:
             zayif += 1
     if nt is None or cfo is None:
         c.append("İşletme nakit akışı okunamadı")
+        _satir(s, "Kasaya giren", "bilinmiyor", "nakit akışı okunamadı")
     elif nt > 0:
         o = cfo / nt
         s["olculer"]["nakit_orani"] = o
+        _satir(s, "Kasaya giren", "iyi" if o >= NAKIT_IYI else "zayif",
+               f"{donem} {tl_kisa(cfo)}, net kârın {yuzde(o)} kadarı" if o >= 0 else f"{donem} {tl_kisa(-cfo)} nakit çıktı")
         if o >= NAKIT_IYI:
             c.append(f"İşletmeden {tl(cfo)} nakit girdi; {tl(nt)} net kârı destekliyor")
             iyi += 1
@@ -439,6 +503,8 @@ def _kalite(s: dict) -> None:
             _ekle(s, "eksi", "nakit", f"{kisa_ad} nakde dönmedi", f"{ad} net kâra rağmen işletmeden {tl(-cfo)} nakit çıktı")
     else:
         s["olculer"]["nakit_eksi"] = cfo < 0
+        _satir(s, "Kasaya giren", "orta" if cfo > 0 else "zayif",
+               f"{donem} {tl_kisa(cfo)}, zarara rağmen artı" if cfo > 0 else f"{donem} {tl_kisa(-cfo)} nakit çıktı")
         if cfo > 0:
             c.append(f"Net zarara rağmen işletmeden {tl(cfo)} nakit girdi")
         else:
@@ -466,14 +532,21 @@ def _borc(s: dict) -> None:
     b, b0 = net_borc(son["bil"]), net_borc(son["bil0"])
     if b is None:
         s["maddeler"].append(_madde("Borç", "bilinmiyor", "Finansal borç ya da nakit okunamadı"))
+        _satir(s, "Borç", "bilinmiyor", "finansal borç ya da nakit okunamadı")
         return
     s["olculer"]["net_borc"] = b
+    if b0 is not None:   # borçta artış kötüdür; önceki sütun yıl sonudur, satır adı bunu söyler
+        db = degisim(b, b0) if b > 0 else None
+        s["tablo"].append({"ad": "Net borç (yıl sonuna göre)" if b > 0 else "Net nakit (yıl sonuna göre)", "once": tl_kisa(b0 if b > 0 else -b0),
+                           "simdi": tl_kisa(abs(b)), "fark": fark_metni(b, b0, db)[0] if db is not None else "–",
+                           "iyi": None if db is None or abs(db) < YATAY else db < 0})
     ekr = ", bugünkü parayla" if s["tms"] else ""
     if b <= 0:
         c = [f"Nakit ve yatırımlar finansal borçtan {tl(-b)} fazla"]
         if b0 is not None:
             c.append(f"Önceki yıl sonunda {'bu fazla' if b0 <= 0 else 'net borç'} {tl(abs(b0))} idi{ekr}")
         s["maddeler"].append(_madde("Borç", "iyi", *c))
+        _satir(s, "Borç yükü", "iyi", "yok, nakdi borcundan fazla")
         _ekle(s, "arti", "borc", "nakdi borcundan fazla", c[0])
         return
     c = [f"Net borç {tl(b)}" + (f"; önceki yıl sonunda {tl(b0) if b0 > 0 else tl(-b0) + ' net nakit'}{ekr}"
@@ -497,6 +570,8 @@ def _borc(s: dict) -> None:
                       f"Net borç özkaynağın {yuzde(o)} kadarı")
         else:
             durum = "bilinmiyor"
+        _satir(s, "Borç yükü", durum, (f"özkaynağın {yuzde(o)} kadarı" if durum != "bilinmiyor" else "hesaplanamadı")
+               + " (borç/FAVÖK burada uygun ölçü değil)")
         s["maddeler"].append(_madde("Borç", durum, *c))
         return
     f, f0 = _favok_12ay(s)
@@ -523,6 +598,8 @@ def _borc(s: dict) -> None:
             _ekle(s, "eksi", "borc", "borç yükü artıyor", f"Net borç/FAVÖK yıl sonunda {kat(max(o0, 0))} iken {kat(o)} kat oldu")
         elif yon == "azalıyor":
             _ekle(s, "arti", "borc", "borç yükü azalıyor", f"Net borç/FAVÖK yıl sonunda {kat(max(o0, 0))} iken {kat(o)} kat oldu")
+    _satir(s, "Borç yükü", durum, "hesaplanamadı (veri eksik)" if f is None else "FAVÖK eksi, borcu ana işinden ödeyemiyor"
+           if f <= 0 else f"FAVÖK'ün {kat(o)} katı" + (f", yıl sonunda {kat(max(o0, 0))}" if o0 is not None else ""))
     s["maddeler"].append(_madde("Borç", durum, *c))
 
 
@@ -542,8 +619,10 @@ def _kar_finans(s: dict) -> None:
                      ("Esas faaliyet geliri", "esas_gelir")):
         v, v0 = simdi.get(alan), once.get(alan)
         if v is not None:
+            _tablo_satiri(s, ad, v, v0)
             d = degisim(v, v0)
             c.append(f"{ad} {tl(v)}" + (f", {degisim_metni(d)}{_reel_ek(s, d)}" if d is not None else ""))
+    _tablo_satiri(s, "Net kâr", n, n0)
     s["olculer"] |= {"net": n, "net0": n0, "net_yon": y}
     durum = ("iyi" if y in ("artti", "kara_gecti") else "orta" if y == "ayni" else "bilinmiyor" if y == "bilinmiyor" else "zayif")
     s["maddeler"].append(_madde(f"Kâr · {donem}", durum, *c, _birim_cumlesi(s, gecen)))
@@ -555,16 +634,19 @@ def _ozkaynak_karliligi(s: dict) -> None:
     b, b0 = son["bil"], son["bil0"]
     if not b or not b0 or b["ozkaynak"] <= 0 or b0["ozkaynak"] <= 0:
         s["maddeler"].append(_madde("Özkaynak kârlılığı", "bilinmiyor", "Özkaynak okunamadı"))
+        _satir(s, "Özkaynak kârlılığı", "bilinmiyor", "özkaynak okunamadı")
         return
     roe = son["kum"]["net"] * 12 / son["ay"] / ((b["ozkaynak"] + b0["ozkaynak"]) / 2)
     s["olculer"]["roe"] = roe
     m = f"{_bas(kum_adi(son))} kazanılan kâr yıla yayılınca yıllık {'' if roe >= 0 else 'eksi '}{yuzde(roe)} ediyor"
     if s["enf"] is None:
         s["maddeler"].append(_madde("Özkaynak kârlılığı", "bilinmiyor", m, "Enflasyon verisi alınamadı, kıyaslanmadı"))
+        _satir(s, "Özkaynak kârlılığı", "bilinmiyor", f"yıllık {'' if roe >= 0 else 'eksi '}{yuzde(roe)}, enflasyon verisi yok")
         return
     s["olculer"]["enflasyon"] = s["enf"]
     ust = roe - s["enf"]
     durum = "iyi" if ust >= 0.05 else "orta" if ust >= -0.05 else "zayif"
+    _satir(s, "Özkaynak kârlılığı", durum, f"yıllık {'' if roe >= 0 else 'eksi '}{yuzde(roe)}, enflasyon {yuzde(s['enf'])}")
     k2 = f"Yıllık enflasyon {yuzde(s['enf'])}: " + {
         "iyi": "özkaynağını enflasyonun üstünde büyütüyor", "orta": "ikisi birbirine yakın",
         "zayif": "kârı özkaynağını enflasyona karşı korumaya yetmiyor"}[durum]
@@ -580,9 +662,12 @@ def _banka(s: dict) -> None:
     nf, ko, top = d.get("net_faiz"), d.get("komisyon"), d.get("faaliyet_geliri")
     if None in (nf, ko, top) or top <= 0:
         s["maddeler"].append(_madde("Kâr gerçek mi", "bilinmiyor", "Bankanın gelir dağılımı okunamadı"))
+        _satir(s, "Gelirin kaynağı", "bilinmiyor", "okunamadı")
     else:
         pay = (nf + ko) / top
         s["olculer"]["cekirdek_pay"] = pay
+        _satir(s, "Gelirin kaynağı", "iyi" if pay >= CEKIRDEK_IYI else "orta" if pay >= TEK_YUKSEK else "zayif",
+               f"{yuzde(pay) + ' kadarı' if pay <= 1 else 'tamamı'} faiz ve komisyondan")
         c = [f"{ad} faaliyet gelirinin {yuzde(min(pay, 1)) if pay <= 1 else 'tamamı'}"
              f"{' kadarı' if pay <= 1 else ''} faiz ve komisyondan ({tl(nf + ko)}); "
              + ("bu bankanın asıl işidir" if pay >= CEKIRDEK_IYI else "kalanı alım satım, kur ve diğer gelirler, her yıl tekrarlamayabilir")]
@@ -600,6 +685,7 @@ def _banka(s: dict) -> None:
                   f"{ad} faaliyet gelirinin {yuzde(pay) if pay <= 1 else 'tamamı'} faiz ve komisyondan")
     _ozkaynak_karliligi(s)
     s["maddeler"].append(_madde("Borç", "bilinmiyor", "Bankada borç işin kendisidir; borç/FAVÖK burada uygun ölçü değil"))
+    _satir(s, "Borç, nakit akışı", "bilinmiyor", "bankada uygun ölçü değil")
 
 
 def _sigorta(s: dict) -> None:
@@ -607,6 +693,7 @@ def _sigorta(s: dict) -> None:
     t, ya = d.get("teknik"), d["yatirim_aktarilan"]
     if t is None:
         s["maddeler"].append(_madde("Kâr gerçek mi", "bilinmiyor", "Teknik kâr okunamadı"))
+        _satir(s, "Sigortacılık", "bilinmiyor", "teknik kâr okunamadı")
     elif ya > 0:
         saf = t - ya
         s["olculer"]["saf_teknik"] = saf
@@ -615,18 +702,26 @@ def _sigorta(s: dict) -> None:
              f"Yatırım geliri çıkarılınca sigortacılık {'kârı' if saf > 0 else 'zararı'} {tl(abs(saf))}"
              + ("" if saf > 0 else ": kâr faize ve piyasaya bağlı")]
         s["maddeler"].append(_madde("Kâr gerçek mi", "iyi" if saf > 0 else "orta" if t > 0 else "zayif", *c))
+        _satir(s, "Sigortacılık", "iyi" if saf > 0 else "orta" if t > 0 else "zayif",
+               f"{tl_kisa(abs(saf))} {'kâr' if saf > 0 else 'zarar'} (yatırım geliri hariç)")
         _ekle(s, "arti" if saf > 0 else "eksi", "kalite",
               "sigortacılıktan da kazanıyor" if saf > 0 else "sigortacılıkta zararda, kârı yatırım gelirinden", c[1])
     else:
         s["maddeler"].append(_madde("Kâr gerçek mi", "iyi" if t > 0 else "zayif",
                                     f"{ad} teknik {'kâr' if t > 0 else 'zarar'} {tl(abs(t))}"))
+        _satir(s, "Sigortacılık", "iyi" if t > 0 else "zayif", f"{tl_kisa(abs(t))} teknik {'kâr' if t > 0 else 'zarar'}")
     _ozkaynak_karliligi(s)
     s["maddeler"].append(_madde("Borç", "bilinmiyor", "Sigorta şirketinde borç/FAVÖK ve nakit akışı uygun ölçü değil"))
+    _satir(s, "Borç, nakit akışı", "bilinmiyor", "sigortada uygun ölçü değil")
 
 
 def _finansman(s: dict) -> None:
     d, ad = s["son"]["kum"], _bas(kum_adi(s["son"]))
     vo, spk, ek = d.get("vergi_oncesi"), d["spk_kar"], d.get("esas_kar")
+    p = spk / vo if vo and vo > 0 else None
+    _satir(s, "Kârın kaynağı", "bilinmiyor" if vo is None else "zayif" if p is None or p >= TEK_YUKSEK else "orta" if p >= TEK_PAY
+           else "iyi", "okunamadı" if vo is None else "vergi öncesi zarar" if p is None else
+           f"{yuzde(p) + ' kadarı' if p <= 1 else 'tamamından fazlası'} menkul kıymet işlemlerinden" if p >= TEK_PAY else "ana iş")
     if vo is None or vo <= 0:
         s["maddeler"].append(_madde("Kâr gerçek mi", "bilinmiyor" if vo is None else "zayif",
                                     "Vergi öncesi kâr okunamadı" if vo is None else f"{ad} vergi öncesi zarar {tl(-vo)}"))
@@ -642,6 +737,7 @@ def _finansman(s: dict) -> None:
         s["maddeler"].append(_madde("Kâr gerçek mi", "zayif" if pay >= TEK_YUKSEK else "orta" if pay >= TEK_PAY else "iyi", *c))
     _ozkaynak_karliligi(s)
     s["maddeler"].append(_madde("Borç", "bilinmiyor", "Finansman şirketinde borç işin kaynağıdır; borç/FAVÖK uygun ölçü değil"))
+    _satir(s, "Borç", "bilinmiyor", "finansman şirketinde uygun ölçü değil")
 
 
 # ---------------------------------------------------------------- tek cümlelik sonuç

@@ -1,8 +1,7 @@
 """Hisse dosyası: alma ve almama gerekçeleri yan yana, "şu olursa fikir değişir" sınırları, son KAP bildirimleri.
 
 Kurallarla yazılır, yapay zeka kullanılmaz (22.12.2026). Yalnız bilgi: puana, listeye, sepete girmez; test edilmiş bir
-al/sat sinyali değildir. Hisse sayfasındaki iki gerekçe satırı bu dosyanın ilk maddeleridir, yani ekranla dosya hep aynı
-şeyi söyler. Kaynaklar: bilanço analisti (KAP bilançosu; kâr, ana iş, nakit, borç konularında önceliklidir) ve rapordaki
+al/sat sinyali değildir. Çizim: src/hisse_ekrani.py. Kaynaklar: bilanço analisti (KAP bilançosu; kâr, ana iş, nakit, borç konularında önceliklidir) ve rapordaki
 hazır maddeler (sr.Madde). KAP metni yorumlanmaz: yalnız türü, tarihi ve bağlantısı.
 """
 from __future__ import annotations
@@ -118,7 +117,7 @@ def _tekil(l: list[dict]) -> list[dict]:
 
 
 def sec(l: list[dict], n: int = EN_COK) -> list[dict]:
-    """İlk n gerekçe. İlki ekrandaki satırdır; fiyat gerekçesi varsa üçüncü sırada yer bulur (yalnız bilanço konuşmasın)."""
+    """İlk n gerekçe. Fiyat gerekçesi varsa üçüncü sırada yer bulur (yalnız bilanço konuşmasın)."""
     if len(l) <= n:
         return l
     fiyat = next((g for g in l[n:] if g["konu"] in ("fiyat", "deger")), None)
@@ -138,55 +137,44 @@ def _pct1(v: float) -> str:
 
 
 def sinirlar(analiz: dict | None, aralik: dict | None = None, fiyat: float | None = None) -> list[dict]:
-    """[{yon: 'zayiflatir'|'guclendirir', metin}]: ölçülebilir eşikler, bugünkü değeriyle. En çok 3.
+    """[{olcu, simdi, sinir, yon}]: ölçülebilir eşikler ve bugünkü değerleri, en çok 3.
 
-    zayiflatir: gerçekleşirse alma gerekçesi zayıflar; guclendirir: gerçekleşirse almama gerekçesi zayıflar."""
+    yon 'zayiflatir': gerçekleşirse alma nedeni zayıflar; 'guclendirir': gerçekleşirse almama nedeni zayıflar."""
     out = []
 
-    def ekle(yon: str, metin: str) -> None:
-        out.append({"yon": yon, "metin": metin})
+    def ekle(yon: str, olcu: str, simdi: str, sinir: str) -> None:
+        out.append({"yon": yon, "olcu": olcu, "simdi": simdi, "sinir": sinir})
     o = analiz["olculer"] if analiz and analiz.get("durum") == "tamam" else {}
     bf, nb = o.get("borc_favok"), o.get("net_borc")
     if bf is not None and nb and nb > 0:
-        if bf < ba.BORC_YUKSEK:
-            ekle("zayiflatir", f"net borç/FAVÖK {ba.kat(ba.BORC_YUKSEK)} katı geçerse (şimdi {ba.kat(bf)})")
-        else:
-            ekle("guclendirir", f"net borç/FAVÖK {ba.kat(ba.BORC_YUKSEK)} katın altına inerse (şimdi {ba.kat(bf)})")
+        yuksek = bf >= ba.BORC_YUKSEK
+        ekle("guclendirir" if yuksek else "zayiflatir", "Net borç/FAVÖK", ba.kat(bf),
+             f"{ba.kat(ba.BORC_YUKSEK)} {'altına inerse' if yuksek else 'üstüne çıkarsa'}")
     elif nb is not None and nb <= 0:
-        ekle("zayiflatir", f"net nakit biterse, yani borç nakdi geçerse (şimdi nakit {ba.tl(-nb)} fazla)")
+        ekle("zayiflatir", "Net nakit", ba.tl_kisa(-nb), "biterse")
     m, m0 = o.get("marj"), o.get("marj0")
     if m is not None and m0 is not None:
-        if m > m0 and m > 0:
-            ekle("zayiflatir", f"ana iş kâr marjı geçen yılki {_pct1(m0)} düzeyinin altına düşerse (şimdi {_pct1(m)})" if m0 > 0
-                 else f"ana iş kâr marjı eksiye dönerse (şimdi {_pct1(m)})")
-        elif m <= 0:
-            ekle("guclendirir", f"ana iş kâr marjı sıfırın üstüne çıkarsa (şimdi {_pct1(m)})")
+        if m <= 0:
+            ekle("guclendirir", "Ana iş kâr marjı", _pct1(m), "artıya geçerse")
+        elif m > m0:
+            ekle("zayiflatir", "Ana iş kâr marjı", _pct1(m), f"{_pct1(m0)} altına inerse" if m0 > 0 else "eksiye dönerse")
         else:
-            ekle("guclendirir", f"ana iş kâr marjı geçen yılki {_pct1(m0)} düzeyine dönerse (şimdi {_pct1(m)})")
+            ekle("guclendirir", "Ana iş kâr marjı", _pct1(m), f"{_pct1(m0)} üstüne çıkarsa")
     r, e = o.get("roe"), o.get("enflasyon")
     if r is not None and e is not None:
-        if r >= e:
-            ekle("zayiflatir", f"özkaynak kârlılığı yıllık enflasyonun ({_pct(e)}) altına inerse (şimdi {_pct(r)})")
-        else:
-            ekle("guclendirir", f"özkaynak kârlılığı yıllık enflasyonu ({_pct(e)}) geçerse (şimdi {_pct(r)})")
+        ekle("zayiflatir" if r >= e else "guclendirir", "Özkaynak kârlılığı", ("" if r >= 0 else "−") + _pct(abs(r)),
+             f"enflasyonun ({_pct(e)}) {'altına inerse' if r >= e else 'üstüne çıkarsa'}")
     n = o.get("nakit_orani")
-    if n is not None and len(out) < EN_COK:
-        if n >= ba.NAKIT_IYI:
-            ekle("zayiflatir", f"işletme nakdi net kârın {_pct(ba.NAKIT_IYI)} altına inerse (şimdi {_pct(n)})")
-        else:
-            ekle("guclendirir", f"işletme nakdi net kârın {_pct(ba.NAKIT_IYI)} üstüne çıkarsa (şimdi "
-                                + (f"{_pct(n)})" if n >= 0 else "nakit çıkışı var)"))
+    if n is not None:
+        iyi = n >= ba.NAKIT_IYI
+        ekle("zayiflatir" if iyi else "guclendirir", "Kasaya giren / net kâr", _pct(n) if n >= 0 else "eksi",
+             f"{_pct(ba.NAKIT_IYI)} {'altına inerse' if iyi else 'üstüne çıkarsa'}")
     out = out[:EN_COK]
     alt, ust = (aralik or {}).get("alt"), (aralik or {}).get("ust")
     if fiyat and alt and ust:
-        if fiyat < alt:
-            f = ("zayiflatir", f"fiyat adil aralığın üstünü, {_tl(ust)} TL'yi geçerse (şimdi {_tl(fiyat)} TL)")
-        elif fiyat > ust:
-            f = ("guclendirir", f"fiyat adil aralığa, {_tl(ust)} TL'nin altına inerse (şimdi {_tl(fiyat)} TL)")
-        else:
-            f = ("zayiflatir", f"fiyat adil aralığın üstünü, {_tl(ust)} TL'yi geçerse (şimdi {_tl(fiyat)} TL)")
         out = out[: EN_COK - 1]
-        ekle(*f)
+        ekle("guclendirir" if fiyat > ust else "zayiflatir", "Fiyat (TL)", _tl(fiyat),
+             f"{_tl(ust)} {'altına inerse' if fiyat > ust else 'üstüne çıkarsa'}")
     return out
 
 
