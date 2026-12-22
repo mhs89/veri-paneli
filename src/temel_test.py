@@ -156,12 +156,18 @@ def kalemleri_ayikla(df: pd.DataFrame) -> dict[str, dict[str, float]]:
     return sonuc
 
 
-def _ceyrek_sutunu(df, parca: list[tuple[int, int]]):
-    """Tek dönemlik istekte borsapy sütunu yıllık sayıp '2026' yazar; çeyrek adına çevrilir (22.12.2026: yalnız son
-    çeyrek eksikken gelen rakam atılıyor, arşiv 2026Q3'ü hiç almıyordu)."""
-    if df is None or len({c for _, c in parca}) != 1:
+def _iste(getir, kod: str, parca: list[tuple[int, int]], grup: str):
+    """parca çeyreklerini ister. İş Yatırım 4'ten az dönemlik isteğe boş tablo döner; yalnız son çeyrek eksikken istek
+    tek dönemlik oluyor, 2026Q3 arşive hiç girmiyordu (22.12.2026 provası). İstek önceki çeyreklerle 4'e tamamlanır,
+    yalnız istenen çeyrekler alınır: eski rakamların birimi çekim gününe bağlı, arşivdekiler ezilmez."""
+    tam = list(parca)
+    while len(tam) < ISTEK_DONEM:
+        tam.append(onceki(*tam[-1]))
+    df = getir(kod, [(y, c * 3) for y, c in tam], grup)
+    if df is None or df.empty:
         return df
-    return df.rename(columns={str(y): anahtar(y, c) for y, c in parca})
+    istenen = {anahtar(*q) for q in parca}
+    return df[[c for c in df.columns if str(c) in istenen]]
 
 
 def _birlestir(a: dict, b: dict) -> dict:
@@ -205,9 +211,8 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
         for grup in gruplar:
             for i in range(0, len(eksik), ISTEK_DONEM):
                 parca = eksik[i:i + ISTEK_DONEM]
-                donemler = [(y, c * 3) for y, c in parca]
                 try:
-                    df = _ceyrek_sutunu(getir(kod, donemler, grup), parca)
+                    df = _iste(getir, kod, parca, grup)
                 except Exception as e:
                     print(f"[uyari] {kod} mali tablo {parca[0]}..: {type(e).__name__}: {e}", file=sys.stderr)
                     df = None
@@ -216,7 +221,7 @@ def mali_veri(kod: str, ceyrekler: list[tuple[int, int]], getir=None, arsiv: Pat
                     # Toplu istek boş döndüyse dönemleri tek tek dene
                     for q in parca:
                         try:
-                            k = _birlestir(k, kalemleri_ayikla(_ceyrek_sutunu(getir(kod, [(q[0], q[1] * 3)], grup), [q])))
+                            k = _birlestir(k, kalemleri_ayikla(_iste(getir, kod, [q], grup)))
                         except Exception:
                             pass
                 _birlestir(veri, k)

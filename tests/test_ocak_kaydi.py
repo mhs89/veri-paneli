@@ -347,17 +347,21 @@ def test_karar_karti_beklemeyi_ve_nedenini_yazar(ortam, monkeypatch):
 
 # ------------------------------------------------ provada bulunan beşinci açık: tek eksik çeyrek
 def test_tek_eksik_ceyrek_arsive_girer(tmp_path):
-    """Arşivde yalnız son çeyrek eksikse istek tek dönemlik olur; borsapy sütuna '2026' yazıyordu, çeyrek atılıyordu
-    (22.12.2026 provası: 100 hissenin 9'unda 2026Q3 vardı, M2 ve Q eksik veriyle seçiliyordu)."""
+    """Arşivde yalnız son çeyrek eksikse istek tek dönemlik oluyordu; İş Yatırım 4'ten az dönemde boş tablo döner, çeyrek
+    hiç gelmiyordu (22.12.2026 provası: 100 hissenin 91'inde 2026Q3 yoktu, M2 ve Q eksik veriyle seçiliyordu)."""
     from borsapy._providers.isyatirim import get_isyatirim_provider
     from src import temel_test as tt
 
+    carpan = 1.0
+
     def getir(kod, donemler, grup):
-        satir = {"itemDescTr": "Satış Gelirleri", **{f"value{i}": 10.0 * i for i, _ in enumerate(donemler, 1)}}
-        return get_isyatirim_provider()._parse_financial_response({"value": [satir]}, donemler)
-    tt.mali_veri("X", [(2026, 1), (2026, 2)], getir=getir, arsiv=tmp_path)
-    v = tt.mali_veri("X", [(2026, 1), (2026, 2), (2026, 3)], getir=getir, arsiv=tmp_path)
-    assert set(v["satis"]) == {"2026Q1", "2026Q2", "2026Q3"} and "2026Q3" in v["_ceyrekler"]
+        satir = {"itemDescTr": "Satış Gelirleri", **{f"value{i}": carpan * p for i, (_, p) in enumerate(donemler, 1)}}
+        return get_isyatirim_provider()._parse_financial_response({"value": [satir] if len(donemler) == 4 else []}, donemler)
+    tt.mali_veri("X", [(2025, 3), (2025, 4), (2026, 1), (2026, 2)], getir=getir, arsiv=tmp_path)
+    carpan = 100.0      # kaynak eski dönemleri sonradan yeniden yazar
+    v = tt.mali_veri("X", [(2025, 3), (2025, 4), (2026, 1), (2026, 2), (2026, 3)], getir=getir, arsiv=tmp_path)
+    assert v["satis"] == {"2025Q3": 9.0, "2025Q4": 12.0, "2026Q1": 3.0, "2026Q2": 6.0, "2026Q3": 900.0}  # eskiler ezilmez
+    assert "2026Q3" in v["_ceyrekler"]
 
 
 def test_mali_veri_eksikken_kayit_yazilmaz(kayit_ortami, monkeypatch):

@@ -80,8 +80,8 @@ def mali_kontrol() -> int:
         for parca in [[son, *[tt.onceki(*son, i) for i in range(1, n)]] for n in (1, 3, 4)]:
             t = time.monotonic()
             try:
-                df = tt._ceyrek_sutunu(p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
-                                                                periods=[(y, c * 3) for y, c in parca]), parca)
+                df = p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
+                                              periods=[(y, c * 3) for y, c in parca])
                 net = {a: len(v) for a, v in tt.kalemleri_ayikla(df).items() if a in ("net", "satis")}
                 r = f"{len(df)} satır, sütun {list(df.columns)}, dolu {int(df.notna().any(axis=1).sum()) if len(df) else 0}, kalem {net}"
             except Exception as e:
