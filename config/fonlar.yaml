@@ -43,7 +43,7 @@ kovalar:
     ad: "BIST 30 endeks fonu"
     pay_notu: "Hisse payının yarısı (Mustafa 18.12.2026: %50 sepet, %50 BIST 30 endeks fonu)"
     kiyas: {tur: endeks, kod: XU030, ad: "BIST 30 fiyat endeksi"}
-    aciklama: "Borsadaki en büyük 30 şirketi endeksteki oranlarıyla tutan fon. Hisse seçmez, borsanın kendisini alırsınız. İyi fon: ücreti düşük, büyük, endeksi yakından izleyen fon."
+    aciklama: "Borsadaki en büyük 30 şirketi endeksteki oranlarıyla tutan fon. Hisse seçmez, borsanın kendisini alırsınız. İyi fon: ücreti düşük ve büyük. Fon temettüleri içinde tuttuğu için fiyat endeksinin önünde gider; aynı endeksi izleyen fonlar arasında bu fark büyüdükçe gider ve takip kaybı küçülür."
     stopaj: 0.0
     ad_gruplar: [["BIST 30", "BIST-30", "BIST30"], ["ENDEKS"]]
     ad_haric: ["DIŞI", "SERBEST", "NİTELİKLİ", "KATILIM 30"]
