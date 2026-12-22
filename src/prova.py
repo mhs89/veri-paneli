@@ -77,7 +77,7 @@ def mali_kontrol() -> int:
     from borsapy._providers.isyatirim import get_isyatirim_provider
     p = get_isyatirim_provider()
     for kod, grup in (("THYAO", "XI_29"), ("BIMAS", "XI_29"), ("GARAN", "UFRS_K")):
-        for parca in ([son], [son, tt.onceki(*son)]):
+        for parca in [[son, *[tt.onceki(*son, i) for i in range(1, n)]] for n in (1, 3, 4)]:
             t = time.monotonic()
             try:
                 df = tt._ceyrek_sutunu(p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=grup,
