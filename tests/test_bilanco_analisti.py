@@ -280,4 +280,4 @@ def test_metinlerde_vaat_ve_emir_yok():
     kaynak = (Path(ba.__file__).read_text(encoding="utf-8") + Path(ba.__file__).with_name("hisse_dosyasi.py").read_text(encoding="utf-8")).lower()
     for yasak in ("kazandırır", "kesin yüksel", "alınmalı", "satılmalı", "hedef fiyat", "garanti"):
         assert yasak not in kaynak
-    assert "sinyali değildir" in ba.NOT and "tavsiyesi değildir" in ba.NOT and "beklenti verisi yok" in ba.BEKLENTI_YOK
+    assert "sinyali değildir" in ba.NOT and "beklenti verisi yok" in ba.BEKLENTI_YOK

@@ -38,8 +38,7 @@ CEKIRDEK_IYI = 0.80     # banka: (net faiz + komisyon) / faaliyet geliri
 _SURE = {3: 60, 6: 55, 9: 80, 12: 55}   # anahtar: eldeki raporun ayı; değer: sonraki dönemin süresi
 
 FINANS_SEKTOR = ("Aracı kurum", "Yatırım ortaklığı")
-NOT = ("Kurallarla yazılmış bilgidir; puana ve listelere girmez, geçmişte denenmiş bir al ya da sat sinyali değildir. "
-       "Yatırım tavsiyesi değildir.")
+NOT = "Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir."
 BEKLENTI_YOK = "beklenti verisi yok"
 
 

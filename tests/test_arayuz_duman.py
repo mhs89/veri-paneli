@@ -322,7 +322,7 @@ def test_hisse_sayfasinda_bilanco_analisti(sahte_veri, monkeypatch):
     _sahte_bilanco(monkeypatch)
     metin = _sayfa_metni(_hisse_uygulamasi())
     for parca in ("**Ana iş kârı artıyor", "Fikrimi ne değiştirir", "Net borç (yıl sonuna göre)", "beklenti verisi yok",
-                  "Kasaya giren", "Borsa tedbiri (VBTS) var", ba.NOT):
+                  "<td>Kasaya giren</td>", "Borsa tedbiri (VBTS) var", ba.NOT):
         assert metin.count(parca) == 1, (parca, metin.count(parca))
     assert "<b>Kâr ve satışlar</b>" not in metin and "Satış ve kâr son 4 çeyreğin toplamı" not in metin
     st.cache_data.clear()
