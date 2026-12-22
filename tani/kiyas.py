@@ -35,6 +35,7 @@ def bir(k):
                 s["bitis"], s["nitelik"], s["bicim"] = r["son"]["bitis"], r["son"]["nitelik"], r["son"]["bicim"]
                 s["nomk"] = kd.nominal_mi(r); n = s["nomk"] if s["nomk"] is not None else bool(s.get("nom")); s["kap"] = kd.hesapla(r, s["pdg"], sek, nominal=n)
                 s["kk"] = y(kd.kalemler(r, bool(n))); s["ser"] = r["son"]["bil"].get("sermaye"); s["ham"] = r
+        s["son"], s["kontrol"] = kd.kontrol(k, s.get("isy") or {}, ky if s.get("isy") else {}, r, s.get("pdg"), s.get("sek"), bool(s.get("nom")))
     except Exception: s["kap_hata"] = traceback.format_exc()[-300:]
     return s
 bas = time.time()
