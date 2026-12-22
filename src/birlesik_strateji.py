@@ -10,9 +10,11 @@ Kurallar `src/birlesik_test.py` ile aynıdır (test edilen hâli değiştirilmed
     tutar. Gerekçe: M1 kıyasında canlı skor faktör karışımından iyi çıktı (DURUM.md).
     Eski faktör puanı (momentum + temettü verimi + esas faaliyet kârı payı sıralarının ortalaması, BIST 100,
     spekülatifler hariç) hesaplanmaya devam eder; en iyi 10'u bilgi olarak "faktor_adaylari" alanına yazılır.
-  - Yılda iki dengeleme: Ocak ve Temmuz'un ilk haftalık çalışmasında. Arada hedef değişmez.
-Çıkış kuralı (kullanıcı onayı, 8 Ara 2026): Temmuz dengelemesinde strateji, başlangıcından beri basit %60/%20/%20'nin
-gerisindeyse basit dağılıma dönülür (hisse payı BIST 100 endeksi). Basit dağılım her zaman karşılaştırma için izlenir.
+  - Yılda iki dengeleme: Ocak ve Temmuz. Bir önceki ayın TÜFE'si ve o haftanın taraması beklenir; faiz ya da TÜFE yoksa
+    yeni hedef yazılmaz, eskisi kalır (22.12.2026, src/dengeleme_kosulu.py). Arada hedef değişmez.
+Temmuz karşılaştırması (22.12.2026, Mustafa "Evet, değiştir"): Temmuz'da strateji ile basit %60/%20/%20 yalnız bilgi
+olarak karşılaştırılır, sepet kapanmaz; karar Ocak 2028'de verilir. 8 Ara 2026'daki kural (gerideyse basit dağılıma
+kalıcı dönüş) kalktı: hisse yükselirken daha az hisse tutan dağılım kural kötü olmasa da geride kalıyordu.
 
     python -m src.birlesik_strateji -> data/birlesik/*.json, data/birlesik/takip.csv, raporlar/birlesik_son.md
 """
@@ -26,7 +28,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from src import dengeleme_kosulu as dk
 from src.birlesik_test import DAGILIM, SABIT, hisse_sec, puanla, rejim
+from src.dengeleme_kosulu import dengeleme_gerekli, yarim_yil
 
 KOK = Path(__file__).resolve().parent.parent
 KLASOR = KOK / "data" / "birlesik"
@@ -41,15 +45,12 @@ def kayitlar(klasor: Path | None = None) -> list[dict]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(klasor.glob("dengeleme_*.json"))]
 
 
-def yarim_yil(t: date) -> tuple[int, int]:
-    return (t.year, 1 if t.month <= 6 else 2)
-
-
-def dengeleme_gerekli(bugun: date, son: dict | None) -> bool:
-    """İlk kayıt yoksa hemen; sonra yalnızca Ocak veya Temmuz'da, son kayıt önceki yarıyıldansa."""
-    if son is None:
-        return True
-    return bugun.month in (1, 7) and yarim_yil(date.fromisoformat(son["tarih"])) != yarim_yil(bugun)
+def dengeleme_durumu(klasor: Path | None = None) -> dict | None:
+    """Son dengeleme denemesinin durumu ({'tarih', 'durum': 'bekliyor'|'tamam', 'neden'}); dosya yoksa None."""
+    try:
+        return json.loads(((klasor or KLASOR) / "durum.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def sonraki_dengeleme(bugun: date) -> date:
@@ -100,16 +101,16 @@ def toplam_deger(kayitlar_: list[dict], fiyat: dict[str, float]) -> dict[str, fl
 
 
 def mod_sec(bugun: date, onceki: list[dict], deger: dict[str, float]) -> tuple[str, str]:
-    """Çıkış kuralı: yalnızca Temmuz dengelemesinde bakılır. Bir kez basit dağılıma dönülünce orada kalınır."""
+    """Mod ve Temmuz karşılaştırması. 22.12.2026'dan beri Temmuz'da yalnız bilgi yazılır, sepet kapanmaz; basit
+    dağılıma geçiş ancak Mustafa'nın Ocak 2028 kararıyla olur. Elle 'sabit' yapılmış kayıt öyle kalır."""
     simdiki = onceki[-1].get("mod", "birlesik") if onceki else "birlesik"
     if simdiki == "sabit":
-        return "sabit", "daha önce çıkış kuralıyla basit dağılıma dönüldü"
-    if bugun.month == 7 and onceki and deger["strateji"] < deger["sabit"]:
-        return "sabit", (f"Temmuz kontrolü: strateji başlangıçtan beri %{(deger['strateji']-1)*100:+.0f}, basit dağılım "
-                         f"%{(deger['sabit']-1)*100:+.0f}; kurala göre basit %60/%20/%20'ye dönülüyor")
+        return "sabit", "daha önce basit dağılıma dönüldü"
     if bugun.month == 7 and onceki:
-        return "birlesik", (f"Temmuz kontrolü geçti: strateji %{(deger['strateji']-1)*100:+.0f}, basit dağılım "
-                            f"%{(deger['sabit']-1)*100:+.0f}")
+        durum = "gerisinde" if deger["strateji"] < deger["sabit"] else "gerisinde değil"
+        return "birlesik", (f"Temmuz karşılaştırması (yalnız bilgi): strateji başlangıçtan beri "
+                            f"%{(deger['strateji']-1)*100:+.0f}, basit dağılım %{(deger['sabit']-1)*100:+.0f}; strateji "
+                            f"{durum}. Sepet ve dağılım kuralı sürer, karar Ocak 2028'de")
     return "birlesik", ""
 
 
@@ -143,23 +144,54 @@ def kapiya_gore_dagilim(dagilim: dict, rejim_kapi: str | None, bagli: bool | Non
 
 
 # ----------------------------------------------------------------- canlı veri
-def faiz_ve_tufe() -> tuple[float, tuple[pd.Timestamp, float]] | None:
-    """Bugünkü politika faizi ve bilinen son yıllık TÜFE (ay, değer); oranlar ondalık. Reel faizin iki bileşeni
-    (beklenti takvimi aynı tanımı kullanır, 16.12.2026)."""
+def _politika_faizi() -> float | None:
     import borsapy as bp
     try:
         f = bp.TCMB().history("policy", period="max")
         sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
         faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna().sort_index()
         faiz = faiz / 100 if faiz.median() > 1 else faiz
+        return float(faiz.iloc[-1])
+    except Exception as e:
+        print(f"[uyari] politika faizi: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def _yillik_tufe() -> tuple[pd.Timestamp, float] | None:
+    import borsapy as bp
+    try:
         t = bp.Inflation().tufe(start=(date.today() - pd.Timedelta(days=400)).isoformat()).sort_index()
         tufe = pd.to_numeric(t["YearlyInflation"], errors="coerce").dropna() / 100
         ay = pd.Timestamp(tufe.index[-1])
-        ay = ay.tz_localize(None) if ay.tzinfo else ay
-        return float(faiz.iloc[-1]), (ay, float(tufe.iloc[-1]))
+        return (ay.tz_localize(None) if ay.tzinfo else ay), float(tufe.iloc[-1])
     except Exception as e:
-        print(f"[uyari] reel faiz: {e}", file=sys.stderr)
+        print(f"[uyari] yıllık TÜFE: {type(e).__name__}: {e}", file=sys.stderr)
         return None
+
+
+def faiz_ve_tufe() -> tuple[float, tuple[pd.Timestamp, float]] | None:
+    """Bugünkü politika faizi ve bilinen son yıllık TÜFE (ay, değer); oranlar ondalık. Reel faizin iki bileşeni
+    (beklenti takvimi aynı tanımı kullanır, 16.12.2026)."""
+    faiz, tufe = _politika_faizi(), _yillik_tufe()
+    return None if faiz is None or tufe is None else (faiz, tufe)
+
+
+def dengeleme_verisi(bugun: date) -> dict:
+    """Dengelemenin faizi ve TÜFE'si: önce borsapy, eksikse ya da beklenen ay orada yoksa EVDS (22.12.2026).
+    Dönüş: faiz, tufe, tufe_ay ('2026-12'), reel, kaynak; alınamayan alan None."""
+    from src import evds
+
+    faiz, kf = _politika_faizi(), "borsapy"
+    if faiz is None:
+        faiz, kf = evds.politika_faizi_yedek(), "EVDS"
+    t, kt = _yillik_tufe(), "borsapy"
+    ay = lambda x: str(pd.Timestamp(x[0]).to_period("M")) if x else ""
+    if ay(t) < dk.beklenen_ay(bugun):
+        y = evds.tufe_yillik_yedek()
+        if ay(y) > ay(t):
+            t, kt = y, "EVDS"
+    return {"faiz": faiz, "tufe": t[1] if t else None, "tufe_ay": ay(t) or None,
+            "reel": faiz - t[1] if faiz is not None and t else None, "kaynak": f"faiz {kf}, TÜFE {kt}"}
 
 
 def _reel_faiz() -> float | None:
@@ -312,12 +344,14 @@ def rapor(son: dict, deger: dict, bugun: date, not_: str) -> str:
     yy = yarim_yil(bugun)
     sonraki = date(yy[0], 7, 1) if yy[1] == 1 else date(yy[0] + 1, 1, 1)
     rf = son.get("reel_faiz")
+    bilesen = (f" (faiz %{son['faiz']*100:.1f}, {dk.ay_yaz(son['tufe_ay'])} yıllık TÜFE %{son['tufe']*100:.1f})"
+               if rf is not None and son.get("tufe_ay") and son.get("faiz") is not None else "")
     return f"""# Birleşik strateji ({bugun:%d.%m.%Y})
 
-**Mod:** {'Birleşik strateji' if son.get('mod', 'birlesik') == 'birlesik' else 'Basit %60 / %20 / %20 (çıkış kuralı)'} ·
+**Mod:** {'Birleşik strateji' if son.get('mod', 'birlesik') == 'birlesik' else 'Basit %60 / %20 / %20'} ·
 **Son dengeleme:** {date.fromisoformat(son['tarih']):%d.%m.%Y} · **Sonraki dengeleme:** {'Ocak' if sonraki.month == 1 else 'Temmuz'} {sonraki.year} ilk haftası
 
-Reel faiz {f'%{rf*100:+.1f}' if rf is not None else 'bilinmiyor'} -> dağılım **%{d['hisse']*100:.0f} hisse,
+Reel faiz {f'%{rf*100:+.1f}' if rf is not None else 'bilinmiyor'}{bilesen} -> dağılım **%{d['hisse']*100:.0f} hisse,
 %{d['altin']*100:.0f} gram altın, %{d['fon']*100:.0f} katılım fonu**. Arada hedef değişmez; dengeleme günü bu paylara dönülür.
 {('> ' + not_) if not_ else ''}
 
@@ -334,13 +368,19 @@ Reel faiz {f'%{rf*100:+.1f}' if rf is not None else 'bilinmiyor'} -> dağılım 
 | BIST 100 | %{(deger['bist100']-1)*100:+.1f} | %{(deger['bist100']-1)*100:+.1f} |
 
 Vergi: katılım fonu kazancından %17,5 stopaj; BIST hisse alım-satım kazancı ve gram altında stopaj yok
-(temettü %15 stopajlı, burada temettü hariç). Çıkış kuralı vergi sonrası değerlere bakar.
+(temettü %15 stopajlı, burada temettü hariç).
 
-**Çıkış kuralı:** Temmuz dengelemesinde strateji basit %60/%20/%20'nin gerisindeyse basit dağılıma dönülür.
+**Temmuz karşılaştırması:** Temmuz'da strateji ile basit %60/%20/%20 yalnız bilgi olarak karşılaştırılır; sepet
+kapanmaz. Hangisiyle devam edileceğine Ocak 2028'de karar verilir.
 
 Kurallar 2020-2025 verisiyle test edildi; sonuçlar `raporlar/birlesik_test_*.md` raporunda.
 Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 """
+
+
+def _durum_yaz(bugun: date, durum: str, neden: str) -> None:
+    (KLASOR / "durum.json").write_text(json.dumps({"tarih": bugun.isoformat(), "durum": durum, "neden": neden},
+                                                  ensure_ascii=False), encoding="utf-8")
 
 
 def main() -> int:
@@ -372,13 +412,25 @@ def main() -> int:
             fiyat.pop("fon", None)   # bulunamazsa 0 getiri sayılır; yanlış fonla oranlanmaz
             print(f"[uyari] kayıtlı fon ({son['fon_kodu']}) fiyatı alınamadı; fon getirisi 0 sayıldı", file=sys.stderr)
     deger = toplam_deger(onceki, fiyat) if onceki else {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0}
-    not_ = ""
+    not_, bekleme, kod = "", "", 0
+    mod, vr = "", {}
     if dengeleme_gerekli(bugun, son):
-        if son is not None:
-            son["kapanis_getiri"] = donem_getirisi(son, fiyat)
-            (KLASOR / f"dengeleme_{son['tarih']}.json").write_text(json.dumps(son, ensure_ascii=False, indent=1), encoding="utf-8")
         mod, not_ = mod_sec(bugun, onceki, deger)
-        reel = _reel_faiz()
+        if mod != "sabit":                   # basit dağılım reel faize ve listeye bakmaz
+            from src import canli_takip
+            vr = dengeleme_verisi(bugun)
+            tamam, bekleme, kirmizi = dk.kontrol(bugun, vr["faiz"], vr["tufe_ay"],
+                                                 dk.liste_bu_hafta(canli_takip.listeler(), bugun))
+            kod = 0 if tamam or not kirmizi else 1
+        KLASOR.mkdir(parents=True, exist_ok=True)
+        if bekleme:
+            _durum_yaz(bugun, "bekliyor", bekleme)
+            print(f"[{'hata' if kod else 'bilgi'}] dengeleme yapılmadı, eski hedef geçerli: {bekleme}", file=sys.stderr)
+            if son is None:
+                return 1
+            not_ = f"Yeni dengeleme bekliyor: {bekleme}. Eski hedef geçerli."
+    if mod and not bekleme:
+        reel = vr.get("reel")
         secim, puan, dag, faktor, fpuan = hedef_olustur(kapanis, endeks, bist30, temettu, reel, bugun)
         for k in secim:                      # takip listesinde BIST 100 dışı hisse olabilir: fiyatı ayrıca al
             if k not in fiyat:
@@ -392,14 +444,19 @@ def main() -> int:
             dag, kapi_notu = kapiya_gore_dagilim(dag, teknik.piyasa_rejimi(endeks.dropna()))
             if kapi_notu and kapi_dagilima_bagli():
                 not_ = (not_ + " " + kapi_notu).strip()
-        yeni = {"tarih": bugun.isoformat(), "mod": mod, "reel_faiz": reel, "rejim": rejim(reel), "dagilim": dag,
+        if son is not None:                  # eski dönem ancak yeni hedef hazır olunca kapanır
+            son["kapanis_getiri"] = donem_getirisi(son, fiyat)
+            (KLASOR / f"dengeleme_{son['tarih']}.json").write_text(json.dumps(son, ensure_ascii=False, indent=1), encoding="utf-8")
+        yeni = {"tarih": bugun.isoformat(), "mod": mod, "reel_faiz": reel, "rejim": None if reel is None else rejim(reel),
+                "faiz": vr.get("faiz"), "tufe": vr.get("tufe"), "tufe_ay": vr.get("tufe_ay"), "veri_kaynagi": vr.get("kaynak"),
+                "dagilim": dag,
                 "hisseler": [{"kod": k, "fiyat": fiyat.get(k), "puan": round(float(puan.get(k, np.nan)), 3),
                               "bist30": k in bist30} for k in secim],
                 "kaynak": "takip",
                 "faktor_adaylari": [{"kod": k, "puan": round(float(fpuan.get(k, np.nan)), 3), "bist30": k in bist30}
                                     for k in faktor],
                 "fiyatlar": {k: fiyat.get(k) for k in ("BIST100", "altin", "fon")}, "fon_kodu": fon_ad, "not": not_}
-        KLASOR.mkdir(parents=True, exist_ok=True)
+        _durum_yaz(bugun, "tamam", "")
         (KLASOR / f"dengeleme_{bugun.isoformat()}.json").write_text(json.dumps(yeni, ensure_ascii=False, indent=1),
                                                                      encoding="utf-8")
         onceki = kayitlar()
@@ -410,10 +467,11 @@ def main() -> int:
     satir = pd.DataFrame([{"tarih": bugun.isoformat(), **{k: round(v, 5) for k, v in deger.items()}}])
     eski = pd.read_csv(takip) if takip.exists() else pd.DataFrame()
     pd.concat([eski, satir]).drop_duplicates("tarih", keep="last").to_csv(takip, index=False)
-    metin = rapor(son, deger, bugun, son.get("not", "") or not_)
+    metin = rapor(son, deger, bugun, not_ if bekleme else son.get("not", "") or not_)
     RAPOR.write_text(metin, encoding="utf-8")
-    print(metin)
-    return 0
+    if not kod:                              # hata veren adımın son satırları herkese açık kayda yazılır: sepet görünmesin
+        print(metin)
+    return kod
 
 
 def ne_olursa(reel: float | None) -> dict:
@@ -422,9 +480,9 @@ def ne_olursa(reel: float | None) -> dict:
     from src import dagilim_izleme as di
     from src.birlesik_test import DAGILIM, ESIK_EKSI, ESIK_YUKSEK, rejim
 
-    simdi = rejim(reel)
+    simdi = None if reel is None or pd.isna(reel) else rejim(reel)   # veri yoksa hiçbir bant "şu an" değildir
     esikler = []
-    if reel is not None and not pd.isna(reel):
+    if simdi is not None:
         if simdi == "yuksek":
             esikler.append(("normal", ESIK_YUKSEK - reel))
         elif simdi == "normal":

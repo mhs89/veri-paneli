@@ -56,15 +56,15 @@ def test_mali_veri_arsiv_ve_tekli_deneme(tmp_path):
         cagri.append((grup, tuple(donemler)))
         if grup != "XI_29":
             return pd.DataFrame()
-        if len(donemler) > 1:
-            return pd.DataFrame()  # toplu istek boş: tek tek denenmeli
-        y, a = donemler[0]
-        return _tablo([f"{y}Q{a // 3}"], {"Satış Gelirleri": [100.0], "Dönem Net Kar/Zararı": [10.0]})
+        if len(donemler) < 4 or (2025, 9) in donemler:   # kaynak 4'ten az döneme ve açıklanmamış çeyreğe boş döner
+            return pd.DataFrame()                        # toplu istek boş: çeyrekler ayrı ayrı denenmeli
+        return _tablo([f"{y}Q{a // 3}" for y, a in donemler],
+                      {"Satış Gelirleri": [100.0] * 4, "Dönem Net Kar/Zararı": [10.0] * 4})
     q = [(2025, 1), (2025, 2), (2025, 3)]
     v = tt.mali_veri("X", q, getir=getir, arsiv=tmp_path)
-    assert set(v["satis"]) == {"2025Q1", "2025Q2", "2025Q3"}
+    assert set(v["satis"]) == {"2025Q1", "2025Q2"}       # açıklanmamış çeyrek uydurulmaz, istenmeyen çeyrek yazılmaz
     n = len(cagri)
-    tt.mali_veri("X", q, getir=getir, arsiv=tmp_path)   # arşivden: yeni istek yok
+    tt.mali_veri("X", q[:2], getir=getir, arsiv=tmp_path)   # arşivden: yeni istek yok
     assert len(cagri) == n
 
 

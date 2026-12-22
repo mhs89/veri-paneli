@@ -3964,15 +3964,22 @@ def _sonraki_dengeleme(bugun) -> str:
     return f"Temmuz {bugun.year}, ilk hafta" if bugun.month <= 6 else f"Ocak {bugun.year + 1}, ilk hafta"
 
 
+def _tufe_ayi_adi(ay: str) -> str:
+    from src import dengeleme_kosulu as dk
+
+    return dk.ay_yaz(ay)
+
+
 def _reel_faiz_nedeni(h: dict) -> str:
     from src.birlesik_test import rejim
 
     rf = h.get("reel_faiz")
     hisse = _oran_tr((h.get("dagilim") or {}).get("hisse", 0))
     if rf is None:
-        return f"Neden bu dağılım: reel faiz alınamadı, kural varsayılan dağılımı (hisseye {hisse}) kullandı."
+        return f"Reel faiz bu dengelemede alınamadı; hisseye {hisse} payı kuralın hesabı değildir, doğrulanmadı."
     aralik = {"eksi": "eksideyse", "normal": "%0 ile %5 arasındaysa", "yuksek": "%5 ve üstündeyse"}[rejim(rf)]
-    return (f"Neden bu dağılım: reel faiz {_oran_tr(rf, 1)}. Kural, reel faiz {aralik} hisseye {hisse} veriyor.")
+    ay = f" ({_tufe_ayi_adi(h['tufe_ay'])} enflasyonuyla)" if h.get("tufe_ay") else ""
+    return (f"Neden bu dağılım: reel faiz {_oran_tr(rf, 1)}{ay}. Kural, reel faiz {aralik} hisseye {hisse} veriyor.")
 
 
 ALARM_EN_FAZLA_GUN = 4  # makro_son.md okunamazsa bundan eski alarm gösterilmez (hafta sonu + tatil payı)
@@ -4177,8 +4184,11 @@ def karar_karti(pv: dict | None = None) -> None:
             dengeleme_ayi = False
         if dengeleme_ayi:
             baslik = "Bu ay dengeleme ayı"
-            alt = (f"Yeni hedef paylar bu ayın ilk haftalık çalıştırmasında hesaplanır. Aşağıdaki paylar {tarih} "
-                   "dengelemesinden.")
+            ds = bs.dengeleme_durumu() or {}
+            bekler = ds.get("durum") == "bekliyor" and str(ds.get("tarih"))[:7] == bugun.isoformat()[:7]
+            alt = (f"Yeni hedef henüz yazılmadı: {ds.get('neden')}. " if bekler else
+                   "Yeni hedef paylar, önceki ayın enflasyonu açıklanınca hesaplanır. ")
+            alt += f"Aşağıdaki paylar {tarih} dengelemesinden ve yenisi yazılana kadar geçerli."
         else:
             baslik = "Bugün işlem gerekmiyor"
             alt = f"Sonraki dengeleme: {_sonraki_dengeleme(bugun)}"
