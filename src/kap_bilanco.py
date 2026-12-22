@@ -22,7 +22,7 @@ from datetime import date, datetime
 URL = "https://www.kap.org.tr/tr/Bildirim/{no}"
 BASLIK = "finansal rapor"
 _KACIS = (("\\u003c", "<"), ("\\u003e", ">"), ("\\u0026", "&"), ('\\"', '"'), ("\\n", " "), ("\\t", " "), ("\\r", " "))
-_SATIR = re.compile(r'<tr class="general_role_(\d+)-row-\d+[^"]*data-input-row[^"]*">')
+_SATIR = re.compile(r'<tr class="(?:[\w-]+ )*?([a-z]+)_role_(\d+)-row-\d+[^"]*data-input-row[^"]*">')
 _ALAN = re.compile(r'taxonomy-field-name">([^<|]+)')
 _HUCRE = re.compile(r'<td class="taxonomy-context-value[^"]*">(.*?)</td>', re.S)
 _ETIKET = re.compile(r"<[^>]*>")
@@ -72,7 +72,8 @@ def ayristir(sayfa: str) -> dict:
     carpan = float((m.group(1) or "1").replace(".", "") or 1) if m else None
     n = re.search(r"Finansal Tablo Niteliği\s*(Konsolide Olmayan|Konsolide)", ust)
     tablolar: dict[str, dict] = {}
-    yerler = [(x.start(), x.group(1)) for x in _SATIR.finditer(d)]
+    yerler = [(x.start(), x.group(2)) for x in _SATIR.finditer(d)]
+    ilk = _SATIR.search(d)
     onceki_son = 0
     for i, (bas, rol) in enumerate(yerler):
         son = yerler[i + 1][0] if i + 1 < len(yerler) else bas + 20000
@@ -83,11 +84,21 @@ def ayristir(sayfa: str) -> dict:
         satir = d[bas:min(son, bas + 20000)]
         alan = _ALAN.search(satir)
         if alan:
-            degerler = [sayi(h) for h in _HUCRE.findall(satir)]
+            degerler = _donem_degerleri([sayi(h) for h in _HUCRE.findall(satir)], len(t["sutunlar"]))
             if any(v is not None for v in degerler):
                 t["satirlar"].setdefault(_html.unescape(alan.group(1)).strip(), degerler)
-    return {"nitelik": n.group(1) if n else None, "carpan": carpan, "para": m.group(2) if m else None,
+    return {"nitelik": n.group(1) if n else None, "carpan": carpan, "para": m.group(2) if m else None, "bicim": ilk.group(1) if ilk else None,
             "tablolar": tablolar}
+
+
+def _donem_degerleri(h: list, n: int) -> list:
+    """Hücreler -> dönem başına bir değer. Bankalarda bilanço dönem başına üç hücredir (TP, YP, toplam): toplam alınır.
+    Son satırın ardından gelen başka tabloların hücreleri atılır."""
+    if not n:
+        return h
+    if len(h) == 3 * n:
+        return h[2::3]
+    return h[:n]
 
 
 def _son_baslik(d: str, bas: int, son: int) -> list:
