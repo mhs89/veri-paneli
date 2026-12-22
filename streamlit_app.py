@@ -209,8 +209,8 @@ st.markdown(
     @media (max-width: 640px) {
         .block-container {padding-top: 3.9rem; padding-left: .8rem; padding-right: .8rem;}
         h3 {font-size: 1.3rem !important;}
-        .st-key-sayfa [role="radiogroup"] button {padding: 6px 0;}
-        .st-key-sayfa button p {font-size: clamp(.7rem, 3.65vw, .84rem);}
+        .st-key-sayfa [role="radiogroup"] button {padding: 6px 0 !important;}   /* yedi başlık 320 px'e de sığar */
+        .st-key-sayfa [role="radiogroup"] button p {font-size: clamp(.7rem, 3.85vw, .86rem); overflow: visible;}
         .kart h3 {font-size: 1.05rem !important;}
         .kart p, .madde {font-size: .95rem;}
         /* Dönem ve kalem seçimleri tek satıra sığsın */
@@ -3591,7 +3591,7 @@ def kuresel_karti(gosterilen: set[str] = frozenset(), yalniz: list[str] | None =
     try:
         from src.kuresel import risk_havasi
         if yalniz is None and (hava := risk_havasi(veri)):
-            st.markdown(f"**Genel hava:** {hava}")
+            st.markdown(hava.replace("Genel hava", "**Genel hava**", 1))
     except Exception as e:
         print(f"[uyari] risk havası: {type(e).__name__}: {e}", file=sys.stderr)
     satirlar = []
@@ -3762,7 +3762,9 @@ def piyasa_grafigi(seri: pd.Series, basamak: int) -> None:
     bicim = "%d.%m" if (seri.index[-1] - seri.index[0]).days <= 92 else "%m.%Y"
     x = alt.X("tarih:T", title=None, axis=alt.Axis(format=bicim, labelOverlap=True, tickCount=5))
     y = alt.Y("deger:Q", title=None, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False),
-              axis=alt.Axis(format=f",.{basamak}f"))
+              axis=alt.Axis(labelExpr="replace(replace(replace(format(datum.value, '"
+                                      + (",.0f" if ust_s - alt_s >= 20 else f",.{basamak}f")
+                                      + "'), /,/g, '_'), '.', ','), /_/g, '.')"))   # 6,120.5 değil 6.120,5
     df["etiket"] = [f"{t:%d.%m.%Y} · {_sayi_tr(float(v), basamak)}" for t, v in zip(pd.to_datetime(df["tarih"]), df["deger"])]
     cizgi = alt.Chart(df).mark_line(color=renk, strokeWidth=2).encode(x=x, y=y)
     grafik = alt.layer(cizgi, *dokun_katmanlari(df, x, "tarih", y, nokta_rengi=renk)).properties(height=240)
