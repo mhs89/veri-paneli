@@ -198,6 +198,16 @@ def bilesen_farklari(ky: dict, r: dict) -> dict[str, tuple]:
     return out
 
 
+def gecen_yil_farki(ky: dict, r: dict) -> dict[str, tuple]:
+    """ROE'ye giren bir yıl önceki özkaynak, o dönemin kendi KAP raporuyla (ikisi de kendi gününün TL'si; yıl sonu hariç)."""
+    L = etiket(r["son"])
+    if not r.get("gecen") or L[1] == 4:
+        return {}
+    a, b = (ky.get("ozkaynak_ana") or {}).get(f"{L[0] - 1}Q{L[1]}"), (r["gecen"].get("bil") or {}).get("ozkaynak")
+    d = _sapma(a, b, 0.0)
+    return {} if d is None or abs(d) <= PAY else {"geçen yılki özkaynak": (a, b)}
+
+
 def _mn(v) -> str:
     return "yok" if v is None else str(v) if isinstance(v, str) else f"{v / 1e6:,.0f}".replace(",", ".")
 
@@ -206,11 +216,15 @@ def fark_metni(f: dict) -> str:
     return "; ".join(f"{ad} {_mn(a)} / KAP {_mn(b)}" for ad, (a, b) in f.items())
 
 
-def tamam_mi(k: dict | None, r: dict) -> bool:
-    """KAP hesabı kaynağın yerine geçebilecek kadar dolu mu: son 12 ay kârı, özkaynak; satışı olan sanayi şirketinde satış."""
-    satissiz = k is not None and (r["son"].get("kum") or {}).get("satis") is None      # ECZYT, UFUK: raporda hasılat satırı yok
-    return bool(k) and k.get("net_soy") is not None and k.get("ozkaynak") is not None and (
-        k.get("finans_turu") != "sanayi" or satissiz or k.get("satis_soy") is not None)
+def tamam_mi(k: dict | None) -> bool:
+    """KAP hesabı kaynağın yerine geçebilecek kadar dolu mu: son 12 ay kârı, özkaynak; sanayi şirketinde satış da."""
+    return karsilastirilir_mi(k) and (k.get("finans_turu") != "sanayi" or k.get("satis_soy") is not None)
+
+
+def karsilastirilir_mi(k: dict | None) -> bool:
+    """Son 12 ay kârı ve özkaynak var. Satışı olmayan holdingde (ECZYT, TRCAS) raporda hasılat satırı bulunmaz: karşılaştırmaya
+    engel değil, ama kaynağın yerine geçirilmez (okunamayan satır sıfır sanılmasın)."""
+    return bool(k) and k.get("net_soy") is not None and k.get("ozkaynak") is not None
 
 
 def bayraklar(r: dict) -> list[str]:
@@ -230,6 +244,17 @@ def bayraklar(r: dict) -> list[str]:
     return out
 
 
+def _kar_degisimi(r: dict, nominal: bool) -> float | None:
+    """Son 12 ay net kârın bir yıl önceki son 12 aya göre reel değişimi; tanım temel_test.reel_kar_degisim ile aynı."""
+    from src import oranlar
+
+    L, ky = etiket(r["son"]), kalemler(r, nominal)
+    net, net0 = (oranlar.soy(ky, "ana_net", t, L, hedef=L, nominal=nominal) for t in (L, (L[0] - 1, L[1])))
+    if net is None or net0 is None or net0 <= 0:
+        return None
+    return -1.0 if net <= 0 else round(net / net0 - 1, 4)
+
+
 def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, nominal: bool) -> tuple[dict, dict]:
     """Tek hisse: (kullanılacak oranlar, {veri_durumu, veri_notu, kap_no, kap_tarih, kap_bayrak}).
 
@@ -247,20 +272,22 @@ def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, 
     ceyrek = lambda x: tuple(map(int, str(x["son_ceyrek"]).split("Q")))
     if k and k.get("son_ceyrek") and not bos and ceyrek(k) < ceyrek(h):
         return h, {**ek, "veri_durumu": OKUNAMADI, "veri_notu": f"{h['son_ceyrek']} raporu KAP'tan okunamadı, rakamlar karşılaştırılamadı"}
-    if tamam_mi(k, r):
-        f = {} if bos else farklar(h, k)
+    f = {} if bos or not karsilastirilir_mi(k) else farklar(h, k) | gecen_yil_farki(ky, r)
+    if karsilastirilir_mi(k) and not tamam_mi(k) and not bos and not f:
+        return h, {**ek, "veri_durumu": TUTUYOR, "veri_notu": "KAP raporunda satış satırı yok, satış karşılaştırılmadı"}
+    if tamam_mi(k):
         if not bos and (not f or (kod in PAY_GRUBU and _tek_oran(f))):
             return h, {**ek, "veri_durumu": TUTUYOR}
         if kod in PAY_GRUBU:
             return h, {**ek, "veri_durumu": BOS if bos else TUTMUYOR, "veri_notu": fark_metni(f) or "mali tablo boş geldi"}
-        return k, {**ek, "veri_durumu": KAPTAN,
+        return k, {**ek, "veri_durumu": KAPTAN, "kap_kar_degisim": _kar_degisimi(r, n),
                    "veri_notu": "kaynağın mali tablosu boş geldi, rakamlar KAP raporundan" if bos else f"rakamlar KAP raporundan ({fark_metni(f)})"}
     if bos:
         return h, {**ek, "veri_durumu": BOS, "veri_notu": "kaynağın mali tablosu boş geldi, KAP raporları son 12 aya yetmiyor"}
     f = bilesen_farklari(ky, r)
     if f:
         return h, {**ek, "veri_durumu": TUTMUYOR, "veri_notu": fark_metni(f)}
-    return h, {**ek, "veri_durumu": KISMEN, "veri_notu": "önceki yıl sonu raporu KAP'ta yok; son rapor KAP ile aynı"}
+    return h, {**ek, "veri_durumu": KISMEN, "veri_notu": "son rapor KAP ile aynı; önceki yıl sonu raporu KAP'ta yok ya da eksik, 12 aylık toplam karşılaştırılamadı"}
 
 
 # ---------------------------------------------------------------- liste ve sepet kapısı
@@ -280,6 +307,17 @@ def engelliler(df=None) -> dict[str, str]:
         return {}
     kotu = df[~df["veri_durumu"].map(kullanilir_mi)]
     return {str(k): str(n) if isinstance(n, str) and n else OKUNAMADI for k, n in kotu["veri_notu"].items()}
+
+
+def kar_degisimi(kod: str) -> tuple[bool, float | None]:
+    """(rakamı KAP'tan mı, reel kâr değişimi): kaynağın tablosu kullanılamayan hissede düşen bıçak kontrolü de KAP kârıyla."""
+    from src import oranlar
+
+    df = oranlar.oku()
+    if df is None or "veri_durumu" not in df or kod not in df.index or df.at[kod, "veri_durumu"] != KAPTAN:
+        return False, None
+    v = df.at[kod, "kap_kar_degisim"] if "kap_kar_degisim" in df else None
+    return True, None if v is None or v != v else float(v)
 
 
 # ---------------------------------------------------------------- KAP'tan alma

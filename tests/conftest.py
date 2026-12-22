@@ -44,3 +44,4 @@ def _kap_kapisi_yalitim(monkeypatch):
     from src import kap_denetimi
     asil = kap_denetimi.engelliler
     monkeypatch.setattr(kap_denetimi, "engelliler", lambda df=None: {} if df is None else asil(df))
+    monkeypatch.setattr(kap_denetimi, "kar_degisimi", lambda kod: (False, None))

@@ -68,7 +68,8 @@ EK_SUTUNLAR = ["duz_fk", "net_borc_favok", "nakit_donusumu", "cari_oran", "satis
                "favok_soy", "net_borc", "azinlik",
                "fcf_soy", "esas_soy", "fin_parasal_soy", "favok_fin_karsilama",
                "net_soy", "ozkaynak"]   # Temel kartı defter değeri ve hisse başı kâr (14.12.2026)   # rapor satırları (TTKOM analizi, 12.12.2026)
-VERI_SUTUNLARI = ["veri_durumu", "veri_notu", "kap_no", "kap_tarih", "kap_bayrak"]   # KAP kontrolü (src/kap_denetimi.py)
+VERI_SUTUNLARI = ["veri_durumu", "veri_notu", "kap_no", "kap_tarih", "kap_bayrak",
+                   "kap_kar_degisim"]   # KAP kontrolü (src/kap_denetimi.py)
 FAIZ_KARSILAMA_TAVAN = 99.0   # net finansman gideri yoksa FAVÖK/finansman gideri bu değerle yazılır   # adil aralık FD/FAVÖK modeli aynı tanımı kullansın
 KARSILASTIRMA = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "roe": "ROE"}
 # Yahoo bu şirketlerde döviz raporlama nedeniyle oranları yanlış birimle verir (capraz_kontrol.py ile aynı liste)
