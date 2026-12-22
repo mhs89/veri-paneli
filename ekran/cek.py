@@ -5,8 +5,9 @@ from src import hazir_veri as hv, hisse_dosyasi as hd, hisse_ekrani as he, bilan
 from playwright.sync_api import sync_playwright
 C = Path("cikti"); C.mkdir(exist_ok=True); g = []
 sek = evren.sektor_haritasi()
+k = hv.uret(sys.argv[1:])
 for kod in sys.argv[1:]:
-    k = hv.uret([kod]); r, d = k[f"rapor_{kod}"][0], k[f"dosya_{kod}"][0]
+    r, d = k[f"rapor_{kod}"][0], k[f"dosya_{kod}"][0]
     a = ba.analiz(kod, d["k"], sek.get(kod), tms29.carpan)
     el = r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip(".") if r.karar and r.karar[0] == "elendi" else None
     o = [m for m in r.oran_maddeleri if not (ba.listede_mi(kod) and m.baslik in ("F/K", "FD/FAVÖK"))]
