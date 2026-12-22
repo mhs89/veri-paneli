@@ -4460,18 +4460,6 @@ def sekme_piyasa() -> None:
     _aciklama("Petrol düşerse ya da yükselirse kim etkilenir", PETROL_NOTU)
 
 
-def fon_satirlari(kova: dict) -> list:
-    akran = kova.get("kiyas", "").startswith("Kovadaki")
-    satirlar = []
-    for f in kova.get("fonlar", []):
-        buyukluk = (f"günde {f['islem_tl'] / 1e6:,.0f} mn".replace(",", ".") if f.get("byf") and f.get("islem_tl") is not None
-                    else _kisa_tl(f.get("buyukluk")) if f.get("buyukluk") and not f.get("byf") else "–")
-        satirlar.append([f"<b>{f['kod']}</b>" + (" ★" if f.get("oneri") else ""),
-                         "–" if f.get("ucret") is None else _oran(f["ucret"]),
-                         fark_html(f.get("akran_fark") if akran else f.get("takip_fark")), buyukluk])
-    return satirlar
-
-
 HAREKET_TAZE_SN = 5 * 60
 
 
@@ -6102,24 +6090,65 @@ def _oran(v, basamak=2) -> str:
     return "–" if v is None else f"%{v:.{basamak}f}".replace(".", ",")
 
 
-def fon_tablosu(kova: dict) -> pd.DataFrame:
-    """Fonlar sayfası tablosu: raporlar/fonlar.json'daki bir kova (hesap src/fonlar.py)."""
-    akran = kova.get("kiyas", "").startswith("Kovadaki")
-    satir = []
+FON_SUTUN = {"akran": ["Fon", "Ücret", "1 yıl net", "Oynama", "Büyüklük"], "endeks": ["Fon", "Ücret", "Endeksine göre", "Büyüklük"],
+             "aktif": ["Fon", "Ücret", "Kötü ayda", "Büyüklük"]}
+FON_NOTU = {
+    "akran": "1 yıl net: %{stopaj} stopaj sonrası. Oynama: benzer fonların ortasından yıllık sapma, düşük olan daha sakin.",
+    "endeks": "Endeksine göre: son 3 yılda, temettü dahil endeksinden yıllık fark. Sıfıra yakın olan iyi.",
+    "aktif": "Kötü ayda: {kiyas} düştüğünde fonun ona göre ayda ortalama farkı, son 5 yıl. Artı olan daha iyi dayandı."}
+FON_ACIK = 5        # kova başına açık satır; kalanı katlı
+
+
+def fon_satiri(f: dict, tur: str, elde: str | None) -> list[str]:
+    """Fonlar tablosunun bir satırı (hesap src/fonlar.py). elde: Mustafa'nın elindeki fonun kodu."""
+    ad = f"<b>{f['kod']}</b>" + (" ★" if f.get("oneri") else "") + (" <span class='simdi'>sizde</span>" if f["kod"] == elde else "")
+    orta = {"akran": [fark_html(f.get("net_1y")), "–" if f.get("dalgalanma") is None else _oran(f["dalgalanma"] * 100, 1)],
+            "endeks": [fark_metni(f.get("takip_fark"))], "aktif": [fark_html(f.get("kotu_donem"))]}[tur]
+    ucret = "–" if f.get("ucret") is None else ("≈" if f.get("ucret_yaklasik") else "") + _oran(f["ucret"])
+    return [ad, ucret, *orta, _kisa_tl(f.get("buyukluk"))]
+
+
+def fon_satirlari(kova: dict, elde: str | None = None) -> tuple[list, list]:
+    """(açık satırlar, kalan uygun satırlar). Elindeki fon sırası geride de olsa, elense de açıkta durur."""
+    uygun = [f for f in kova.get("fonlar", []) if f.get("uygun")]
+    # öne çıkan her zaman en üstte (lider koruması nedeniyle puanı ikinci olabilir)
+    uygun.sort(key=lambda f: not f.get("oneri"))
+    acik = uygun[:FON_ACIK]
+    benim = next((f for f in kova.get("fonlar", []) if elde and f["kod"] == elde), None)
+    if benim is not None and benim not in acik:
+        acik = acik + [benim]
+    kalan = [f for f in uygun if f not in acik]
+    return ([fon_satiri(f, kova["tur"], elde) for f in acik], [fon_satiri(f, kova["tur"], elde) for f in kalan])
+
+
+def fon_elenenler(kova: dict) -> str:
+    """Elenen fonlar nedenine göre tek metin: 'ücreti yüksek: AAA, BBB'."""
+    grup: dict[str, list[str]] = {}
     for f in kova.get("fonlar", []):
-        r = {"": "★" if f.get("oneri") else "", "Fon": f["kod"],
-             "Puan": "–" if f.get("puan") is None else _fmt(f["puan"], 0),
-             "Yönetim ücreti": "doğrulanamadı" if f.get("ucret") is None else _oran(f["ucret"]),
-             "Büyüklük": "–" if not f.get("buyukluk") else f"{f['buyukluk'] / 1e9:,.1f} mr TL".replace(".", ","),
-             ("Akranlara göre (yıllık)" if akran else "Kıyasa göre (yıllık)"):
-                 _yuzde(f.get("akran_fark") if akran else f.get("takip_fark")),
-             "Reel net (yıllık, bilgi)": _yuzde(f.get("reel_net")),
-             "Not": f.get("neden") or ""}
-        if f.get("byf"):
-            r["Büyüklük"] = ("–" if f.get("islem_tl") is None
-                             else f"günde {f['islem_tl'] / 1e6:,.1f} mn TL işlem".replace(".", ","))
-        satir.append(r)
-    return pd.DataFrame(satir)
+        if not f.get("uygun"):
+            grup.setdefault(f.get("neden") or "bilinmiyor", []).append(f["kod"])
+    return "\n".join(f"- **{n[:1].upper() + n[1:] if n[0] != 'i' else 'İ' + n[1:]}:** {', '.join(k)}" for n, k in
+                     sorted(grup.items(), key=lambda x: -len(x[1])))
+
+
+def elindeki_metni(kova: dict) -> str:
+    """'KTV mi, başkası mı?' sorusunun cevabı, sayılardan kurulur. Geçen yılın farkı geleceği garanti etmez."""
+    e = kova.get("elindeki")
+    if not e:
+        return ""
+    fon = {f["kod"]: f for f in kova["fonlar"]}
+    ben, iyi = fon[e["kod"]], [fon[k] for k in e["daha_iyi"]]
+    if not e["uygun"]:
+        return f"<b>{ben['kod']}</b> bu listenin güvenlik elemesine takılıyor: {e['neden']}."
+    if not iyi:
+        return (f"<b>{ben['kod']}</b> için değiştirmeye değer bir fon yok: ücreti düşük, geliri yüksek ve onun kadar "
+                "sakin olan başka fon bulunamadı.")
+    en = iyi[0]
+    fark = (en["net_1y"] - ben["net_1y"]) * 100_000
+    diger = f" Aynı ölçüde iyi olanlar: {', '.join(f['kod'] for f in iyi[1:4])}." if len(iyi) > 1 else ""
+    return (f"<b>{ben['kod']}</b> sağlam ama daha iyisi var: <b>{en['kod']}</b>. Ücreti {_oran(en['ucret'])} "
+            f"({ben['kod']} {_oran(ben['ucret'])}). Son bir yılda 100.000 TL'de vergi sonrası {_sayi_tr(fark, 0)} TL daha "
+            f"fazla kazandırdı, daha fazla oynamadan ve daha fazla şirket riski almadan.{diger}")
 
 
 def _ay_metni(ay: str | None) -> str:
@@ -6160,59 +6189,60 @@ def fon_icerik_bolumu(kova: dict, endeks: dict) -> None:
 
 
 def sekme_fonlar() -> None:
-    """Dağılımın her payı için aday fonlar. Yalnız bilgi: dağılım kuralı, puan, takip listesi, sepet değişmez."""
+    """Fon türlerine göre seçilmiş fonlar. Yalnız bilgi: dağılım kuralı, puan, takip listesi, sepet değişmez."""
     import html as _h
-    try:
-        v = json.loads((RAPORLAR / "fonlar.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    from src import fonlar as fn
+    ayar = fn.ayar_oku()
+    v, elde = fn.goster_oku(RAPORLAR / "fonlar.json"), ayar.get("elindeki")
+    if not v.get("kovalar"):
         bolum("Fonlar")
         st.caption("Henüz hesaplanmadı (haftalık iş cumartesi çalışır).")
         return
-    from src import fonlar as fn
-    guncel = fn.ayar_oku()["kovalar"]   # açıklama koddan: düzeltilen metin haftalık hesabı beklemesin
-    for anahtar, kova in v.get("kovalar", {}).items():
-        bolum(kova["ad"])
-        t = fon_tablosu(kova)
-        if t.empty:
-            st.caption("Bu payda aday fon bulunamadı.")
+    st.caption(f"★ öne çıkan fon. Ücret yıllıktır ve fonun fiyatından her gün kesilir. Son hesap {_tarih(v.get('tarih'))}.")
+    for anahtar, ka in ayar["kovalar"].items():
+        kova = v["kovalar"].get(anahtar)
+        if not kova:
             continue
+        bolum(ka["ad"])
+        st.markdown(ka["aciklama"])            # açıklama koddan: düzeltilen metin haftalık hesabı beklemesin
         oneri = next((f for f in kova["fonlar"] if f.get("oneri")), None)
+        benim = elindeki_metni(kova)
+        if benim:
+            st.markdown(benim, unsafe_allow_html=True)
+        if ka.get("elindeki_notu"):
+            st.caption(ka["elindeki_notu"])
         if oneri:
             st.markdown(f"Öne çıkan <b>{oneri['kod']}</b>, {_h.escape(oneri.get('ad') or '')}", unsafe_allow_html=True)
-        tablo(fon_satirlari(kova), ["Fon", "Yıllık ücret", "Kıyasa göre", "Büyüklük"])
-        kiyas = (f"Kıyas: {kova['kiyas']}" + (f", yıllık {_yuzde(kova.get('kiyas_yillik'))}"
-                                               if kova.get("kiyas_yillik") is not None else ""))
-        st.caption(f"{kiyas}. Satışta kazançtan stopaj %{_sayi_tr(kova['stopaj'] * 100, 1 if kova['stopaj'] * 100 % 1 else 0)}."
-                   + " ★ puanı en yüksek fon.")
-        with st.expander("Neden öne çıktı, puan ve reel getiri"):
-            for m in (kova.get("pay_notu"), (guncel.get(anahtar) or {}).get("aciklama") or kova.get("aciklama"),
-                      (oneri or {}).get("gerekce")):
-                if m:
-                    st.markdown(f"- {m}")
-            st.dataframe(t, hide_index=True, use_container_width=True)
-            st.caption("Reel net: stopaj ve TÜFE sonrası.")
+        else:
+            st.markdown("<span class='uyarirenk'>Bu türde bütün ölçütleri geçen fon yok.</span>", unsafe_allow_html=True)
+        acik, kalan = fon_satirlari(kova, elde)
+        tablo(acik, FON_SUTUN[kova["tur"]])
+        st.caption(FON_NOTU[kova["tur"]].format(kiyas=kova["kiyas"], stopaj=_sayi_tr(kova["stopaj"] * 100, 1 if kova["stopaj"] * 100 % 1 else 0))
+                   + (f" Bu tür {_tarih(kova['tarih'])} verisiyle." if kova.get("tarih") != v.get("tarih") else ""))
+        st.markdown(f"<span class='sonuk'>{_h.escape(ka['pay_notu'])}</span>", unsafe_allow_html=True)
+        with st.expander("Diğer fonlar ve elenenler"):
+            if kalan:
+                tablo(kalan, FON_SUTUN[kova["tur"]])
+            st.markdown(fon_elenenler(kova) or "Elenen fon yok.")
         fon_icerik_bolumu(kova, v.get("endeks_hisseleri") or {})
     bolum("Nasıl seçiliyor")
-    st.markdown("Getiri fon seçiminden değil, dağılımdan gelir. Burada her pay için sade, büyük, şeffaf ve kıyasını "
-                "yakından izleyen fon aranır; riskli ya da sıradışı fonla fazla getiri aranmaz.")
-    with st.expander("Eleme, sıralama ve doğrulanamayanlar"):
+    st.markdown("Getiriyi fon seçimi değil, paranın hisse, altın ve fon arasında nasıl bölündüğü belirler. Burada her tür "
+                "için ucuz, büyük, eski ve şeffaf fon aranır. **Geçmiş getiri puana girmez, çünkü geleceği göstermez.**")
+    with st.expander("Puan, eleme ve doğrulanamayanlar"):
         st.markdown(
-            "- Serbest (nitelikli yatırımcı) fonlar, küçük fonlar, ücreti çok yüksek olanlar, adının söylediğini "
-            "tutmayanlar ve fiyatında açıklanmayan sıçrama olanlar elenir. Geçmiş ham getiri sıralamaya girmez, çünkü "
-            "geleceği göstermez.\n"
-            "- Puan kova içinde: BIST 30 ve altında %50 kıyasa göre fark, %25 ücret, %25 büyüklük; katılım para "
-            "piyasasında %60 ücret, %40 büyüklük. Ağırlıklar sonuçlara bakmadan yazıldı (`config/fonlar.yaml`).\n"
-            "- BIST 30 kıyası fiyat endeksi. Temettü bu farkın yalnız bir kısmıdır: Aralık 2023 - Aralık 2026 arasında "
-            "temettülü BIST 30 getiri endeksi fiyat endeksini yılda 2,8 puan geçti. Üstündeki fark fonun endeksten "
-            "farklı davranmasından gelir (hisse ağırlıkları, nakit ve vadeli işlem payı); beceri kanıtı değildir, "
-            "ileride sürmesi beklenmemeli.\n"
-            "- Eşit ağırlıklı BIST 30 fonu (Z30EA) farklı endeksi izler, sıralamaya girmez, ayrıca gösterilir.\n"
-            "- Borsa yatırım fonlarının (BYF) yönetim ücreti TEFAS listesinde yok: \"doğrulanamadı\"; fark zaten "
-            "gideri içerir. Alım-satımda aracı kurum komisyonu ve alış-satış farkı ayrıca ödenir.\n"
-            "- Stopaj (Mart 2026 düzenlemesi): hisse senedi yoğun fonlarda %0, altın ve katılım para piyasası "
-            "fonlarında kazançtan %17,5. Banka altın hesabı ve fiziki altında stopaj yok, ama alış-satış farkı var "
-            "(burada ölçülmedi).")
-    st.caption(f"Son hesap: {_tarih(v.get('tarih'))}, son {v.get('yil', 3)} yıl. Kaynak: TEFAS, BIST (borsapy).")
+            "- **Puan:** kira sertifikası, para piyasası ve endeks fonlarında %50 ücret, %30 sakinlik ya da endeksine "
+            "yakınlık, %20 büyüklük. Hisse seçen ve yabancı fonlarda %40 ücret, %30 kötü aylarda dayanma, %20 "
+            "tutarlılık, %10 büyüklük. Ölçütler sonuçlara bakmadan yazıldı (`config/fonlar.yaml`).\n"
+            "- **Güvenlik:** serbest, özel ve kaldıraçlı fonlar yok. Eylül 2026 fon krizinde SPK'nın kapattığı yedi "
+            "şirketin (Tera, Pusula, Hedef, Atlas, A1 Capital, Pardus, Bulls) fonları alınmaz. Hisse seçen fonlarda "
+            "KAP raporundaki hisselerin en az %60'ı BIST 100'den olmalı, tek hisse %15'i geçmemeli.\n"
+            "- **Kararlılık:** öne çıkan fon ancak başka bir fon onu iki hafta üst üste 5 puandan fazla geçerse değişir. "
+            "Veri eksik gelirse önceki sağlam sonuç durur.\n"
+            "- **≈ işareti:** borsa yatırım fonunun ücreti TEFAS'ta yok; KAP'taki son aylık kesintiden hesaplandı. Bu "
+            "fonlar hisse gibi borsadan alınır, komisyon ayrıca ödenir.\n"
+            "- **Stopaj:** TEFAS'taki hisse yoğun fonlarda %0, diğerlerinde kazançtan %17,5 (genel oran; fon türü tek "
+            "tek doğrulanamadı).")
+    st.caption("Kaynak: TEFAS, BIST, KAP.")
 
 
 def kural_sayilari(kurallar: list[dict]) -> dict[str, int]:

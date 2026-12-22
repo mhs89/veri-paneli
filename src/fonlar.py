@@ -630,6 +630,14 @@ def onceki_oku(yol: Path = CIKTI / "fonlar.json") -> dict:
         return {}
 
 
+def goster_oku(yol: Path, ilk: Path = KOK / "config" / "fonlar_ilk.json") -> dict:
+    """Sayfanın verisi: haftalık sonuç; yoksa ya da eski biçimdeyse depodaki ilk doğrulanmış sonuç."""
+    v = onceki_oku(yol) or onceki_oku(ilk)
+    if v and yol != ilk:                      # haftalık sonuçta hiç hesaplanamamış kova ilk sonuçtan tamamlanır
+        v["kovalar"] = {**onceki_oku(ilk).get("kovalar", {}), **v["kovalar"]}
+    return v
+
+
 def hesapla(ayar: dict | None = None, onceki: dict | None = None) -> dict:
     ayar = ayar or ayar_oku()
     onceki = onceki or {}
@@ -700,7 +708,7 @@ def tani_satirlari(v: dict) -> list[str]:
 
 
 def main() -> None:
-    v = hesapla(onceki=onceki_oku())
+    v = hesapla(onceki=goster_oku(CIKTI / "fonlar.json"))
     CIKTI.mkdir(exist_ok=True)
     ozet = "\n".join(ozet_satirlari(v))
     (CIKTI / "fonlar_ozet.txt").write_text(ozet + "\n", encoding="utf-8")
