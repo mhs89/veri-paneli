@@ -56,4 +56,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {run-id: 51082242825, github-token: "${{ github.token }}", merge-multiple: true}
-      - run: for t in eski yeni; do base64 -w 3000 $t.enc | sed "s/^/B64$t /"; done   # sifreli dosya, yalniz bu oturum acabilir
+        continue-on-error: true
+      - run: for t in eski yeni; do [ -f $t.enc ] && base64 -w 3000 $t.enc | sed "s/^/B64$t /" || true; done   # sifreli dosya, yalniz bu oturum acabilir
