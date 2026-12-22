@@ -1,9 +1,9 @@
-import time
+import time, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 C = Path("cikti"); C.mkdir(exist_ok=True)
 U = "http://localhost:8501/"
-def bekle(p, n=100):
+def bekle(p, n=12):
     p.wait_for_selector(".st-key-sayfa", timeout=60000)
     for _ in range(n):
         time.sleep(1)
@@ -11,7 +11,7 @@ def bekle(p, n=100):
     time.sleep(1)
 def tik(p, anahtar):
     p.locator(f'.st-key-satir_dugme_{anahtar} button').click(); time.sleep(.5); bekle(p)
-S = [(k, a, t) for k in ("THYAO", "LINK", "ALBRK", "KRDMD", "KCHOL") for a, t in (("ilk", None), ("dosya", "dosya_alma"), ("bilanco", "hisse_acik_bilanco"))]
+S = [(k, a, t) for k in sys.argv[1:] for a, t in (("ilk", None), ("dosya", "dosya_alma"), ("bilanco", "hisse_acik_bilanco"))]
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome")
     for tema in ("light", "dark"):
