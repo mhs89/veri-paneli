@@ -37,6 +37,5 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
       - run: |
-          pytest --collect-only -q tests/test_arayuz_duman.py | grep '::' | sed 's/\[.*//' | sort -u | awk "NR%3==${{matrix.parca}}" > parca.txt
-          [ ${{matrix.parca}} = 0 ] && echo "tests/test_alarm_tazelik.py tests/test_dusus_dayanim.py tests/test_modul_tazeleme.py tests/test_tms29_arayuz.py" >> parca.txt || true
-      - run: pytest -q --tb=line -p no:warnings $(cat parca.txt) 2>&1 | cut -c1-400 | tail -150
+          pytest --collect-only -q | grep '::' | sed 's/\[.*//' | sort -u | awk "NR%3==${{matrix.parca}}" > parca.txt
+      - run: pytest -q --tb=line -p no:warnings $(cat parca.txt) 2>&1 | cut -c1-400 | tail -60
