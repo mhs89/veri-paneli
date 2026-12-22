@@ -152,6 +152,19 @@ def sicrama(fon: pd.Series, kiyas: pd.Series | None, yil: float = 3) -> float | 
     return float(sapma.max()) if not sapma.empty else None
 
 
+def borsa_sicramasi(fon: pd.Series, kiyas: pd.Series, yil: float = 3) -> float | None:
+    """Borsa yatırım fonu: fiyat borsadaki kapanıştır, fonun değerinden bir iki gün sapıp geri döner (ör. ZTM25
+    22.05.2024: +%8,7, ertesi gün -%5,0; endeks +%3,3 ve -%0,3). Değerleme sorunu değildir; yalnız geri dönmeyen sapma
+    sayılır: güne ait sapma, onu içeren en çok 4 günlük pencerelerdeki toplam sapmaların en küçüğüdür."""
+    f, k = pencere(_temiz(fon), yil), _temiz(kiyas)
+    if len(f) < 10 or k.empty:
+        return None
+    d = (f.pct_change(fill_method=None) - _kaydir(k, f.index, 0).pct_change(fill_method=None)).dropna()
+    adaylar_ = [d.rolling(n).sum().abs().shift(-ileri) for n in range(1, 5) for ileri in range(n)]
+    kalici = pd.concat(adaylar_, axis=1).min(axis=1).dropna()
+    return float(kalici.max()) if len(kalici) else None
+
+
 def _kaydir(k: pd.Series, gunler: pd.DatetimeIndex, g: int) -> pd.Series:
     """Kıyasın g işlem günü önceki kapanışı, fonun günlerinde. Kaydırma kıyasın kendi takviminde yapılır: TEFAS'ta
     fiyatı olmayan bir gün hizayı bozup sahte 'sıçrama' üretmesin (22.12.2026: borsa fonlarında %5)."""
@@ -610,8 +623,8 @@ def kova_hesapla(kova: dict, ayar: dict, ortak: dict, onceki: dict | None = None
             s["takip_fark"] = yf - yk if yf is not None and yk is not None else None
             if kova["tur"] == "aktif":
                 s.update(aktif_olcum(hizala(seri, kiyas, ayar["uzun_yil"])))
-        s["sicrama"] = sicrama(seri, akran if tur == "akran" or kova.get("sicrama_kiyas") == "akran" else kiyas,
-                               ayar["yil"])
+        olcu = akran if tur == "akran" or kova.get("sicrama_kiyas") == "akran" else kiyas
+        s["sicrama"] = (borsa_sicramasi if s["byf"] else sicrama)(seri, olcu, ayar["yil"]) if olcu is not None else None
     if kova.get("icerik_sart"):
         for s in satirlar:
             s["puan"] = puan(s, kova)
