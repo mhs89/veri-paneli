@@ -271,7 +271,7 @@ def kontrol(kod: str, h: dict, ky: dict, r: dict | None, piyasa_degeri, sektor, 
     f = bilesen_farklari(ky, r)
     if f:
         return h, {**ek, "veri_durumu": TUTMUYOR, "veri_notu": fark_metni(f)}
-    return h, {**ek, "veri_durumu": KISMEN, "veri_notu": "önceki yıl sonu raporu KAP'ta yok; son rapor KAP ile aynı"}
+    return h, {**ek, "veri_durumu": KISMEN, "veri_notu": "son rapor KAP ile aynı; önceki yıl sonu raporu KAP'ta yok ya da eksik, 12 aylık toplam karşılaştırılamadı"}
 
 
 # ---------------------------------------------------------------- liste ve sepet kapısı
