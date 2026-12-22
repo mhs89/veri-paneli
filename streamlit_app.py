@@ -2806,18 +2806,16 @@ def kap_bilanco_oku(no: str) -> dict | None:
 @st.cache_data(ttl=1800, show_spinner=False)
 def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     """{analiz, kap, zaman}: KAP listesi yarım saatte bir okunur, yeni bilanço ya da bildirim böyle kendiliğinden girer.
-    KAP'a ulaşılamazsa hata yükselir (yanlışlıkla 'bildirim yok' diye saklanmasın)."""
-    from src import bilanco_analisti as ba, hisse_dosyasi as hd, kap_anlasma as ka, kap_bilanco as kb, kap_sinyalleri, tms29
+    Bilanço hazır veri paketinde varsa ve yenisi çıkmadıysa yeniden indirilmez; KAP kapalıysa son okunan gösterilir."""
+    from src import bilanco_analisti as ba, hisse_dosyasi as hd, tms29
 
-    def liste_al() -> list[dict]:   # önbellekli kap_bildirim_listesi kullanılmaz: o, hatayı boş liste diye saklar
-        l = kap_sinyalleri.bildirimler(kod, limit=1000)   # yıl sonu raporu listenin eskilerinde kalabilir
-        if not l:
-            raise RuntimeError("KAP bildirim listesi boş")
-        return l
-    liste = ka._yeniden(liste_al, deneme=3, bekle=1.5)
+    ad = f"dosya_{kod}"
+    kayit = hazir_kayit(ad)
+    d = hd.kap_oku(kod, kayit[0] if kayit else None, kap_bilanco_oku)
+    if not kayit or d is not kayit[0]:
+        yerel_kaydet(ad, d)
     tms29_hazirla()
-    analiz = ba.analiz(kod, kb.topla(liste, kap_bilanco_oku), sektor, tms29.carpan)
-    return {"analiz": analiz, "kap": hd.kap_satirlari(liste), "zaman": datetime.now(TR_SAAT)}
+    return {"analiz": ba.analiz(kod, d["k"], sektor, tms29.carpan), "kap": d["kap"], "zaman": d["zaman"]}
 
 
 DOSYA_BEKLE = 20   # sn; sayfanın geri kalanı bu sırada görünür
@@ -2835,7 +2833,7 @@ def dosya_al(kod: str, sektor: str | None, bekle: float = DOSYA_BEKLE) -> dict |
 def gerekce_listeleri(kod: str, r, aralik: dict | None, fiyat: float | None,
                       analiz: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Hisse dosyasının (alma, almama) gerekçeleri; ilk maddeler ekrandaki iki satırdır."""
-    from src import hisse_dosyasi as hd
+    from src import bilanco_analisti as ba, hisse_dosyasi as hd
 
     tedbir = bicak = False
     try:
@@ -2850,7 +2848,10 @@ def gerekce_listeleri(kod: str, r, aralik: dict | None, fiyat: float | None,
     elendi = (r.karar[1].removeprefix("Ön filtreden geçemedi: ").rstrip(".")
               if r.karar and r.karar[0] == "elendi" else None)
     eski = (analiz or {}).get("durum") == "eski"   # süresi geçmiş bilançodan gerekçe yazılmaz
-    return hd.adaylar([] if eski else r.bilanco_maddeleri, [] if eski else r.oran_maddeleri, analiz, aralik, fiyat,
+    oranlar = [] if eski else r.oran_maddeleri
+    if ba.listede_mi(kod):   # kaynağın yıl sonu kârı bu şirketlerde şişkin: son 12 aya dayanan ucuzluk gerekçe yazılmaz
+        oranlar = [m for m in oranlar if m.baslik not in ("F/K", "FD/FAVÖK")]
+    return hd.adaylar([] if eski else r.bilanco_maddeleri, oranlar, analiz, aralik, fiyat,
                       elendi, [] if eski or not r.skor else sr.skor_uyarilari(r.skor), tedbir, bicak)
 
 
@@ -2899,7 +2900,7 @@ def hisse_dosyasi_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, 
     kap = (dosya or {}).get("kap") or []
     if kap:
         govde += "<div class='dosya_baslik'>Son KAP bildirimleri</div>" + "".join(
-            f"<div class='madde'>{k['tarih']:%d.%m.%Y} · {html.escape(k['tur'])} · "
+            f"<div class='madde'>{k['tarih']:%d.%m.%Y} · " + (f"{html.escape(k['tur'])} · " if k["tur"] != "Diğer" else "")
             + (f"<a href='{html.escape(k['url'], quote=True)}' target='_blank'>{html.escape(k['baslik'])}</a>" if k["url"]
                else html.escape(k["baslik"])) + "</div>" for k in kap)
     st.markdown(govde, unsafe_allow_html=True)

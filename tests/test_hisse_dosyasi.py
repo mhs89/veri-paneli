@@ -38,6 +38,14 @@ def test_almama_sirasi_tedbir_eleme_bicak_uyari():
     assert e[3]["kisa"] == "kâr şişkin olabilir" and e[5]["uzun"] == "Fiyat 10,0 TL, adil aralığın üstü 8,00 TL"
 
 
+def test_analist_varken_nakit_uyarisi_yinelenmez():
+    u = ["Kırmızı bayrak: Kâr nakde dönmüyor.", "Skor eksik veriyle."]
+    assert [x["konu"] for x in hd.adaylar([], [], analiz(eksi=[g("nakit")]), uyarilar=u)[1]] == ["uyari", "nakit"]
+    assert hd.adaylar([], [], analiz(eksi=[g("nakit")]), uyarilar=u[:1])[1] == [g("nakit")]
+    assert hd.adaylar([], [], None, uyarilar=["Kırmızı bayrak: Kâr nakde dönmüyor (faaliyet nakit akışı az)"])[1][0] == {
+        "konu": "uyari", "kisa": "kâr nakde dönmüyor", "uzun": "Kırmızı bayrak: Kâr nakde dönmüyor (faaliyet nakit akışı az)"}
+
+
 def test_fiyat_adil_araligin_altindaysa_alma_yanindadir():
     a, e = hd.adaylar([], [], None, {"alt": 12.0, "ust": 15.0}, 10.0)
     assert [x["konu"] for x in a] == ["fiyat"] and e == []
@@ -85,8 +93,29 @@ def test_kap_satirlari_rutin_haric_en_yeni_once():
     def b(gun, baslik, url="https://www.kap.org.tr/tr/Bildirim/1"):
         return {"tarih": datetime(2026, 12, gun), "baslik": baslik, "url": url}
     l = [b(1, "Yeni İş İlişkisi"), b(9, "SPK İşlem Yasağı Bulunan Yatırımcılar"), b(8, "Pay Bazında Devre Kesici Bildirimi"),
+         b(8, "BIST Pay Endeksleri"), b(8, "BISTECH Pay Piyasası Alım Satım Sistemi Duyurusu"), b(8, "VİOP İşlem İptali Duyuruları"),
          b(7, "Finansal Rapor"), b(5, "Kar Payı Dağıtım İşlemlerine İlişkin Bildirim", "javascript:alert(1)")]
     s = hd.kap_satirlari(l)
     assert [x["tur"] for x in s] == ["Finansal rapor", "Temettü / sermaye", "Yeni iş ilişkisi"]
     assert s[1]["url"] == "" and s[0]["url"].startswith("https://") and len(hd.kap_satirlari(l * 5)) == hd.KAP_ADET
     assert hd.kap_satirlari([]) == []
+
+
+def test_kap_oku_yeni_rapor_yoksa_indirmez_kap_kapaliysa_son_kayit(monkeypatch):
+    from src import kap_anlasma, kap_bilanco, kap_sinyalleri
+
+    monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
+    liste = [{"tarih": datetime(2026, 11, 5), "baslik": "Finansal Rapor", "url": "https://www.kap.org.tr/tr/Bildirim/100001"}]
+    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: list(liste))
+    n = []
+    monkeypatch.setattr(kap_bilanco, "topla", lambda l, oku: n.append(1) or {"no": "x", "son": {"a": len(n)}})
+    d = hd.kap_oku("AAA")
+    assert d["ilk"] == "100001" and len(d["kap"]) == 1 and len(n) == 1
+    d2 = hd.kap_oku("AAA", d)
+    assert len(n) == 1 and d2["k"] is d["k"] and d2["zaman"] >= d["zaman"]       # yeni rapor yok: indirilmedi
+    liste.insert(0, liste[0] | {"tarih": datetime(2027, 2, 20), "url": "https://www.kap.org.tr/tr/Bildirim/100002"})
+    assert hd.kap_oku("AAA", d)["k"]["son"] == {"a": 2}                            # yeni rapor çıktı: okundu
+    liste.clear()
+    assert hd.kap_oku("AAA", d) is d
+    with pytest.raises(RuntimeError):
+        hd.kap_oku("AAA")

@@ -31,7 +31,7 @@ ANALIST_KONULARI = {"kar", "ana_is", "nakit", "borc"}
 
 # Bilgi taşımayan otomatik borsa/aracı duyuruları listeye alınmaz (şirketin kendi açıklaması değil)
 RUTIN = ("spk işlem yasağı", "kamuyu aydınlatma platformu duyurusu", "bistech", "devre kesici", "likidite sağlayıcı",
-         "piyasa yapıcılığı", "varant", "bist pay endeksleri", "borsada işlem gören tipe dönüşüm", "faiz içeren", "faizsiz")
+         "piyasa yapıcılığı", "varant", "viop", "bist pay endeksleri", "borsada işlem gören tipe dönüşüm", "faiz içeren", "faizsiz")
 
 
 def _g(konu: str, kisa: str, uzun: str | None = None) -> dict:
@@ -93,8 +93,12 @@ def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None =
         almama.append(_g("on_eleme", elendi, f"Ön elemeden geçmedi: {elendi}"))
     if dusen_bicak:
         almama.append(_g("bicak", "düşen bıçak: fiyatı ve kârı birlikte geriliyor"))
+    if var:   # nakit konusunu analist daha yeni bilançoyla anlatır
+        uyarilar = [u for u in uyarilar if "nakde" not in u and "nakit" not in u]
     if uyarilar:
-        almama.append(_g("uyari", uyarilar[0][:1].lower() + uyarilar[0][1:].rstrip("."), uyarilar[0].rstrip(".")))
+        u = uyarilar[0].rstrip(".")
+        kisa = u.removeprefix("Kırmızı bayrak: ").split(" (")[0]   # ilk ekranda tek satır; ayrıntısı dosyada
+        almama.append(_g("uyari", kisa[:1].lower() + kisa[1:], u))
     almama += (list(analiz["eksi"]) if var else []) + eski("zayif")
     alt, ust = (aralik or {}).get("alt"), (aralik or {}).get("ust")
     if fiyat and alt and fiyat < alt:
@@ -198,7 +202,7 @@ def kap_satirlari(bildirimler: list[dict], adet: int = KAP_ADET) -> list[dict]:
 
     out = []
     for b in sorted(bildirimler or [], key=lambda x: x["tarih"], reverse=True):
-        if any(r in _kucuk(b["baslik"]) for r in RUTIN):
+        if any(r.replace("ı", "i") in _kucuk(b["baslik"]).replace("ı", "i") for r in RUTIN):   # "BIST" ve "BİST" aynı
             continue
         url = str(b.get("url") or "")
         out.append({"tarih": b["tarih"], "tur": kap_akisi.kategori(b["baslik"]), "baslik": str(b["baslik"]).strip(),
@@ -206,3 +210,33 @@ def kap_satirlari(bildirimler: list[dict], adet: int = KAP_ADET) -> list[dict]:
         if len(out) >= adet:
             break
     return out
+
+
+def kap_oku(kod: str, kayit: dict | None = None, oku=None) -> dict:
+    """{k: kap_bilanco.topla() çıktısı, kap: son bildirimler, ilk: son finansal raporun numarası, zaman}.
+
+    kayit: önceki sonuç (sabah/akşam hazır veri paketinden ya da diskten). Yeni finansal rapor yoksa bilanço yeniden
+    indirilmez; KAP'a hiç ulaşılamazsa kayit olduğu gibi döner (zamanı eski kalır, ekranda o yazar). İkisi de yoksa hata."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from src import kap_anlasma as ka, kap_bilanco as kb, kap_sinyalleri
+
+    def liste_al() -> list[dict]:
+        l = kap_sinyalleri.bildirimler(kod, limit=1000)   # yıl sonu raporu listenin eskilerinde kalabilir
+        if not l:   # bildirimler() ağ hatasını boş liste olarak verir
+            raise RuntimeError("KAP bildirim listesi boş")
+        return l
+    try:
+        liste = ka._yeniden(liste_al, deneme=3, bekle=1.5)
+        raporlar = kb.finansal_raporlar(liste)
+        ilk = raporlar[0]["no"] if raporlar else None
+        if ilk and kayit and kayit.get("ilk") == ilk and (kayit.get("k") or {}).get("son"):
+            k = kayit["k"]
+        else:
+            k = kb.topla(liste, oku or kb.indir)
+    except Exception:
+        if kayit:
+            return kayit
+        raise
+    return {"k": k, "kap": kap_satirlari(liste), "ilk": ilk, "zaman": datetime.now(ZoneInfo("Europe/Istanbul"))}
