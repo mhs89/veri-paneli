@@ -91,8 +91,10 @@ def test_sanayi_oranlari_tanimlarla_ayni():
     assert h["favok_marji"] == pytest.approx(favok / satis, abs=1e-3)
     assert h["net_marj"] == pytest.approx(net / satis, abs=1e-3)
     assert h["cari_oran"] == pytest.approx(500 / 400, abs=0.01)
-    # ROE: bir yıl önceki özkaynak (2025Q3) kayıt birimi 2026Q3 olduğu için dönüşümsüz
-    assert h["roe"] == pytest.approx(net / ((1000 + 900) / 2), abs=1e-3)
+    # ROE: bir yıl önceki ara dönem bilançosu (2025Q3) kaynakta kendi gününün TL'siyle durur, bugünün TL'sine çevrilir
+    assert h["roe"] == pytest.approx(net / ((1000 + 900 * tms29.carpan((2026, 3), (2025, 3))) / 2), abs=1e-3)
+    assert oranlar.kayit_birimi("ozkaynak_ana", (2025, 3), (2026, 3)) == (2025, 3)
+    assert oranlar.kayit_birimi("ozkaynak_ana", (2025, 4), (2026, 3)) == (2026, 3) == oranlar.kayit_birimi("satis", (2025, 3), (2026, 3))
     # Tek seferlik: yatırım faaliyeti geliri 80 (son 12 ay), %25 vergi, ana ortaklık payı oranında
     oran = net / (176 + 144 - 108)
     duz = net - 80 * 0.75 * oran

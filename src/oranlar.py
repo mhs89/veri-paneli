@@ -209,6 +209,16 @@ def son_ceyrek(kalemler: dict) -> tuple[int, int] | None:
     return max(ortak) if ortak else None
 
 
+def kayit_birimi(ad: str, q: tuple[int, int], son: tuple[int, int]) -> tuple[int, int]:
+    """Kaynağın q sütunundaki rakamı hangi çeyrek sonunun TL'siyle yazdığı. Gelir ve nakit kalemi, onu yeniden sunan son
+    raporun TL'sindedir (tms29.kayit_birimi). BİLANÇO kalemi yalnız yıl sonunda yeniden sunulur: ara dönem bilançosu kendi
+    gününün TL'sinde kalır (22.12.2026, KAP ile 265 hisse: 262'sinde Eylül 2025 özkaynağı hiç büyütülmemiş). Önceden o da
+    bugünün TL'si sayılıyordu; bir yıl önceki özkaynak küçük kaldığı için ROE yüksek çıkıyordu."""
+    from src import tms29
+
+    return q if ad not in AKIS and q[1] != 4 else tms29.kayit_birimi(*q, son=son)
+
+
 def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], son: tuple[int, int],
            nominal: bool = False):
     """Kalemin q dönemi değeri, hedef çeyrek sonu TL'sinde. Kayıt birimi şirketin kendi son raporudur.
@@ -220,7 +230,7 @@ def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], 
         return None
     if nominal:
         return float(v)
-    birim = tms29.kayit_birimi(*q, son=son)
+    birim = kayit_birimi(ad, q, son)
     if not tms29.tms29_mu(*hedef):
         return float(v) if birim == q else None
     if birim == hedef:
