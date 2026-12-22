@@ -42,22 +42,22 @@ def test_kisa_satirlar_sanayi():
     a = _borc(bakiye(2000, 100, uv=780), bakiye(1800, 100, uv=240))
     assert satir(a, "Borç yükü") == ("zayif", "FAVÖK'ün 4,0 katı, yıl sonunda 1,0")
     assert tablo(a, "Net borç") == ("140 mn", "680 mn", "4,9 katı", False)          # borç artışı kötüdür
-    assert satir(a, "Kasaya giren") == ("iyi", "9 ayda 90 mn, net kârın %112 kadarı") and satir(a, "Kârın kaynağı") == ("iyi", "ana iş")
+    assert satir(a, "Kasaya giren") == ("iyi", "9 ayda 90 mn, net kârın %112 kadarı") and satir(a, "9 ay kârı") == ("iyi", "ana işten")
     a = _borc(bakiye(), bakiye(), genel_yonetim=-280, yat_gelir=80, cfo=-30)
-    assert satir(a, "Kârın kaynağı") == ("zayif", "%80 kadarı yatırım gelirinden") and satir(a, "Kasaya giren") == ("zayif", "9 ayda 30 mn nakit çıktı")
+    assert satir(a, "9 ay kârı") == ("zayif", "%80 kadarı yatırım gelirinden") and satir(a, "Kasaya giren") == ("zayif", "9 ayda 30 mn nakit çıktı")
     assert satir(a, "Borç yükü") == ("iyi", "yok, nakdi borcundan fazla") and tablo(a, "Net nakit")[:2] == ("100 mn", "100 mn")
     a = _borc(bakiye(), bakiye(), net=-50, vo=-50, fin_gider=-150)
-    assert satir(a, "Zararın kaynağı") == ("zayif", "ana iş kârda, finansman gideri")
+    assert satir(a, "9 ay zararı") == ("zayif", "ana iş kârda, finansman gideri götürdü")
     a = _borc(bakiye(), bakiye(), net=-50, vo=10, yat_gelir=300)                       # vergi kârı zarara çevirmiş
-    assert satir(a, "Zararın kaynağı") == ("zayif", "ana iş kârda, vergi") and "yatirim" not in [g["konu"] for g in a["eksi"]]
+    assert satir(a, "9 ay zararı") == ("zayif", "ana iş kârda, vergi götürdü") and "yatirim" not in [g["konu"] for g in a["eksi"]]
     a = _borc(bakiye(), bakiye(), genel_yonetim=-280, yat_gelir=150)
-    assert satir(a, "Kârın kaynağı")[1] == "yatırım geliri olmasa zarardı"
+    assert satir(a, "9 ay kârı")[1] == "yatırım geliri olmasa zarardı"
     assert "9 aylık kârı yatırım geliri olmasa zarardı" in [g["kisa"] for g in a["eksi"]]
     a = _borc(bakiye(2000, 500, uv=100), bakiye(1800, 100, uv=300))
     assert tablo(a, "Net nakit") == ("−200 mn", "400 mn", "borç bitti", True)
     assert tablo(_borc(bakiye(2000, 100, uv=300), bakiye(1800, 100, uv=50)), "Net borç") == ("−50 mn", "200 mn", "borca geçti", False)
     a = _borc(bakiye(), bakiye(), net=-50, vo=-50, genel_yonetim=-350)
-    assert satir(a, "Zararın kaynağı") == ("zayif", "ana iş")
+    assert satir(a, "9 ay zararı") == ("zayif", "ana işten")
 
 
 def test_uygun_olmayan_olcu_kisa_satirda_yazar():
