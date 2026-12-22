@@ -59,6 +59,17 @@ def pdf_hisseleri(metin: str, bilinen: set[str]) -> tuple[str | None, list[dict]
     return ay, liste
 
 
+def yonetim_ucreti(metin: str, yil: int | None, ay: int | None) -> float | None:
+    """Raporun "Fon Yönetim Ücreti <tutar> <oran> %" satırından yaklaşık yıllık ücret (%): aylık oran × yıl/ay günü.
+    TEFAS borsa yatırım fonlarının ücretini vermiyor; bu gerçekleşen kesintidir."""
+    from calendar import monthrange
+    m = re.search(r"Yönetim\s+Ücreti\s+([\d.]+,\d{2})\s+(\d+,\d+)\s*%", metin)
+    if not m or not yil or not ay:
+        return None
+    u = float(m.group(2).replace(",", ".")) * 365 / monthrange(int(yil), int(ay))[1]
+    return round(u, 2) if 0 < u < 6 else None
+
+
 def gecerli_mi(hisseler: list[dict], en_az: float = 0.5) -> bool:
     """Hisse fonunda okunan oranların toplamı makul mü (biçim tam okunamadıysa düşük ya da %100'ün çok üstü)."""
     toplam = sum(h["oran"] for h in hisseler)

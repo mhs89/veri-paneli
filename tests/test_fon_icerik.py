@@ -72,3 +72,10 @@ def test_gecerlilik():
 def test_bilinmeyen_kod_ve_tahvil_alinmaz():
     _, h = fi.pdf_hisseleri(METIN, {"AKBNK"})
     assert [x["kod"] for x in h] == ["AKBNK"]
+
+
+def test_yonetim_ucreti_aylik_kesintiden():
+    # KTV Kasım 2026 raporu: ayda %0,1184 -> yılda yaklaşık %1,44 (TEFAS'taki ücret %1,50)
+    m = "Satımlarda Ödenen Komisyonlar\n2.227.550,70 0,0056 %\nFon Yönetim Ücreti 46.922.276,51 0,1184 %\nKayda Alma Ücreti 635.485,08 0,0016 %"
+    assert fi.yonetim_ucreti(m, 2026, 11) == 1.44
+    assert fi.yonetim_ucreti("boş", 2026, 11) is None and fi.yonetim_ucreti(m, None, 11) is None

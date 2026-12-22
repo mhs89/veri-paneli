@@ -40,7 +40,17 @@ taze_en_az: 0.80
 # aldı. Mustafa: "spek fonlardan uzak duralım, fon krizi gibi olmasın". Adında bu şirket geçen fon alınmaz.
 kurucu_haric: ["TERA PORTFÖY", "PUSULA PORTFÖY", "HEDEF PORTFÖY", "ATLAS PORTFÖY", "A1 CAPITAL", "PARDUS PORTFÖY", "BULLS PORTFÖY"]
 # Her kovada: serbest / nitelikli yatırımcı / özel fon yok.
-ortak_haric: ["SERBEST", "NİTELİKLİ", "ÖZEL FON", "ÖZEL HİSSE"]
+# (Eşleşmede İ ve I aynı sayılır: TEFAS "A1 CAPİTAL" yazıyor.)
+ortak_haric: ["SERBEST", "NİTELİKLİ", "ÖZEL FON", "ÖZEL HİSSE", "KALDIRAÇ"]
+# Mustafa'nın elindeki fon: kira kovasında her fon bununla yan yana gösterilir.
+elindeki: KTV
+
+# FAİZLİ PAY, 22.12.2026 düzeltmesi (KAP kanıtıyla): btas (BİST Taahhütlü İşlem Pazarı) faizli listesinden çıktı.
+# Kasım 2026 portföy raporları: KTV'de repo, Takasbank/Borsa para piyasası ve mevduat %0,00; "faizli" görünen pay
+# "Taahhüt Sözleşmesi Satış" satırları ve hepsi Hazine kira sertifikasına (TRD...) dayanıyor. KTV, KLU, AIS, GPN, PPK,
+# ZAY ve EP1 raporlarında tahvil/bono (TRT) hiç yok. Bu pazar repo yerine kira sertifikasıyla geri alım-satım taahhüdü
+# yapılan yer. Ekonomik olarak repoya benzer; dinen uygunluğu fonun danışma kurulunun kararıdır, uygulama hüküm vermez.
+# Ayrıca eski liste tutarsızdı: aynı pazarın alım yönü (btaa) sayılmıyor, satım yönü (btas) sayılıyordu.
 
 # Ad eşleşmesi büyük harfle (Türkçe). ad_gruplar: her grup için en az bir kelime geçmeli (gruplar VE).
 # Eleme alanları: alt_sinir_tl (büyüklük), en_az_gun (geçmiş), ucret_en_cok (%), ana_varlik + ana_en_az,
@@ -57,11 +67,10 @@ kovalar:
     stopaj: 0.175
     ad_gruplar: [["KİRA SERTİFİKA"]]
     ad_haric: ["DÖVİZ", "DOLAR", "EURO", "USD", "EUR", "ALTIN", "BORÇLANMA"]
-    sabit: [KTV]
     alt_sinir_tl: 500000000
     en_az_gun: 725
     ucret_en_cok: 2.0
-    faizli: [dt, hb, fb, ost, tr, r, btas, tpp, bpp, vmtl, vmd]
+    faizli: [dt, hb, fb, ost, tr, r, tpp, bpp, vmtl, vmd]
     faizli_en_cok: 0.10
     sicrama_esik: 0.01
     sapma_en_cok: 0.05
@@ -79,7 +88,7 @@ kovalar:
     alt_sinir_tl: 500000000
     en_az_gun: 250
     ucret_en_cok: 2.0
-    faizli: [dt, hb, fb, ost, tr, r, btas, tpp, bpp, vmtl, vmd]
+    faizli: [dt, hb, fb, ost, tr, r, tpp, bpp, vmtl, vmd]
     faizli_en_cok: 0.10
     sicrama_esik: 0.01
     sapma_en_cok: 0.05
@@ -92,8 +101,8 @@ kovalar:
     aciklama: "Amerika, Avrupa ve dünya borsalarındaki şirketleri tutan fon. Türkiye'ye özgü bir sorunda değer kaybını yumuşatır; dolar sakinken geride kalabilir. Tek sektöre bağlı olanlar (teknoloji, sağlık, enerji) alınmaz: getirisi yüksek, inişi de serttir."
     kiyas: {tur: dunya, kod: ACWI, ad: "Dünya hisseleri (ACWI, TL, temettü dahil)"}
     stopaj: 0.175
-    ad_gruplar: [["YABANCI", "AMERİKA", "GLOBAL", "DÜNYA", "AVRUPA", "GELİŞMİŞ ÜLKE", "S&P 500"], ["HİSSE", "BORSA YATIRIM FON", "ENDEKS"]]
-    ad_haric: ["TEKNOLOJİ", "SAĞLIK", "ENERJİ", "ROBOT", "YAPAY", "BLOK", "ELEKTRİKLİ", "TARIM", "GIDA", "SU ", "OYUN", "SİBER", "METAVERSE", "MADEN", "EMTİA", "ALTIN", "GÜMÜŞ", "BORÇLANMA", "TAHVİL", "SEKTÖR", "TEMA", "SAVUNMA", "HAVACILIK", "YARI İLETKEN", "LÜKS", "TURİZM", "İLETİŞİM", "FİNANS SEK", "ÇİN", "HİNDİSTAN", "ASYA", "GELİŞEN ÜLKE", "GELİŞMEKTE"]
+    ad_gruplar: [["YABANCI", "AMERİKA", "AVRUPA", "S&P"], ["HİSSE", "BYF", "FON SEPETİ", "BORSA YATIRIM FON"]]
+    ad_haric: ["TEKNOLOJİ", "SAĞLIK", "ENERJİ", "PETROL", "EMTİA", "ALTIN", "GÜMÜŞ", "BORÇLANMA", "SEKTÖR", "DOLARI"]
     ana_varlik: [yhs, ybyf]
     ana_en_az: 0.70
     alt_sinir_tl: 300000000
@@ -113,8 +122,9 @@ kovalar:
     kiyas: {tur: kendi, ad: "Kendi endeksi (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["TEMETTÜ", "KATILIM", "BIST 100", "BIST-100", "SÜRDÜRÜLEBİLİRLİK", "KURUMSAL YÖNETİM"], ["ENDEKS"]]
-    ad_haric: ["YABANCI", "BANKA", "SEKTÖR", "TEKNOLOJİ", "ALTIN", "GÜMÜŞ", "DIŞI"]
-    endeksler: {"TEMETTÜ 25": XTM25, "TEMETTÜ": XTMTU, "KATILIM 30": XK030, "KATILIM 50": XK050, "KATILIM 100": XK100, "KATILIM TÜM": XKTUM, "KATILIM": XKTUM, "SÜRDÜRÜLEBİLİRLİK": XUSRD, "KURUMSAL YÖNETİM": XKURY, "BIST 100": XU100, "BIST-100": XU100}
+    ad_haric: ["YABANCI", "BANKA", "SEKTÖR", "TEKNOLOJİ", "ALTIN", "GÜMÜŞ", "DIŞI", "MODEL PORTFÖY", "TLREF"]
+    farkli_endeks: ["EŞİT AĞIRLIK"]
+    endeksler: {"SÜRDÜRÜLEBİLİRLİK 25": XSD25, "TEMETTÜ 25": XTM25, "TEMETTÜ": XTMTU, "KATILIM 30": XK030, "KATILIM 50": XK050, "KATILIM 100": XK100, "KATILIM TÜM": XKTUM, "KATILIM": XKTUM, "SÜRDÜRÜLEBİLİRLİK": XUSRD, "KURUMSAL YÖNETİM": XKURY, "BIST 100": XU100, "BIST-100": XU100}
     ana_varlik: [hs, byf]
     ana_en_az: 0.80
     alt_sinir_tl: 100000000
@@ -132,7 +142,7 @@ kovalar:
     kiyas: {tur: endeks, kod: XU100, ad: "BIST 100 (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["HİSSE SENEDİ"]]
-    ad_haric: ["YABANCI", "ENDEKS", "AMERİKA", "AVRUPA", "GLOBAL", "BANKA", "TEKNOLOJİ", "SEKTÖR", "HALKA ARZ", "BLOK", "METAL", "ENERJİ", "SANAYİ", "BIST 30", "BIST-30"]
+    ad_haric: ["YABANCI", "ENDEKS", "AMERİKA", "AVRUPA", "GLOBAL", "BANKA", "TEKNOLOJİ", "SEKTÖR", "HALKA ARZ", "BLOK", "METAL", "ENERJİ", "SANAYİ", "BIST 30", "BIST-30", "BIST 100 DIŞI", "KOÇ", "HOLDİNG", "İŞTİRAK", "TOPLULUĞU"]
     ana_varlik: [hs, byf]
     ana_en_az: 0.80
     alt_sinir_tl: 500000000
@@ -154,9 +164,7 @@ kovalar:
     kiyas: {tur: endeks, kod: XU030, ad: "BIST 30 (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["BIST 30", "BIST-30", "BIST30"], ["ENDEKS"]]
-    ad_haric: ["DIŞI", "KATILIM 30"]
-    byf: [ZPX30, Z30EA]
-    byf_alt_islem_tl: 1000000
+    ad_haric: ["DIŞI", "KATILIM 30", "50-30"]
     hisse_icerigi: true     # KAP aylık portföy dağılım raporundaki hisseler (yalnız bilgi, src/fon_icerik.py)
     ana_varlik: [hs]
     ana_en_az: 0.80
@@ -165,6 +173,6 @@ kovalar:
     ucret_en_cok: 2.5
     sicrama_esik: 0.05
     sapma_en_cok: 0.08
-    farkli_endeks: ["EŞİT AĞIRLIK", "Z30EA"]
+    farkli_endeks: ["EŞİT AĞIRLIK"]
     agirlik: {ucret: 50, yakinlik: 30, buyukluk: 20}
     olcek: {ucret: [0.5, 2.5], yakinlik: [0.0, 0.06], buyukluk: [5.0e9, 1.0e8]}
