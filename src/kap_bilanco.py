@@ -22,7 +22,7 @@ from datetime import date, datetime
 URL = "https://www.kap.org.tr/tr/Bildirim/{no}"
 BASLIK = "finansal rapor"
 _KACIS = (("\\u003c", "<"), ("\\u003e", ">"), ("\\u0026", "&"), ('\\"', '"'), ("\\n", " "), ("\\t", " "), ("\\r", " "))
-_SATIR = re.compile(r'<tr class="(?:[\w-]+ )*?([a-z]+)_role_(\d+)-row-\d+[^"]*data-input-row[^"]*">')
+_SATIR = re.compile(r'<tr class="(?:[\w-]+ )*?([a-z_]+?)_role_(\d+)-row-\d+[^"]*data-input-row[^"]*">')
 _ALAN = re.compile(r'taxonomy-field-name">([^<|]+)')
 _HUCRE = re.compile(r'<td class="taxonomy-context-value[^"]*">(.*?)</td>', re.S)
 _ETIKET = re.compile(r"<[^>]*>")
@@ -102,9 +102,5 @@ def _donem_degerleri(h: list, n: int) -> list:
 
 
 def _son_baslik(d: str, bas: int, son: int) -> list:
-    """Tablonun ilk satırından önceki en yakın başlık satırı."""
-    j = d.rfind('class="context-header', bas, son)
-    if j < 0:
-        return []
-    b = d.rfind("<tr", bas, j)
-    return _baslik_sutunlari(d[b if b >= 0 else bas:son])
+    """Tablonun ilk satırından önceki başlıklardaki dönemler. Bankalarda başlık iki satırdır (dönem, altında TP/YP/toplam)."""
+    return _baslik_sutunlari(d[bas:son])
