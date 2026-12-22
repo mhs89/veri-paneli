@@ -10,7 +10,7 @@ jobs:
     if: contains(github.event.head_commit.message, '[puan]')
     strategy: {fail-fast: false, matrix: {taraf: [eski, yeni]}}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with: {path: tani}
@@ -26,8 +26,10 @@ jobs:
       - name: Puan
         working-directory: kod
         run: python -u ../tani/tani/puan.py ../sonuc.pkl ../tani/tani/kodlar.txt 2> ../h.txt || (tail -5 ../h.txt; exit 1)
-      - run: openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.pkl -out ${{ matrix.taraf }}.enc tani/tani/acik.pem
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        run: openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.pkl -out ${{ matrix.taraf }}.enc tani/tani/acik.pem
+      - if: always()
+        uses: actions/upload-artifact@v4
         with: {name: "${{ matrix.taraf }}", path: "${{ matrix.taraf }}.enc", retention-days: 3}
   kap:
     if: contains(github.event.head_commit.message, '[kap]')
@@ -55,6 +57,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
-        with: {run-id: 51082242825, github-token: "${{ github.token }}", merge-multiple: true}
+        with: {run-id: 51102404035, github-token: "${{ github.token }}", merge-multiple: true}
         continue-on-error: true
       - run: for t in eski yeni; do [ -f $t.enc ] && base64 -w 3000 $t.enc | sed "s/^/B64$t /" || true; done   # sifreli dosya, yalniz bu oturum acabilir

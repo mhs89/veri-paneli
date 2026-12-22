@@ -3,13 +3,15 @@ import os, pickle, sys, time
 from pathlib import Path
 sys.path.insert(0, os.getcwd())
 import pandas as pd
-bas = time.time()
-def an(m): print(f"[{(time.time() - bas) / 60:.1f} dk] {m}", flush=True)
+bas = time.time(); out = {}
+def an(m):
+    print(f"[{(time.time() - bas) / 60:.1f} dk] {m}", flush=True)
+    if out: Path(sys.argv[1]).write_bytes(pickle.dumps(out))   # her adımda kaydet: süre dolarsa eldeki kalsın
 from src import tarama, temel_skor, tms29, secim_farki as sf, etiketler, evren, oranlar, metrikler
+tarama.ES_ZAMANLI.sayi = 4; tarama.HISSE_SURE_SN = 1500   # uygulamadaki eşzamanlı tarama; atlanan olmasın
 tms29.yukle(); kodlar = Path(sys.argv[2]).read_text().split()
-out = {}
-df, likit = tarama.evren_taramasi(temel_skor.kurallari_oku()); an(f"tarama {len(df)}")
-out["tarama"], out["likit"] = df, likit
+df, likit = tarama.evren_taramasi(temel_skor.kurallari_oku()); an(f"tarama {len(df)} atlanan {df.attrs.get('atlanan')}")
+out["tarama"], out["likit"] = df, likit; out["oranlar"] = pd.read_csv("data/oranlar.csv", index_col="kod")
 from src import canli_takip
 bul, adlar = canli_takip.etiket_bulucu()
 t = df.drop_duplicates("kod")
