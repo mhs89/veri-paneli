@@ -145,6 +145,7 @@ geri_test:
     "Spekülatifler ve tepe hariç (tek ölçüt yeter)": {spek_filtre: {max_getiri_26h: 1.0, max_oynaklik: 0.70}, tepe_filtre: {en_az: 1}}
 
 # Birleşik strateji (canlı, 8 Ara 2026, kullanıcı kararı). Kurallar src/birlesik_test.py ile aynı; değiştirmeden önce test.
-# Dengeleme: Ocak ve Temmuz. Çıkış kuralı: Temmuz'da basit %60/%20/%20'nin gerisindeyse ona dönülür.
+# Dengeleme: Ocak ve Temmuz. Temmuz'da basit %60/%20/%20 ile karşılaştırma yalnız bilgidir, sepeti kapatmaz; karar
+# Ocak 2028'de (Mustafa, 22.12.2026). Faiz ya da TÜFE yoksa yeni hedef yazılmaz (src/dengeleme_kosulu.py).
 birlesik_strateji:
   aktif: true
