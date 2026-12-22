@@ -13,7 +13,7 @@ import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from src import kap_bilanco as kb
@@ -117,43 +117,112 @@ def hesapla(r: dict, piyasa_degeri: float | None, sektor: str | None, nominal: b
 
 # ---------------------------------------------------------------- KAP'tan alma
 
-def raporlari_al(kod: str, onceki: dict | None = None, bildirimler=None, indir=None) -> dict | None:
-    """Son, önceki yıl sonu ve geçen yılın aynı çeyreği. onceki: saklanan kayıt; son bildirim değişmediyse aynen döner.
-    Bildirim listesi alınamazsa None (çağıran eldeki kaydı kullanır)."""
-    from src import kap_sinyalleri as ks
-
-    b = bildirimler if bildirimler is not None else ks.bildirimler(kod, limit=1000)
-    fr = kb.finansal_raporlar(b)
-    if not fr:
-        return None
-    if onceki and onceki.get("en_yeni") == fr[0]["no"] and onceki.get("son"):
-        return onceki
-    bellek: dict = {}
-
-    def oku(no):
-        if no not in bellek:
-            bellek[no] = (indir or kb.indir)(no)
-        return bellek[no]
-
-    x = kb.topla(b, oku)
-    out = {"en_yeni": fr[0]["no"], "no": x["no"], "tarih": x["tarih"].isoformat()[:10], "son": x["son"], "yil": x["yil"],
-           "gecen": None}
-    if x["son"]:
-        d = date.fromisoformat(x["son"]["bitis"])
-        bitis = date(d.year - 1, d.month, d.day if d.month != 2 else 28)
-        for a in [f for f in fr if 10 <= (f["tarih"].date() - bitis).days <= 130][::-1][:kb.EN_COK + 1]:
-            o = oku(a["no"])
-            if o and o["bitis"] == bitis.isoformat() and o["nitelik"] == x["son"]["nitelik"]:
-                out["gecen"] = o
-                break
-    return out
+LISTE_URL = "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
+PENCERE = 3            # gün; KAP bir sorguda en çok 2000 bildirim veriyor (yoğun günde 650)
+GERIYE = 500           # gün: geçen yılın aynı çeyreği ve önceki yıl sonu
 
 
-def dene(fn, kez: int = 4, bekle: float = 3.0):
+def dene(fn, kez: int = 5, bekle: float = 3.0):
+    """KAP arada bağlantıyı kapatıyor: aralığı açarak yeniden dener, son hatayı yükseltir."""
     for i in range(kez):
         try:
             return fn()
         except Exception as e:
             son = e
-            time.sleep(bekle * (i + 1))
+            if i < kez - 1:
+                time.sleep(bekle * (i + 1))
     raise son
+
+
+def _liste_sor(bas: date, bit: date) -> list[dict]:
+    import httpx
+
+    from src import kap_anlasma as ka
+
+    def al():
+        r = httpx.post(LISTE_URL, timeout=60, headers={**ka.BASLIK, "Content-Type": "application/json", "Accept": "application/json",
+                                                       "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu"},
+                       json={"fromDate": bas.isoformat(), "toDate": bit.isoformat(), "mkkMemberOidList": [],
+                             "disclosureClass": "FR", "subjectList": []})
+        r.raise_for_status()
+        j = r.json()
+        if not isinstance(j, list):
+            raise ValueError(f"KAP listesi beklenmeyen yanıt: {str(j)[:80]}")
+        return j
+    j = dene(al)
+    if len(j) >= 2000 and bit > bas:
+        orta = bas + (bit - bas) // 2
+        return _liste_sor(bas, orta) + _liste_sor(orta + timedelta(days=1), bit)
+    return j
+
+
+def liste_guncelle(liste: dict, bas: date, bit: date, sor=_liste_sor) -> dict:
+    """Bütün şirketlerin "Finansal Rapor" bildirimleri: {kod: {no: [yıl, çeyrek, yayın günü]}}. Eldekine eklenir."""
+    a = bas
+    while a <= bit:
+        b = min(a + timedelta(days=PENCERE - 1), bit)
+        for x in sor(a, b):
+            if str(x.get("subject") or "").strip().lower() != kb.BASLIK or not x.get("stockCodes"):
+                continue
+            g = str(x.get("publishDate") or "")[:10].split(".")
+            for kod in str(x["stockCodes"]).replace(" ", "").split(","):
+                liste.setdefault(kod, {})[str(x["disclosureIndex"])] = [x.get("year"), x.get("period"), "-".join(g[::-1])]
+        a = b + timedelta(days=1)
+    return liste
+
+
+def _duzelt(o: dict | None) -> dict | None:
+    """Raporun kendi içindeki boşluklar: ana ortaklık satırı 0/boş ama toplam doluysa ve azınlık yoksa toplam alınır; ana
+    ortaklık özkaynağı ayrı verilmeyen formatta (finansman) toplamdan azınlık düşülür."""
+    for d in ("kum", "kum0", "ceyrek", "ceyrek0"):
+        a = (o or {}).get(d)
+        if a and not a.get("net") and a.get("net_toplam"):
+            b = o.get("bil") or {}
+            a["net"] = a["net_toplam"] if abs(b.get("azinlik") or 0) < 0.01 * abs(b.get("ozkaynak_toplam") or 1) else None
+    for d in ("bil", "bil0"):
+        b = (o or {}).get(d)
+        if b and b.get("azinlik") and b.get("ozkaynak") == b.get("ozkaynak_toplam"):
+            b["ozkaynak"] = b["ozkaynak_toplam"] - b["azinlik"]
+    return o
+
+
+def _olcekle(o: dict, k: float) -> dict:
+    return {a: ({x: (v * k if v is not None else None) for x, v in d.items()} if isinstance(d, dict) else d) for a, d in o.items()}
+
+
+def rapor_sec(raporlar: dict, indir) -> dict | None:
+    """Bir şirketin bildirimlerinden {no, tarih, son, yil, gecen}. raporlar: liste_guncelle'nin o koddaki kaydı.
+    Aynı dönem için birden çok rapor varsa konsolide olan, aynı nitelikte ise en yenisi (düzeltilmiş rapor) alınır."""
+    donem: dict = {}
+    for no, (y, c, gun) in raporlar.items():
+        if y and c:
+            donem.setdefault((int(y), int(c)), []).append((gun, int(no)))
+    if not donem:
+        return None
+
+    def bul(q, nitelik=None, bitis=None):
+        ilk = None
+        for gun, no in sorted(donem.get(q, []), reverse=True)[:kb.EN_COK + 1]:
+            o = _duzelt(indir(str(no)))
+            if o is None or (bitis and o["bitis"] != bitis) or (nitelik and o["nitelik"] != nitelik):
+                continue
+            if nitelik or o["nitelik"] == "Konsolide":
+                return str(no), gun, o
+            ilk = ilk or (str(no), gun, o)
+        return ilk
+
+    q = max(donem)
+    x = bul(q)
+    if x is None:
+        return {"donem": list(q), "no": str(max(donem[q])[1]), "tarih": max(donem[q])[0], "son": None, "yil": None, "gecen": None}
+    no, gun, son = x
+    d = date.fromisoformat(son["bitis"])
+    once = date(d.year - 1, d.month, 29 if (d.month, d.year % 4) == (2, 1) else min(d.day, 28) if d.month == 2 else d.day).isoformat()
+    yil = bul((q[0] - 1, 4), son["nitelik"], son["bil0_tarih"])
+    gecen = bul((q[0] - 1, q[1]), son["nitelik"], once) if q[1] != 4 else yil
+    yil, gecen = (z[2] if z else None for z in (yil, gecen))
+    a, b = ((son.get("bil0") or {}).get("ozkaynak_toplam"), ((yil or {}).get("bil") or {}).get("ozkaynak_toplam"))
+    if a and b and 500 < a / b < 2000:   # VAKFN 2025 raporu "bin TL" yerine "TL" diye yüklenmiş: rakamlar 1000 kat küçük
+        yil = _olcekle(yil, 1000.0)
+        gecen = yil if q[1] == 4 else gecen
+    return {"donem": list(q), "no": no, "tarih": gun, "son": son, "yil": yil, "gecen": gecen}
