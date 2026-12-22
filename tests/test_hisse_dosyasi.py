@@ -32,6 +32,10 @@ def test_analist_kendi_konularinda_eski_maddelerin_yerine_gecer():
     assert [x["konu"] for x in e] == ["nakit", "roe", "ozkaynak", "deger"]
 
 
+def test_analistin_olctugu_ozkaynak_karliligi_eski_maddeden_gelmez():
+    assert "roe" not in [x["konu"] for x in hd.adaylar(MADDELER, [], analiz(roe=0.27, enflasyon=0.30))[0]]
+
+
 def test_almama_sirasi_tedbir_eleme_bicak_uyari():
     _, e = hd.adaylar([], [], analiz(eksi=[g("borc")]), {"alt": 5, "ust": 8}, 10, "düşük hacim", ["Kâr şişkin olabilir."], True, True)
     assert [x["konu"] for x in e] == ["tedbir", "on_eleme", "bicak", "uyari", "borc", "fiyat"]

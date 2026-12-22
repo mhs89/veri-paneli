@@ -432,22 +432,22 @@ def _kalite(s: dict) -> None:
         s["olculer"] |= {"yatirim_pay": yat / vo if vo > 0 else None, "parasal_pay": par / vo if vo > 0 else None}
         ek = f"ana iş {'kârı' if e > 0 else 'zararı'} {tl(abs(e))}"
         c.append(f"{ad} vergi öncesi {'kâr' if vo > 0 else 'zarar'} {tl(abs(vo))}, {ek}")
-        if vo > 0:
+        if vo > 0 and not (nt is not None and nt <= 0):   # vergiden sonra zarar varsa kârın kaynağı aranmaz
             def miktar(v: float) -> str:
                 return f"{yuzde(v / vo)} kadarı" if v <= vo else "tamamından fazlası"
-            def yargi(pay: float, konu: str, nereden: str, v: float) -> None:
+            def yargi(pay: float, konu: str, nereden: str, v: float, ne: str) -> None:
                 nonlocal zayif
                 zayif += 2 if pay >= TEK_YUKSEK else 1
                 if pay >= TEK_YUKSEK:
-                    _ekle(s, "eksi", konu, f"{kisa_ad}nın {'çoğu' if v <= vo else 'tamamı'} {nereden}",
+                    _ekle(s, "eksi", konu, f"{kisa_ad}nın çoğu {nereden}" if v <= vo else f"{kisa_ad} {ne} olmasa zarardı",
                           f"{ad} vergi öncesi kârın {miktar(v)} {nereden} geldi")
             temiz = True
             kaynak = []
             if yat / vo >= TEK_PAY:
                 c.append(f"Bu kârın {miktar(yat)} yatırım gelirlerinden ({tl(yat)}: faiz, menkul kıymet, varlık satışı ya da "
                          "değer artışı); her yıl tekrarlamayabilir")
-                yargi(yat / vo, "yatirim", "yatırım gelirlerinden", yat)
-                kaynak.append(f"{miktar(yat)} yatırım gelirinden")
+                yargi(yat / vo, "yatirim", "yatırım gelirlerinden", yat, "yatırım geliri")
+                kaynak.append(f"{miktar(yat)} yatırım gelirinden" if yat <= vo else "yatırım geliri olmasa zarardı")
                 temiz = False
             if par / vo >= TEK_PAY:
                 # Borçlu şirkette parasal kazanç, enflasyonun erittiği borçtur; önce finansman giderini karşılar.
@@ -458,8 +458,8 @@ def _kalite(s: dict) -> None:
                           f", ama {tl(-fin)} finansman gideri bundan büyük")
                 c.append(m)
                 if kalan / vo >= TEK_PAY:
-                    yargi(kalan / vo, "parasal", "parasal kazançtan", kalan)
-                    kaynak.append(f"{miktar(kalan)} nakit getirmeyen parasal kazançtan")
+                    yargi(kalan / vo, "parasal", "parasal kazançtan", kalan, "parasal kazanç")
+                    kaynak.append(f"{miktar(kalan)} nakit getirmeyen parasal kazançtan" if kalan <= vo else "parasal kazanç olmasa zarardı")
                     temiz = False
             if e > 0 and temiz:
                 iyi += 1
@@ -473,7 +473,8 @@ def _kalite(s: dict) -> None:
             zayif += 1
             neden = ""
             if e > 0:
-                v, neden = min((fin, "finansman gideri"), (par, "parasal kayıp"), (yat, "yatırım zararı"))
+                v, neden = min((fin, "finansman gideri"), (par, "parasal kayıp"), (yat, "yatırım zararı"),
+                              (nt - vo if nt is not None else 0.0, "vergi"))
                 if v < 0:
                     c.append(f"Ana iş kârını en çok {neden} eritti ({tl(-v)})")
             _satir(s, "Zararın kaynağı", "zayif", "ana iş" if e <= 0 else f"ana iş kârda, {neden}")
@@ -538,8 +539,10 @@ def _borc(s: dict) -> None:
     if b0 is not None:   # borçta artış kötüdür; önceki sütun yıl sonudur, satır adı bunu söyler
         db = degisim(b, b0) if b > 0 else None
         s["tablo"].append({"ad": "Net borç (yıl sonuna göre)" if b > 0 else "Net nakit (yıl sonuna göre)", "once": tl_kisa(b0 if b > 0 else -b0),
-                           "simdi": tl_kisa(abs(b)), "fark": fark_metni(b, b0, db)[0] if db is not None else "–",
-                           "iyi": None if db is None or abs(db) < YATAY else db < 0})
+                           "simdi": tl_kisa(abs(b)),
+                           "fark": fark_metni(b, b0, db)[0] if db is not None else "borç bitti" if b <= 0 < b0 else
+                           "borca geçti" if b0 <= 0 < b else "–",
+                           "iyi": (b <= 0 < b0 or (None if b <= 0 else False)) if db is None else None if abs(db) < YATAY else db < 0})
     ekr = ", bugünkü parayla" if s["tms"] else ""
     if b <= 0:
         c = [f"Nakit ve yatırımlar finansal borçtan {tl(-b)} fazla"]
