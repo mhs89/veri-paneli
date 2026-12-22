@@ -1,0 +1,6 @@
+# Mali tablolarını enflasyon muhasebesiyle (TMS 29) düzeltmeyen sanayi/hizmet şirketleri: çoğunun hesap para birimi
+# dolar ya da avrodur (THYAO, PGSUS, EREGL, ENKAI...). Bilanço analisti bunu önce KAP raporlarından anlar (son rapordaki
+# yıl sonu özkaynağı ile yıl sonu raporundaki aynı tutar eşitse düzeltme yoktur); eski rapor okunamazsa bu liste kullanılır.
+# Kaynak: 22.12.2026 taraması (575 BIST hissesi, hisse senedi ihraç primi ve kısıtlanmış yedekler çeyrekten çeyreğe
+# TÜFE kadar büyümüyor). Puana, takip listesine ve sepete girmez.
+kodlar:
