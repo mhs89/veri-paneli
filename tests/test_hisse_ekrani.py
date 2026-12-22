@@ -1,10 +1,9 @@
 """Hisse sayfasının "Neden" ve "Bilanço" parçaları: kısa satır, küçük tablo, açılır bölüm yok (ağ yok)."""
-from datetime import datetime, timedelta
-from html import unescape
+from datetime import datetime
 
 import pytest
 
-from src import bilanco_analisti as ba, hisse_ekrani as he, sirket_raporu as sr
+from src import bilanco_analisti as ba, hisse_ekrani as he
 from test_bilanco_analisti import IYI, akim, analiz, bakiye, rapor, yil, _borc, _finans
 
 ZAMAN = datetime(2026, 12, 22, 11, 41)
@@ -76,84 +75,17 @@ def test_uygun_olmayan_olcu_kisa_satirda_yazar():
     assert [t["ad"] for t in e["tablo"]] == ["Net kâr"] and "uygun ölçü değil" in satir(e, "Nakit, borç")[1]
 
 
-def test_bilanco_html_duz_ve_kisa():
+def test_bilanco_satirlari_ve_not():
     a = analiz(rapor(**IYI), yil(1800))
-    h = he.bilanco_html({"analiz": a, "zaman": ZAMAN})
-    for parca in (a["sonuc"], "Geçen yıl", "Bu yıl", "Fark", "beklenti verisi yok", "KAP raporu 09.11.2026, son bakış 22.12.2026 11:41"):
-        assert parca in h, parca
-    assert "<details" not in h and "<button" not in h
-    assert all(len(x["metin"]) <= 75 for x in a["satirlar"])
+    s = he.bilanco_satirlari(a)
+    assert s[0][0] == "Satış" and "class='artis'" in s[1][3] and s[0][2].startswith("<b>")
+    o = he.ozet_satirlari(a)
+    assert o[-1] == ["Beklentiye göre", "beklenti verisi yok"] and all(len(x["metin"]) <= 75 for x in a["satirlar"])
+    assert he.bilanco_notu({"analiz": a, "zaman": ZAMAN}).endswith("KAP raporu 09.11.2026, son bakış 22.12.2026 11:41.")
 
 
-def test_neden_html_uc_satir_sinir_ve_uyari():
-    l = [{"konu": str(i), "kisa": f"neden {i} <b>", "uzun": "x"} for i in range(5)]
-    h = he.neden_html(l, [], [{"yon": "guclendirir", "olcu": "Net borç/FAVÖK", "simdi": "4,6", "sinir": "3,0 altına inerse"}])
-    assert h.count("Neden ") == 5 and "&lt;b&gt;" in h and "Belirgin zayıf yan yok" in h     # 2 başlık + 3 satır
-    assert "<td class='iyi'>3,0 altına inerse</td>" in h and ba.NOT in h
-    assert "Fikrimi ne değiştirir" not in he.neden_html([], [], []) and "KAP yok" in he.neden_html([], [], [], "KAP yok")
-
-
-# ---- uygulamadaki iki işlev
-@pytest.fixture
-def app(monkeypatch):
-    import streamlit_app as app
-    from src import kap_bilanco, kap_sinyalleri
-
-    app.st.cache_data.clear()
-    monkeypatch.setattr(app, "hazir_kayit", lambda ad: None)
-    monkeypatch.setattr(app, "hisse_sektoru", lambda kod: "Sanayi")
-    monkeypatch.setattr(app, "kap_sinyali", lambda kod: None)
-    monkeypatch.setattr(app, "hisse_etiketleri", lambda kod, dt: [])
-    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [
-        {"tarih": datetime.now(), "baslik": "Finansal Rapor", "url": "https://www.kap.org.tr/tr/Bildirim/100001"}])
-    monkeypatch.setattr(kap_bilanco, "topla", lambda l, oku: {"no": "1", "tarih": datetime.now(), "son": app._son, "yil": yil(1800), "dokuz": None})
-    app.yazi = []
-    for ad in ("markdown", "caption", "info"):
-        monkeypatch.setattr(app.st, ad, lambda m, **k: app.yazi.append(unescape(m)))
-    yield app
-    app.st.cache_data.clear()
-
-
-def _guncel():
-    """Süresi geçmemiş son çeyrek raporu (testin çalıştığı güne göre)."""
-    b = datetime.now().replace(day=1) - timedelta(days=1)
-    while b.month % 3:
-        b = b.replace(day=1) - timedelta(days=1)
-    return rapor(**IYI, bitis=f"{b:%Y-%m-%d}", ay=b.month)
-
-
-R = sr.Rapor("AAA", bilanco_maddeleri=[sr.Madde("Kâr ve satışlar", "iyi", "2025 net kâr 2 mr TL (önceki yıl 1 mr TL).")],
-             oran_maddeleri=[sr.Madde("F/K", "iyi", "F/K 5, sektör ortalaması 10. Sektöre göre ucuz.")])
-
-
-def test_uygulama_iki_bolum(app):
-    app._son = _guncel()
-    app.dosya_neden_bolumu("AAA", R, {"alt": 12.0, "ust": 15.0}, 10.0)
-    app.dosya_bilanco_bolumu("AAA", R)
-    assert "Ana iş kârı artıyor" in app.yazi[0] and "15,0 üstüne çıkarsa" in app.yazi[0] and "yıllık net kârı" not in app.yazi[0]
-    assert "class='sonuc'" in app.yazi[1] and len(app.yazi) == 2
-
-
-def test_uygulama_eski_bilanco_yorumlanmaz(app):
-    app._son = rapor(**IYI, bitis="2024-09-30")
-    app.dosya_neden_bolumu("AAA", R, None, None)
-    app.dosya_bilanco_bolumu("AAA", R)
-    assert "KAP'ta görünmüyor" in app.yazi[0] and "Belirgin güçlü yan yok" in app.yazi[0]
-    assert "2024 4. çeyrek bilançosu KAP'ta görünmüyor" in app.yazi[1] and len(app.yazi) == 2
-
-
-def test_uygulama_kap_kapaliyken_rapor_maddeleri(app, monkeypatch):
-    from src import kap_anlasma, kap_sinyalleri
-
-    monkeypatch.setattr(kap_anlasma.time, "sleep", lambda s: None)
-    monkeypatch.setattr(kap_sinyalleri, "bildirimler", lambda kod, limit=100: [])
-    app.dosya_neden_bolumu("AAA", R, None, None)
-    app.dosya_bilanco_bolumu("AAA", R)
-    assert "KAP şu an okunamadı" in app.yazi[0] and "Yıllık net kârı artıyor" in app.yazi[0]
-    assert "KAP'tan okunamadı" in app.yazi[1] and "Kâr ve satışlar" in app.yazi[2]
-
-
-def test_kaynakta_kari_siskin_hissede_ucuzluk_neden_yazilmaz(app):
-    app._son = _guncel()
-    alma, _ = app.dosya_gerekceleri("THYAO", R, None, None, None)
-    assert [g["konu"] for g in alma] == ["kar"] and [g["konu"] for g in app.dosya_gerekceleri("AAA", R, None, None, None)[0]] == ["kar", "deger"]
+def test_neden_ve_sinir_satirlari():
+    assert he.neden_html([{"kisa": "ilk <b>"}], "zayif") == "<div class='neden zayif'><i>−</i>İlk &lt;b&gt;</div>"
+    s = he.sinir_satirlari([{"yon": "guclendirir", "olcu": "Net borç/FAVÖK", "simdi": "4,6", "sinir": "3,0 altına inerse"},
+                            {"yon": "zayiflatir", "olcu": "x", "simdi": "1", "sinir": "y"}])
+    assert "artis" in s[0][2] and "dusus" in s[1][2]

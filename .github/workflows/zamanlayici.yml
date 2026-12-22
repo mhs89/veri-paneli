@@ -21,8 +21,8 @@ on:
     - cron: "0 3 1 * *"      # her ayın 1'i 06:00: temel skor testi
     - cron: "0 5 2 * *"      # her ayın 2'si 08:00: fikir testi
     - cron: "0 6 3 * *"      # her ayın 3'ü 09:00: sektör testi
-    - cron: "0 4 4 * *"      # her ayın 4'ü 07:00: aylık ileri kayıt (takip listesi, sepet, M2)
-    - cron: "0 4 6 * *"      # her ayın 6'sı 07:00: ileri kayıt yedeği (4'ü kaçarsa; ay kaydı varsa yenisini yazmaz)
+    - cron: "30 7 4-16 * *"  # her ayın 4-16'sı 10:30: aylık zincir (Ocak/Temmuz'da tarama ve dengeleme, sonra ileri kayıt).
+                             # TÜFE 10:00'da açıklanır. Kayıt tamamsa iş hemen çıkar; 4'ü ve 6'sı her zaman koşar.
     - cron: "17,47 * * * *"  # yarım saatte bir: telefon bildirimleri (kurulmadıysa iş birkaç saniyede çıkar)
   workflow_dispatch:
     inputs:
@@ -30,7 +30,7 @@ on:
         description: "Denemek için yukarıdaki cron ifadelerinden biri (ör. 30 3 * * 1-5)"
         required: true
       bekle:
-        description: "Akşam saatlerinde (30 15 / 45 15) saatine kadar beklesin mi? Elle denemede 'hayir' hemen başlatır."
+        description: "Akşam saatlerinde (30 15 / 45 15) ve Ocak/Temmuz zincirinde saatine kadar beklesin mi? Elle denemede 'hayir' hemen başlatır."
         required: false
         default: "hayir"
 
@@ -54,6 +54,7 @@ jobs:
           case "$SAAT" in
             "30 15 * * 1-5") hedef="15:30" ;;
             "45 15 * * 1-5") hedef="15:45" ;;
+            "30 7 4-16 * *") case "$(date -u +%m)" in 01|07) hedef="07:30" ;; esac ;;   # Ocak/Temmuz: TÜFE'den sonra
           esac
           if [ -n "$hedef" ] && [ "$BEKLE" = "evet" ]; then
             kalan=$(( $(date -u -d "today $hedef" +%s) - $(date -u +%s) ))
@@ -80,14 +81,15 @@ jobs:
             "0 3 1 * *")     isler="temel_test.yml" ;;
             "0 5 2 * *")     isler="fikir.yml" ;;
             "0 6 3 * *")     isler="sektor.yml" ;;
-            "0 4 4 * *")     isler="ileri_kayit.yml" ;;
-            "0 4 6 * *")     isler="ileri_kayit.yml" ;;
+            "30 7 4-16 * *") isler="ileri_kayit.yml" ;;
             "17,47 * * * *") isler="bildirim.yml" ;;
             *) echo "Bilinmeyen saat: '$SAAT'"; exit 1 ;;
           esac
           hata=0
           for is in $isler; do
-            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$is/dispatches" -f ref=main; then
+            ek=()
+            if [ "$is" = "ileri_kayit.yml" ]; then ek=(-f "inputs[gerekirse]=evet"); fi
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$is/dispatches" -f ref=main "${ek[@]}"; then
               echo "başlatıldı: $is"
             else
               echo "::error::başlatılamadı: $is"; hata=1

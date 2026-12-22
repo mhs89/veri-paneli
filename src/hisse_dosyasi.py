@@ -1,15 +1,14 @@
-"""Hisse dosyası: alma ve almama gerekçeleri yan yana, "şu olursa fikir değişir" sınırları, son KAP bildirimleri.
+"""Hisse dosyası: alma ve almama gerekçeleri yan yana, "şu olursa fikir değişir" sınırları.
 
 Kurallarla yazılır, yapay zeka kullanılmaz (22.12.2026). Yalnız bilgi: puana, listeye, sepete girmez; test edilmiş bir
-al/sat sinyali değildir. Çizim: src/hisse_ekrani.py. Kaynaklar: bilanço analisti (KAP bilançosu; kâr, ana iş, nakit, borç konularında önceliklidir) ve rapordaki
-hazır maddeler (sr.Madde). KAP metni yorumlanmaz: yalnız türü, tarihi ve bağlantısı.
+al/sat sinyali değildir. Kaynaklar: bilanço analisti (KAP bilançosu; kâr, ana iş, nakit, borç konularında önceliklidir)
+ve rapordaki hazır maddeler (sr.Madde). Satırların yazımı: src/hisse_ekrani.py.
 """
 from __future__ import annotations
 
 from src import bilanco_analisti as ba
 
 EN_COK = 3
-KAP_ADET = 5
 YOK_ALMA, YOK_ALMAMA = "belirgin güçlü yan yok", "belirgin zayıf yan yok"
 
 # Rapordaki maddelerin kısa söylenişi: (madde başlığı, konu, iyiyse, zayıfsa). Sıra önem sırasıdır.
@@ -27,11 +26,6 @@ MADDELER = [
 ]
 # Analist bir bilanço yazdıysa bu konularda eski rapor maddeleri kullanılmaz: dönemi daha eski ve kaynağı farklıdır
 ANALIST_KONULARI = {"kar", "ana_is", "nakit", "borc"}
-
-# Bilgi taşımayan otomatik borsa/aracı duyuruları listeye alınmaz (şirketin kendi açıklaması değil)
-RUTIN = ("spk işlem yasağı", "kamuyu aydınlatma platformu duyurusu", "bistech", "devre kesici", "likidite sağlayıcı",
-         "piyasa yapıcılığı", "varant", "viop", "bist pay endeksleri", "borsada işlem gören tipe dönüşüm", "faiz içeren", "faizsiz")
-
 
 def _g(konu: str, kisa: str, uzun: str | None = None) -> dict:
     return {"konu": konu, "kisa": kisa, "uzun": (uzun or kisa)}
@@ -72,39 +66,37 @@ def _tl(v: float) -> str:
     return f"{v:,.{0 if abs(v) >= 100 else 1 if abs(v) >= 10 else 2}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None = None, aralik: dict | None = None,
-            fiyat: float | None = None, elendi: str | None = None, uyarilar: list[str] = (), tedbir: bool = False,
-            dusen_bicak: bool = False) -> tuple[list[dict], list[dict]]:
-    """(alma, almama) gerekçeleri, önem sırasıyla, konu başına bir tane. Yeni hesap ya da puan yok."""
+def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None = None, elendi: str | None = None,
+            uyarilar: list[str] = (), tedbir: str | None = None, dusen_bicak: bool = False,
+            geri_alim: str | None = None) -> tuple[list[dict], list[dict]]:
+    """(alma, almama) gerekçeleri, önem sırasıyla, konu başına bir tane. Yeni hesap ya da puan yok.
+    tedbir: VBTS tedbirinin başlığı ('' başlıksız tedbir, None tedbir yok)."""
     var = bool(analiz) and analiz.get("durum") == "tamam"
     maddeler = [*bilanco_maddeleri, *oran_maddeleri]
-    # Analistin iki yandan birinde söz ettiği konu, eski maddeden ters yönde yeniden gelmesin
+    # Analistin iki yandan birinde söz ettiği ya da ölçtüğü konu, eski maddeden ters yönde yeniden gelmesin
     konular = ANALIST_KONULARI | {g["konu"] for g in analiz["arti"] + analiz["eksi"]} | (
         {"roe"} & set(analiz["olculer"])) if var else set()
 
     def eski(durum: str) -> list[dict]:
         return [g for g in madde_gerekceleri(maddeler, durum) if g["konu"] not in konular]
     alma = (list(analiz["arti"]) if var else []) + eski("iyi")
+    if geri_alim:
+        alma.insert(2, _g("geri_alim", f"kendi payını geri alıyor ({geri_alim})"))
     almama = []
-    if tedbir:
-        almama.append(_g("tedbir", "borsa tedbiri (VBTS) var"))
+    if tedbir is not None:
+        almama.append(_g("tedbir", "borsa tedbiri (VBTS) var" + (f": {tedbir}" if tedbir else "")))
     if elendi:
         elendi = elendi[:1].lower() + elendi[1:]
         almama.append(_g("on_eleme", elendi, f"Ön elemeden geçmedi: {elendi}"))
     if dusen_bicak:
         almama.append(_g("bicak", "düşen bıçak: fiyatı ve kârı birlikte geriliyor"))
-    if var:   # nakit konusunu analist daha yeni bilançoyla anlatır
-        uyarilar = [u for u in uyarilar if "nakde" not in u and "nakit" not in u]
-    if uyarilar:
-        u = uyarilar[0].rstrip(".")
-        kisa = u.removeprefix("Kırmızı bayrak: ").split(" (")[0]   # ilk ekranda tek satır; ayrıntısı dosyada
-        almama.append(_g("uyari", kisa[:1].lower() + kisa[1:], u))
+    for i, u in enumerate(uyarilar):
+        if var and ("nakde" in u or "nakit" in u):   # nakit konusunu analist daha yeni bilançoyla anlatır
+            continue
+        u = u.rstrip(".")
+        kisa = u.removeprefix("Kırmızı bayrak: ").split(" (")[0]
+        almama.append(_g(f"uyari{i}", kisa[:1].lower() + kisa[1:], u))
     almama += (list(analiz["eksi"]) if var else []) + eski("zayif")
-    alt, ust = (aralik or {}).get("alt"), (aralik or {}).get("ust")
-    if fiyat and alt and fiyat < alt:
-        alma.append(_g("fiyat", "fiyatı adil aralığın altında", f"Fiyat {_tl(fiyat)} TL, adil aralığın altı {_tl(alt)} TL"))
-    if fiyat and ust and fiyat > ust:
-        almama.append(_g("fiyat", "fiyatı adil aralığın üstünde", f"Fiyat {_tl(fiyat)} TL, adil aralığın üstü {_tl(ust)} TL"))
     return _tekil(alma), _tekil(almama)
 
 
@@ -118,12 +110,12 @@ def _tekil(l: list[dict]) -> list[dict]:
 
 
 def sec(l: list[dict], n: int = EN_COK) -> list[dict]:
-    """İlk n gerekçe. Fiyat gerekçesi varsa üçüncü sırada yer bulur (yalnız bilanço konuşmasın)."""
+    """İlk n gerekçe; ucuzluk/pahalılık varsa üçüncü sırada yer bulur (yalnız bilanço konuşmasın)."""
     if len(l) <= n:
         return l
-    fiyat = next((g for g in l[n:] if g["konu"] in ("fiyat", "deger")), None)
-    if fiyat and not any(g["konu"] in ("fiyat", "deger") for g in l[:n]):
-        return l[: n - 1] + [fiyat]
+    deger = next((g for g in l[n:] if g["konu"] == "deger"), None)
+    if deger and not any(g["konu"] == "deger" for g in l[:n]):
+        return l[: n - 1] + [deger]
     return l[:n]
 
 
@@ -181,28 +173,8 @@ def sinirlar(analiz: dict | None, aralik: dict | None = None, fiyat: float | Non
 
 # ---------------------------------------------------------------- KAP
 
-def _kucuk(m: str) -> str:
-    return (m or "").replace("İ", "i").replace("I", "ı").lower()
-
-
-def kap_satirlari(bildirimler: list[dict], adet: int = KAP_ADET) -> list[dict]:
-    """Son bildirimler [{tarih, tur, baslik, url}]; otomatik borsa duyuruları hariç. İçerik yorumlanmaz."""
-    from src import kap_akisi
-
-    out = []
-    for b in sorted(bildirimler or [], key=lambda x: x["tarih"], reverse=True):
-        if any(r.replace("ı", "i") in _kucuk(b["baslik"]).replace("ı", "i") for r in RUTIN):   # "BIST" ve "BİST" aynı
-            continue
-        url = str(b.get("url") or "")
-        out.append({"tarih": b["tarih"], "tur": kap_akisi.kategori(b["baslik"]), "baslik": str(b["baslik"]).strip(),
-                    "url": url if url.startswith("https://") else ""})
-        if len(out) >= adet:
-            break
-    return out
-
-
 def kap_oku(kod: str, kayit: dict | None = None, oku=None) -> dict:
-    """{k: kap_bilanco.topla() çıktısı, kap: son bildirimler, ilk: son finansal raporun numarası, zaman}.
+    """{k: kap_bilanco.topla() çıktısı, ilk: son finansal raporun numarası, zaman}.
 
     kayit: önceki sonuç (sabah/akşam hazır veri paketinden ya da diskten). Yeni finansal rapor yoksa bilanço yeniden
     indirilmez; KAP'a hiç ulaşılamazsa kayit olduğu gibi döner (zamanı eski kalır, ekranda o yazar). İkisi de yoksa hata."""
@@ -228,4 +200,4 @@ def kap_oku(kod: str, kayit: dict | None = None, oku=None) -> dict:
         if kayit:
             return kayit
         raise
-    return {"k": k, "kap": kap_satirlari(liste), "ilk": ilk, "zaman": datetime.now(ZoneInfo("Europe/Istanbul"))}
+    return {"k": k, "ilk": ilk, "zaman": datetime.now(ZoneInfo("Europe/Istanbul"))}
