@@ -9,6 +9,7 @@ tabloyu boş döndürüyor (AYGAZ, ALBTN). Burada aynı oranlar bir de şirketin
 """
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 import time
@@ -20,6 +21,7 @@ from src import kap_bilanco as kb
 
 KOK = Path(__file__).resolve().parent.parent
 DEPO = KOK / "data" / "kap_rapor.json"      # okunan rapor özetleri ve bildirim listesi (gizli depoda saklanır)
+ILK = KOK / "config" / "kap_rapor_ilk.json.gz"   # ilk koşu 2.400 sayfa indirmesin: 22.12.2026 taramasının sonucu (herkese açık veri)
 TUR = {kb.GENEL: "sanayi", kb.BANKA: "banka", kb.SIGORTA: "sigorta", kb.FINANSMAN: "finansman"}
 
 # oranlar kalemi -> KAP özetindeki alan (kap_bilanco.AKIM / BAKIYE)
@@ -378,11 +380,16 @@ def rapor_sec(raporlar: dict, indir) -> dict | None:
 # ---------------------------------------------------------------- depo ve toplu alma
 
 def depo_oku(yol: Path = DEPO) -> dict:
-    try:
-        d = json.loads(yol.read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) and isinstance(d.get("rapor"), dict) else {}
-    except (OSError, ValueError):
-        return {}
+    """Saklanan raporlar; canlı depo yoksa ya da bozuksa depodaki ilk tarama (ILK)."""
+    for y in (yol, ILK) if yol == DEPO else (yol,):
+        try:
+            ham = y.read_bytes()
+            d = json.loads(gzip.decompress(ham) if y.suffix == ".gz" else ham)
+            if isinstance(d, dict) and isinstance(d.get("rapor"), dict):
+                return d
+        except (OSError, ValueError, EOFError):
+            continue
+    return {}
 
 
 def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_sn: float = 900, es_zamanli: int = 2,
@@ -396,9 +403,9 @@ def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_s
     depo = depo_oku(yol)
     liste, rapor = depo.get("liste") or {}, depo.get("rapor") or {}
     try:
-        bas = date.fromisoformat(depo["tarandi"]) - timedelta(days=3) if depo.get("tarandi") else bugun - timedelta(days=GERIYE)
+        bas = date.fromisoformat(depo["tarih"]) - timedelta(days=3) if depo.get("tarih") else bugun - timedelta(days=GERIYE)
         liste = liste_guncelle(json.loads(json.dumps(liste)), bas, bugun, sor)
-        depo["tarandi"] = bugun.isoformat()
+        depo["tarih"] = bugun.isoformat()
     except Exception as e:
         print(f"[uyari] KAP rapor listesi: {type(e).__name__}: {e}", file=sys.stderr)
     sinir = (bugun - timedelta(days=GERIYE + 60)).isoformat()
