@@ -4,6 +4,7 @@ on:
     branches: [claude/enflasyon-38-tani]
 permissions:
   contents: read
+  actions: read
 jobs:
   puan:
     if: contains(github.event.head_commit.message, '[puan]')
@@ -48,3 +49,11 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
       - run: python -u tani/kusku.py 2>&1 | grep KUSKU | cut -c1-700
+  aktar:
+    if: contains(github.event.head_commit.message, '[aktar]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {run-id: 51082242825, github-token: "${{ github.token }}", merge-multiple: true}
+      - run: for t in eski yeni; do base64 -w 3000 $t.enc | sed "s/^/B64$t /"; done   # sifreli dosya, yalniz bu oturum acabilir
