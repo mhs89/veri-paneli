@@ -12,7 +12,7 @@ KILITLI = {
     # Kâğıt yarışı: KTV, BIST 30 fonu, sepet (23.12.2026, yarış başlamadan önce)
     "config/kagit_yarisi.yaml": "93925fb2b116829864276e26fd77f9e4a2b304b878a52290725647a714fd8703",
     # Test sepeti: testi geçen kurgunun kâğıt satırı (23.12.2026, ilk kayıttan önce)
-    "config/ileri_kayit_2027_test_sepeti.yaml": "7990866ab56611f2f9b9b00263829d9eed7eb879cf86015ff527db6fd20cb4fb",
+    "config/ileri_kayit_2027_test_sepeti.yaml": "bd6aba0ae9deb679c9f722195c91f61f47fd362b810f16c2686f92b1dc1fe1bf",
 }
 
 

@@ -20,7 +20,7 @@ TANIM = KOK / "config" / "ileri_kayit_2027_test_sepeti.yaml"
 ALAN = "test_sepeti"
 ORANLAR = ("fk", "pddd", "fd_favok", "roe", "favok_marji", "net_borc_favok", "nakit_donusumu", "cari_oran", "temettu_verimi")
 SEPET = "Sepet"
-FIYAT_KONTROL = 130      # kilitli tanımdaki fiyat_eksikse
+FIYAT_ISTE, FIYAT_SART = 250, 130      # kilitli tanımdaki fiyat_eksikse: yeniden istenen, eksiği seçimi durduran
 
 
 def tanim(yol: Path = TANIM) -> dict:
@@ -111,7 +111,7 @@ def fiyat_tamamla(ev: pd.DataFrame, kapanis: pd.DataFrame, tutar_ort: pd.DataFra
     sessizce düşmüş, yerine başka hisse seçilmişti). Kopya üstünde çalışır; öbür listelerin verisi değişmez."""
     if "hacim_3a_mn_usd" not in ev:
         raise RuntimeError("evren verisinde işlem hacmi yok")
-    ust = ev["hacim_3a_mn_usd"].dropna().nlargest(FIYAT_KONTROL).index
+    ust = ev["hacim_3a_mn_usd"].dropna().nlargest(FIYAT_ISTE).index
     eksik = [k for k in ust if k not in kapanis or pd.isna(kapanis.at[t, k])]
     if not eksik:
         return kapanis, tutar_ort
@@ -125,7 +125,7 @@ def fiyat_tamamla(ev: pd.DataFrame, kapanis: pd.DataFrame, tutar_ort: pd.DataFra
                 h = False
                 time.sleep(bekle * (deneme + 1))
         if h is False:
-            alinamayan += 1
+            alinamayan += k in ust[:FIYAT_SART]
         elif h is not None:
             h = h.reindex(kapanis.index)
             kapanis[k], tutar_ort[k] = h["Close"], (h["Close"] * h["Volume"]).rolling(26, min_periods=13).mean()

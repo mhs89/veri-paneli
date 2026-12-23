@@ -88,9 +88,11 @@ def test_eksik_fiyat_yeniden_istenir_sessizce_atlanmaz(girdi):
     ev = pd.DataFrame({"hacim_3a_mn_usd": np.linspace(100, 1, len(KOD))}, index=KOD)
     a, b = f.drop(columns=["H003", "H200"]), tl.drop(columns=["H003", "H200"])
     h = pd.DataFrame({"Close": f["H003"], "Volume": 5.0})
-    k, t = kts.fiyat_tamamla(ev, a, b, T, iste={"H003": h}.__getitem__, bekle=0)
+    k, t = kts.fiyat_tamamla(ev, a, b, T, iste={"H003": h, "H200": None}.__getitem__, bekle=0)
     assert k["H003"].equals(f["H003"].rename("H003")) and t.at[T, "H003"] > 0 and "H200" not in k and "H003" not in a
     assert "H003" not in kts.fiyat_tamamla(ev, a, b, T, iste=lambda _: None, bekle=0)[0]       # yeni hisse: havuza girmez
+    k, _ = kts.fiyat_tamamla(ev, a, b, T, iste={"H003": h}.__getitem__, bekle=0)               # 130'dan sonrası seçimi durdurmaz
+    assert "H003" in k and "H200" not in k
     with pytest.raises(RuntimeError, match="fiyatı alınamadı"):
         kts.fiyat_tamamla(ev, a, b, T, iste={}.__getitem__, bekle=0)
     assert kts.fiyat_tamamla(ev, f, tl, T, iste=None)[0] is f
