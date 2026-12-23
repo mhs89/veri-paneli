@@ -45,6 +45,12 @@ GECEN_YIL = {"KZBGY|2025Q2": 7219863617.0, "PEKGY|2025Q2": 561.2e6, "ZOREN|2016Q
              "EGEEN|2016Q3": 83.4e6, "TURSG|2021Q2": 679.0e6, "AFYON|2018Q3": 26.2e6, "AFYON|2019Q1": -4.6e6}
 # Kâr tablosunda ana ortaklık satırı yanlış, bilançodaki dönem net kârı farklı olanlar (bilançodaki tutar).
 DONEM_KARI = {"PEKGY|2025Q2": 444.0e6, "AFYON|2017Q2": -5.9e6, "AFYON|2017Q3": 26.2e6, "AFYON|2018Q3": 10.9e6, "AFYON|2019Q1": -14.5e6, "ALTNY|2024Q4": 304.4e6}
+# Borsadan çıkmış, hazır temettü serisi olmayan hisseler: KAP yıl sonu nakit akışındaki ödenen temettü (mn TL), Mayıs sonu piyasa
+# değerine bölünür (SODA'da 27.05.2016 düşüşü bununla tutar). %15'i aşan yıl iki ödeme sayılır (Mayıs ve Kasım).
+ODENEN_TEMETTU = {
+    "ADNAC": {2016: 148.5, 2017: 145.0, 2018: 116.0, 2019: 233.6}, "ANACM": {2016: 6.0, 2017: 60.3, 2018: 67.9, 2019: 124.9, 2020: 100.5},
+    "ASLAN": {2016: 49.4, 2018: 40.0, 2019: 0.1}, "BMEKS": {2016: 2.1}, "SODA": {2016: 240.5, 2017: 201.1, 2018: 225.7, 2019: 345.0, 2020: 245.0},
+    "TRKCM": {2016: 104.3, 2017: 120.4, 2018: 170.0, 2019: 199.4, 2020: 130.0}}
 
 
 def yeni_ad(k: str) -> str:
@@ -143,6 +149,21 @@ class Veri:
             if tamam:
                 a[a.index < t] *= 1 + b
         return a
+
+    def temettuler(self) -> pd.DataFrame:
+        """Haftalık temettü verimi (brüt, o haftaki fiyata göre), bütün kodlar."""
+        idx = self.hk.index
+        d = pd.DataFrame({c: self.f["temettu"].get(yeni_ad(c), pd.Series(dtype=float)) for c in self.duz.columns}).reindex(idx).fillna(0.0)
+        for k, yillar in ODENEN_TEMETTU.items():
+            for y, tutar in yillar.items():
+                t = idx[idx >= pd.Timestamp(f"{y}-05-27")][0]
+                pay = tutar * 1e6 / (self.piyasa_degeri(k, t) or np.nan) if k in d and pd.notna(self.hk.at[t, k]) else np.nan
+                if pd.isna(pay):
+                    continue
+                gunler = [t] if pay <= 0.15 else [t, idx[idx >= pd.Timestamp(f"{y}-11-15")][0]]
+                for g in gunler:
+                    d.at[g, k] += pay / len(gunler)
+        return d.clip(0, 0.15)
 
     def _adimlar(self) -> pd.DataFrame:
         """Ham / düzeltilmiş haftalık getiri oranı: 1'den farklıysa o hafta sermaye işlemi var."""
@@ -486,6 +507,8 @@ if __name__ == "__main__":
     v = Veri()
     print(f"kod {len(v.kodlar)}, karar {len(v.ev)}, KAP raporu {len(v.kap)}, adjusted yok: {[k for k in v.kodlar if v.f['duz'].get(yeni_ad(k)) is None]}")
     kapi(v)
+    x = v.temettuler()
+    print("ek temettü:", {k: {str(t.date()): round(float(z), 3) for t, z in x[k].items() if z > 0} for k in ODENEN_TEMETTU if k in x})
     s = sektorler(v, False)
     print("sektörsüz:", [k for k, x in s.items() if not x])
     print("sektörler:", pd.Series(s).value_counts().to_dict())

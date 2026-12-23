@@ -94,8 +94,7 @@ def rastgele(R, secim: dict, cek, nakit, rng, adet: int = ADET) -> list[pd.Serie
 def getiriler(v: gk.Veri) -> pd.DataFrame:
     """Haftalık toplam getiri (temettü net %85), işlem boşluğu sonrası ilk haftada duruş boyunca değişim."""
     r = ak.bosluklu_getiri(v.duz)
-    k = pd.DataFrame({c: v.f["temettu"].get(gk.yeni_ad(c), pd.Series(dtype=float)) for c in v.duz.columns})
-    k = k.reindex(r.index).fillna(0.0).clip(0, 0.15)
+    k = v.temettuler().reindex(r.index).fillna(0.0)
     return (1 + r) * (1 + 0.85 * k) - 1
 
 
@@ -120,7 +119,7 @@ def _hafta(s, idx) -> pd.Series:
 def rakip_serileri(v: gk.Veri, r: pd.DataFrame) -> dict[str, pd.Series]:
     """Temettülü BIST 100, BIST 30 fonu (temettülü BIST 30 - yılda %0,52), KTV (verisi yokken mevduat)."""
     idx, s = v.hk.index, v.f["seri"]
-    kat = pd.DataFrame({c: v.f["temettu"].get(gk.yeni_ad(c), pd.Series(dtype=float)) for c in v.duz.columns}).reindex(idx).fillna(0.0).clip(0, 0.15)
+    kat = v.temettuler()
     out = {}
     for ad, fiyat, tr, n in (("BIST 100", "XU100", "XU100TR", 100), ("BIST 30 fonu", "XU030", "XU030TR", 30)):
         g = _hafta(s[fiyat], idx).pct_change(fill_method=None)
