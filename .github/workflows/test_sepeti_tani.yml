@@ -1,0 +1,25 @@
+name: Test sepeti tanı
+on:
+  push:
+    branches: [claude/ileri-kayit-test-sepeti-tani]
+permissions:
+  contents: read
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Seçim (şifreli)
+        run: |
+          python -m src.test_sepeti_tani > cikti.txt 2> hata.txt || (tail -12 hata.txt >> cikti.txt)
+          tail -c 12000 cikti.txt > c.txt
+          openssl smime -encrypt -aes256 -outform PEM -in c.txt .github/tani.pem
