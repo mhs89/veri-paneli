@@ -22,5 +22,6 @@ jobs:
           curl -s localhost:8599/_stcore/health
           google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=430,760 --force-device-scale-factor=2 --timeout=25000 --virtual-time-budget=60000 --screenshot=g.png http://localhost:8599 || true
           tail -5 s.txt; ls -l g.png
-      - uses: actions/upload-artifact@v4
-        with: {name: g, path: g.png}
+      - run: |
+          convert g.png -colors 64 PNG8:g8.png || cp g.png g8.png
+          echo BASLA; base64 -w 400 g8.png; echo BITTI
