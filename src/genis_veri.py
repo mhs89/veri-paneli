@@ -392,7 +392,53 @@ def kap_isleri() -> list[tuple[str, tuple[int, int]]]:
             q = aciklanan(yayin(l, k), t)
             if q:
                 s |= {(k, q)} if q[1] == 4 else {(k, q), (k, (q[0] - 1, 4))}
-    return sorted(s)
+    return sorted(s | canli_isleri(hk, ort, l))
+
+
+YENI_BICIM_KARAR = pd.Timestamp("2017-06-01")    # KAP'ta satış, FAVÖK, borç 2016 ikinci çeyrekten beri okunabilir biçimde
+
+
+def canli_gunler(hk: pd.DataFrame) -> list[pd.Timestamp]:
+    """Bugünkü sepet kuralının karar günleri: ilk karar (Nisan 2016), sonra her Ocak ve Temmuz."""
+    k = kararlar(hk.index)
+    return [k[0]] + [t for t in k[1:] if t.month in (1, 7)]
+
+
+def canli_isleri(hk: pd.DataFrame, ort: pd.DataFrame, l: dict) -> set:
+    """Bugünkü sepet kuralı testi: sektör içi sıra için en likit 250'nin son raporu, önceki yıl sonu ve geçen yılın aynı dönemi."""
+    s = set()
+    for t in [t for t in canli_gunler(hk) if t > YENI_BICIM_KARAR] + [hk.index[-1]]:
+        for i, k in enumerate(at.likit_evren(ort, hk, t, 250)):
+            q = aciklanan(yayin(l, k), t)
+            if q:
+                s |= {(k, q), (k, (q[0] - 1, 4))}
+                g = (q[0] - 1, q[1])
+                if g not in ESKI_BICIM or i < LIKIT:
+                    s.add((k, g))
+    return {(k, q) for k, q in s if q >= (2015, 4)}
+
+
+def is_sektor() -> None:
+    """BIST sektör endeksleri ve BIST 100'ün günlük geçmişi (canlı puanın sektör trendi başlığı)."""
+    import pickle
+
+    import borsapy as bp
+
+    from src.evren import SEKTOR_ENDEKSLERI
+
+    out = {}
+    for e in ["XU100", *SEKTOR_ENDEKSLERI]:
+        for d in range(3):
+            try:
+                x = bp.Index(e).history(start="2013-06-01")["Close"].dropna()
+                x.index = pd.DatetimeIndex(pd.to_datetime(x.index)).tz_localize(None).normalize()
+                out[e] = x
+                break
+            except Exception as h:
+                print(e, type(h).__name__, str(h)[:80])
+                time.sleep(3)
+    (DEPO / "sektor.pkl").write_bytes(pickle.dumps(out))
+    print("sektör endeksi: " + ", ".join(f"{e} {len(x)} ({x.index[0].date()})" for e, x in out.items()))
 
 
 def kap_oku() -> dict[str, dict | None]:
@@ -457,5 +503,5 @@ if __name__ == "__main__":
     a.add_argument("--parca", type=int, default=0)
     a.add_argument("--sayi", type=int, default=1)
     x = a.parse_args()
-    {"isy": lambda: is_isy(x.parca, x.sayi), "liste": lambda: is_liste(x.parca, x.sayi), "fiyat": is_fiyat, "olay": is_olay,
+    {"isy": lambda: is_isy(x.parca, x.sayi), "liste": lambda: is_liste(x.parca, x.sayi), "fiyat": is_fiyat, "olay": is_olay, "sektor": is_sektor,
      "kap": lambda: is_kap(x.parca, x.sayi)}[x.is_]()

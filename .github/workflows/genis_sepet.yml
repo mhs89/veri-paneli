@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        is: ["kap-0-5", "kap-1-5", "kap-2-5", "kap-3-5", "kap-4-5"]
+        p: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -54,21 +54,20 @@ jobs:
           key: genis-yok
           restore-keys: genis-tum-
       - name: Koş
-        env: {IS: "${{ matrix.is }}"}
         run: |
-          IFS=- read -r a b c <<< "$IS"
           mkdir -p cikti
-          python -m src.genis_veri $a --parca $b --sayi $c > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
+          python -m src.genis_veri kap --parca ${{ matrix.p }} --sayi 14 > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
       - name: Özet
         if: always()
         shell: bash
         run: |
-          head -c 8000 cikti/ozet.txt; echo; echo "uyarı sayısı $(wc -l < cikti/hata.txt)"; tail -5 cikti/hata.txt | cut -c1-200
-      - uses: actions/cache/save@v4
+          head -c 1500 cikti/ozet.txt; echo; echo "uyarı sayısı $(wc -l < cikti/hata.txt)"; tail -3 cikti/hata.txt | cut -c1-200
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          path: data/genis
-          key: genis-${{ github.run_id }}-${{ matrix.is }}
+          name: kap-${{ matrix.p }}
+          path: data/genis/kap2_${{ github.run_id }}_*.json
+          retention-days: 7
 
   birlestir:
     needs: [adim, kap]
@@ -82,26 +81,19 @@ jobs:
           path: data/genis
           key: genis-yok
           restore-keys: genis-tum-
-      - uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4
         with:
           path: data/genis
-          key: genis-${{ github.run_id }}-kap-0-5
-      - uses: actions/cache/restore@v4
+          pattern: kap-*
+          merge-multiple: true
+      - uses: actions/setup-python@v5
         with:
-          path: data/genis
-          key: genis-${{ github.run_id }}-kap-1-5
-      - uses: actions/cache/restore@v4
-        with:
-          path: data/genis
-          key: genis-${{ github.run_id }}-kap-2-5
-      - uses: actions/cache/restore@v4
-        with:
-          path: data/genis
-          key: genis-${{ github.run_id }}-kap-3-5
-      - uses: actions/cache/restore@v4
-        with:
-          path: data/genis
-          key: genis-${{ github.run_id }}-kap-4-5
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Sektör endeksleri
+        shell: bash
+        run: python -m src.genis_veri sektor 2>/dev/null
       - shell: bash
         run: ls data/genis | head -40; ls data/genis/isy | wc -l; du -sh data/genis
       - uses: actions/cache/save@v4
