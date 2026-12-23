@@ -99,3 +99,36 @@ def test_yayin_gunu_ayni_gun_sayilmaz():
     l = {"1": [2020, 1, "2020-05-08"], "2": [2019, 4, "2020-03-01"]}
     assert gv.aciklanan(l, pd.Timestamp("2020-05-08")) == (2019, 4)
     assert gv.aciklanan(l, pd.Timestamp("2020-05-15")) == (2020, 1)
+
+
+def _rapor(bitis, ay, net, oz, net0=None, bil0=None, bil0_tarih=None, sermaye=1e6):
+    return {"bicim": "genel", "nitelik": "Konsolide", "bitis": bitis, "ay": ay, "kum": {"net": net}, "kum0": {"net": net0} if net0 is not None else None,
+            "bil": {"ozkaynak": oz, "ozkaynak_toplam": oz, "sermaye": sermaye}, "bil0": {"ozkaynak_toplam": bil0} if bil0 else None, "bil0_tarih": bil0_tarih}
+
+
+def test_kap_son_12_ay_enflasyonlu_ve_duz():
+    eski = tms29._ENDEKS
+    try:
+        tms29.ayarla({f"{y}Q{c}": 1.1 ** ((y - 2020) * 4 + c) for y in range(2020, 2027) for c in range(1, 5)}, "t")
+        idx = pd.date_range("2025-01-03", "2025-12-26", freq="W-FRI")
+        v = _veri(idx, np.ones(len(idx)), np.ones(len(idx)), {})
+        v.kap = {"X|2024Q4": _rapor("2024-12-31", 12, 100, 1000), "X|2025Q2": _rapor("2025-06-30", 6, 70, 1500, 60, 1210, "2024-12-31")}
+        net, oz, n = v.kar_ozkaynak("X", (2025, 2))
+        assert n == "KAP" and oz == 1500 and abs(net - (70 + 121 - 60)) < 1e-6      # yıl sonu TÜFE ile Haziran TL'sine
+        v.kap["X|2025Q2"]["bil0"]["ozkaynak_toplam"] = 1000                          # enflasyon muhasebesi yok: düz toplam
+        assert abs(v.kar_ozkaynak("X", (2025, 2))[0] - 110) < 1e-6
+        del v.kap["X|2024Q4"]
+        assert v.kar_ozkaynak("X", (2025, 2))[0] is None
+    finally:
+        tms29._ENDEKS = eski
+
+
+def test_duzeltilmis_fiyat_kaynak_sirasi():
+    idx = pd.date_range("2020-01-03", periods=10, freq="W-FRI")
+    v = _veri(idx, np.ones(10), np.ones(10), {})
+    ham = pd.Series([10, 10, 5, 5, 5, 10, 10, 10, 7, 7.0], index=idx)       # 3. hafta kaçırılmış artırım, 6. hafta gerçek yükseliş
+    duz = pd.Series([2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 1.75, 1.75], index=idx)
+    v.hk = pd.DataFrame({"X": [10, 10, 5, 5, 5, 10, 10, 10, 10, 10.0]}, index=idx)      # 9. hafta TradingView hatası
+    v.f = {"ham": {"X": ham}, "duz": {"X": duz}, "olay": {"X": {"2020-01-15": 2.0}}}
+    r = (lambda s: (s / s.shift(1)).round(4).tolist()[1:])(v._duzeltilmis()["X"])
+    assert r == [1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0]

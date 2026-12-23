@@ -18,6 +18,7 @@ from src import adil_kiyas_testi as ak
 from src import adil_test as at
 from src import genis_kur as gk
 from src import genis_veri as gv
+from src import tms29
 
 TEST_ADI = "genis_sepet"
 N, SEKTOR_EN_COK, ADET, TOHUM = 25, 5, 500, 2026
@@ -176,11 +177,10 @@ def main() -> int:
         if t >= BIT:
             continue
         d = v.kesit(t)
-        d = d[d["tam"]]
-        p = puanla(d)
-        havuz[t], secim[t], hep[t] = list(p.index), sec(p, sektor, v.ev[t]), list(d.index)
+        hep[t] = list(d.index[d["fiyat"]])          # rakip: bilançosuna bakılmadan aynı 100 hisse
+        p = puanla(d[d["tam"]])
+        havuz[t], secim[t] = list(p.index), sec(p, sektor, v.ev[t])
     R = elde(r, cik, nakit, -0.30)
-    tufe = None
     yil = lambda s, a, b: at.yillik(s, a, b)
     son = {}
     for m in (0.0,) + MALIYETLER:
@@ -212,7 +212,6 @@ def main() -> int:
              "Bugünkü sepet kuralı (yaklaşık, %0,4)": bugun}
     ayr = {a: yil(portfoy(elde(r, cik, nakit, a), secim, nakit, 0.004), bas, BIT) for a in (0.0, -1.0)}
     devir = np.mean([1 - len(set(secim[a]) & set(secim[b])) / N for d in dilimler(sorted(secim)) for a, b in zip(d, d[1:])])
-    f = lambda s: np.log(s / s.shift(26)).dropna()
     fark = (son[0.004].iloc[::26].pct_change() - seri["BIST 30 fonu"].reindex(son[0.004].index).iloc[::26].pct_change()).dropna()
     oz = [f"KARAR: {karar(yuzdelik, gecer)}",
           f"Rastgele yüzdelik %{pa*100:.1f} (ortanca {_y(np.median(ya))}), sektör eşli %{pe*100:.1f} (ortanca {_y(np.median(ye))}); karar sayısı %{yuzdelik*100:.1f}. Sepet masrafsız {_y(ys)}.",
@@ -225,6 +224,7 @@ def main() -> int:
     oz += [f"Borsadan çıkış varsayımı: -%30 ana; 0 ile {_y(ayr[0.0])}, -%100 ile {_y(ayr[-1.0])} (%0,4 masraf).",
            f"Yılda değişen hisse {_y(devir)}; havuz ortalama {np.mean([len(x) for x in havuz.values()]):.0f} hisse, sepet {np.mean([len(x) for x in secim.values()]):.1f}; altı aylık dönemlerin {_y(float((fark > 0).mean()))} kadarında BIST 30 fonunun önünde ({len(fark)} dönem).",
            f"Dönem {bas.date()} - {son[0.004].index[-1].date()}, {len(secim)} karar günü. " + kayit[-1],
+           f"Enflasyon (TÜFE, Mart 2016 - Eylül 2026) yıllık {_y((tms29.carpan((2026, 3), (2016, 1)) or np.nan) ** (1 / 10.5) - 1)}.",
            f"Son sepet ({max(secim).date()}): " + ", ".join(secim[max(secim)]),
            "Yatırım tavsiyesi değildir."]
     (gv.KOK / "raporlar").mkdir(exist_ok=True)
