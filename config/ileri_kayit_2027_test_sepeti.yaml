@@ -38,6 +38,9 @@ yenileme: >-
   Ocak ve Temmuz kaydında yeniden seçilir, arada aynı hisseler tutulur (testteki takvim). O yarıyılın seçimi kaydedilemediyse
   sonraki aylık kayıtta yapılır. Kayıt gününden en çok 3 gün sonrasına kadar eklenir; geçmiş kayda yazılmaz.
 en_az_veri: 0.8              # havuzun bundan azında denetlenmiş rakam varsa seçim yapılmaz, sonraki gün yeniden denenir
+fiyat_eksikse: >-
+  Son 3 ayın en çok işlem gören 130 hissesinden fiyatı inmemiş olan varsa yeniden istenir; yine inmezse seçim yapılmaz, sonraki
+  gün yeniden denenir (eksik hissenin yerine sessizce başkası girmesin). 200 günden kısa geçmişi olan yeni hisse havuza girmez.
 olcum:
   getiri: >-
     Seçimden sonraki seçime (yoksa bugüne) kadar eşit ağırlıklı haftalık fiyat getirisi, yarıyıllar zincirlenir; temettü ve masraf

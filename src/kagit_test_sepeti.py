@@ -6,6 +6,7 @@ Bilgi amaçlıdır, yatırım tavsiyesi değildir.
 """
 from __future__ import annotations
 
+import time
 from datetime import date
 from pathlib import Path
 
@@ -19,6 +20,7 @@ TANIM = KOK / "config" / "ileri_kayit_2027_test_sepeti.yaml"
 ALAN = "test_sepeti"
 ORANLAR = ("fk", "pddd", "fd_favok", "roe", "favok_marji", "net_borc_favok", "nakit_donusumu", "cari_oran", "temettu_verimi")
 SEPET = "Sepet"
+FIYAT_KONTROL = 130      # kilitli tanımdaki fiyat_eksikse
 
 
 def tanim(yol: Path = TANIM) -> dict:
@@ -90,6 +92,48 @@ def sec(k: pd.DataFrame, is_sektoru: dict[str, str], r: dict) -> list[str]:
                      set(k.index[k["likit30"]]), r["likit30_hisse"], r["diger_hisse"])
 
 
+def _fiyat_iste(kod: str) -> pd.DataFrame | None:
+    """Tek hissenin haftalık serisi (toplam_getiri.uzun_veri_toplam ile aynı işlem); yeni hissede None, kaynak vermezse hata."""
+    import borsapy as bp
+
+    from src import geri_test, veri
+    from src import sinyal_testi as st
+
+    ham = veri._standartlastir(st.uzun_tarihce(bp.Ticker(kod), "2024-01-01", kod))
+    if not len(ham):
+        raise RuntimeError("boş yanıt")
+    return geri_test._haftalik(veri.kurumsal_islem_duzelt(ham, kod)) if len(ham) > 200 else None
+
+
+def fiyat_tamamla(ev: pd.DataFrame, kapanis: pd.DataFrame, tutar_ort: pd.DataFrame, t: pd.Timestamp, iste=_fiyat_iste,
+                  bekle: float = 5.0) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """En çok işlem gören hisselerden fiyatı inmemiş olanları yeniden ister (23.12.2026: kaynak istek sınırı koyunca ENKAI
+    sessizce düşmüş, yerine başka hisse seçilmişti). Kopya üstünde çalışır; öbür listelerin verisi değişmez."""
+    if "hacim_3a_mn_usd" not in ev:
+        raise RuntimeError("evren verisinde işlem hacmi yok")
+    ust = ev["hacim_3a_mn_usd"].dropna().nlargest(FIYAT_KONTROL).index
+    eksik = [k for k in ust if k not in kapanis or pd.isna(kapanis.at[t, k])]
+    if not eksik:
+        return kapanis, tutar_ort
+    kapanis, tutar_ort, alinamayan = kapanis.copy(), tutar_ort.copy(), 0
+    for k in eksik:
+        for deneme in range(3):
+            try:
+                h = iste(k)
+                break
+            except Exception:
+                h = False
+                time.sleep(bekle * (deneme + 1))
+        if h is False:
+            alinamayan += 1
+        elif h is not None:
+            h = h.reindex(kapanis.index)
+            kapanis[k], tutar_ort[k] = h["Close"], (h["Close"] * h["Volume"]).rolling(26, min_periods=13).mean()
+    if alinamayan:
+        raise RuntimeError(f"çok işlem gören {alinamayan} hissenin fiyatı alınamadı")
+    return kapanis, tutar_ort
+
+
 def secim(gun: date, kapanis: pd.DataFrame, endeks: pd.Series, tutar_ort: pd.DataFrame, tn: dict | None = None) -> dict:
     from src import adil_test as at
     from src import birlesik_strateji as bs
@@ -100,11 +144,13 @@ def secim(gun: date, kapanis: pd.DataFrame, endeks: pd.Series, tutar_ort: pd.Dat
 
     tn = tn or tanim()
     r, t = tn["kural"], ik.hafta(kapanis.index, gun)
-    sira = at.likit_evren(tutar_ort, kapanis, t, r["baglam"])
     is_sektoru = bs.sektor_haritasi_guvenli()
     if not is_sektoru:
         raise RuntimeError("sektör haritası alınamadı")
-    k = kesit(evren.evren_verisi(tanilama=False), sira, mt.fiyat_olculeri(kapanis[sira], endeks), tutar_ort.loc[t] / 5, t,
+    ev = evren.evren_verisi(tanilama=False)
+    kapanis, tutar_ort = fiyat_tamamla(ev, kapanis, tutar_ort, t)
+    sira = at.likit_evren(tutar_ort, kapanis, t, r["baglam"])
+    k = kesit(ev, sira, mt.fiyat_olculeri(kapanis[sira], endeks), tutar_ort.loc[t] / 5, t,
               lambda kod: sd.sektor_puani(kod)[1], tn)
     x = sec(k, is_sektoru, r)
     her, bos = bs.hisse_orani(len(x), r["hisse_ustu"])
