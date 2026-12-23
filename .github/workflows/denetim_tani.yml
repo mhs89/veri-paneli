@@ -1,0 +1,47 @@
+name: Denetim tanisi (yalniz test dali)
+on:
+  push:
+    branches: [claude/denetim-tani]
+permissions:
+  contents: read
+jobs:
+  geri:
+    if: contains(github.event.head_commit.message, '[geri]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -u tani/geri.py 2>&1
+  faiz:
+    if: contains(github.event.head_commit.message, '[faiz]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -u tani/faiz.py 2>&1
+        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}"}
+  pgsus:
+    if: contains(github.event.head_commit.message, '[pgsus]')
+    strategy: {fail-fast: false, matrix: {taraf: [eski, yeni]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: tani}
+      - uses: actions/checkout@v4
+        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && '9fd925c' || 'main' }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+        working-directory: kod
+      - working-directory: kod
+        run: python -m src.oranlar > ../o.txt 2>&1; tail -1 ../o.txt | cut -c1-200
+      - working-directory: kod
+        env: {TARAF: "${{ matrix.taraf }}"}
+        run: python -u ../tani/tani/pgsus.py 2> ../h.txt || (tail -5 ../h.txt; exit 1)
