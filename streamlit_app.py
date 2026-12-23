@@ -4760,14 +4760,6 @@ TAKIP_ILK = 15
 GERI_ALIM_ILK = 15
 
 
-def _tl_mlr(v: float | None) -> str:
-    """7.722.889.170 -> '7,7 mlr TL'; 21.734.986 -> '21,7 mn TL'."""
-    if v is None:
-        return "–"
-    b, ad = (1e9, "mlr") if v >= 1e9 else (1e6, "mn")
-    return f"{_sayi_tr(v / b, 1)} {ad} TL"
-
-
 def _geri_alim_satiri(p: dict) -> list[str]:
     import html as _h
 
@@ -4779,10 +4771,10 @@ def _geri_alim_satiri(p: dict) -> list[str]:
     elif p.get("alim_tl") is None:
         alim = "–" + kucuk(eksik.get("alim_tl", "okunamadı"))
     else:
-        alim = f"<b>{_tl_mlr(p['alim_tl'])}</b>"
+        alim = f"<b>{_kisa_tl(p['alim_tl'])}</b> TL"
     if p.get("alim_oran"):
         alim += kucuk(f"sermayenin %{_sayi_tr(p['alim_oran'], 2)} kadarı")
-    sinir = _tl_mlr(p.get("limit_tl")) if p.get("limit_tl") else (
+    sinir = f"{_kisa_tl(p['limit_tl'])} TL" if p.get("limit_tl") else (
         f"{_sayi_tr(p['limit_nominal'] / 1e6, 1)} mn adet" if p.get("limit_nominal") else "–")
     bitis = f"bitiş {_tarih_tr_kisa(p['bitis'])}" if p.get("bitis") else "bitiş yazmıyor"
     return [f"<b>{_h.escape(p['kod'])}</b>" + kucuk(f"başladı {_tarih_tr_kisa(bas)}" if bas else "başlangıç yazmıyor"), alim,
