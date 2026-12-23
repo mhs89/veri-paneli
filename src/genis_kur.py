@@ -345,8 +345,8 @@ class Veri:
                 continue
             pencere = (idx > gun(a) - pd.Timedelta(days=75)) & (idx <= gun(b) + pd.Timedelta(days=100))
             x = ad[pencere]
-            if b == qs[-1] and r >= 1.25 and not (x < 0.95).any():
-                continue            # son çeyrek: tescil edilmiş ama henüz bölünmemiş bedelsiz (12.2026: MTRKS, SARKY, MIATK)
+            if b == qs[-1] and r >= 1.25 and not (x < 0.95).any() and k != "MIATK":
+                continue            # son çeyrek: tescil edilmiş ama henüz bölünmemiş bedelsiz (MTRKS, SARKY); MIATK 2026 birleşme
             x = x[x < 0.95] if r > 1 else x[x > 1.05]
             degisim.append(((x.idxmin() if r > 1 else x.idxmax()) - pd.Timedelta(days=1) if len(x) else gun(b), s[b]))
         yol = pd.Series(np.nan, index=idx)
