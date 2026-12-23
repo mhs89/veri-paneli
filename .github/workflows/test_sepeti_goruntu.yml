@@ -2,7 +2,7 @@ name: Test sepeti görüntü
 on:
   push:
     branches: [claude/ileri-kayit-test-sepeti-tani]
-    paths: ["goruntu_app.py", ".github/workflows/test_sepeti_goruntu.yml"]
+    paths: ["goruntu_app.py", "cek.py", ".github/workflows/test_sepeti_goruntu.yml"]
 permissions:
   contents: read
 jobs:
@@ -20,8 +20,4 @@ jobs:
           streamlit run goruntu_app.py --server.headless true --server.port 8599 > s.txt 2>&1 &
           sleep 12
           curl -s localhost:8599/_stcore/health
-          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=430,760 --force-device-scale-factor=2 --timeout=25000 --virtual-time-budget=60000 --screenshot=g.png http://localhost:8599 || true
-          tail -5 s.txt; ls -l g.png
-      - run: |
-          convert g.png -colors 64 PNG8:g8.png || cp g.png g8.png
-          echo BASLA; base64 -w 400 g8.png; echo BITTI
+          python cek.py
