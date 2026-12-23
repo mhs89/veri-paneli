@@ -27,7 +27,22 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: time python -u -m src.geri_alim 2>&1 | tail -40
+      - run: python -u -m src.geri_alim 2>&1 | tail -20
+      - uses: actions/upload-artifact@v4
+        with: {name: geri, path: data/geri_alim.json}
+  geri2:
+    needs: geri
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/denetim-duzeltme}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {name: geri, path: data}
+      - run: python -u -m src.geri_alim 2>&1 | tail -20
       - run: xz -9c data/geri_alim.json | base64 -w 6000 | sed 's/^/B64 /'
   pgkap:
     if: contains(github.event.head_commit.message, '[pgkap]')
