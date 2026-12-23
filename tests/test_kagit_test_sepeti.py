@@ -77,6 +77,11 @@ def test_denetlenmemis_rakam_secilmez(girdi):
         _kesit(girdi, ev)
 
 
+def test_kaynak_bir_olcutu_vermezse_secim_yapilmaz(girdi):
+    with pytest.raises(RuntimeError, match="temettu_verimi"):
+        _kesit(girdi, _evren().drop(columns="temettu_verimi"))
+
+
 def _satir(gun, hafta, hisseler=("H000", "H040"), havuz=True):
     s = {"secim": gun, "hafta": hafta, "hisseler": dict.fromkeys(hisseler, 0.1), "fonda": 0.8, "skor": dict.fromkeys(hisseler, 3.7)}
     return {**s, "havuz": {"likit30": KOD[:30], "diger": KOD[30:100]}, "sektor": {k: f"S{i % 12}" for i, k in enumerate(KOD)}} if havuz else s

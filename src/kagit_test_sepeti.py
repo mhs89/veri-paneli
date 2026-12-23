@@ -40,6 +40,9 @@ def kesit(ev: pd.DataFrame, sira: list[str], olcu: dict[str, pd.DataFrame], gunl
     from src import temel_skor as ts
 
     r, kurallar = tn["kural"], tn["puan"]
+    eksik = [o for o in (*ORANLAR, "sektor_grubu", "veri_durumu", "kap_bayrak", "kap_kar_degisim") if o not in ev]
+    if eksik:       # kaynak bir ölçütü hiç vermediyse nötr sayılıp seçilmesin; sonraki gün yeniden denenir
+        raise RuntimeError(f"evren verisinde eksik sütun: {', '.join(eksik)}")
     ev = ev.reindex(sira)
     tam = {k for k in sira[:r["havuz"]] if kap_denetimi.kullanilir_mi(ev.at[k, "veri_durumu"])}
     if len(tam) < tn["en_az_veri"] * r["havuz"]:
@@ -47,8 +50,8 @@ def kesit(ev: pd.DataFrame, sira: list[str], olcu: dict[str, pd.DataFrame], gunl
     m = {}
     for k in sira:
         f = lambda ad: mt._f(olcu[ad], t, k)
-        ema, bayrak = f("ema_ustu"), _bos(ev.at[k, "kap_bayrak"]) if "kap_bayrak" in ev else None
-        m[k] = {**{o: _bos(ev.at[k, o]) if o in ev else None for o in ORANLAR},
+        ema, bayrak = f("ema_ustu"), _bos(ev.at[k, "kap_bayrak"])
+        m[k] = {**{o: _bos(ev.at[k, o]) for o in ORANLAR},
                 "sektor": _bos(ev.at[k, "sektor"]), "sektor_grubu": _bos(ev.at[k, "sektor_grubu"]), "banka": k in metrikler.BANKALAR,
                 "goreceli_guc_26h": f("gg26"), "ema40h_ustunde": None if ema is None else bool(ema),
                 "zirve_kirilimi": bool(f("zirve") or 0), "golden_cross": bool(f("golden") or 0), "yillik_oynaklik": f("oynaklik"),
@@ -62,7 +65,7 @@ def kesit(ev: pd.DataFrame, sira: list[str], olcu: dict[str, pd.DataFrame], gunl
         p = ts.grup_puanlari({**m[k], "kirmizi_bayraklar": []}, g)      # ön puan bayraksız (uygulamadaki ve testteki gibi)
         s = ts.degerlendir(k, {**m[k], "makro_sektor_puani": sektor_puani(k)}, kurallar, g)
         gg, ort = m[k]["goreceli_guc_26h"], mt._f(olcu["ort_ustu"], t, k)
-        kar = _bos(ev.at[k, "kap_kar_degisim"]) if "kap_kar_degisim" in ev else None
+        kar = _bos(ev.at[k, "kap_kar_degisim"])
         sat[k] = {"skor": s["skor"], "on_skor": sum(x if x is not None else 3.0 for x in (p["degerleme"], p["kalite"])),
                   "deger_tuzagi": s["deger_tuzagi"], "goreceli_guc_26h": gg, "likit30": i < r["likit30"],
                   "bicak": bool(gg is not None and kar is not None and gg < 0 and ort == 0 and float(kar) < 0)}
