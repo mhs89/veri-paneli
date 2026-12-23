@@ -1,0 +1,55 @@
+# TEST SEPETİ: 2027 ileri kaydına eklenen, YALNIZ KÂĞITTA izlenen ayrı satır (Mustafa 23.12.2026, "Evet, ekle").
+# KİLİTLİ: ilk kayıttan (04.01.2027) önce yazıldı, sonuç görüldükten sonra değiştirilmez. SHA-256 tests/test_on_kayit_kilidi.py'de.
+# config/ileri_kayit_2027.yaml, _ek, _esit ve kagit_yarisi.yaml DEĞİŞMEZ; uygulamanın puanı, listesi ve sepeti buna bakmaz.
+# Okuyan kod: src/kagit_test_sepeti.py. Yatırım tavsiyesi değildir.
+#
+# Soru: onarılmış veriyle testi geçen kurgu (ön kayıt canli_sepet_onarilmis, 23.12.2026) test sonrasında da işe yarıyor mu?
+# Kurgu uygulamanın sepetinin tıpkısı değildir; ikisi aynı kayıtta yan yana durur, fark görülür.
+ad: "Test sepeti (kâğıtta)"
+baslangic: "2027-01-01"      # bu tarihten önceki kayda yazılmaz
+kural:
+  havuz: 100                 # son 26 hafta ortalama işlem tutarı en yüksek hisseler (testteki gibi BIST 100 yerine)
+  likit30: 30                # aynı sıranın ilk 30'u (BIST 30 yerine)
+  baglam: 250                # sektör içi sıralar en likit 250 içinde
+  aday: 40                   # değerleme + kalite ön puanıyla
+  liste: 15                  # aşırı yükselip temeli zayıf olanlar (tarama.spekulatif_mi) hariç, puana göre
+  esik: 3.5
+  sektorde_en_cok: 2         # asıl iş sektörü
+  likit30_hisse: 6
+  diger_hisse: 4             # bir taraf yetmezse öbüründen
+  hisse_ustu: 0.10           # hisse başına paranın en çok %10'u; boş kalan KTV'de sayılır
+# Puanın ayarları 23.12.2026'daki canlı ayarların kopyası: canlı puan yıl içinde değişirse bu satır eskisiyle devam eder.
+puan:
+  agirliklar: {degerleme: 0.20, kalite: 0.20, bilanco: 0.15, trend_goreceli_guc: 0.15, asagi_yon_riski: 0.10, fon_yabanci_akisi: 0.05, kurum_hedef_revizyon: 0.05, makro_sektor: 0.10}
+  skor: {min_veri_kapsami: 0.6, tavan: 3.0, sektor_ici_min_hisse: 5, eksik_grup: notr}
+  veri_guvenilirligi: {esas_faaliyet_v1: uyari}
+  on_filtre: {min_ortalama_islem_hacmi_tl: 50000000, faaliyet_zarari_son_4_ceyrek: false, altman_z_tehlike_bolgesi: false}
+girdi: >-
+  Oranlar, kırmızı bayraklar ve kâr değişimi uygulamanın o günkü KAP ile denetlenmiş tablosundan; fiyat ölçüleri (göreceli güç,
+  ortalamalar, zirve, oynaklık) testteki gibi haftalık kapanıştan (model_testi.fiyat_olculeri); sektör trendi sektör endekslerinden.
+  Testte kurulamayan girdiler burada da kullanılmaz ve nötr kalır: yabancı payının değişimi, analist hedeflerinin dağılımı ve
+  revizyonu. "Geçmiş rakam değişmiş" bayrağı, VBTS tedbiri ve izleme listesinden ek aday da testte yoktu, burada da yok.
+  Rakamı KAP ile tutmayan ya da okunamayan hisse seçilmez.
+zarar_filtresi: >-
+  KAPALI, testteki gibi: "son 4 çeyrekte faaliyet zararı" ve Altman Z uygulanmaz. Uygulamada filtre sonradan çalışır hale gelirse
+  bu satır değişmez.
+dusen_bicak: "26 haftada BIST 100'ün gerisinde, 40 haftalık ortalamanın altında ve reel kârı gerileyen hisse alınmaz."
+yenileme: >-
+  Ocak ve Temmuz kaydında yeniden seçilir, arada aynı hisseler tutulur (testteki takvim). O yarıyılın seçimi kaydedilemediyse
+  sonraki aylık kayıtta yapılır. Kayıt gününden en çok 3 gün sonrasına kadar eklenir; geçmiş kayda yazılmaz.
+en_az_veri: 0.8              # havuzun bundan azında denetlenmiş rakam varsa seçim yapılmaz, sonraki gün yeniden denenir
+fiyat_eksikse: >-
+  Son 3 ayın en çok işlem gören 250 hissesinden fiyatı inmemiş olan varsa yeniden istenir; ilk 130'dan biri yine inmezse seçim
+  yapılmaz, sonraki gün yeniden denenir (eksik hissenin yerine sessizce başkası girmesin). 200 günden kısa geçmişi olan yeni hisse havuza girmez.
+olcum:
+  getiri: >-
+    Seçimden sonraki seçime (yoksa bugüne) kadar eşit ağırlıklı haftalık fiyat getirisi, yarıyıllar zincirlenir; temettü ve masraf
+    hariç, kayıttaki öbür satırlarla aynı. Yalnız hisselerin getirisidir, boş kalan pay katılmaz; paylar kayda yazılır.
+  karsiligi: "Aynı kayıttaki uygulama sepeti (Sepet), aynı haftalar, aynı hesap. Yanında BIST 100."
+  rastgele: "500 kura: puan verilebilen havuzdan aynı sayıda en likit 30 ve diğer hisse; yarıyıllar aynı kurada zincirlenir."
+  sektor_esli: "500 kura: her hissenin yerine havuzdan aynı asıl iş sektöründen rastgele hisse."
+  kura: 500
+  tohum: 20270104
+yorum: >-
+  Yalnız bilgi. Ocak 2028 kaydından sonra, iki yüzdeliğin düşüğü öbür izleme kurallarıyla aynı basamaklarla okunur (%95, %90) ve
+  Mustafa'ya soru olarak gider; kendiliğinden hiçbir şey değişmez. Kilitli kararların aday sayımına katılmaz. Bir yıl az veridir.

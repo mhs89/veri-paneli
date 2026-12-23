@@ -103,6 +103,7 @@ def main() -> int:
     from src import birlesik_strateji as bs
     from src import canli_takip, esit_agirlik, evds, tms29
     from src import ileri_kayit as ik
+    from src import kagit_test_sepeti as kts
 
     bugun = date.today()
     hedef_gun = sonraki_kayit(bugun)
@@ -145,18 +146,24 @@ def main() -> int:
         return secim
 
     def kayit():
-        kapanis, _, _, _, tutar_ort = ik.veri_al()
+        kapanis, endeks, _, _, tutar_ort = ik.veri_al()
         k = ik.kayit_kur(bugun, kapanis, tutar_ort)
         if secim is not None:
             k["listeler"][ik.LISTELER[1]] = secim
         ik.izlemeyi_ekle(k, bugun, kapanis, tutar_ort)
         ik.sektor_tamamla(k, bugun)
         bolum("puansız havuz", lambda: esit_agirlik.havuz_ekle(k, bugun))
+        bolum("test sepeti", lambda: kts.ekle(k, [], bugun, kapanis, endeks, tutar_ort, prova=True))
         sat.append("Listeler: " + ", ".join(f"{ad} {len(v)}" for ad, v in k["listeler"].items()) + ".")
         kodlar = {x for v in k["listeler"].values() for x in v} | set(k["evren"])
         h = k.get("esit_havuz") or {}
         sat.append(f"Evren {len(k['evren'])} hisse, giriş haftası {k['hafta']}; sektörü yazılan {len(k.get('sektor') or {})}/"
                    f"{len(kodlar)}; puansız havuz {len(h.get('bist30', []))} BIST 30 + {len(h.get('diger', []))} diğer.")
+        ts = k.get(kts.ALAN)
+        sat.append(f"Test sepeti (kâğıtta): {len(ts['hisseler'])} hisse, puanlanan {sum(map(len, ts['havuz'].values()))}/100, "
+                   f"boş kalan %{ts['fonda'] * 100:.0f}." if ts else "Test sepeti kurulamadı.")
+        if ts is None or not ts["hisseler"]:
+            eksik.append("test sepeti")
         eksik.extend(dk.kayit_eksikleri(k))
         n = ik.mali_kapsama(k["evren"], bugun)
         bos = [ad for ad, v in k["listeler"].items() if not v]

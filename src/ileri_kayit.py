@@ -595,6 +595,11 @@ def main() -> int:
         yaz = (bool(ks) and esit_agirlik.havuz_ekle(ks[-1], bugun)) or yaz
     except Exception as e:
         print(f"[uyari] puansız kıyas havuzu: {type(e).__name__}: {e}", file=sys.stderr)
+    try:  # testteki sepet, yalnız kâğıtta (23.12.2026); hata öbür listeleri etkilemez, yedek koşu tamamlar
+        from src import kagit_test_sepeti as kts
+        yaz = (bool(ks) and kts.ekle(ks[-1], ks[:-1], bugun, kapanis, endeks, tutar_ort)) or yaz
+    except Exception as e:
+        print(f"[uyari] test sepeti: {type(e).__name__}: {e}", file=sys.stderr)
     if yaz:
         (KLASOR / f"kayit_{ks[-1]['tarih']}.json").write_text(json.dumps(ks[-1], ensure_ascii=False, indent=1), encoding="utf-8")
     rng = np.random.default_rng(2026)
@@ -612,12 +617,19 @@ def main() -> int:
         ozet.insert(-2, "Kıyas: " + esit_agirlik.satir(esit))
     except Exception as e:
         print(f"[uyari] puansız kıyas ölçülemedi: {type(e).__name__}: {e}", file=sys.stderr)
+    test_sepeti, test_hisseleri = [], []
+    try:
+        from src import kagit_test_sepeti as kts
+        test_sepeti, test_hisseleri = [kts.degerlendir(ks, kapanis, endeks, bugun)], kts.hisseleri(ks)
+        ozet.insert(-2, kts.ozet_satiri(test_sepeti[0]))
+    except Exception as e:
+        print(f"[uyari] test sepeti ölçülemedi: {type(e).__name__}: {e}", file=sys.stderr)
     (KOK / "raporlar").mkdir(exist_ok=True)
     (KOK / "raporlar" / "ileri_kayit.md").write_text(metin, encoding="utf-8")
     (KOK / "raporlar" / "izleme.json").write_text(
         json.dumps({"tarih": bugun.isoformat(), "kurallar": izleme_ozeti(satirlar, ks, kapanis, bugun) + [y_satiri(kapanis, endeks, bugun),
-                                                                                  dagilim_satiri(endeks, bugun)],
-                    "hisseler": (aday_hisseleri(ks[-1]) if ks else []) + y_hisseleri(),
+                                                                                  dagilim_satiri(endeks, bugun)] + test_sepeti,
+                    "hisseler": (aday_hisseleri(ks[-1]) if ks else []) + y_hisseleri() + test_hisseleri,
                     "on_kayit_2027": donem, "esit_agirlik": esit},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     (KOK / "raporlar" / "ileri_kayit_ozet.txt").write_text("\n".join(ozet) + "\n", encoding="utf-8")

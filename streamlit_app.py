@@ -6282,6 +6282,7 @@ def izleme_bolumu() -> None:
         st.caption("Testte rastgele seçimlerin %90-95'ini geçen kurallar canlıya alınmadan 12 ay izlenir. "
                    "Getiriler izleme başladığından beri. Canlı karşılığı aynı dönemde: hisse kurallarında takip listesi, "
                    "dağılım kuralında canlı dağılım (hisse ayağı BIST 100 fiyatı). "
+                   "Test sepeti 23.12.2026 testini geçti ama sonucu kırılgan: yalnız kâğıtta izlenir, karşılığı uygulamanın sepetidir. "
                    f"Son hesap: {pd.Timestamp(veri.get('tarih')).strftime('%d.%m.%Y')}. Yatırım tavsiyesi değildir.")
         st.dataframe(tablo, hide_index=True, use_container_width=True)
         if veri.get("esit_agirlik"):
@@ -6558,7 +6559,7 @@ def aday_hisseleri_bolumu(kurallar: list[dict]) -> None:
         return
     say = kural_sayilari(kurallar)
     with st.expander("Aday kuralların hisseleri", expanded=False):
-        st.info("İzlemede: test çıtasını geçmedi, canlı sepete girmez. Hisseleri ayrıca incelemek için.")
+        st.info("İzlemede ya da yalnız kâğıtta: canlı sepete girmez, alım önerisi değildir. Hisseleri ayrıca incelemek için.")
         for k in kurallar:
             st.markdown(f"**{k['kural']}** · {k['durum']} · liste "
                         f"{pd.Timestamp(k['tarih']).strftime('%d.%m.%Y')}")
