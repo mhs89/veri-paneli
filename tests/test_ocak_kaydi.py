@@ -156,7 +156,7 @@ def test_bu_haftanin_listesi_yoksa_dengeleme_yapilmaz(ortam, monkeypatch, tmp_pa
 def kayit_ortami(ortam, tmp_path, monkeypatch):
     """ik.main'i geçici klasörde koşturur; Aralık kaydı var, Ocak kaydı yok."""
     import borsapy as bp
-    from src import esit_agirlik, evren, ileri_olcum
+    from src import esit_agirlik, evren, ileri_olcum, kagit_test_sepeti
     from src import toplam_getiri as tg
 
     klasor = tmp_path / "data" / "ileri_kayit"
@@ -192,6 +192,9 @@ def kayit_ortami(ortam, tmp_path, monkeypatch):
     monkeypatch.setattr(evren, "sektor_haritasi", lambda *a, **k: {"A": "Banka", "B": "Enerji", "YENI": "Gıda", "ESKI": "Gıda"})
     monkeypatch.setattr(ileri_olcum, "yaz", lambda *a: [])      # ayrı testi var; ağa çıkıyor
     monkeypatch.setattr(esit_agirlik, "havuz", lambda: {"bist30": ["A"], "diger": ["B"]})
+    monkeypatch.setattr(kagit_test_sepeti, "secim", lambda gun, *a: {
+        "secim": gun.isoformat(), "hafta": "2027-01-01", "hisseler": {"A": 0.1}, "fonda": 0.9, "skor": {"A": 3.6},
+        "havuz": {"likit30": ["A"], "diger": ["B"]}, "sektor": {"A": "Banka", "B": "Enerji"}})
     return klasor
 
 
@@ -252,7 +255,7 @@ def test_zincir_durumu(tmp_path):
     (tmp_path / "data/takip/liste_2027-01-04.csv").write_text("kod\nA\n", encoding="utf-8")
     assert not dk.zincir_durumu(date(2027, 1, 5), tmp_path)["tarama"]
     (tmp_path / "data/birlesik/dengeleme_2027-01-05.json").write_text(json.dumps({**ARALIK8, "tarih": "2027-01-05"}), encoding="utf-8")
-    kayit = {"tarih": "2027-01-05", "hafta": "2027-01-01", "evren": ["A"], "sektor": {"A": "Banka"}, "esit_havuz": {},
+    kayit = {"tarih": "2027-01-05", "hafta": "2027-01-01", "evren": ["A"], "sektor": {"A": "Banka"}, "esit_havuz": {}, "test_sepeti": {},
              "listeler": {ad: ["A"] for ad in ik.LISTELER}}
     yol = tmp_path / "data/ileri_kayit/kayit_2027-01-05.json"
     yol.write_text(json.dumps(kayit), encoding="utf-8")
@@ -310,7 +313,28 @@ def test_prova_hicbir_kayda_yazmaz(kayit_ortami, monkeypatch, tmp_path):
     m = (tmp_path / "ozet.txt").read_text(encoding="utf-8")
     assert "SONUÇ: hepsi dolu" in m and "Mali veri: evrendeki" in m, m
     assert "04.01.2027 dengelemesi Aralık 2026 TÜFE'sini bekler" in m and "eldeki Kasım 2026" in m
+    assert "Test sepeti (kâğıtta): 1 hisse" in m
     assert "YENI" not in m and "ESKI" not in m      # özet herkese açık: hisse kodu yok
+
+
+def test_test_sepeti_ayri_alanda_ve_hatasi_kaydi_bozmaz(kayit_ortami, monkeypatch):
+    from src import dengeleme_kosulu as dk
+    from src import kagit_test_sepeti as kts
+    _borsapy(monkeypatch)
+    bs.main()
+    asil = kts.secim
+    monkeypatch.setattr(kts, "secim", lambda *a: (_ for _ in ()).throw(TimeoutError("kaynak yok")))
+    assert ik.main() == 1                                       # öbür listeler yazılır, iş kırmızı: yedek koşu tamamlar
+    k = _oku(kayit_ortami, "kayit_2027-01-04.json")
+    assert "test_sepeti" not in k and dk.kayit_eksikleri(k) == ["test sepeti"]
+    monkeypatch.setattr(kts, "secim", asil)
+    monkeypatch.setattr(ik, "date", _gun(2027, 1, 6))
+    assert ik.main() == 0
+    y = _oku(kayit_ortami, "kayit_2027-01-04.json")
+    assert y.pop("test_sepeti")["hisseler"] == {"A": 0.1} and y == k     # kilitli listeler ve öbür alanlar aynı
+    izleme = json.loads((ik.KOK / "raporlar" / "izleme.json").read_text(encoding="utf-8"))
+    assert izleme["kurallar"][-1]["kural"] == izleme["hisseler"][-1]["kural"] == "Test sepeti (kâğıtta)"
+    assert all(d["kural"] != "Test sepeti (kâğıtta)" for d in izleme["on_kayit_2027"])
 
 
 def test_temmuzda_geride_kalan_sepet_kapanmaz(ortam, monkeypatch):

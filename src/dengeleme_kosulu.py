@@ -25,6 +25,7 @@ TAM_KOSU_GUNLERI = (4, 6)  # kayıt tamam olsa da raporlar bu günlerde yenileni
 KAYIT_SON_GUN = 15        # dengeleme bu güne kadar yapılamadıysa kayıt eldeki sepetle yazılır
 EK_GUN = 3                # eksik sektör bilgisi ve puansız havuz kayıttan sonra en çok bu kadar gün tamamlanır
 SEKTOR_KAPSAMA = 0.9      # kayıttaki hisselerin bu kadarının sektörü yoksa kayıt eksik sayılır
+TEST_SEPETI_BAS = "2027-01-01"   # config/ileri_kayit_2027_test_sepeti.yaml baslangic
 AY_AD = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 
 
@@ -98,6 +99,8 @@ def kayit_eksikleri(k: dict) -> list[str]:
         out.append("sektör bilgisi")
     if "esit_havuz" not in k:
         out.append("puansız havuz")
+    if str(k.get("tarih", "")) >= TEST_SEPETI_BAS and "test_sepeti" not in k:   # seçim boş olabilir, alan yazılmış olmalı
+        out.append("test sepeti")
     return out
 
 
