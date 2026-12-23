@@ -24,3 +24,24 @@ jobs:
           python -m src.test_sepeti_tani > cikti.txt 2> hata.txt || true; grep -v analist hata.txt | tail -25 >> cikti.txt
           tail -c 12000 cikti.txt > c.txt
           openssl smime -encrypt -aes256 -outform PEM -in c.txt .github/tani.pem
+
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Prova
+        run: python -m src.prova_tani > /dev/null 2> hata.txt || true
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+      - name: Özet
+        if: always()
+        run: cat prova_ozet.txt

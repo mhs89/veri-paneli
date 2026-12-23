@@ -22,6 +22,7 @@ if "hacim_3a_mn_usd" in ev_:
     ust = set(ev_["hacim_3a_mn_usd"].fillna(0).nlargest(320).index)
 else:
     ust = set(oranlar.oku()["piyasa_degeri"].nlargest(350).index) | set(ik.kayitlar()[-1]["evren"])
+tg.isy_verisi = lambda k: ({}, {})      # temettü katkısı seçimde kullanılmaz; kaynak bu akşam çok yavaş
 asil = tg.uzun_veri_toplam
 tg.uzun_veri_toplam = lambda e, b: asil([k for k in e if k in ust], b)
 bugun = date.today()
