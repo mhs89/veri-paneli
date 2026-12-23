@@ -1,0 +1,25 @@
+name: Kayıt açığı tanı
+on:
+  push:
+    branches: [claude/kayit-acigi-tani]
+    paths: ["src/kayit_acigi_tani.py"]
+permissions:
+  contents: read
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Şifreli çıktı
+        run: |
+          python -m src.kayit_acigi_tani > cikti.txt 2> hata.txt || tail -20 hata.txt >> cikti.txt
+          openssl smime -encrypt -aes256 -outform PEM -in cikti.txt .github/tani.pem
