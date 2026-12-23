@@ -371,6 +371,13 @@ def test_adil_cubugu_uclarda_tasmaz():
         assert ("fiyat " in h.split("aria-label")[1].split(">", 1)[1]) == bool(fiyat)
 
 
+def test_adil_cubugu_hisse_fiyatini_tl_yazar():
+    import streamlit_app as app
+
+    h = app.adil_cubugu(108.0, 185.0, 166.7)
+    assert "mn" not in h and "108" in h and "185" in h and "fiyat 16" in h
+
+
 def test_bilanco_karsilastirma_gecen_yil_ayni_donem():
     import streamlit_app as app
     from tests.test_temel_ozet import _bilanco, _gelir
@@ -382,6 +389,9 @@ def test_bilanco_karsilastirma_gecen_yil_ayni_donem():
     assert d["Net nakit"][1] == "<b>50,0 mr</b>" and d["Özkaynak"][0] == "380 mr" and "+%32" in d["Özkaynak"][2]
     borclu = app.bilanco_karsilastirma({"gelir": None, "bilanco": _bilanco(400.0) * 1e9}, False)[0]
     assert ["Net borç", "250 mr", "<b>250 mr</b>"] in [x[:3] for x in borclu]
+    yeni_halka_acik = _bilanco() * 1e9                      # BETAE: geçen yılın sütunu sıfır geliyor, "0" değil boş yazılır
+    yeni_halka_acik.iloc[:, 4:] = 0.0
+    assert {x[1] for x in app.bilanco_karsilastirma({"gelir": None, "bilanco": yeni_halka_acik}, False)[0]} == {"–"}
     assert app.bilanco_karsilastirma({"gelir": None, "bilanco": None}, False) == ([], "")
 
 
@@ -974,7 +984,7 @@ def test_rakami_dogrulanamayan_hisse_uyariyla_listeden_cikar(sahte_veri, tmp_pat
     st.cache_data.clear()
     at = _hisse_uygulamasi()
     assert not at.exception, [e.message for e in at.exception]
-    assert any("puanına güvenme: satış 10 / KAP 20" in w.value for w in at.warning)
+    assert any("adil değerine güvenme: satış kaynakta 10, KAP'ta 20 mn TL" in w.value for w in at.warning)
     _ac(at, sayfa="Listeler")
     assert not at.exception, [e.message for e in at.exception]
     assert [b.key for b in at.button if (b.key or "").startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA"]

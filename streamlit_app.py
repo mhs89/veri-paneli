@@ -2774,8 +2774,8 @@ def veri_uyarisi(kod: str) -> str | None:
     if ev is None or "veri_durumu" not in ev or kod not in ev.index or kap_denetimi.kullanilir_mi(ev.at[kod, "veri_durumu"]):
         return None
     notu = ev.at[kod, "veri_notu"] if "veri_notu" in ev else None
-    return ("Bu hissenin rakamları doğrulanamadı, puanına güvenme" + (f": {notu}" if isinstance(notu, str) and notu else "")
-            + ". Düzelene kadar takip listesine ve sepete girmez.")
+    notu = re.sub(r"(-?[\d.]+|yok) / KAP (-?[\d.]+)", r"kaynakta \1, KAP'ta \2 mn TL", notu) if isinstance(notu, str) else ""
+    return ("Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme" + (f": {notu}" if notu else "") + ". Düzelene kadar takip listesine ve sepete girmez.")
 
 
 def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
@@ -2859,6 +2859,8 @@ def bilanco_karsilastirma(v: dict, finans: bool) -> tuple[list, str]:
     if b is not None and not b.empty:
         yeni = sr.bilanco_ozeti(b, banka=finans)
         eski = sr.bilanco_ozeti(b.iloc[:, 4:], banka=finans) if b.shape[1] > 4 else {}
+        if not eski.get("ozkaynak"):     # geçen yılın bilançosu kaynakta yok (yeni halka açılan): 0 değil, boş
+            eski = {}
         donem = donem or str(b.columns[0])
         for ad, c in (("Net borç", "net_borc"), ("Nakit", "nakit"), ("Özkaynak", "ozkaynak")):
             e, s = eski.get(c), yeni.get(c)
