@@ -1,91 +1,81 @@
-"""Geniş sepet testi, veri tanısı 1: geçmiş piyasa değeri hangi kaynaktan kurulabilir? (birleştirilmez)"""
+"""Geniş sepet testi, veri tanısı 2: bülten evreni, ad değişiklikleri, tablo satırları, seriler. (birleştirilmez)"""
 from __future__ import annotations
 
 import sys
+from datetime import date
 
 import numpy as np
 import pandas as pd
-import requests
 
 from src import adil_test as at
 from src import evren_gecmisi as eg
 from src import veri_kopyasi as vk
 
-URL = "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil"
 
-
-def tekil(s, kod, bas, bit):
-    r = s.get(URL, params={"hisse": kod, "startdate": bas, "enddate": bit + ".json"}, timeout=30)
+def dene(ad, f):
     try:
-        return r.status_code, r.json().get("value") or []
-    except Exception:
-        return r.status_code, []
+        print(ad, f())
+    except Exception as e:
+        print(ad, "HATA", type(e).__name__, str(e)[:200])
 
 
 def main():
     paket, _ = vk.al("model_fiyat", lambda: sys.exit("kopya yok"))
-    mali, pay, harita = vk.al("model_mali", lambda: sys.exit("kopya yok"))[0]
     fiy = {k: v for k, v in paket["fiyatlar"].items() if len(v)}
-    idx = paket["endeks"].index
-    kap = pd.DataFrame({k: v["Close"] for k, v in fiy.items()}).reindex(idx)
-    tut = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in fiy.items()}).reindex(idx)
-    ort = tut.rolling(26, min_periods=13).mean()
-    cik = paket["cikislar"]
-    print("Fiyat", idx[0].date(), idx[-1].date(), kap.shape, "çıkan", len(cik), "mali", len(mali), "pay", len(pay))
-    aylar = [t for t in at.dengeleme_tarihleri(idx, pd.Timestamp("2015-01-01"), idx[-1], aylar=(1, 4, 7, 10))]
-    ev = {t: at.likit_evren(ort, kap, t, 100) for t in aylar}
-    hep = sorted({k for v in ev.values() for k in v})
-    c100 = [k for k in hep if k in cik]
-    print("Karar", len(aylar), aylar[0].date(), aylar[-1].date(), "| likit 100 toplam ad", len(hep), "| çıkan", len(c100))
-    print("Mali verisi boş:", [k for k in hep if not (mali.get(k) or {}).get("ozkaynak")])
-    print("pay yok:", [k for k in hep if k not in pay])
-    print("çıkanlar:", {k: str(pd.Timestamp(cik[k]).date()) for k in c100})
-    ilk = {k: str(kap[k].first_valid_index().date()) for k in c100}
-    print("çıkanların ilk fiyatı:", ilk)
-    print("çekim günleri:", pd.Series([d for k in hep for d in ((mali.get(k) or {}).get("_cekim") or {}).values()]).value_counts().head(8).to_dict())
-    print("grup:", pd.Series([(mali.get(k) or {}).get("_grup") for k in hep]).value_counts(dropna=False).to_dict())
+    a = eg.arsiv_oku()
+    a = a[a["tarih"] <= "2026-12-18"]
+    k = a.pivot_table(index="tarih", columns="kod", values="kapanis", aggfunc="last")
+    v = a.pivot_table(index="tarih", columns="kod", values="tutar", aggfunc="sum")
+    hk, hv = k.resample("W-FRI").last(), v.resample("W-FRI").sum(min_count=1)
+    ort = hv.rolling(26, min_periods=13).mean()
+    idx = hk.index
+    print("Bülten hafta", len(idx), "günlük gün/yıl", k.groupby(k.index.year).size().to_dict())
+    aylar = at.dengeleme_tarihleri(idx, pd.Timestamp("2016-03-25"), idx[-1], aylar=(1, 4, 7, 10))
+    ev = {t: at.likit_evren(ort, hk, t, 100) for t in aylar}
+    hep = sorted({x for s in ev.values() for x in s})
+    print("karar", len(aylar), aylar[0].date(), aylar[-1].date(), "ad", len(hep), "ilk günkü sayı", len(ev[aylar[0]]))
+    print("kopyada fiyatı olmayan:", [x for x in hep if x not in fiy])
+    ktut = pd.DataFrame({x: g["Close"] * g["Volume"] for x, g in fiy.items()}).rolling(26, min_periods=13).mean()
+    kkap = pd.DataFrame({x: g["Close"] for x, g in fiy.items()})
+    ort_kesisim = []
+    for t in aylar[::4]:
+        if t in ktut.index:
+            e2 = at.likit_evren(ktut, kkap, t, 100)
+            ort_kesisim.append((str(t.date()), len(set(e2) & set(ev[t])), sorted(set(e2) - set(ev[t]))[:8], sorted(set(ev[t]) - set(e2))[:8]))
+    print("kopya evreni ile ortak:", *ort_kesisim, sep="\n  ")
+    ilk, son = k.apply(lambda s: s.first_valid_index()), k.apply(lambda s: s.last_valid_index())
+    print("\n== Bülteni biten likit adlar ve ardından başlayan kodlar")
+    for x in hep:
+        if son[x] < k.index[-1] - pd.Timedelta(days=15):
+            p = k.at[son[x], x]
+            ad = [(y, str(ilk[y].date()), round(float(k.at[ilk[y], y] / p), 3)) for y in k.columns
+                  if pd.Timedelta(days=-1) <= ilk[y] - son[x] <= pd.Timedelta(days=12)]
+            tv = [y for y, _, _ in ad if y in fiy and fiy[y].index[0] < ilk[y] - pd.Timedelta(days=60)]
+            print(x, son[x].date(), round(float(p), 2), "kopyada", x in fiy, "| sonra:", ad[:8], "| geçmişi eski:", tv)
 
-    s = requests.Session()
-    s.headers.update({"User-Agent": "Mozilla/5.0", "Referer": "https://www.isyatirim.com.tr/", "X-Requested-With": "XMLHttpRequest"})
-    print("\n== HisseTekil")
-    alan = None
-    for kod in ["THYAO", "HEKTS", "SASA", "KRDMD", "ISCTR", "GUBRF", "ALBRK", *c100[:12]]:
-        for bas, bit in (("04-01-2016", "08-01-2016"), ("06-01-2020", "08-01-2020"), ("06-01-2025", "08-01-2025")):
-            try:
-                kodu, v = tekil(s, kod, bas, bit)
-            except Exception as e:
-                print(kod, bas, type(e).__name__)
-                continue
-            if v and alan is None:
-                alan = sorted(v[0])
-                print("alanlar:", alan)
-            if v:
-                x = v[0]
-                print(kod, x.get("HGDG_TARIH"), {a: x.get(a) for a in ("HGDG_KAPANIS", "HG_KAPANIS", "SERMAYE", "PD", "HAO_PD", "HGDG_HACIM", "HG_HACIM")})
-            else:
-                print(kod, bas, kodu, "boş")
-
-    print("\n== Mali tabloda ödenmiş sermaye")
+    print("\n== Sermaye olayları (çıkanlar)")
+    import borsapy as bp
+    for x in ("ANACM", "SODA", "KIPA", "GUBRF", "HEKTS", "KOZAL", "TRALT"):
+        dene(x, lambda: bp.Ticker(x).splits.head(6).to_dict("index"))
+    print("\n== Finans tabloları satırları")
     from borsapy._providers.isyatirim import get_isyatirim_provider
     p = get_isyatirim_provider()
-    for kod in ["THYAO", "HEKTS", "SASA", "KRDMD", "ISCTR", "AKGRT", "ALBRK", *c100[:8]]:
-        for g in ("XI_29", "UFRS_K", "UFRS", "XI_29K"):
-            try:
-                df = p._fetch_financial_table(symbol=kod, table_name="GELIR_TABLOSU", financial_group=g,
-                                              periods=[(2018, 12), (2020, 12), (2024, 6), (2024, 12)])
-            except Exception as e:
-                df = None
-            if df is None or df.empty:
-                continue
-            m = [i for i in df.index if "sermaye" in str(i).lower().replace("i̇", "i")]
-            print(kod, g, [(i.strip()[:45], [None if pd.isna(z) else float(z) for z in np.atleast_2d(df.loc[i].values)[0]]) for i in m[:4]], list(df.columns))
-            break
-
-    print("\n== Bülten")
-    a = eg.arsiv_oku()
-    print(a["tarih"].min(), a["tarih"].max(), len(a), a["kod"].nunique())
-    b = a[a["tarih"] == pd.Timestamp("2016-01-04")].set_index("kod")["kapanis"]
-    print({k: b.get(k) for k in ["THYAO", "HEKTS", "SASA", "KRDMD", "ISCTR", "GUBRF", "ALBRK"]})
+    for x in ("ISCTR", "ALBRK", "AKGRT", "TURSG", "ISFIN", "ANHYT"):
+        for g in ("UFRS_K", "UFRS", "XI_29K"):
+            def f():
+                df = p._fetch_financial_table(symbol=x, table_name="GELIR_TABLOSU", financial_group=g, periods=[(2017, 12), (2020, 6), (2022, 12), (2025, 9)])
+                m = [i for i in df.index if any(z in str(i).lower().replace("i̇", "i").replace("ı", "i") for z in ("ödenmiş sermaye", "özkaynak", "özsermaye", "net dönem kar", "grubun kar", "azinlik", "ana ortak", "dönem net kar"))]
+                return [(str(i).strip()[:50], [None if pd.isna(z) else round(float(z) / 1e6) for z in np.atleast_2d(df.loc[i].values)[0]]) for i in m][:16], list(df.columns)
+            dene(f"{x} {g}", f)
+    print("\n== Seriler")
+    from src import fonlar, katilim_fonu
+    dene("XU030 TR", lambda: (lambda s: (type(s).__name__, str(s.dropna().index[0]), str(s.dropna().index[-1]), len(s)))(fonlar.endeks_serisi("XU030", "2015-12-01")))
+    dene("KTV", lambda: (lambda s: (s[0] if isinstance(s, tuple) else None, str((s[1] if isinstance(s, tuple) else s).dropna().index[0])))(katilim_fonu.seri("KTV", "2010-01-01")))
+    dene("evds", lambda: (lambda d: (list(d.columns), len(d), d.iloc[[0, -1], 0].tolist()))(pd.read_csv("data/faiz_evds.csv")))
+    print("\n== KAP listesi")
+    from src import kap_denetimi as kd
+    for b, s in ((date(2016, 5, 1), date(2016, 5, 10)), (date(2020, 3, 1), date(2020, 3, 6)), (date(2024, 5, 1), date(2024, 5, 10))):
+        dene(str(b), lambda: (lambda l: (len(l), {q: l[q] for q in ("THYAO", "SODA", "GARAN", "ASELS") if q in l}))(kd.liste_guncelle({}, b, s)))
 
 
 if __name__ == "__main__":

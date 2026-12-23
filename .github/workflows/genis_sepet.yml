@@ -34,7 +34,7 @@ jobs:
       - name: Adım
         run: |
           mkdir -p cikti
-          python -m $(cat .github/genis_sepet_adim) > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
+          python -m $(head -1 .github/genis_sepet_adim) > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
       - name: Özet
         if: always()
         shell: bash
