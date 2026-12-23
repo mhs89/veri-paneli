@@ -25,6 +25,7 @@ Mustafa 23.12.2026 18:03 "Evet, ekle". Kod `src/kagit_test_sepeti.py`, kural `co
 - Kayıtta ayrı alan (`test_sepeti`): kilitli listelere (M2, L2, Q), uygulamanın puanına, listesine, sepetine ve kâğıt yarışına (PR #93) girmez. Hesaplanamazsa öbür listeler yine yazılır, iş kırmızı biter, sonraki gün tamamlanır (en çok 3 gün; sonra Şubat kaydında seçilir).
 - Ekran: Raporlar > "İzlemedeki kurallar"a bir satır, "Aday kuralların hisseleri"ne liste. Karşılığı uygulamanın sepeti; ayrıca rastgele ve sektör eşli yüzdelik (özet dosyasında). Yalnız bilgi, Ocak 2028'de okunur.
 - Prova (29 Aralık) artık "Test sepeti (kâğıtta): N hisse" satırını da yazar; kurulamazsa "EKSİK: test sepeti".
+- 23.12.2026 akşamı İş Yatırım temettü ve sermaye sorguları çok yavaştı: ilk prova 90 dakikalık sınıra takıldı. Prova sınırı asıl işle aynı (300 dk) yapıldı.
 
 ## 23.12.2026 Bugünkü sepet kuralı onarılmış veriyle ölçüldü: GEÇTİ, ama kör sınav değil (dal `claude/genis-sepet`, BİRLEŞTİRİLMEZ; canlıda değişiklik yok)
 Mustafa 23.12.2026 "Evet, ölçtür". Ön kayıt `canli_sepet_onarilmis` (dalda 2a617b0, sonuçtan önce), TEK koşu 51351363643. Kod `src/canli_sepet_testi.py`, denetim `src/canli_sepet_denetim.py`.
