@@ -65,12 +65,17 @@ def test_kapanis_ve_satis_tablolari_alim_sayilmaz():
     assert p["alim_nominal"] == 50000 and p["alim_oran"] == 0.0125 and not p["bitti"]
 
 
-def test_sinir_asimi_ya_sinir_ya_toplam_bos_kalir():
+def test_sinir_asimi_dogrulanir_ya_da_toplam_bos_kalir():
     iki = "BLUME, TREMETU00012 22.09.2026 900.000 0,5 30 0 BLUME, TREMETU00012 16.12.2026 900.000 0,5 32 {}"                             # 1712819
-    p = g.coz(_form("22.09.2026", "30.000.000", iki.format("900.000")))        # kümülatif sütun toplamı doğruluyor: eski kalan sınır
-    assert p["alim_tl"] == 900000 * 62 and p["limit_tl"] is None and p["limit_nominal"] is None and "sınır" in p["eksik"]["limit_tl"]
+    p = g.coz(_form("22.09.2026", "30.000.000", iki.format("900.000")))        # kümülatif sütun toplamı doğruluyor
+    assert p["alim_tl"] == 900000 * 62 and p["limit_tl"] == 30e6 and p["sinir_asildi"]
     p = g.coz(_form("22.09.2026", "30.000.000", iki.format("100.000")))        # doğrulamıyor: toplam gösterilmez
     assert p["alim_tl"] is None and p["alim_oran"] is None and p["limit_tl"] == 30e6 and "alim_tl" in p["eksik"]
+
+
+def test_onceki_sutununda_tl_yaziyorsa_pay_sayilmaz():
+    p = g.coz(_form("01.09.2026", "1.000.000.000", "B Grubu, BSOKE, TRABSOKE91F5 01.09.2026 11.397.816 0,71236 23,68 269.900.282,88"))    # 1657026
+    assert p["alim_nominal"] == 11397816 and p["alim_oran"] == 0.71236 and p["alim_tl"] == pytest.approx(269900282.88)
 
 
 def test_eski_programin_alimlari_ve_surede_yazan_bitis():
@@ -88,7 +93,18 @@ def test_suren_program():
     b = date(2026, 12, 23)
     assert g.aktif_mi({"bitis": "2026-12-30", "bildirim": "2026-01-05"}, b) and not g.aktif_mi({"bitis": "2026-12-20", "bildirim": "2026-12-19"}, b)
     assert g.aktif_mi({"bitis": None, "bildirim": "2026-12-01"}, b) and not g.aktif_mi({"bitis": None, "bildirim": "2026-08-01"}, b)
+    vakbn = {"bitis": None, "bildirim": "2026-09-22", "karar": "2025-03-20", "sure_ay": 36}
+    assert g.aktif_mi(vakbn, b) and not g.aktif_mi({**vakbn, "sure_ay": 12}, b)
     assert not g.aktif_mi({"bitis": "2027-12-30", "bildirim": "2026-12-19", "bitti": True}, b)
+
+
+@pytest.mark.parametrize("metin,beklenen", [
+    ("3 yıl", (None, 36)), ("Onaylandığı 27.05.2025 tarihli Genel Kurul Toplantısından itibaren azami 3 (üç) YIL.", (None, 36)),
+    ("6 (altı) ay", (None, 6)), ("Yönetim Kurulu karar tarihinden itibaren bir yıl", (None, 12)), ("2026-2027 takvim yılları", (None, None)),
+    ("6 ay (10.07.2026- 09.01.2027)", ("2027-01-09", None)), ("23.09.2026-23.09.2027", ("2027-09-23", None)), ("2", (None, None)),
+    ("30.09.2027 tarihine kadar", ("2027-09-30", None)), (None, (None, None))])
+def test_sure(metin, beklenen):
+    assert g.sure_coz(metin) == beklenen
 
 
 def test_guncelle_yalniz_yeni_bildirimi_indirir_ve_okunamayani_yeniden_dener():

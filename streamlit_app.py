@@ -4777,8 +4777,12 @@ def _geri_alim_satiri(p: dict) -> list[str]:
     if p.get("alim_oran"):
         alim += kucuk(f"sermayenin %{_sayi_tr(p['alim_oran'], 2)} kadarı")
     sinir = f"{_kisa_tl(p['limit_tl'])} TL" if p.get("limit_tl") else (
-        f"{_sayi_tr(p['limit_nominal'] / 1e6, 1)} mn adet" if p.get("limit_nominal") else "–" + kucuk(eksik.get("limit_tl", "yazmıyor")))
-    bitis = f"bitiş {_tarih_tr_kisa(p['bitis'])}" if p.get("bitis") else "bitiş yazmıyor"
+        f"{_sayi_tr(p['limit_nominal'] / 1e6, 1)} mn adet" if p.get("limit_nominal") else "yazmıyor")
+    if p.get("sinir_asildi"):
+        sinir += kucuk("alımlar bu sınırı aşmış")
+    bitis = f"bitiş {_tarih_tr_kisa(p['bitis'])}" if p.get("bitis") else (
+        f"süre {p['sure_ay'] // 12} yıl" if p.get("sure_ay") and p["sure_ay"] % 12 == 0 else f"süre {p['sure_ay']} ay") if p.get("sure_ay") else (
+        "bitiş yazmıyor")
     return [f"<b>{_h.escape(p['kod'])}</b>" + kucuk(f"başladı {_tarih_tr_kisa(bas)}" if bas else "başlangıç yazmıyor"), alim,
             sinir + kucuk(bitis), _tarih_tr_kisa(p["son_alim"]) if p.get("son_alim") else "–"]
 

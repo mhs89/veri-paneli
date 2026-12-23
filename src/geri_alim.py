@@ -19,9 +19,9 @@ KOK = Path(__file__).resolve().parent.parent
 DOSYA = KOK / "data" / "geri_alim.json"
 KONU = "payların geri alınmasına ilişkin bildirim"
 GERIYE = 365          # gün: ilk taramada bakılan bildirimler
-SESSIZ_GUN = 60       # bitiş tarihi yazmayan program, son bildiriminden bu kadar sonra listeden düşer
+SESSIZ_GUN = 60       # bitiş tarihi ve süre yazmayan program, son bildiriminden bu kadar sonra listeden düşer
 AZAMI_SAYFA = 170     # KAP bir adresten ~200 sayfadan sonra bağlantıyı kesiyor; kalan ertesi güne
-SURUM = 2
+SURUM = 3
 
 _AYLAR = {a: i for i, a in enumerate(("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim",
                                       "kasım", "aralık"), 1)}
@@ -50,6 +50,19 @@ def _yazili_gun(metin: str, sonek: str) -> str | None:
     m = re.search(rf"(\d{{1,2}}) ([A-ZÇĞİÖŞÜa-zçğıöşü]+) (\d{{4}}) {sonek}", metin)
     a = _AYLAR.get(m[2].replace("İ", "i").replace("I", "ı").lower()) if m else None
     return f"{m[3]}-{a:02d}-{int(m[1]):02d}" if a else None
+
+
+def sure_coz(metin: str | None) -> tuple[str | None, int | None]:
+    """'Uygulanacağı Süre' alanı -> (yazılı bitiş günü, ay sayısı): '30.09.2026-30.09.2027' -> gün; 'azami 3 (üç) yıl' -> 36 ay."""
+    m = (metin or "").replace("/", ".").replace("İ", "i").replace("I", "ı").lower()
+    gunler = re.findall(_GUN, m)
+    if len(gunler) >= 2 or re.search(rf"{_GUN} tarihi(?:ne kadar|nde sona er)", m):
+        return _gun(gunler[-1]), None
+    a = re.search(r"\b(\d{1,2}|bir|iki|üç|altı)\b(?: ?\([^)]*\))? (ay|yıl)\b", m)
+    if not a:
+        return None, None
+    n = {"bir": 1, "iki": 2, "üç": 3, "altı": 6}.get(a[1]) or int(a[1])
+    return None, n * (12 if a[2] == "yıl" else 1)
 
 
 def govde(sayfa: str) -> str:
@@ -88,7 +101,9 @@ def coz(metin: str) -> dict:
         d["limit_oran"] = sum(_sayi(m[4]) for m in plan)
     # Tarih yalnız açıklamada yazıyor olabilir: "23 Aralık 2026 tarihinden itibaren", "31.12.2027 tarihine kadar"
     d["bas"] = d["bas"] or _yazili_gun(ek, "tarihinden itibaren")
-    d["bitis"] = d["bitis"] or _yazili_gun(ek, "tarihine kadar") or _yazili_gun((d["sure"] or "").replace("/", "."), r"tarihinde sona er")
+    d["bitis"] = d["bitis"] or _yazili_gun(ek, "tarihine kadar")
+    yazili, d["sure_ay"] = sure_coz(d["sure"])
+    d["bitis"] = d["bitis"] or yazili
     satir = [m for m in re.finditer(rf"({_GUN}) ({_SAYI}) ({_SAYI}) ({_SAYI})(?: ({_SAYI}))?(?=\s|$)", islem)]
     onceki_sutunu = "Daha Önce Geri Alınan" in islem
     if d["karar"] and not onceki_sutunu:     # EUYO: tablo 2017'den beri bütün eski alımları listeliyor; yalnız bu kararınkiler
@@ -101,6 +116,8 @@ def coz(metin: str) -> dict:
         d["son_alim"] = max(_gun(m[1]) for m in satir)
         ilk = min(satir, key=lambda m: _gun(m[1]))
         onceki = _sayi(ilk[5]) if ilk[5] and onceki_sutunu else 0.0
+        if abs(onceki - _sayi(ilk[2]) * _sayi(ilk[4])) < 1:     # BSOKE: sütuna pay yerine o günün TL tutarı yazılmış
+            onceki = 0.0
         if onceki > 0:   # bildirim yalnız son alımları listeliyor: toplam pay biliniyor, ödenen para bilinmiyor
             oran = _sayi(ilk[3]) / _sayi(ilk[2]) if _sayi(ilk[2]) else 0.0
             d["alim_nominal"] += onceki
@@ -108,19 +125,18 @@ def coz(metin: str) -> dict:
             d["alim_tl"] = None
             d["eksik"]["alim_tl"] = "bildirim önceki alımların fiyatını yazmıyor"
         elif d["limit_tl"] and d["alim_tl"] > d["limit_tl"] * 1.005:
-            # BLUME: şirketin kendi toplamı satırları doğruluyor, eski kalan sınır. Doğrulanmayan toplam gösterilmez.
+            # BLUME, ORGE: şirketin kendi toplamı satırları doğruluyor, sınır aşılmış. Doğrulanmayan toplam gösterilmez.
             son = max(satir, key=lambda m: (_gun(m[1]), _sayi(m[5] or "0")))
             toplam = _sayi(son[5]) + _sayi(son[2]) if son[5] and onceki_sutunu else None
             if toplam and abs(toplam - d["alim_nominal"]) <= d["alim_nominal"] * 0.005:
-                d["limit_tl"] = d["limit_nominal"] = None
-                d["eksik"]["limit_tl"] = "alımlar bildirimde yazan sınırı aşmış, sınır güncel değil"
+                d["sinir_asildi"] = True
             else:
                 d.update(alim_nominal=None, alim_tl=None, alim_oran=None)
                 d["eksik"]["alim_tl"] = "alım satırlarının toplamı bildirimdeki sınırı aşıyor"
     elif re.search(_GUN, islem):
         d.update(alim_nominal=None, alim_tl=None, alim_oran=None)
         d["eksik"]["alim_tl"] = "alım tablosu okunamadı"
-    if d["limit_tl"] is None and "limit_tl" not in d["eksik"]:
+    if d["limit_tl"] is None:
         d["eksik"]["limit_tl"] = "bildirimde para sınırı yazmıyor"
     if d["bitis"] is None:
         d["eksik"]["bitis"] = "bildirimde bitiş tarihi yok"
@@ -131,11 +147,15 @@ def coz(metin: str) -> dict:
 
 
 def aktif_mi(p: dict, bugun: date) -> bool:
-    """Bitişi geçmemiş ve şirketin bitirdiğini yazmadığı program. Bitişi yazmayan, bildirimi kesilince düşer."""
+    """Bitişi geçmemiş ve şirketin bitirdiğini yazmadığı program. Bitiş yerine süre yazan, süresi dolana kadar;
+    ikisini de yazmayan, bildirimi kesilince düşer."""
     if p.get("bitti"):
         return False
     if p.get("bitis"):
         return p["bitis"] >= bugun.isoformat()
+    if p.get("sure_ay") and p.get("karar"):       # VAKBN: 3 yıllık program, aylarca alım yapmadan sürüyor
+        if (bugun - date.fromisoformat(p["karar"])).days <= p["sure_ay"] * 30.4:
+            return True
     return (bugun - date.fromisoformat(p["bildirim"])).days <= SESSIZ_GUN
 
 
