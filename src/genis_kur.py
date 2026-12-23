@@ -109,15 +109,16 @@ class Veri:
             yakin = pd.Series([any(-10 <= (t - o).days <= 17 for o in olay) for t in idx], index=idx)
             son = b.last_valid_index()
             hedef = h.where(~(h / d < 0.97), d).where(~((h / d > 1.03) & yakin), d)
-            artis = pd.Series(False, index=idx)
+            artis, dusus = pd.Series(False, index=idx), pd.Series(False, index=idx)
             s_ = self._sermaye_serisi(k)
             for a, z in zip(list(s_), list(s_)[1:]):
-                if s_[z] / s_[a] > 1.03:
-                    artis |= (idx > self._donem_sonu(k, a) - pd.Timedelta(days=75)) & (idx <= self._donem_sonu(k, z) + pd.Timedelta(days=100))
-            resmi = ~yakin & ~(artis & (r / h < 0.95)) & ((r / h - 1).abs() > 0.05) & (idx < son) & (hedef == h)
+                x = artis if s_[z] / s_[a] > 1.03 else dusus if s_[z] / s_[a] < 0.97 else None
+                if x is not None:
+                    x |= (idx > self._donem_sonu(k, a) - pd.Timedelta(days=75)) & (idx <= self._donem_sonu(k, z) + pd.Timedelta(days=100))
+            resmi = ~yakin & ~(artis & (r / h < 0.95)) & ~(dusus & (r / h > 1.05)) & ((r / h - 1).abs() > 0.05) & (idx < son) & (hedef == h)
             hedef = hedef.where(~resmi, r)
             azalis = [t for (t, c), (_, c0) in zip(list(self.olaylar(k).items())[1:], self.olaylar(k).items()) if c < c0]
-            ters = (hedef / r < 0.95) & ~pd.Series([any(-10 <= (t - o).days <= 17 for o in azalis) for t in idx], index=idx) & (idx < son) & (r < 1.6)
+            ters = (hedef / r < 0.95) & ~pd.Series([any(-10 <= (t - o).days <= 17 for o in azalis) for t in idx], index=idx) & (idx < son) & (r < 1.6) & ~dusus
             hedef = hedef.where(~ters, r)     # 5. Azaltım yokken düzeltme getiriyi düşürüyorsa (iptal edilen artırım, TSPOR 06.2025) bülten
             k_ = (h / hedef).where(h.notna() & hedef.notna(), 1.0)
             out[k] = ham * k_[::-1].cumprod()[::-1].shift(-1).fillna(1.0)
@@ -300,7 +301,8 @@ class Veri:
                 s[q] = r["bil"]["sermaye"] * self._kat(k, q, r)
         qs = sorted(s)
         for a, b, c in zip(qs, qs[1:], qs[2:]):     # tek çeyrek sapıp eski yerine dönen sermaye yazım hatasıdır (ESEN 2021/1)
-            if abs(s[a] / s[c] - 1) < 0.001 and abs(s[b] / s[a] - 1) > 0.001:
+            olay = any(abs(x / s[b] - 1) < 0.01 and abs((self._donem_sonu(k, b) - t).days) < 120 for t, x in self.olaylar(k).items())
+            if abs(s[a] / s[c] - 1) < 0.001 and abs(s[b] / s[a] - 1) > 0.001 and not olay:      # POLHO 2025: bedelsiz, sonra azaltım
                 s[b] = s[a]
         return {q: s[q] for q in qs}
 

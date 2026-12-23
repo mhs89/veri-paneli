@@ -1,19 +1,11 @@
-"""Veri tanısı 10: POLHO sermayesi ve fiyatı. (birleştirilmez)"""
+"""Veri tanısı 11: düzeltilmiş seride kalan büyük haftalık sıçramalar, sonra kapı. (birleştirilmez)"""
 import pandas as pd
-from src import genis_kur as gk, oranlar as orn
+from src import genis_kur as gk
 
 v = gk.Veri()
-k = "POLHO"
-x = v.hk[k].dropna()
-print({str(t.date()): float(z) for t, z in x[x.index >= "2025-05-01"].iloc[::4].items()})
-print("havuz", [str(t.date()) for t in v.ev if k in v.ev[t]])
-print("isy", {orn._anahtar(q): round(c / 1e6, 1) for q, c in v._isy_sermaye(k).items() if q >= (2024, 4)})
-print("kap", {a: (r["bil"]["sermaye"], round(r["bil"]["ozkaynak"] / 1e6)) for a, r in v.kap.items() if a.startswith("POLHO|202") and r.get("bil")})
-# aynı türden: kabul edilen ama sonraki hiçbir raporun doğrulamadığı olaylar
+g = v.duz.pct_change(fill_method=None)
 for k in sorted({k for d in v.ev.values() for k in d}):
-    s = v._sermaye_serisi(k)
-    y = v.sermaye_yolu(k).dropna()
-    for t, c in v.olaylar(k).items():
-        i = y.index.searchsorted(t + pd.Timedelta(days=8))
-        if i < len(y) and abs(y.iloc[i] / c - 1) < 0.001 and not any(abs(z / c - 1) < 0.01 for q, z in s.items() if v._donem_sonu(k, q) >= t - pd.Timedelta(days=100)):
-            print(k, t.date(), round(c / 1e6, 1), {orn._anahtar(q): round(z / 1e6, 1) for q, z in s.items() if 0 <= (v._donem_sonu(k, q) - t).days < 300})
+    for t, x in g[k][(g[k] > 0.62) | (g[k] < -0.42)].items():
+        ic = any(k in v.ev[a] and a <= t <= a + pd.Timedelta(days=375) for a in v.ev)
+        print(k, t.date(), round(float(x), 2), "bülten", round(float(v.hk[k].at[t] / v.hk[k].shift(1).at[t] - 1), 2), "TUTULABİLİR" if ic else "")
+gk.kapi(v)
