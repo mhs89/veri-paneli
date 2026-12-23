@@ -2340,3 +2340,16 @@ def test_izleme_puansiz_kiyas_satiri(sahte_veri, sahte_raporlar):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     assert any("Puansız eşit ağırlıklı 10 hisse" in m.value and "%60'inden iyi" in m.value for m in at.markdown)
+
+
+def test_geri_alim_satiri_eksigi_nedeniyle_yazar():
+    import streamlit_app as app
+
+    p = {"kod": "GARAN", "bas": None, "karar": "2026-11-03", "alim_nominal": 1.0, "alim_tl": 7.7229e9, "alim_oran": 1.29985, "limit_tl": 11e9,
+         "bitis": None, "sure_ay": None, "son_alim": "2026-12-18", "eksik": {}}
+    assert app._geri_alim_satiri(p) == ["<b>GARAN</b><br><small>03.11.26</small>", "<b>7,7 mr</b> TL<br><small>sermayenin %1,30</small>",
+                                        "11,0 mr TL<br><small>yazmıyor</small>", "18.12.26"]
+    s = app._geri_alim_satiri({**p, "alim_tl": None, "sure_ay": 36, "sinir_asildi": True, "eksik": {"alim_tl": "fiyat yok"}})
+    assert "fiyat yok" in s[1] and "aşmış" in s[2] and "süre 3 yıl" in s[2]
+    s = app._geri_alim_satiri({**p, "alim_nominal": 0, "alim_tl": 0, "alim_oran": 0, "son_alim": None, "bitis": "2027-12-31"})
+    assert s[1] == "henüz yok" and s[2].endswith("<small>31.12.27</small>") and s[3] == "–"
