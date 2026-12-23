@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -37,6 +38,7 @@ DEPO = KOK / "data" / "genis"
 ILK_KARAR = pd.Timestamp("2016-03-25")
 AYLAR = (1, 4, 7, 10)
 LIKIT = 100
+RUN = os.environ.get("GITHUB_RUN_ID", "0")
 CEYREK_BAS, CEYREK_SON = (2015, 1), (2026, 3)
 KAP_CEYREK = ((2022, 4), (2023, 1), (2023, 2), (2023, 3))   # kaynakta ilk hali kalmayan dönemler
 
@@ -314,56 +316,55 @@ def ilk_rapor(l: dict, q: tuple[int, int], indir) -> dict | None:
     return yedek
 
 
-def kap_isleri() -> list[tuple[str, tuple[int, int], str]]:
-    """(kod, çeyrek, amaç): onarılacak dönemler + doğrulama örneği (tohum sabit, 240 rapor)."""
+def kap_isleri() -> list[tuple[str, tuple[int, int]]]:
+    """Karar günlerinde kullanılan bütün (kod, dönem) ve son 12 ay için bir önceki yıl sonu."""
     hk, ort = haftalik(*bulten())
-    ev, l = evren(hk, ort), liste_oku()
-    onar, aday = set(), []
-    for t, s in ev.items():
-        for k in s:
+    l, s = liste_oku(), set()
+    for t, e in evren(hk, ort).items():
+        for k in e:
             q = aciklanan(yayin(l, k), t)
-            if q is None:
-                continue
-            d = json.loads((DEPO / "isy" / f"{k}.json").read_text()) if (DEPO / "isy" / f"{k}.json").exists() else {}
-            if q in KAP_CEYREK and "XI_29" in (d or {"XI_29": 1}):
-                onar.add((k, q))
-                if q != (2022, 4):
-                    onar.add((k, (2022, 4)))
-            elif q[0] >= 2016:
-                aday.append((k, q))
-    rng = np.random.default_rng(2026)
-    aday = sorted(set(aday))
-    orn_ = [aday[i] for i in sorted(rng.choice(len(aday), size=min(240, len(aday)), replace=False))]
-    return [(k, q, "onar") for k, q in sorted(onar)] + [(k, q, "ornek") for k, q in orn_]
+            if q:
+                s |= {(k, q)} if q[1] == 4 else {(k, q), (k, (q[0] - 1, 4))}
+    return sorted(s)
+
+
+def kap_oku() -> dict[str, dict | None]:
+    out: dict = {}
+    for y in sorted(DEPO.glob("kap*.json")):
+        for a, v in json.loads(y.read_text(encoding="utf-8")).items():
+            out[a] = v or out.get(a)
+    return out
 
 
 def is_kap(parca: int, sayi: int) -> None:
     from src import kap_bilanco as kb
     from src import kap_denetimi as kd
 
-    l, isler = liste_oku(), kap_isleri()
-    benim = isler[parca::sayi]
-    yol = DEPO / f"kap_{parca}.json"
-    depo = json.loads(yol.read_text()) if yol.exists() else {}
-    hata = 0
-    for k, q, _ in benim:
-        ad = f"{k}|{q[0]}Q{q[1]}"
-        if depo.get(ad):
-            continue
+    l, isler, var = liste_oku(), kap_isleri(), kap_oku()
+    benim = [(k, q) for k, q in isler if f"{k}|{q[0]}Q{q[1]}" not in var][parca::sayi]
+    yol = DEPO / f"kap2_{RUN}_{parca}.json"
+    depo: dict = {}
+    hata = ardisik = 0
+    basla = time.monotonic()
 
-        def indir(no):
-            time.sleep(2.0)
-            return kd._duzelt(kb.indir(no))
+    def indir(no):
+        time.sleep(2.0)
+        return kd._duzelt(kb.indir(no))
+    for i, (k, q) in enumerate(benim):
+        ad = f"{k}|{q[0]}Q{q[1]}"
         try:
-            depo[ad] = kd.dene(lambda: ilk_rapor(yayin(l, k), q, indir), kez=3, bekle=20)
+            depo[ad] = kd.dene(lambda: ilk_rapor(yayin(l, k), q, indir), kez=3, bekle=30)
+            ardisik = 0
         except Exception as e:
-            hata += 1
+            hata, ardisik = hata + 1, ardisik + 1
             print(f"[uyari] {ad}: {type(e).__name__}", file=sys.stderr)
-        yol.write_text(json.dumps(depo), encoding="utf-8")
-        if hata > 15:
+        if i % 10 == 9 or i == len(benim) - 1:
+            yol.write_text(json.dumps(depo), encoding="utf-8")
+        if ardisik >= 4 or time.monotonic() - basla > 100 * 60:
             break
-    print(f"kap {parca}/{sayi}: iş {len(benim)} (toplam {len(isler)}, onarım {sum(a == 'onar' for *_, a in isler)}), "
-          f"okunan {sum(bool(v) for v in depo.values())}, okunamayan {[a for a, v in depo.items() if not v][:30]}, hata {hata}")
+    yol.write_text(json.dumps(depo), encoding="utf-8")
+    print(f"kap {parca}/{sayi}: gereken {len(isler)}, eksik {len(benim)}, denenen {len(depo) + hata}, okunan {sum(bool(v) for v in depo.values())}, "
+          f"raporu yok/tanınmadı {[a for a, v in depo.items() if not v][:40]}, hata {hata}")
 
 
 if __name__ == "__main__":
