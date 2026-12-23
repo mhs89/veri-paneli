@@ -297,6 +297,73 @@ def raporlar_q(l: dict, q: tuple[int, int]) -> list[tuple[str, str]]:
     return sorted((g, no) for no, (y, c, g) in l.items() if y and c and str(c).isdigit() and (int(y), int(c)) == q)
 
 
+ESKI_BICIM = ((2015, 4), (2016, 1))      # Haziran 2016 öncesi KAP: tablolar ayrı bildirimlerde, XBRL adları yok
+_SAYI = re.compile(r"^\(?-?\d{1,3}(\.\d{3})*(,\d+)?\)?$|^-?\d+$")
+
+
+def _satir(metin: str, ad: str, bas: int = 0) -> tuple[float, float] | None:
+    """Düz metinde 'ad [dipnot] cari önceki' satırı -> (cari, önceki). Hücrelerden biri boşsa None."""
+    from src import kap_bilanco as kb
+
+    i = metin.find(ad, bas)
+    if i < 0:
+        return None
+    s = []
+    for x in metin[i + len(ad):i + len(ad) + 200].split():
+        if not _SAYI.match(x):
+            if s or not re.match(r"^[\d,./()-]+$", x):      # dipnot '18,19' ya da '21/23' sayı değildir, atlanır
+                break
+            continue
+        s.append(x)
+    if len(s) < 2 or (len(s) == 2 and "." not in s[0] and "." in s[1] and abs(kb.sayi(s[0]) or 0) < 100):
+        return None
+    return kb.sayi(s[-2]), kb.sayi(s[-1])
+
+
+def eski_sayfa(metin: str) -> dict:
+    """Eski biçim bildirim (düz metin) -> varsa bilanço ya da kâr rakamları, nitelik, dönem sonu."""
+    m = re.search(r"Dönem (\d\d)\.(\d\d)\.(\d{4}) - (\d\d)\.(\d\d)\.(\d{4})", metin)
+    n = re.search(r"Niteliği\s*(Konsolide Olmayan|Konsolide)", metin)
+    b = re.search(r"Raporlama Birimi\s*(Bin TL|1\.?000 TL|Milyon TL|TL)", metin)
+    k = {"TL": 1.0, "Milyon TL": 1e6}.get(b.group(1), 1000.0) if b else None
+    out = {"nitelik": n.group(1) if n else None, "bitis": f"{m[6]}-{m[5]}-{m[4]}" if m else None, "carpan": k}
+    if k is None:
+        return out
+    top, ana, ser = (_satir(metin, x) for x in ("Ö Z K A Y N A K L A R", "ANA ORTAKLIĞA AİT ÖZKAYNAKLAR", "Ödenmiş Sermaye"))
+    if top and ser:
+        ana = ana or top
+        out["bil"] = {"ozkaynak": ana[0] * k, "ozkaynak_toplam": top[0] * k, "sermaye": ser[0] * k}
+        out["bil0"] = {"ozkaynak": ana[1] * k, "ozkaynak_toplam": top[1] * k, "sermaye": ser[1] * k}
+    i = metin.find("Dönem Karı/Zararının Dağılımı")
+    if i > 0:
+        j = metin.rfind(" DÖNEM KARI/ZARARI ", 0, i)
+        net = _satir(metin[:metin.find("Pay Başına", i)], "Ana Ortaklık Payları", i) or (_satir(metin, " DÖNEM KARI/ZARARI", j) if j > 0 else None)
+        if net:
+            out["kum"], out["kum0"] = {"net": net[0] * k}, {"net": net[1] * k}
+    return out
+
+
+def eski_rapor(l: dict, q: tuple[int, int], oku) -> dict | None:
+    """2015 yıl sonu ve 2016 ilk çeyrek: aynı gün ayrı bildirimlerdeki bilanço ve kâr tablosu (konsolide önce)."""
+    grup: dict = {}
+    for g, no in raporlar_q(l, q)[:12]:
+        x = eski_sayfa(oku(no))
+        t = grup.setdefault(x["nitelik"], {"no": no, "gun": g})
+        for a in ("bil", "bil0", "kum", "kum0", "bitis"):
+            if x.get(a) and a not in t:
+                t[a] = x[a]
+        t = grup.get("Konsolide") or {}
+        if t.get("bil") and t.get("kum"):
+            break
+    for n in ("Konsolide", "Konsolide Olmayan", None):
+        t = grup.get(n) or {}
+        if t.get("bil") and t.get("kum"):
+            b = t.get("bitis") or (f"{q[0]}-12-31" if q[1] == 4 else f"{q[0]}-03-31")
+            return {**t, "nitelik": n, "bicim": "genel", "eski": True, "bitis": b, "ay": 12 if q[1] == 4 else 3,
+                    "bil0_tarih": f"{int(b[:4]) - 1}-12-31"}
+    return None
+
+
 def ilk_rapor(l: dict, q: tuple[int, int], indir) -> dict | None:
     """q döneminin KAP'taki ilk yayımlanan raporu; konsolide varsa o (ilk yayından en çok 10 gün sonraki)."""
     r = raporlar_q(l, q)
@@ -341,7 +408,11 @@ def is_kap(parca: int, sayi: int) -> None:
     from src import kap_denetimi as kd
 
     l, isler, var = liste_oku(), kap_isleri(), kap_oku()
-    benim = [(k, q) for k, q in isler if f"{k}|{q[0]}Q{q[1]}" not in var][parca::sayi]
+    def finans(k):
+        y = DEPO / "isy" / f"{k}.json"
+        return y.exists() and "XI_29" not in json.loads(y.read_text())
+    ad_ = lambda k, q: f"{k}|{q[0]}Q{q[1]}"
+    benim = [(k, q) for k, q in isler if ad_(k, q) not in var or (q in ESKI_BICIM and not var[ad_(k, q)] and not finans(k))][parca::sayi]
     yol = DEPO / f"kap2_{RUN}_{parca}.json"
     depo: dict = {}
     hata = ardisik = 0
@@ -350,10 +421,23 @@ def is_kap(parca: int, sayi: int) -> None:
     def indir(no):
         time.sleep(2.0)
         return kd._duzelt(kb.indir(no))
+
+    def sayfa(no):
+        import httpx
+
+        from src import kap_anlasma as ka
+        time.sleep(2.0)
+        r = httpx.get(kb.URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True)
+        r.raise_for_status()
+        d = r.text
+        for a, b in kb._KACIS:
+            d = d.replace(a, b)
+        return kb._sade(d)
     for i, (k, q) in enumerate(benim):
         ad = f"{k}|{q[0]}Q{q[1]}"
         try:
-            depo[ad] = kd.dene(lambda: ilk_rapor(yayin(l, k), q, indir), kez=3, bekle=30)
+            depo[ad] = kd.dene(lambda: (eski_rapor(yayin(l, k), q, sayfa) if q in ESKI_BICIM and not finans(k) else
+                                        ilk_rapor(yayin(l, k), q, indir)), kez=3, bekle=30)
             ardisik = 0
         except Exception as e:
             hata, ardisik = hata + 1, ardisik + 1

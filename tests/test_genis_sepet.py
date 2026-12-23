@@ -132,3 +132,17 @@ def test_duzeltilmis_fiyat_kaynak_sirasi():
     v.f = {"ham": {"X": ham}, "duz": {"X": duz}, "olay": {"X": {"2020-01-15": 2.0}}}
     r = (lambda s: (s / s.shift(1)).round(4).tolist()[1:])(v._duzeltilmis()["X"])
     assert r == [1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0]
+
+
+def test_eski_kap_bicimi():
+    b = ("Finansal Tablo Niteliği Konsolide Dönem 01.01.2016 - 31.03.2016 01.01.2015 - 31.03.2015 Raporlama Birimi Bin TL Bin TL Ö Z K A Y N A K L A R 27 "
+         "9.627.672 9.502.536 ANA ORTAKLIĞA AİT ÖZKAYNAKLAR 27 7.448.224 7.466.335 Ödenmiş Sermaye 1.900.000 1.900.000 Sermaye Düzeltme Farkları 241 241")
+    x = gv.eski_sayfa(b)
+    assert x["nitelik"] == "Konsolide" and x["bitis"] == "2016-03-31" and x["bil"] == {"ozkaynak": 7448224e3, "ozkaynak_toplam": 9627672e3, "sermaye": 1.9e9}
+    k = ("Niteliği Konsolide Dönem 01.01.2016 - 31.03.2016 Raporlama Birimi TL TL SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI/ZARARI 160.677.303 164.122.721 DÖNEM KARI/ZARARI "
+         "160.677.303 -164.122.721 Dönem Karı/Zararının Dağılımı 160.677.303 164.122.721 - Kontrol Gücü Olmayan Paylar 27 33.115.010 13.316.013 - Ana Ortaklık Payları ")
+    assert gv.eski_sayfa(k + "18,19 127.562.293 150.806.708 Pay Başına Kazanç 36 0,0671")["kum"] == {"net": 127562293.0}
+    y = gv.eski_sayfa(k + "Pay Başına Kazanç 36 0,0671 0,07")
+    assert y["kum"] == {"net": 160677303.0} and y["kum0"] == {"net": -164122721.0}
+    r = gv.eski_rapor({"1": [2016, 1, "2016-05-10"], "2": [2016, 1, "2016-05-10"]}, (2016, 1), {"1": b, "2": k + "1.000 2.000 Pay Başına"}.get)
+    assert r["bil0_tarih"] == "2015-12-31" and r["kum"]["net"] == 1000 and r["ay"] == 3
