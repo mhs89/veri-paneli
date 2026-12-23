@@ -326,7 +326,8 @@ def temel_canli(kod: str, surpriz: bool = True) -> tuple[bool | None, str, float
     try:
         v = tt.mali_veri(kod, ceyrekler)
     except Exception:
-        return None, "", None
+        from src import kap_denetimi
+        return None, "", kap_denetimi.kar_degisimi(kod)[1]
     y, c = canli_ceyrek(v, bugun)
     SON_CEYREK[kod] = (y, c)
     sp, ac = bilanco_surprizi(v, y, c, kod) if surpriz else (None, "")
@@ -334,7 +335,9 @@ def temel_canli(kod: str, surpriz: bool = True) -> tuple[bool | None, str, float
         kar = reel_kar_degisim(v, y, c, kod)
     except Exception:
         kar = None
-    return sp, ac, kar
+    from src import kap_denetimi
+    kaptan, k = kap_denetimi.kar_degisimi(kod)   # kaynağın tablosu KAP ile tutmuyor ya da boş: kâr değişimi KAP'tan
+    return sp, ac, k if kaptan else kar
 
 
 def surpriz_canli(kod: str) -> tuple[bool | None, str]:

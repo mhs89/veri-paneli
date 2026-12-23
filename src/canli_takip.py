@@ -166,6 +166,16 @@ def etiket_bulucu():
     return bul, adlar
 
 
+def veri_ayir(df: pd.DataFrame, engel: dict[str, str] | None = None) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Dondurulmuş listeden, sonradan rakamı KAP ile tutmaz ya da boş hale gelenleri ayırır (src/kap_denetimi.py):
+    (kalan, {çıkan kod: neden}). Veri düzelince hisse kendiliğinden geri gelir."""
+    from src import kap_denetimi
+
+    engel = kap_denetimi.engelliler() if engel is None else engel
+    kod = df["kod"].astype(str).str.upper()
+    return df[~kod.isin(list(engel))], {k: engel[k] for k in kod if k in engel}
+
+
 def takip_secimi(etiket_bul=None, klasor: Path = KLASOR) -> tuple[date | None, pd.DataFrame, pd.DataFrame]:
     """Takip listesi: son dondurulmuş haftalık liste, canlı skoru eşiği (config/arayuz.yaml uygun_skor) geçenler,
     düşen bıçaklar ayrı. Hisse sepeti de buradan seçilir (12.12.2026). Dönüş: (liste tarihi, kalan, çıkarılan),
@@ -181,6 +191,9 @@ def takip_secimi(etiket_bul=None, klasor: Path = KLASOR) -> tuple[date | None, p
     df["skor"] = pd.to_numeric(df["skor"], errors="coerce")
     df = df[df["skor"] >= sr.ayarlari_oku()["kriter_karari"]["uygun_skor"]].sort_values("skor", ascending=False)
     df["kod"] = df["kod"].astype(str).str.upper()
+    df, engelli = veri_ayir(df)
+    if engelli:
+        print(f"[uyari] verisi doğrulanamadığı için listede sayılmayan: {len(engelli)} hisse", file=sys.stderr)
     kalan, cikan = bicak_ayir(df, etiket_bul)
     return t, kalan, cikan
 
@@ -221,7 +234,7 @@ def canli_secim(df: pd.DataFrame, etiket_bul=None, esik: float | None = None,
         df = tarama.kap_ekle(df)
     if "spekulatif" not in df:
         df["spekulatif"] = tarama.spekulatif_mi(df)
-    en_iyi, disi = tarama.haftalik_secim(df, ayar)
+    en_iyi, disi = tarama.haftalik_secim(df, ayar)   # rakamı KAP ile tutmayanlar burada düşer
     secim = pd.concat([en_iyi, disi])
     secim["skor"] = pd.to_numeric(secim["skor"], errors="coerce")
     secim = secim[secim["skor"] >= esik].sort_values("skor", ascending=False)

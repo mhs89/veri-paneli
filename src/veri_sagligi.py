@@ -22,6 +22,7 @@ GUNLUK, HAFTALIK, AYLIK = 4, 9, 35   # gün; günlükte hafta sonu ve gece gecik
 KAYNAKLAR = [
     ("Makro ve risk kontrolü", "baslik", "raporlar/makro_son.md", GUNLUK, "hafta içi her gün"),
     ("Mali oranlar", "csv", "data/oranlar.csv", GUNLUK, "hafta içi her gün"),
+    ("KAP rakam kontrolü", "json", "data/kap_rapor.json", GUNLUK, "hafta içi her gün"),
     ("Veri denetimi", "ad", "raporlar/denetim_*.md", GUNLUK, "hafta içi her gün"),
     ("Kurum hedef fiyatları", "csv", "data/hedef_gecmisi.csv", GUNLUK, "hafta içi her gün"),
     ("Piyasa değerlemesi", "json", "raporlar/piyasa_degerleme.json", GUNLUK, "hafta içi her gün"),

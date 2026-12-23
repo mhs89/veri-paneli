@@ -36,3 +36,12 @@ def _tms29_yalitim(monkeypatch):
     monkeypatch.setattr(tms29, "_ENDEKS", None)
     monkeypatch.setattr(tms29, "yukle", lambda *a, **k: False)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _kap_kapisi_yalitim(monkeypatch):
+    """Liste kapısı günlük oran dosyasını (iş akışında gizli depodan gelir) okumasın: testler gerçek veriye bağlı olmasın."""
+    from src import kap_denetimi
+    asil = kap_denetimi.engelliler
+    monkeypatch.setattr(kap_denetimi, "engelliler", lambda df=None: {} if df is None else asil(df))
+    monkeypatch.setattr(kap_denetimi, "kar_degisimi", lambda kod: (False, None))

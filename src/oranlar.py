@@ -68,6 +68,8 @@ EK_SUTUNLAR = ["duz_fk", "net_borc_favok", "nakit_donusumu", "cari_oran", "satis
                "favok_soy", "net_borc", "azinlik",
                "fcf_soy", "esas_soy", "fin_parasal_soy", "favok_fin_karsilama",
                "net_soy", "ozkaynak"]   # Temel kartı defter değeri ve hisse başı kâr (14.12.2026)   # rapor satırları (TTKOM analizi, 12.12.2026)
+VERI_SUTUNLARI = ["veri_durumu", "veri_notu", "kap_no", "kap_tarih", "kap_bayrak",
+                   "kap_kar_degisim"]   # KAP kontrolü (src/kap_denetimi.py)
 FAIZ_KARSILAMA_TAVAN = 99.0   # net finansman gideri yoksa FAVÖK/finansman gideri bu değerle yazılır   # adil aralık FD/FAVÖK modeli aynı tanımı kullansın
 KARSILASTIRMA = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "roe": "ROE"}
 # Yahoo bu şirketlerde döviz raporlama nedeniyle oranları yanlış birimle verir (capraz_kontrol.py ile aynı liste)
@@ -169,7 +171,9 @@ def kalemleri_ayikla(df: pd.DataFrame, tur: str) -> dict[str, dict[str, float]]:
     for ad, adaylar in KALEMLER[tur].items():
         yedek = None
         for aday in adaylar:
-            idx = [i for i, a in enumerate(adlar) if a.startswith(_norm(aday))]
+            # Toplanan kalemde ad TAM eşleşir: "Finansal Borçlardaki Değişim" (nakit akışı) borca ekleniyordu, net borç
+            # ve FD/FAVÖK sanayi şirketlerinin %85'inde yanlıştı (KAP karşılaştırması, 22.12.2026).
+            idx = [i for i, a in enumerate(adlar) if (a == _norm(aday) if ad in TOPLA else a.startswith(_norm(aday)))]
             if not idx:
                 continue
             satirlar = df.iloc[idx if ad in TOPLA else idx[:1]].apply(pd.to_numeric, errors="coerce")
@@ -206,6 +210,16 @@ def son_ceyrek(kalemler: dict) -> tuple[int, int] | None:
     return max(ortak) if ortak else None
 
 
+def kayit_birimi(ad: str, q: tuple[int, int], son: tuple[int, int]) -> tuple[int, int]:
+    """Kaynağın q sütunundaki rakamı hangi çeyrek sonunun TL'siyle yazdığı. Gelir ve nakit kalemi, onu yeniden sunan son
+    raporun TL'sindedir (tms29.kayit_birimi). BİLANÇO kalemi yalnız yıl sonunda yeniden sunulur: ara dönem bilançosu kendi
+    gününün TL'sinde kalır (22.12.2026, KAP ile 265 hisse: 262'sinde Eylül 2025 özkaynağı hiç büyütülmemiş). Önceden o da
+    bugünün TL'si sayılıyordu; bir yıl önceki özkaynak küçük kaldığı için ROE yüksek çıkıyordu."""
+    from src import tms29
+
+    return q if ad not in AKIS and q[1] != 4 else tms29.kayit_birimi(*q, son=son)
+
+
 def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], son: tuple[int, int],
            nominal: bool = False):
     """Kalemin q dönemi değeri, hedef çeyrek sonu TL'sinde. Kayıt birimi şirketin kendi son raporudur.
@@ -217,7 +231,7 @@ def _deger(kalemler: dict, ad: str, q: tuple[int, int], hedef: tuple[int, int], 
         return None
     if nominal:
         return float(v)
-    birim = tms29.kayit_birimi(*q, son=son)
+    birim = kayit_birimi(ad, q, son)
     if not tms29.tms29_mu(*hedef):
         return float(v) if birim == q else None
     if birim == hedef:
@@ -501,8 +515,11 @@ def yahoo_oranlari(kodlar: list[str], es_zamanli: int = 6) -> dict[str, dict]:
 
 
 def evren_hesapla(ev: pd.DataFrame, kodlar: list[str] | None = None, es_zamanli: int = 8,
-                  yahoo: bool = True) -> pd.DataFrame:
-    """Evrendeki (İş Yatırım tarama ekranı) her hisse için oranları hesaplar, kaynaklarla karşılaştırır."""
+                  yahoo: bool = True, kap: dict | None = None) -> pd.DataFrame:
+    """Evrendeki (İş Yatırım tarama ekranı) her hisse için oranları hesaplar, kaynaklarla karşılaştırır.
+
+    kap: kap_denetimi.topla çıktısı ({kod: raporlar}). Verilirse her hissenin satış, kâr, borç ve özkaynağı KAP raporuyla
+    karşılaştırılır (veri_durumu); tutmayan ya da boş gelende KAP'tan hesaplanan oranlar yazılır."""
     from src import tms29
 
     if not tms29.yuklu_mu():
@@ -515,10 +532,18 @@ def evren_hesapla(ev: pd.DataFrame, kodlar: list[str] | None = None, es_zamanli:
         pd_mn = satir.get("piyasa_degeri_mn_tl")
         pdg = float(pd_mn) * 1e6 if pd_mn is not None and not pd.isna(pd_mn) else None
         df, grup = tablo_al(kod, sektor)
+        ky, nominal = {}, bool(df.attrs.get("nominal"))
         if df.empty:
-            return kod, {"tablo_formati": None, "oran_notu": "mali tablo alınamadı"}
-        tur = tablo_turu(df, grup)
-        h = hesapla(kalemleri_ayikla(df, tur), tur, pdg, sektor, nominal=bool(df.attrs.get("nominal")))
+            from src import nominal as _n
+            h, nominal = {"oran_notu": "mali tablo alınamadı"}, _n.listede_mi(kod)
+        else:
+            tur = tablo_turu(df, grup)
+            ky = kalemleri_ayikla(df, tur)
+            h = hesapla(ky, tur, pdg, sektor, nominal=nominal)
+        if kap is not None:
+            from src import kap_denetimi
+            h, ek = kap_denetimi.kontrol(kod, h, ky, kap.get(kod), pdg, sektor, nominal)
+            h = {**h, **ek}
         h["tablo_formati"] = grup
         return kod, h
 
@@ -581,9 +606,12 @@ def evrene_uygula(ev: pd.DataFrame, hesap: pd.DataFrame | None) -> pd.DataFrame:
     Eklenenler: <oran>_isy (kaynağın değeri), EK_SUTUNLAR, <oran>_yahoo, fark sütunları, kaynak_durumu,
     oran_kaynak ('hesap' | 'isy'). Sektörü olmayan finans şirketine (ör. KTLEV) tablo formatından sektör verilir.
     """
+    from src import kap_denetimi
+
     ev = ev.copy()
     if hesap is None or hesap.empty:
         ev["oran_kaynak"] = "isy"
+        ev["veri_durumu"], ev["veri_notu"] = kap_denetimi.OKUNAMADI, "günlük KAP kontrolü yapılmamış"
         return ev
     h = hesap.reindex(ev.index)
     hesaplandi = h["son_ceyrek"].notna() if "son_ceyrek" in h else pd.Series(False, index=ev.index)
@@ -601,10 +629,12 @@ def evrene_uygula(ev: pd.DataFrame, hesap: pd.DataFrame | None) -> pd.DataFrame:
                 # yok, 14.12.2026) boş bırakmak yerine İş Yatırım'ın değeri; tanımsız oranlar (FD/FAVÖK) boş kalır.
                 ev[o] = ev[o].where(ev[o].notna(), isy)
     ekler = EK_SUTUNLAR + [c for c in h.columns if c.endswith("_yahoo") or c.startswith("fark_")] + [
-        "kaynak_durumu", "kaynak_uyarisi"]
+        "kaynak_durumu", "kaynak_uyarisi", *VERI_SUTUNLARI]
     for c in ekler:
         if c in h:
             ev[c] = h[c]
+    durum = h["veri_durumu"] if "veri_durumu" in h else pd.Series(index=ev.index, dtype=object)
+    ev["veri_durumu"] = durum.where(durum.notna(), kap_denetimi.OKUNAMADI)   # kontrol edilmemiş hisse listeye giremez
     if "piyasa_degeri" in h:
         # Oranların hesaplandığı piyasa değeri (TL); adil değerde bugünkü fiyata ölçek için (src/fiyat_olcek.py)
         ev["oran_pd_tl"] = pd.to_numeric(h["piyasa_degeri"], errors="coerce")
@@ -652,6 +682,20 @@ def en_buyuk_fark(df: pd.DataFrame) -> pd.Series:
     return df[sut].apply(pd.to_numeric, errors="coerce").max(axis=1)
 
 
+def kap_bolumu(df: pd.DataFrame) -> list[str]:
+    """Rakamı KAP ile karşılaştırılan hisseler; listeye giremeyenler ve KAP'tan düzeltilenler tek tek."""
+    from src import kap_denetimi as kd
+
+    d = df["veri_durumu"].fillna(kd.OKUNAMADI)
+    sat = ["## KAP kontrolü", "", "Satış, net kâr, FAVÖK, net borç ve özkaynak şirketin KAP raporuyla karşılaştırıldı (sınır %"
+           f"{kd.PAY * 100:.0f}). Tutmayan, boş gelen ya da okunamayan hisse takip listesine ve sepete girmez.", "",
+           "Durum: " + ", ".join(f"{k} {v}" for k, v in d.value_counts().items()), ""]
+    for baslik, sec in (("Listeye giremeyenler", ~d.isin(kd.KULLANILIR)), ("Rakamı KAP raporundan alınanlar", d.eq(kd.KAPTAN))):
+        sat.append(f"**{baslik}:** " + ("; ".join(f"{k} ({n})" for k, n in df.loc[sec, "veri_notu"].items()) or "yok") + ".")
+        sat.append("")
+    return sat
+
+
 def markdown(df: pd.DataFrame, simdi: datetime | None = None) -> str:
     simdi = simdi or datetime.now()
     n = len(df)
@@ -683,6 +727,9 @@ def markdown(df: pd.DataFrame, simdi: datetime | None = None) -> str:
             sat.append(f"- {ad}: bizim hesap İş Yatırım'la {int(c.notna().sum())} hissenin {int((c < 0.01).sum())} "
                        "tanesinde %1'den az farklı.")
     sat.append("")
+
+    if "veri_durumu" in df:
+        sat += kap_bolumu(df)
 
     # Sektör tablosu
     sat += ["## Sektörlere göre", "",
@@ -745,7 +792,9 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     ev = evren.evren_verisi(tanilama=False, hesap_oranlar=False)
     kodlar = [a.upper() for a in argv] or None
-    df = evren_hesapla(ev, kodlar)
+    from src import kap_denetimi
+    kap = kap_denetimi.topla(kodlar or list(map(str, ev.index)))
+    df = evren_hesapla(ev, kodlar, kap=kap)
     metin = markdown(df)
     if kodlar:
         print(metin)
