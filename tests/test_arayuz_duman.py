@@ -1922,7 +1922,7 @@ def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
         # Açılış ekranında da yalnız tek satır, dağılımı değiştirmediği söylenir
         _sayfa_ac(at, "🏠 Özet")
         at.run()
-        assert "Bu uyarı dağılımı değiştirmez" in _sayfa_metni(at)
+        assert "Bu uyarı öneriyi değiştirmez" in _sayfa_metni(at)
         # Sonraki makro kontrol alarmsızsa eski alarm Özet'te ve Raporlar'da görünmez (17.12.2026 Brent)
         (klasor / "ALARM.md").write_text("# Günlük makro kontrol – 2026-12-12\n\n**RİSK ALARMI:** Brent petrol "
                                          "günlük -5.6% (eşik ±5%)\n", encoding="utf-8")
