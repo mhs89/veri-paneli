@@ -40,7 +40,9 @@ AN = orn._anahtar
 GRUPLAR = [{"KRDMA": 240.3e6, "KRDMB": 119.5e6, "KRDMD": 780.2e6}, {"ADANA": 88.2e6, "ADBGR": 82.9e6, "ADNAC": 165.3e6}]
 PAY_GRUBU = {k: g for g in GRUPLAR for k in g}
 # Kâr tablosunun geçen yıl sütunu raporun kendi özkaynak değişim tablosuyla çelişenler: özkaynak tablosundaki tutar (elle okundu).
-GECEN_YIL = {"KZBGY|2025Q2": 7219863617.0}
+GECEN_YIL = {"KZBGY|2025Q2": 7219863617.0, "PEKGY|2025Q2": 561.2e6, "ZOREN|2016Q3": -381.2e6, "TSPOR|2025Q2": -625.8e6}
+# Kâr tablosunda ana ortaklık satırı yanlış, bilançodaki dönem net kârı farklı olanlar (bilançodaki tutar).
+DONEM_KARI = {"PEKGY|2025Q2": 444.0e6, "AFYON|2017Q2": -5.9e6, "AFYON|2017Q3": 26.2e6, "AFYON|2019Q1": -14.5e6}
 
 
 def yeni_ad(k: str) -> str:
@@ -196,8 +198,9 @@ class Veri:
         if not r or not r.get("kum") or not r.get("bil") or r["kum"]["net"] == 0:     # 0: okunamamış satır (SODA 2015/4)
             return None, None, "KAP yok"
         kat, oz = self._kat(k, q, r), r["bil"]["ozkaynak"]
+        net = DONEM_KARI.get(f"{k}|{AN(q)}", r["kum"]["net"])
         if r["ay"] >= 12:
-            return r["kum"]["net"] * kat, oz * kat, "KAP"
+            return net * kat, oz * kat, "KAP"
         y = self._yil_sonu(k, q, r)
         if y is None or not r.get("kum0") or y["kum"]["net"] == 0:
             return None, oz * kat, "KAP yıl sonu yok"
@@ -210,7 +213,8 @@ class Veri:
                 nom = abs(a / b - 1) < abs(a / b / tufe - 1)
             c = 1.0 if nom else tufe
         net0 = GECEN_YIL.get(f"{k}|{AN(q)}", r["kum0"]["net"])
-        return (r["kum"]["net"] + y["kum"]["net"] * self._kat(k, (q[0] - 1, 4), y) / kat * c - net0) * kat, oz * kat, "KAP"
+        yil = DONEM_KARI.get(f"{k}|{q[0] - 1}Q4", y["kum"]["net"])
+        return (net + yil * self._kat(k, (q[0] - 1, 4), y) / kat * c - net0) * kat, oz * kat, "KAP"
 
     def _kat(self, k: str, q, r: dict) -> float:
         """Birimi yanlış yazılmış rapor ('bin TL' / 'TL' / 'milyon TL'; VAKFN 2025, PGSUS 2021/1, THYAO 2015): sermayesi komşu
@@ -299,12 +303,15 @@ class Veri:
         kabul = [(t, c) for t, c in olay if gun(qs[-1]) - t < pd.Timedelta(days=200)
                  or any(abs(s[q] / c - 1) < 0.01 and -200 <= (gun(q) - t).days <= 400 for q in qs)]
         ad = self.adim[k] if k in self.adim else pd.Series(1.0, index=idx)
-        # Raporlarda görünmeyen ara basamak (YKSLN 09.2020: 43 -> 87 -> 125): fiyat bölünmüş ve sonraki rapor başka bir olayla açıklanıyorsa
+        # Fiyat o gün bölünmüş ama sonraki rapor yeni sermayeyi göstermiyorsa (tescil gecikmesi, ara basamak, kaynak eski sermayeyi
+        # yazıyor): bölünme oranı sermaye oranını tutuyorsa ya da sermaye sonradan o düzeye varmışsa olay geçerlidir.
         for t, c in olay:
-            if (t, c) in kabul or not (ad[(idx >= t - pd.Timedelta(days=3)) & (idx <= t + pd.Timedelta(days=10))] < 0.95).any():
+            w = ad[(idx >= t - pd.Timedelta(days=3)) & (idx <= t + pd.Timedelta(days=10))]
+            if (t, c) in kabul or not (w < 0.95).any():
                 continue
-            q = next((q for q in qs if gun(q) >= t), None)
-            if q is not None and any(o > t and abs(s[q] / x - 1) < 0.01 and (o - t).days < 400 for o, x in kabul):
+            once = [s[q] for q in qs if gun(q) < t] + [x for o, x in olay if o < t]
+            once = max((x for x in once if x < c), default=None)
+            if (once and abs(w.min() / (once / c) - 1) < 0.06) or any(s[q] >= c * 0.99 for q in qs if 0 <= (gun(q) - t).days < 400):
                 kabul.append((t, c))
         kabul.sort()
         degisim = list(kabul)
@@ -315,6 +322,8 @@ class Veri:
                 continue
             pencere = (idx > gun(a) - pd.Timedelta(days=75)) & (idx <= gun(b) + pd.Timedelta(days=100))
             x = ad[pencere]
+            if b == qs[-1] and r >= 1.25 and not (x < 0.95).any():
+                continue            # son çeyrek: tescil edilmiş ama henüz bölünmemiş bedelsiz (12.2026: MTRKS, SARKY, MIATK)
             x = x[x < 0.95] if r > 1 else x[x > 1.05]
             degisim.append(((x.idxmin() if r > 1 else x.idxmax()) - pd.Timedelta(days=1) if len(x) else gun(b), s[b]))
         yol = pd.Series(np.nan, index=idx)

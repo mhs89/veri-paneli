@@ -1,4 +1,5 @@
 """Veri tanısı 8: iki kaynağın ayrıştığı raporlarda kâr tablosu, aynı raporun bilanço ve özkaynak değişim tablosuyla tutuyor mu. (birleştirilmez)"""
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -7,12 +8,6 @@ import pandas as pd
 from src import genis_kur as gk, kap_anlasma as ka, kap_bilanco as kb, oranlar as orn
 
 v = gk.Veri()
-for k, t in (("POLHO", "2025-06-27"), ("MIATK", "2026-10-02"), ("MTRKS", "2026-10-02"), ("SARKY", "2026-10-02"), ("VAKFN", "2016-07-01"), ("KATMR", "2020-07-03"), ("SASA", "2026-10-02"), ("LMKDC", "2024-07-05"), ("ARFYE", "2026-04-03"), ("VKGYO", "2023-06-16")):
-    t = pd.Timestamp(t)
-    y = lambda d, g, n=1e6: {str(a.date()): round(c / n, 2) for a, c in d.items() if abs((a - t).days) < g}
-    p = v.sermaye_yolu(k)
-    print(k, "seri", {orn._anahtar(q): round(c / 1e6, 1) for q, c in v._sermaye_serisi(k).items() if abs((v._donem_sonu(k, q) - t).days) < 200}, "olay", y(v.olaylar(k), 400), "yol", y(p[p != p.shift(1)].dropna(), 300),
-          "fiyat", y(v.hk[k].dropna(), 25, 1), "düz", y(v.duz[k].dropna(), 25, 1))
 isler, gor = {}, set()
 for t in v.ev:
     for k in v.ev[t]:
@@ -34,19 +29,19 @@ for t in v.ev:
             if uy(b, r["kum"]["net"]) and uy(b0, (r.get("kum0") or {}).get("net")):
                 continue
             isler[(k, x)] = max(isler.get((k, x), 0), f)
-sira = sorted(isler, key=lambda z: -isler[z])
+sira = sorted(isler, key=lambda z: -isler[z])[int(os.environ["PARCA"])::6]
 print("ayrışan dönem", len(gor), "bakılacak rapor", len(sira))
 basla = time.monotonic()
 
 
 def bak(a):
-    if time.monotonic() - basla > 480:
+    if time.monotonic() - basla > 540:
         return a, "süre"
     k, q = a
     r = v.rapor(k, q)
     for d in range(3):
         try:
-            time.sleep(1.0)
+            time.sleep(2.0)
             h = httpx.get(kb.URL.format(no=r["no"]), headers=ka.BASLIK, timeout=30, follow_redirects=True)
             h.raise_for_status()
             break
@@ -66,7 +61,7 @@ def bak(a):
     return a, {"bil": bil, "ozk": ozk}
 
 
-with ThreadPoolExecutor(4) as h:
+with ThreadPoolExecutor(2) as h:
     son = list(h.map(bak, sira))
 say = {"uyumlu": 0, "bilanço yok": 0, "özkaynak tablosu yok": 0}
 for (k, q), s in son:
@@ -85,12 +80,10 @@ for (k, q), s in son:
     if not s["ozk"]:
         say["özkaynak tablosu yok"] += 1
     else:
-        if not yakin(n, s["ozk"]) and not yakin(nt, s["ozk"]):
-            sorun.append("özk bu")
         if not yakin(n0, s["ozk"]) and not yakin(nt0, s["ozk"]):
             sorun.append("özk geçen " + ",".join(sorted({f"{z/1e6:.1f}" for z in s["ozk"]})[:8]))
     if sorun:
-        print(f"  {k}|{gk.AN(q)} fark {isler[(k, q)]:.2f} net {n/1e6:.1f} geçen {(n0 or 0)/1e6:.1f} | " + " | ".join(sorun))
+        print(f"  {k}|{gk.AN(q)} fark {isler[(k, q)]:.2f} net {n/1e6:.1f} geçen {(n0 or 0)/1e6:.1f} | " + " | ".join(sorun) + f" | İşY {[round(x / 1e6, 1) if x is not None else None for x in v._isy(k, q)[:2]]} ham {round((v.tablo(k)[0]['net'].get(gk.AN((q[0] - 1, q[1]))) or 0) / 1e6, 1)} özk {[round((r.get('bil') or {}).get(z, 0) / 1e6, 1) for z in ('ozkaynak', 'azinlik')]} top {(nt or 0) / 1e6:.1f}/{(nt0 or 0) / 1e6:.1f}")
     else:
         say["uyumlu"] += 1
 print(say)

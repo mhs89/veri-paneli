@@ -111,7 +111,7 @@ jobs:
 
   kos:
     needs: adim
-    if: needs.adim.outputs.ne != 'veri'
+    if: needs.adim.outputs.ne != 'veri' && needs.adim.outputs.ne != 'paralel'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -133,6 +133,40 @@ jobs:
         run: |
           mkdir -p cikti
           python -m $(head -1 .github/genis_sepet_adim) > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
+      - name: Özet
+        if: always()
+        shell: bash
+        run: head -c 60000 cikti/ozet.txt; echo; echo "uyarı sayısı $(wc -l < cikti/hata.txt)"
+
+  par:
+    needs: adim
+    if: needs.adim.outputs.ne == 'paralel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        p: [0, 1, 2, 3, 4, 5]
+    env: {PARCA: "${{ matrix.p }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/genis
+          key: genis-yok
+          restore-keys: genis-tum-
+      - name: Adım
+        run: |
+          mkdir -p cikti
+          python -m src.genis_sepet_tani > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
       - name: Özet
         if: always()
         shell: bash
