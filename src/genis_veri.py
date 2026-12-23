@@ -202,6 +202,9 @@ def is_fiyat() -> None:
     """Kopyada olmayan kodların düzeltilmiş fiyatı ve temettüsü, BIST 30 getiri endeksi, KTV, sermaye olayları."""
     import pickle
 
+    if (DEPO / "fiyat.pkl").exists():
+        print("fiyat: önbellekte var")
+        return
     import borsapy as bp
 
     from src import geri_test, veri, fonlar, katilim_fonu
@@ -230,14 +233,8 @@ def is_fiyat() -> None:
             print(f"[uyari] {kod} fiyat: {type(e).__name__}: {e}", file=sys.stderr)
             return kod, None, None, None
 
-    def olay(kod):
-        try:
-            return kod, bp.Ticker(kod).splits
-        except Exception:
-            return kod, None
     with ThreadPoolExecutor(6) as h:
         f = list(h.map(bir, hep))
-        o = dict(h.map(olay, hep))
     seri = {}
     for ad, fn in (("XU030", lambda: bp.Index("XU030").history(start=bas)["Close"]),
                    ("XU100", lambda: bp.Index("XU100").history(start=bas)["Close"]),
@@ -251,8 +248,32 @@ def is_fiyat() -> None:
     DEPO.mkdir(parents=True, exist_ok=True)
     with open(DEPO / "fiyat.pkl", "wb") as d:
         pickle.dump({"ham": {k: a for k, a, _, _ in f if a is not None}, "duz": {k: b for k, _, b, _ in f if b is not None},
-                     "temettu": {k: t for k, _, _, t in f if t is not None}, "olay": {k: v for k, v in o.items() if v is not None}, "seri": seri}, d)
-    print(f"fiyat: {len(hep)} kod, gelmeyen: {[k for k, a, _, _ in f if a is None]}; temettü {sum(t is not None for *_, t in f)}; olay {sum(v is not None and len(v) > 0 for v in o.values())}")
+                     "temettu": {k: t for k, _, _, t in f if t is not None}, "seri": seri}, d)
+    print(f"fiyat: {len(hep)} kod, gelmeyen: {[k for k, a, _, _ in f if a is None]}; temettü {sum(t is not None for *_, t in f)}")
+
+
+def is_olay() -> None:
+    """Sermaye artırımı günleri (İş Yatırım; hak kullanım günü ve sonraki sermaye). Boş yanıt hata sayılıp yinelenir."""
+    import borsapy as bp
+
+    hk, ort = haftalik(*bulten())
+    hep, out, bos = kodlar(evren(hk, ort, 250)), {}, []
+
+    def bir(k):
+        for d in range(3):
+            try:
+                x = bp.Ticker(k).splits
+                if x is not None and len(x):
+                    return k, {str(pd.Timestamp(t).date()): float(c) for t, c in x["Capital"].items()}
+            except Exception as e:
+                print(f"[uyari] {k}: {type(e).__name__}", file=sys.stderr)
+            time.sleep(1 + 2 * d)
+        return k, {}
+    with ThreadPoolExecutor(3) as h:
+        out = dict(h.map(bir, hep))
+    DEPO.mkdir(parents=True, exist_ok=True)
+    (DEPO / "olay.json").write_text(json.dumps(out), encoding="utf-8")
+    print(f"olay: {len(out)} kod, olayı olan {sum(bool(v) for v in out.values())}")
 
 
 # ----------------------------------------------------------------- yayın günü ve KAP raporları
@@ -351,5 +372,5 @@ if __name__ == "__main__":
     a.add_argument("--parca", type=int, default=0)
     a.add_argument("--sayi", type=int, default=1)
     x = a.parse_args()
-    {"isy": lambda: is_isy(x.parca, x.sayi), "liste": lambda: is_liste(x.parca, x.sayi), "fiyat": is_fiyat,
+    {"isy": lambda: is_isy(x.parca, x.sayi), "liste": lambda: is_liste(x.parca, x.sayi), "fiyat": is_fiyat, "olay": is_olay,
      "kap": lambda: is_kap(x.parca, x.sayi)}[x.is_]()

@@ -46,6 +46,7 @@ class Veri:
         self.kodlar = sorted({k for v in self.ev.values() for k in v})
         with open(gv.DEPO / "fiyat.pkl", "rb") as f:
             self.f = pickle.load(f)
+        self.f["olay"] = json.loads((gv.DEPO / "olay.json").read_text())
         self.isy = {}
         for k in gv.kodlar(gv.evren(self.hk, self.ort, 250)):
             y = gv.DEPO / "isy" / f"{k}.json"
@@ -179,8 +180,8 @@ class Veri:
                 gun = adaylar.index[0] if len(adaylar) == 1 else None
                 if gun is None:          # birden çok bölünme: sermaye oranına en yakın düşüşten itibaren, kademeli
                     gun = adaylar.idxmin()
-            if gun is None and olay is not None and len(olay):
-                e = [pd.Timestamp(t).tz_localize(None) for t in olay.index]
+            if gun is None and olay:
+                e = [pd.Timestamp(t) for t in olay]
                 e = [t for t in e if son_gun(a) - pd.Timedelta(days=75) < t <= son_gun(b)]
                 if e:
                     gun = idx[min(idx.searchsorted(min(e)), len(idx) - 1)]

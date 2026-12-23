@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        is: ["isy-0-3", "isy-1-3", "isy-2-3", "liste-0-3", "liste-1-3", "liste-2-3", "fiyat-0-1"]
+        is: ["isy-0-3", "isy-1-3", "isy-2-3", "liste-0-3", "liste-1-3", "liste-2-3", "fiyat-0-1", "olay-0-1"]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -175,6 +175,10 @@ jobs:
         with:
           path: data/genis
           key: genis-${{ github.run_id }}-fiyat-0-1
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/genis
+          key: genis-${{ github.run_id }}-olay-0-1
       - uses: actions/cache/restore@v4
         with:
           path: data/genis
