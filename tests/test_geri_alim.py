@@ -44,6 +44,46 @@ def test_planli_program_ve_yalniz_son_alimlari_yazan_bildirim():
     assert p["alim_nominal"] == 120000 and p["alim_tl"] is None and "alim_tl" in p["eksik"]
 
 
+BASLIK = ("İşleme Konu Pay İşlem Tarihi İşleme Konu Payların Nominal Tutarı (TL) Sermayeye Oranı (%) İşlem Fiyatı (TL/Adet) Program "
+          "Çerçevesinde Daha Önce Geri Alınan Payların Nominal Tutarı (TL) Varsa Bu Paylara Bağlı İmtiyazlar ")
+
+
+def _form(karar, limit, satirlar, son=" Ek Açıklamalar .", baslik=BASLIK, sure="3 yıl"):
+    return (f"Özet Bilgi x Yönetim Kurulu Karar Tarihi {karar} Varsa Geri Alım Programının Uygulanacağı Süre {sure} Geri Alıma Konu Azami Pay "
+            f"Miktarı (Nominal TL) 1.000.000 Geri Alım İçin Ayrılan Fonun Toplam Tutarı (TL) {limit} Geri Alım İşlemlerinin Detayları "
+            f"{baslik}{satirlar}{son}")
+
+
+def test_kapanis_ve_satis_tablolari_alim_sayilmaz():
+    p = g.coz(_form("06.12.2023", "800.000.000", "B Grubu, ODAS, TREODAS00014 23.10.2026 5.000.000 0,35714 4,491 0 Yoktur B Grubu, ODAS, "      # 1708960
+                    "TREODAS00014 11.11.2026 3.000.000 0,21429 4,576 5.000.000 Yoktur", " Geri Alım İşleminin Sona Ermesi İşleme Konu Pay B Grubu, "
+                    "ODAS, TREODAS00014 06.12.2023 06.12.2026 9,94 7,545 173.541.000 İç Kaynaklar 23.000.000 1,64 Geri Alım Programı Sonlandı mı? "
+                    "Evet Ek Açıklamalar süre doldu."))
+    assert p["islem"] == 2 and p["alim_nominal"] == 8e6 and p["bitti"] and p["son_alim"] == "2026-11-11"
+    p = g.coz(_form("30.04.2025", "300.000.000", "ORGE, TREORGE00011 17.12.2026 50.000 0,0125 17,15 0 -", " Program Süresince Elden Çıkarılan "  # 1713401
+                    "Geri Alınmış Paylar İşleme Konu Pay ORGE, TREORGE00011 24.04.2026 1.980.206 22.489.210,9 80 Bulunmamaktadır. Ek Açıklamalar ."))
+    assert p["alim_nominal"] == 50000 and p["alim_oran"] == 0.0125 and not p["bitti"]
+
+
+def test_sinir_asimi_ya_sinir_ya_toplam_bos_kalir():
+    iki = "BLUME, TREMETU00012 22.09.2026 900.000 0,5 30 0 BLUME, TREMETU00012 16.12.2026 900.000 0,5 32 {}"                             # 1712819
+    p = g.coz(_form("22.09.2026", "30.000.000", iki.format("900.000")))        # kümülatif sütun toplamı doğruluyor: eski kalan sınır
+    assert p["alim_tl"] == 900000 * 62 and p["limit_tl"] is None and p["limit_nominal"] is None and "sınır" in p["eksik"]["limit_tl"]
+    p = g.coz(_form("22.09.2026", "30.000.000", iki.format("100.000")))        # doğrulamıyor: toplam gösterilmez
+    assert p["alim_tl"] is None and p["alim_oran"] is None and p["limit_tl"] == 30e6 and "alim_tl" in p["eksik"]
+
+
+def test_eski_programin_alimlari_ve_surede_yazan_bitis():
+    b = BASLIK.replace("Program Çerçevesinde Daha Önce Geri Alınan Payların Nominal Tutarı (TL) ", "")
+    p = g.coz(_form("20.08.2026", "12.000.000", "B Grubu, EUYO, TREEURY00011 06.04.2017 164.379 0,82 0,89 Yoktur. B Grubu, EUYO, "           # 1712651
+                    "TREEURY00011 21.08.2026 100.000 0,5 2 Yoktur.", baslik=b))
+    assert p["islem"] == 1 and p["alim_nominal"] == 100000 and p["alim_tl"] == 200000
+    p = g.coz("Özet Bilgi x Yönetim Kurulu Karar Tarihi 14.04.2026 Varsa Geri Alım Programının Uygulanacağı Süre Geri alım programı "          # 1594421
+              "27/03/2029 tarihinde sona erecektir. Geri Alıma Konu Azami Pay Miktarı (Nominal TL) 250.000.000 Geri Alım İçin Ayrılan Fonun "
+              "Toplam Tutarı (TL) 1.500.000.000 Ek Açıklamalar .")
+    assert p["bitis"] == "2029-03-27" and p["alim_nominal"] == 0 and not p["bitti"]
+
+
 def test_suren_program():
     b = date(2026, 12, 23)
     assert g.aktif_mi({"bitis": "2026-12-30", "bildirim": "2026-01-05"}, b) and not g.aktif_mi({"bitis": "2026-12-20", "bildirim": "2026-12-19"}, b)
@@ -69,7 +109,10 @@ def test_guncelle_yalniz_yeni_bildirimi_indirir_ve_okunamayani_yeniden_dener():
     assert [(x["kod"], x["banka"]) for x in t] == [("GARAN", True), ("ISCTR", True)]
     ist.clear()
     d = g.guncelle(d, date(2026, 12, 23), liste, lambda no: ARDYZ.format(ilk="01.10.2026 65.000 0,02017 61,192 0") if no == "1" else 1 / 0)
-    assert ist == [(date(2026, 12, 20), date(2026, 12, 23))] and d["okunmayan"] == 0     # okunmuş olanlar yeniden indirilmez
+    sira = []
+    g.guncelle({}, date(2026, 12, 23), liste, lambda no: sira.append(no) or GARAN, once={"GARAN"})
+    assert sira[0] == "2"                                                                 # önce bankalar okunur
+    assert ist[:1] == [(date(2026, 12, 20), date(2026, 12, 23))] and d["okunmayan"] == 0     # okunmuş olanlar yeniden indirilmez
     assert [x["kod"] for x in g.tablo(d, date(2026, 12, 23), {"GARAN"}, {"ISCTR"})] == ["GARAN", "ARDYZ", "ISCTR"]
 
 

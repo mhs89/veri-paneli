@@ -21,7 +21,7 @@ KONU = "payların geri alınmasına ilişkin bildirim"
 GERIYE = 365          # gün: ilk taramada bakılan bildirimler
 SESSIZ_GUN = 60       # bitiş tarihi yazmayan program, son bildiriminden bu kadar sonra listeden düşer
 AZAMI_SAYFA = 170     # KAP bir adresten ~200 sayfadan sonra bağlantıyı kesiyor; kalan ertesi güne
-SURUM = 1
+SURUM = 2
 
 _AYLAR = {a: i for i, a in enumerate(("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim",
                                       "kasım", "aralık"), 1)}
@@ -78,6 +78,9 @@ def coz(metin: str) -> dict:
     t = _alan(form, r"(?:Ödenecek Azami Tutar|Geri Alım İçin Ayrılan Fonun Toplam Tutarı) \(TL\)", _SAYI)
     d["limit_nominal"], d["limit_tl"] = _sayi(n) if n else None, _sayi(t) if t else None
     once, _, islem = form.partition("Geri Alım İşlemlerinin Detayları")
+    kapanis = "Geri Alım Programı Sonlandı mı? Evet" in form or " Geri Alım İşleminin Tamamlanması " in islem
+    # Satış ve kapanış tabloları da tarih + üç sayı taşır, alım sanılmasın
+    islem = re.split(r" (?:Program Süresince Elden Çıkarılan|Geri Alım İşleminin (?:Sona Ermesi|Tamamlanması)) ", islem)[0]
     plan = [m for m in re.finditer(rf"({_GUN}) ({_GUN}) ({_SAYI}) ({_SAYI})", once)]
     if plan:
         d["bas"], d["bitis"] = min(_gun(m[1]) for m in plan), max(_gun(m[2]) for m in plan)
@@ -85,8 +88,11 @@ def coz(metin: str) -> dict:
         d["limit_oran"] = sum(_sayi(m[4]) for m in plan)
     # Tarih yalnız açıklamada yazıyor olabilir: "23 Aralık 2026 tarihinden itibaren", "31.12.2027 tarihine kadar"
     d["bas"] = d["bas"] or _yazili_gun(ek, "tarihinden itibaren")
-    d["bitis"] = d["bitis"] or _yazili_gun(ek, "tarihine kadar")
+    d["bitis"] = d["bitis"] or _yazili_gun(ek, "tarihine kadar") or _yazili_gun((d["sure"] or "").replace("/", "."), r"tarihinde sona er")
     satir = [m for m in re.finditer(rf"({_GUN}) ({_SAYI}) ({_SAYI}) ({_SAYI})(?: ({_SAYI}))?(?=\s|$)", islem)]
+    onceki_sutunu = "Daha Önce Geri Alınan" in islem
+    if d["karar"] and not onceki_sutunu:     # EUYO: tablo 2017'den beri bütün eski alımları listeliyor; yalnız bu kararınkiler
+        satir = [m for m in satir if _gun(m[1]) >= d["karar"]]
     if satir:
         d["islem"] = len(satir)
         d["alim_nominal"] = sum(_sayi(m[2]) for m in satir)
@@ -94,23 +100,33 @@ def coz(metin: str) -> dict:
         d["alim_tl"] = sum(_sayi(m[2]) * _sayi(m[4]) for m in satir)
         d["son_alim"] = max(_gun(m[1]) for m in satir)
         ilk = min(satir, key=lambda m: _gun(m[1]))
-        onceki = _sayi(ilk[5]) if ilk[5] and "Daha Önce Geri Alınan" in islem else 0.0
+        onceki = _sayi(ilk[5]) if ilk[5] and onceki_sutunu else 0.0
         if onceki > 0:   # bildirim yalnız son alımları listeliyor: toplam pay biliniyor, ödenen para bilinmiyor
             oran = _sayi(ilk[3]) / _sayi(ilk[2]) if _sayi(ilk[2]) else 0.0
             d["alim_nominal"] += onceki
             d["alim_oran"] = round(d["alim_oran"] + onceki * oran, 5)
             d["alim_tl"] = None
             d["eksik"]["alim_tl"] = "bildirim önceki alımların fiyatını yazmıyor"
-    elif islem.strip():
+        elif d["limit_tl"] and d["alim_tl"] > d["limit_tl"] * 1.005:
+            # BLUME: şirketin kendi toplamı satırları doğruluyor, eski kalan sınır. Doğrulanmayan toplam gösterilmez.
+            son = max(satir, key=lambda m: (_gun(m[1]), _sayi(m[5] or "0")))
+            toplam = _sayi(son[5]) + _sayi(son[2]) if son[5] and onceki_sutunu else None
+            if toplam and abs(toplam - d["alim_nominal"]) <= d["alim_nominal"] * 0.005:
+                d["limit_tl"] = d["limit_nominal"] = None
+                d["eksik"]["limit_tl"] = "alımlar bildirimde yazan sınırı aşmış, sınır güncel değil"
+            else:
+                d.update(alim_nominal=None, alim_tl=None, alim_oran=None)
+                d["eksik"]["alim_tl"] = "alım satırlarının toplamı bildirimdeki sınırı aşıyor"
+    elif re.search(_GUN, islem):
         d.update(alim_nominal=None, alim_tl=None, alim_oran=None)
         d["eksik"]["alim_tl"] = "alım tablosu okunamadı"
-    if d["limit_tl"] is None:
+    if d["limit_tl"] is None and "limit_tl" not in d["eksik"]:
         d["eksik"]["limit_tl"] = "bildirimde para sınırı yazmıyor"
     if d["bitis"] is None:
         d["eksik"]["bitis"] = "bildirimde bitiş tarihi yok"
     m = re.search(r"\b([A-Z][A-Z0-9]{3,5}), TR[A-Z0-9]{10}\b", form)
     d["kod"] = m.group(1) if m else None
-    d["bitti"] = bool(re.search(r"geri alım(?:ı)? program[^.]{0,120}(?:sonlandırıl(?:mış|ma)|sona er(?:miş|dir)|tamamlan(?:mış|dı))", ek, re.I))
+    d["bitti"] = kapanis or bool(re.search(r"geri alım(?:ı)? program[^.]{0,120}(?:sonlandırıl(?:mış|ma)|sona er(?:miş|dir)|tamamlan(?:mış|dı))", ek, re.I))
     return d
 
 
@@ -175,9 +191,10 @@ def oku(yol: Path = DOSYA) -> dict:
         return {}
 
 
-def guncelle(eski: dict, bugun: date, liste=_liste, indir=_indir) -> dict:
+def guncelle(eski: dict, bugun: date, liste=_liste, indir=_indir, once: set[str] = frozenset()) -> dict:
     """Yeni bildirimleri ekler. 'son': ortaklık -> son bildirimi {no, kodlar, zaman}; 'program': ortaklık -> çözülmüş program.
-    Sayfası okunamayan bildirim ertesi koşuda yeniden denenir (program eski bildirimden kalır, no eşleşmez)."""
+    Sayfası okunamayan bildirim ertesi koşuda yeniden denenir (program eski bildirimden kalır, no eşleşmez).
+    once: ilk okunacak kodlar (bankalar)."""
     son, prog = dict(eski.get("son") or {}), dict(eski.get("program") or {})
     a = date.fromisoformat(eski["tarih"]) - timedelta(days=3) if eski.get("tarih") else bugun - timedelta(days=GERIYE)
     while a <= bugun:
@@ -188,6 +205,7 @@ def guncelle(eski: dict, bugun: date, liste=_liste, indir=_indir) -> dict:
                 son[ana] = x
         a = b + timedelta(days=1)
     bekleyen = sorted((k for k, x in son.items() if (prog.get(k) or {}).get("no") != x["no"]), key=lambda k: son[k]["zaman"], reverse=True)
+    bekleyen.sort(key=lambda k: not once & set(k.split(",")))     # KAP keserse bankalar eksik kalmasın
     hata = 0
     for k in bekleyen[:AZAMI_SAYFA]:
         try:
@@ -223,15 +241,15 @@ def tablo(d: dict, bugun: date, bankalar: set[str], bist100: set[str]) -> list[d
 def main() -> int:
     from src import evren
 
-    bugun = date.today()
-    d = guncelle(oku(), bugun)
+    bugun, eski = date.today(), oku()
     try:
-        bankalar = {k for k, s in (evren.sektor_haritasi() or {}).items() if "banka" in str(s).lower()}
+        bankalar = {k for k, x in (evren.sektor_haritasi() or {}).items() if "banka" in str(x).lower()}
         bist100 = set(evren.endeks_uyeleri("XU100") or ())
     except Exception as e:
         print(f"[uyari] sektör ya da endeks listesi: {type(e).__name__}: {e}", file=sys.stderr)
-        bankalar, bist100 = set(), set()
-    d["bankalar"] = sorted(bankalar) or oku().get("bankalar") or []
+        bankalar, bist100 = set(eski.get("bankalar") or ()), set()
+    d = guncelle(eski, bugun, once=bankalar)
+    d["bankalar"] = sorted(bankalar) or eski.get("bankalar") or []
     d["tablo"] = tablo(d, bugun, set(d["bankalar"]), bist100)
     DOSYA.parent.mkdir(parents=True, exist_ok=True)
     DOSYA.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

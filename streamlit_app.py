@@ -4281,7 +4281,7 @@ def _giris_verisi() -> dict | None:
     from src import giris_isaretleri as gi
 
     v = gi.veri_al()
-    if any(x is None for x in v.values()):
+    if v["politika"] is None or v["tufe"] is None:   # ağdan gelen ikisi; fonlama yerel dosyadan
         raise _EksikGiris(v)   # eksik sonuç 6 saat saklanmasın
     return v
 
@@ -4292,6 +4292,7 @@ class _EksikGiris(Exception):
         self.kismi = kismi
 
 
+@st.cache_data(ttl=600, show_spinner=False)   # kaynak kapalıyken her dokunuşta yeniden beklenmesin
 def giris_durumu(bugun) -> dict | None:
     """Üç giriş işareti ve reel faiz (src/giris_isaretleri); hiçbir veri yoksa None."""
     from src import giris_isaretleri as gi
@@ -4335,13 +4336,13 @@ def oneri_karti(d: dict | None) -> None:
                  f"fonu {_oran_tr(k3['BIST 30'])}; son 5 yılda KTV {_oran_tr(k5['KTV'])}, BIST 30 fonu {_oran_tr(k5['BIST 30'])}.</div>")
     alarm = risk_alarmi_satiri()
     if alarm:
-        parca.append(f"<div class='uyari'><b>Sert hareket:</b> {alarm}. Ayrıntı Diğer › Raporlar'da.</div>")
+        parca.append(f"<div class='uyari'><b>Sert hareket:</b> {alarm}. Bu uyarı öneriyi değiştirmez; ayrıntı Diğer › Raporlar'da.</div>")
     st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
 
 
 def giris_isaretleri_bolumu(d: dict | None) -> None:
     """Bugün > Hisseye giriş işaretleri: üç işaret, bugünkü değeri ve geldi / gelmedi."""
-    from src import beklenti_takvimi as bt
+    from src import beklenti_takvimi as bt, giris_isaretleri as gi
 
     bugun = datetime.now(TR_SAAT).date()
     bolum("Hisseye giriş işaretleri", "denenmemiş görüş")
@@ -4350,7 +4351,7 @@ def giris_isaretleri_bolumu(d: dict | None) -> None:
         return
     y = lambda v: "veri yok" if v is None else _oran_tr(v, 1)  # noqa: E731
     deger = [f"Faiz {y(d['politika'])}, fonlama {y(d['fonlama'])}" + (f" ({d['fonlama_tarihi']:%d.%m})" if d.get("fonlama_tarihi") else ""),
-             f"{'İndirim sayısı bilinmiyor' if d['indirim'] is None else f'{d['indirim']} indirim'}; enflasyon {y(d['tufe'])}, "
+             f"{ {None: 'İndirim sayısı bilinmiyor', 0: 'Henüz indirim yok'}.get(d['indirim'], f'{d['indirim']} indirim') }; enflasyon {y(d['tufe'])}, "
              f"önceki ay {y(d['tufe_onceki'])}",
              f"Bugün {'veri yok' if d['reel'] is None else _puan_metni(d['reel']) + ' puan'}"]
     satirlar = []
@@ -4363,7 +4364,7 @@ def giris_isaretleri_bolumu(d: dict | None) -> None:
                 v += ". Şu an koşul bozuldu"
         else:
             durum = "<b class='uyarirenk'>gelmedi</b>"
-        satirlar.append([f"<b>{i}. {x['ad']}</b><br><small>{v}</small>", x["parca"], durum])
+        satirlar.append([f"<b>{i}. {x['ad']}</b><br><small>{v}</small>", gi.KESIR[i - 1], durum])
     tablo(satirlar, ["İşaret ve bugünkü değer", "Parça", "Durum"], "isaret")
     ppk = next((t for t in bt.ppk_takvimi().get("kararlar") or [] if t > bugun), None)
     st.caption("Parça, hisseye ayırmak istediğin artışın ne kadarının BIST 30 fonuna geçeceği; işaret gelmezse para KTV'de "
@@ -4759,14 +4760,6 @@ TAKIP_ILK = 15
 GERI_ALIM_ILK = 15
 
 
-def _tl_kisa(v: float | None) -> str:
-    """7.722.889.170 -> '7,7 mlr TL'; 21.734.986 -> '21,7 mn TL'."""
-    if v is None:
-        return "–"
-    b, ad = (1e9, "mlr") if v >= 1e9 else (1e6, "mn")
-    return f"{_sayi_tr(v / b, 1)} {ad} TL"
-
-
 def _geri_alim_satiri(p: dict) -> list[str]:
     import html as _h
 
@@ -4778,11 +4771,11 @@ def _geri_alim_satiri(p: dict) -> list[str]:
     elif p.get("alim_tl") is None:
         alim = "–" + kucuk(eksik.get("alim_tl", "okunamadı"))
     else:
-        alim = f"<b>{_tl_kisa(p['alim_tl'])}</b>"
+        alim = f"<b>{_kisa_tl(p['alim_tl'])}</b> TL"
     if p.get("alim_oran"):
         alim += kucuk(f"sermayenin %{_sayi_tr(p['alim_oran'], 2)} kadarı")
-    sinir = _tl_kisa(p.get("limit_tl")) if p.get("limit_tl") else (
-        f"{_sayi_tr(p['limit_nominal'] / 1e6, 1)} mn adet" if p.get("limit_nominal") else "–")
+    sinir = f"{_kisa_tl(p['limit_tl'])} TL" if p.get("limit_tl") else (
+        f"{_sayi_tr(p['limit_nominal'] / 1e6, 1)} mn adet" if p.get("limit_nominal") else "–" + kucuk(eksik.get("limit_tl", "yazmıyor")))
     bitis = f"bitiş {_tarih_tr_kisa(p['bitis'])}" if p.get("bitis") else "bitiş yazmıyor"
     return [f"<b>{_h.escape(p['kod'])}</b>" + kucuk(f"başladı {_tarih_tr_kisa(bas)}" if bas else "başlangıç yazmıyor"), alim,
             sinir + kucuk(bitis), _tarih_tr_kisa(p["son_alim"]) if p.get("son_alim") else "–"]
