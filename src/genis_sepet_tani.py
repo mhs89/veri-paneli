@@ -1,36 +1,22 @@
-"""Veri tanısı 3: fiyat düzeltmesi ve sermaye günü sapmaları. (birleştirilmez)"""
-import numpy as np
-import pandas as pd
+"""Veri tanısı 4: 2016 ortasından önceki KAP rapor biçimi. (birleştirilmez)"""
+import re
+import httpx
+from src import genis_veri as gv, kap_anlasma as ka, kap_bilanco as kb
 
-from src import genis_kur as gk, genis_veri as gv
-from src import oranlar as orn
-
-v = gk.Veri()
-ham = pd.DataFrame({k: v.f["ham"].get(gk.yeni_ad(k)) for k in v.kodlar if v.f["ham"].get(gk.yeni_ad(k)) is not None}).reindex(v.hk.index)
-ko = list(ham.columns)
-b, h, d = (x / x.shift(1) for x in (v.hk[ko], ham, v.duz[ko]))
-def ad(k, t):
-    c = v.sermaye_yolu(k); i = c.index.get_loc(t)
-    s = v._sermaye_serisi(k); q = [f"{gk.AN(x)}:{y/1e6:.0f}" for x, y in s.items() if abs((pd.Timestamp(x[0], x[1]*3, 28) - t).days) < 220]
-    tm = v.f["temettu"].get(gk.yeni_ad(k)); tm = 0 if tm is None else float(tm.reindex([t]).fillna(0).iloc[0])
-    o = {a: round(z/1e6) for a, z in (v.f["olay"].get(gk.yeni_ad(k)) or {}).items() if abs((pd.Timestamp(a) - t).days) < 220}
-    return f"{k} {t.date()} bülten {b.at[t,k]:.3f} TVham {h.at[t,k]:.3f} düz {d.at[t,k]:.3f} temettü {tm:.3f} | {' '.join(q)} | olay {o}"
-f1 = (h / d).stack(); f1 = f1[(f1 - 1).abs() > 0.03]
-print("== TV ham ile düzeltilmiş ayrışan", len(f1))
-for (t, k), _ in list(f1.items())[:90]:
-    if pd.notna(b.at[t, k]): print(ad(k, t))
-f2 = (b / h).stack(); f2 = f2[(f2 - 1).abs() > 0.05]
-print("== bülten ile TV ham ayrışan", len(f2))
-n = 0
-for (t, k), x in f2.items():
-    c = v.sermaye_yolu(k); i = c.index.get_loc(t); y = c.iloc[max(0, i-1):i+1]
-    r = y.iloc[-1] / y.iloc[0] if len(y) == 2 else np.nan
-    if not (r > 1.001): 
-        n += 1
-        if n <= 70: print(ad(k, t))
-print("sermaye haftası tutmayan", n)
-for k in ("KOZAL", "TRALT", "KOZAA", "IPEKE", "KIPA", "SURGY", "CATES"):
-    l = sorted((x[2], x[0], x[1]) for x in gv.yayin(v.liste, k).values()); print(k, l[:6])
-from src import kap_denetimi as kd
-s = [(k, q) for t, e in v.ev.items() for k in e for q in [gv.aciklanan(v.yayin(k), t)] if q]
-print("benzersiz (kod, dönem):", len(set(s)), "yıl sonuyla:", len(set(s) | {(k, (q[0]-1, 4)) for k, q in s if q[1] != 4}))
+l = gv.liste_oku()
+for k, q in (("SISE", (2016, 1)), ("EREGL", (2015, 4)), ("GARAN", (2016, 1)), ("BIMAS", (2016, 1))):
+    r = gv.raporlar_q(gv.yayin(l, k), q)
+    print("==", k, q, r[:8])
+    for g, no in r[:6]:
+        t = httpx.get(kb.URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True).text
+        d = t
+        for a, b in kb._KACIS:
+            d = d.replace(a, b)
+        x = kb.ayristir(t)
+        m = kb._sade(d)
+        i = [m.find(s) for s in ("Dönem Karı", "Ödenmiş Sermaye", "TOPLAM ÖZKAYNAK", "Ana Ortaklığa Ait", "Sunum Para")]
+        print(no, len(t), "tablo", {a: (len(b["satirlar"]), len(b["sutunlar"])) for a, b in x["tablolar"].items()}, x["nitelik"], x["carpan"], x["para"], x["bicim"], "yerler", i,
+              "tr", d.count("<tr"), "taxonomy", d.count("taxonomy-field"), "pdf", len(re.findall(r"file/download|\.pdf", d)))
+        if k in ("SISE", "EREGL"):
+            j = max([z for z in i if z > 0] or [0])
+            print("   ", m[max(0, j - 150):j + 350] if j else m[2000:2500])
