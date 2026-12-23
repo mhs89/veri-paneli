@@ -8,6 +8,12 @@ from src import evren
 from src import ileri_kayit as ik
 from src import kagit_test_sepeti as kts
 
+# yalnız en likit 320 hisse indirilir (seçim en likit 250'yi kullanır): kaynak yavaşken bir saati aşıyordu
+from src import toplam_getiri as tg
+ev_ = evren.evren_verisi(tanilama=False)
+ust = set(ev_["hacim_3a_mn_usd"].fillna(0).nlargest(320).index)
+asil = tg.uzun_veri_toplam
+tg.uzun_veri_toplam = lambda e, b: asil([k for k in e if k in ust], b)
 bugun = date.today()
 kapanis, endeks, _, _, tutar = ik.veri_al()
 s = kts.secim(bugun, kapanis, endeks, tutar)
