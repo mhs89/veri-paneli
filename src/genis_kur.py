@@ -7,7 +7,8 @@ işlemi düzeltmesi TradingView, sermaye artırımının günü İş Yatırım o
 Kapı (23.12.2026; ilk sürümde K1-K3 kaldı, onarımdan sonra, hiçbir getiri görülmeden bu haliyle yazıldı). Biri kalırsa test koşmaz:
   K1 kapsama: karar günü en likit 100'ün verisi tam payı ortalama >= %95, hiçbir kararda < %90. O gün KAP'ta 12 aylık
      raporu bulunmayan hisse (yeni halka arz, raporunu yayımlamayan) eksik veri değil, kural gereği havuz dışıdır; ayrı yazılır.
-  K2 sermaye: karar günlerindeki sermaye, o dönemin KAP raporundakiyle ya aynı (<= %1) ya da arada kayıtlı artırım/azaltım var: >= %99.
+  K2 sermaye: karar günlerindeki sermaye, son yayımlanan KAP raporundakiyle ya da karar gününden hemen önce biten çeyreğin KAP
+     raporundakiyle (o gün gerçekte geçerli olan) aynı (<= %1) ya da arada kayıtlı artırım/azaltım var: >= %99.
   K3 kâr ve özkaynak: rakamların >= %97'si KAP ilk raporundan; iki kaynağın %2 içinde tuttuğu pay >= %85; %50'den çok ayrışan
      pay <= %3 (yazılır, tek tek bakılır).
   K4 bugünkü piyasa değeri: hazır oran ekranıyla fark <= %3 olan hisse payı >= %97.
@@ -34,7 +35,10 @@ from src import nominal, tms29
 from src import oranlar as orn
 
 AN = orn._anahtar
-PAY_GRUBU = {"KRDMA", "KRDMB", "KRDMD"}     # İş Yatırım yalnız pay grubunun payını verir; şirketin tamamı KAP'tan
+# Birden çok pay grubu işlem gören şirket: İş Yatırım yalnız grubun payını verir; kâr, özkaynak, sermaye KAP'tan (şirketin tamamı),
+# piyasa değeri grupların toplamı (fiyat x o grubun payı).
+GRUPLAR = [{"KRDMA": 240.3e6, "KRDMB": 119.5e6, "KRDMD": 780.2e6}, {"ADANA": 88.2e6, "ADBGR": 82.9e6, "ADNAC": 165.3e6}]
+PAY_GRUBU = {k: g for g in GRUPLAR for k in g}
 
 
 def yeni_ad(k: str) -> str:
@@ -92,6 +96,9 @@ class Veri:
             hedef = h.where(~(h / d < 0.97), d).where(~((h / d > 1.03) & yakin), d)
             resmi = ~yakin & ((r / h - 1).abs() > 0.05) & (idx < son) & (hedef == h)
             hedef = hedef.where(~resmi, r)
+            azalis = [t for (t, c), (_, c0) in zip(list(self.olaylar(k).items())[1:], self.olaylar(k).items()) if c < c0]
+            ters = (hedef / r < 0.95) & ~pd.Series([any(-10 <= (t - o).days <= 17 for o in azalis) for t in idx], index=idx) & (idx < son) & (r < 1.6)
+            hedef = hedef.where(~ters, r)     # 5. Azaltım yokken düzeltme getiriyi düşürüyorsa (iptal edilen artırım, TSPOR 06.2025) bülten
             k_ = (h / hedef).where(h.notna() & hedef.notna(), 1.0)
             out[k] = ham * k_[::-1].cumprod()[::-1].shift(-1).fillna(1.0)
         d = pd.DataFrame(out).reindex(idx)
@@ -173,11 +180,18 @@ class Veri:
         return (r["kum"]["net"] + y["kum"]["net"] * self._kat(k, (q[0] - 1, 4), y) / kat * c - r["kum0"]["net"]) * kat, oz * kat, "KAP"
 
     def _kat(self, k: str, q, r: dict) -> float:
-        """'bin TL' yerine 'TL' yüklenmiş rapor (VAKFN 2025): sermayesi komşu dönemlerin binde biri."""
-        s, c = (r.get("bil") or {}).get("sermaye"), self._isy_sermaye(k).get(q)
-        d = [v for v in self._isy_sermaye(k).values()]
-        c = max(c or 0, float(np.median(d)) if d else 0)
-        return 1000.0 if s and c and 200 < c / s < 5000 else 1.0
+        """Birimi yanlış yazılmış rapor ('bin TL' / 'TL' / 'milyon TL'; VAKFN 2025, PGSUS 2021/1, THYAO 2015): sermayesi komşu
+        dönemlerin bin katı ya da binde (milyonda) biri. Sermaye tek adımda 200 kat değişmez."""
+        s, d = (r.get("bil") or {}).get("sermaye"), self._isy_sermaye(k)
+        c = d.get(q) or (float(np.median(list(d.values()))) if d else 0) or self._kap_medyan(k)
+        if not s or not c or 1 / 200 < c / s < 200:
+            return 1.0
+        return 10.0 ** (3 * round(np.log10(c / s) / 3))
+
+    @lru_cache(maxsize=None)
+    def _kap_medyan(self, k: str) -> float:
+        x = [r["bil"]["sermaye"] for a, r in self.kap.items() if a.split("|")[0] in (k, yeni_ad(k)) and (r.get("bil") or {}).get("sermaye")]
+        return float(np.median(x)) if x else 0.0
 
     def _isy(self, k: str, q) -> tuple[float | None, float | None, str]:
         if q in gv.KAP_CEYREK and not any(g["nominal"] for g in self.tablo(k)):
@@ -224,7 +238,21 @@ class Veri:
             if kod in (k, yeni_ad(k)) and (r.get("bil") or {}).get("sermaye") and not (k == "MRDIN" and kod != k):
                 q = orn._q(q)
                 s[q] = r["bil"]["sermaye"] * self._kat(k, q, r)
-        return dict(sorted(s.items()))
+        qs = sorted(s)
+        for a, b, c in zip(qs, qs[1:], qs[2:]):     # tek çeyrek sapıp eski yerine dönen sermaye yazım hatasıdır (ESEN 2021/1)
+            if abs(s[a] / s[c] - 1) < 0.001 and abs(s[b] / s[a] - 1) > 0.001:
+                s[b] = s[a]
+        return {q: s[q] for q in qs}
+
+    @lru_cache(maxsize=None)
+    def _donem_sonu(self, k: str, q) -> pd.Timestamp:
+        """Gerçek dönem sonu: özel hesap dönemli şirkette (kulüpler: yıl sonu 31 Mayıs) KAP raporundaki tarih."""
+        r = self.rapor(k, q)
+        if r and r.get("bitis"):
+            return pd.Timestamp(r["bitis"])
+        f = [(pd.Timestamp(x["bitis"]) - pd.Timestamp(tms29._ceyrek_sonu(*orn._q(a.split("|")[1])))).days
+             for a, x in self.kap.items() if a.split("|")[0] in (k, yeni_ad(k)) and x.get("bitis")]
+        return pd.Timestamp(tms29._ceyrek_sonu(*q)) + pd.Timedelta(days=int(np.median(f)) if f else 0)
 
     @lru_cache(maxsize=None)
     def sermaye_yolu(self, k: str) -> pd.Series:
@@ -233,12 +261,21 @@ class Veri:
         s, idx = self._sermaye_serisi(k), self.hk.index
         if not s:
             return pd.Series(np.nan, index=idx)
-        qs, gun = list(s), lambda q: pd.Timestamp(tms29._ceyrek_sonu(*q))
+        qs, gun = list(s), lambda q: self._donem_sonu(k, q)
         olay = [(t, c) for t, c in self.olaylar(k).items() if t > gun(qs[0]) - pd.Timedelta(days=30)]
         kabul = [(t, c) for t, c in olay if gun(qs[-1]) - t < pd.Timedelta(days=200)
                  or any(abs(s[q] / c - 1) < 0.01 and -200 <= (gun(q) - t).days <= 400 for q in qs)]
-        degisim = list(kabul)
         ad = self.adim[k] if k in self.adim else pd.Series(1.0, index=idx)
+        # Raporlarda görünmeyen ara basamak (YKSLN 09.2020: 43 -> 87 -> 125): fiyat bölünmüş ve sonraki rapor başka bir olayla açıklanıyorsa
+        for t, c in olay:
+            if (t, c) in kabul or not (ad[(idx >= t - pd.Timedelta(days=3)) & (idx <= t + pd.Timedelta(days=10))] < 0.95).any():
+                continue
+            q = next((q for q in qs if gun(q) >= t), None)
+            if q is not None and any(o > t and abs(s[q] / x - 1) < 0.01 and (o - t).days < 400 for o, x in kabul):
+                kabul.append((t, c))
+        kabul.sort()
+        degisim = list(kabul)
+        ad = ad.where(~pd.Series([any(-3 <= (w - t).days <= 10 for t, _ in kabul) for w in idx], index=idx), 1.0)   # o bölünmenin sahibi belli
         for a, b in zip(qs, qs[1:]):
             r = s[b] / s[a]
             if abs(r - 1) < 0.001 or any(abs(s[b] / c - 1) < 0.01 and -400 <= (gun(b) - t).days <= 400 for t, c in kabul):
@@ -254,6 +291,9 @@ class Veri:
         return yol
 
     def piyasa_degeri(self, k: str, t) -> float | None:
+        if k in PAY_GRUBU:
+            x = [self.hk[g].loc[:t].iloc[-3:].ffill().iloc[-1] * n if g in self.hk else np.nan for g, n in PAY_GRUBU[k].items()]
+            return float(sum(x)) if all(pd.notna(i) for i in x) else None
         x, c = self.hk.at[t, k], self.sermaye_yolu(k).at[t]
         return float(x * c) if pd.notna(x) and pd.notna(c) else None
 
@@ -333,7 +373,10 @@ def kapi(v: Veri, yaz=print) -> bool:
         x *= v._kat(k, orn._q(g["q"]), r)
         c = v.sermaye_yolu(k)
         son = pd.Timestamp(r["bitis"])
-        if abs(c.at[g["t"]] / x - 1) <= 0.01 or any(son - pd.Timedelta(days=200) < o <= g["t"] for o in v.olaylar(k)):
+        son_q = [(pd.Timestamp(z["bitis"]), z["bil"]["sermaye"] * v._kat(k, orn._q(a.split("|")[1]), z)) for a, z in v.kap.items()
+                 if a.split("|")[0] in (k, yeni_ad(k)) and (z.get("bil") or {}).get("sermaye") and son < pd.Timestamp(z["bitis"]) <= g["t"] + pd.Timedelta(days=3)]
+        son_q = max(son_q)[1] if son_q else x
+        if abs(c.at[g["t"]] / x - 1) <= 0.01 or abs(c.at[g["t"]] / son_q - 1) <= 0.01 or any(son - pd.Timedelta(days=200) < o <= g["t"] for o in v.olaylar(k)):
             ok += 1
         else:
             kotu.append(f"{k} {g['t'].date()} {c.at[g['t']]/1e6:.0f}/{x/1e6:.0f}")
@@ -354,7 +397,7 @@ def kapi(v: Veri, yaz=print) -> bool:
     yaz(f"K3 kaynak: KAP ilk raporu %{kap_pay*100:.1f} (diğer: {t3.loc[t3['kaynak'] != 'KAP', 'kaynak'].value_counts().to_dict()}); {len(f)} dönem iki kaynakla: "
         f"net kâr %2 içinde %{iyi[0]*100:.1f}, %50'den uzak %{uzak[0]*100:.1f}; özkaynak %{iyi[1]*100:.1f}, %{uzak[1]*100:.1f}")
     for ad, x in (("net", fn), ("oz", fo)):
-        yaz(f"   {ad} uzak: " + "; ".join(f"{f.at[i,'kod']}|{f.at[i,'q']} {f.at[i,ad]/1e6:.0f}/{f.at[i,ad+'_i']/1e6:.0f}" for i in x[x > 0.5].index[:60]))
+        yaz(f"   {ad} uzak: " + "; ".join(f"{f.at[i,'kod']}|{f.at[i,'q']} {f.at[i,ad]/1e6:.0f}/{f.at[i,ad+'_i']/1e6:.0f}" for i in x[x > 0.5].index))
     y = f.assign(ok=(fn <= 0.02) & (fo <= 0.02)).groupby(f["q"].str[:4])["ok"].mean().round(2)
     yaz(f"   yıllara göre uyum: {y.to_dict()}")
     # K4
