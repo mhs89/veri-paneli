@@ -141,11 +141,18 @@ st.markdown(
         opacity: .75;}
     .karar .karar-baslik {font-size: 1.3rem; font-weight: 700; line-height: 1.25; margin: 8px 0 2px 0;}
     .karar .aciklama {font-size: .8rem; opacity: .85; margin-top: 6px; line-height: 1.45;}
-    .karar .cubuk {display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 14px 0 8px 0;}
-    .karar .paylar {display: flex; justify-content: space-between; gap: 8px; font-size: .95rem;}
-    .karar .paylar span {display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;}
-    .karar .paylar i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
-    .karar .paylar b {font-variant-numeric: tabular-nums;}
+    .dagilim {margin: 2px 0 6px 0;}
+    .karar .reel {border-radius: 10px; padding: 10px 12px; margin-top: 12px; background: rgba(79,143,232,.10);}
+    .karar .reel-ust {display: flex; justify-content: space-between; align-items: baseline; font-weight: 600;}
+    .karar .reel-ust b {font-size: 1.25rem; font-variant-numeric: tabular-nums;}
+    .karar .reel-hesap {font-size: .82rem; opacity: .85; line-height: 1.45; margin-top: 2px;}
+    table.tb.isaret td {vertical-align: top;} table.tb.isaret td small {opacity: .75;}
+    table.tb.isaret td:nth-child(2) {white-space: normal;}
+    .cubuk {display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 14px 0 8px 0;}
+    .paylar {display: flex; justify-content: space-between; gap: 8px; font-size: .95rem;}
+    .paylar span {display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;}
+    .paylar i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+    .paylar b {font-variant-numeric: tabular-nums;}
     .karar .uyari {border-radius: 10px; padding: 8px 10px; margin-top: 10px; background: rgba(234,179,8,.14);
         font-size: .95rem; line-height: 1.45;}
     .poz-satir {display: flex; justify-content: space-between; align-items: center; padding: 10px 2px;
@@ -2767,8 +2774,8 @@ def veri_uyarisi(kod: str) -> str | None:
     if ev is None or "veri_durumu" not in ev or kod not in ev.index or kap_denetimi.kullanilir_mi(ev.at[kod, "veri_durumu"]):
         return None
     notu = ev.at[kod, "veri_notu"] if "veri_notu" in ev else None
-    return ("Bu hissenin rakamları doğrulanamadı, puanına güvenme" + (f": {notu}" if isinstance(notu, str) and notu else "")
-            + ". Düzelene kadar takip listesine ve sepete girmez.")
+    notu = re.sub(r"(-?[\d.]+|yok) / KAP (-?[\d.]+)", r"kaynakta \1, KAP'ta \2 mn TL", notu) if isinstance(notu, str) else ""
+    return ("Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme" + (f": {notu}" if notu else "") + ". Düzelene kadar takip listesine ve sepete girmez.")
 
 
 def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
@@ -2852,6 +2859,8 @@ def bilanco_karsilastirma(v: dict, finans: bool) -> tuple[list, str]:
     if b is not None and not b.empty:
         yeni = sr.bilanco_ozeti(b, banka=finans)
         eski = sr.bilanco_ozeti(b.iloc[:, 4:], banka=finans) if b.shape[1] > 4 else {}
+        if not eski.get("ozkaynak"):     # geçen yılın bilançosu kaynakta yok (yeni halka açılan): 0 değil, boş
+            eski = {}
         donem = donem or str(b.columns[0])
         for ad, c in (("Net borç", "net_borc"), ("Nakit", "nakit"), ("Özkaynak", "ozkaynak")):
             e, s = eski.get(c), yeni.get(c)
@@ -4180,7 +4189,8 @@ def ne_olursa_paneli(h: dict | None, bugun) -> None:
         satirlar.append([b(s["kosul"]) + (" <span class='uyarirenk'>şimdi</span>" if simdi else "")]
                         + [b(pay(s["dagilim"], k)) for k in ("hisse", "altin", "fon")])
     tablo(satirlar, ["Reel faiz", "Hisse", "Altın", "Fon"])
-    st.caption(f"Bant değişse de paylar yalnız dengeleme günü değişir: {_sonraki_dengeleme(bugun)}.")
+    st.caption(f"Kâğıt üzerindeki stratejinin payları. Bant değişse de paylar yalnız dengeleme günü değişir: "
+               f"{_sonraki_dengeleme(bugun)}. Bugünkü öneri Bugün sayfasında.")
 
 
 @st.cache_data(ttl=12 * 3600, show_spinner=False)
@@ -4268,12 +4278,108 @@ def piyasa_sinyalleri_bolumu() -> None:
                   ps.ALT_SATIR)
 
 
-def karar_karti(pv: dict | None = None) -> None:
-    """Bugün sayfasının tek kartı (22.12.2026 sade düzen): bugün yapılacak, sonraki dengeleme, hedef dağılım çubuğu.
-    Nedeni, piyasa işareti ve hesap ayrıntısı Diğer > Piyasa ve faiz'de. Yalnız var olan kurallardan."""
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def _giris_verisi() -> dict | None:
+    from src import giris_isaretleri as gi
+
+    v = gi.veri_al()
+    if v["politika"] is None or v["tufe"] is None:   # ağdan gelen ikisi; fonlama yerel dosyadan
+        raise _EksikGiris(v)   # eksik sonuç 6 saat saklanmasın
+    return v
+
+
+class _EksikGiris(Exception):
+    def __init__(self, kismi: dict):
+        super().__init__("eksik giriş verisi")
+        self.kismi = kismi
+
+
+@st.cache_data(ttl=600, show_spinner=False)   # kaynak kapalıyken her dokunuşta yeniden beklenmesin
+def giris_durumu(bugun) -> dict | None:
+    """Üç giriş işareti ve reel faiz (src/giris_isaretleri); hiçbir veri yoksa None."""
+    from src import giris_isaretleri as gi
+
+    try:
+        v = _giris_verisi()
+    except _EksikGiris as e:
+        v = e.kismi
+    except Exception as e:
+        print(f"[uyari] giriş işaretleri: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+    return gi.hesapla(v["politika"], v["fonlama"], v["tufe"], bugun)
+
+
+def _puan_metni(v: float) -> str:
+    return _sayi_tr(v * 100, 1)
+
+
+def oneri_karti(d: dict | None) -> None:
+    """Bugün sayfasının tek kartı (23.12.2026): denetimin önerisi, reel faiz ve eşik. Payların kendisi aşağıda, kâğıt
+    stratejide: kart alım talimatı gibi okunmasın."""
+    from src import giris_isaretleri as gi
+
+    bugun = datetime.now(TR_SAAT).date()
+    baslik, alt = gi.oneri(d)
+    parca = [f"<div class='ust'><span>Bugün yapılacak</span><span>{bugun.day} {AYLAR_TR[bugun.month - 1]}</span></div>",
+             f"<div class='karar-baslik'>{baslik}</div><div class='aciklama'>{alt}</div>"]
+    if d and d.get("reel") is not None:
+        fark = d["reel"] - d["esik"]
+        yer = (f"eşiğin {_puan_metni(abs(fark))} puan üstünde: bekleyen para iyi kazanıyor" if fark >= 0 else
+               f"eşiğin {_puan_metni(abs(fark))} puan altında: beklemenin getirisi azaldı")
+        parca.append(
+            "<div class='reel'><div class='reel-ust'><span>Reel faiz</span><b>" + _puan_metni(d["reel"]) + " puan</b></div>"
+            + f"<div class='reel-hesap'>Politika faizi {_oran_tr(d['politika'], 1)} − yıllık enflasyon {_oran_tr(d['tufe'], 1)}"
+            + (f" ({_tufe_ayi_adi(d['tufe_ay'])})" if d.get("tufe_ay") else "") + "</div>"
+            + f"<div class='reel-hesap'>{_puan_metni(d['esik']).replace(',0', '')} puanlık {yer}.</div></div>")
+    else:
+        parca.append("<div class='uyari'>Faiz ya da enflasyon verisi şu an alınamadı; reel faiz gösterilemiyor.</div>")
+    k3, k5 = gi.KIYAS[3], gi.KIYAS[5]
+    parca.append(f"<div class='aciklama'><b>KTV her zaman önde değil.</b> Yıllık kazanç son 3 yılda KTV {_oran_tr(k3['KTV'])}, BIST 30 "
+                 f"fonu {_oran_tr(k3['BIST 30'])}; son 5 yılda KTV {_oran_tr(k5['KTV'])}, BIST 30 fonu {_oran_tr(k5['BIST 30'])}.</div>")
+    alarm = risk_alarmi_satiri()
+    if alarm:
+        parca.append(f"<div class='uyari'><b>Sert hareket:</b> {alarm}. Bu uyarı öneriyi değiştirmez; ayrıntı Diğer › Raporlar'da.</div>")
+    st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
+
+
+def giris_isaretleri_bolumu(d: dict | None) -> None:
+    """Bugün > Hisseye giriş işaretleri: üç işaret, bugünkü değeri ve geldi / gelmedi."""
+    from src import beklenti_takvimi as bt, giris_isaretleri as gi
+
+    bugun = datetime.now(TR_SAAT).date()
+    bolum("Hisseye giriş işaretleri", "denenmemiş görüş")
+    if not d:
+        st.caption("Faiz ve enflasyon verisi şu an alınamadı.")
+        return
+    y = lambda v: "veri yok" if v is None else _oran_tr(v, 1)  # noqa: E731
+    deger = [f"Faiz {y(d['politika'])}, fonlama {y(d['fonlama'])}" + (f" ({d['fonlama_tarihi']:%d.%m})" if d.get("fonlama_tarihi") else ""),
+             f"{ {None: 'İndirim sayısı bilinmiyor', 0: 'Henüz indirim yok'}.get(d['indirim'], f'{d['indirim']} indirim') }; enflasyon {y(d['tufe'])}, "
+             f"önceki ay {y(d['tufe_onceki'])}",
+             f"Bugün {'veri yok' if d['reel'] is None else _puan_metni(d['reel']) + ' puan'}"]
+    satirlar = []
+    for i, (x, v) in enumerate(zip(d["isaretler"], deger), 1):
+        if x["geldi"] is None:
+            durum = "<span class='sonuk'>veri yok</span>"
+        elif x["geldi"]:
+            durum = f"<b class='artis'>geldi</b><br><small>{x['tarih']:%d.%m.%Y}</small>"
+            if not x["simdi"]:
+                v += ". Şu an koşul bozuldu"
+        else:
+            durum = "<b class='uyarirenk'>gelmedi</b>"
+        satirlar.append([f"<b>{i}. {x['ad']}</b><br><small>{v}</small>", gi.KESIR[i - 1], durum])
+    tablo(satirlar, ["İşaret ve bugünkü değer", "Parça", "Durum"], "isaret")
+    ppk = next((t for t in bt.ppk_takvimi().get("kararlar") or [] if t > bugun), None)
+    st.caption("Parça, hisseye ayırmak istediğin artışın ne kadarının BIST 30 fonuna geçeceği; işaret gelmezse para KTV'de "
+               "kalır. İlk indirim tek başına zayıf bir işaret: son dört dönemin ikisinde, sonraki 12 ayda mevduat hisseyi geçti."
+               + (f" Sıradaki faiz kararı {ppk.day} {AYLAR_TR[ppk.month - 1]}." if ppk else ""))
+
+
+def strateji_dagilimi(pv: dict | None = None) -> None:
+    """Bugün > Kâğıt üzerindeki strateji: kuralın payları ve sonraki dengeleme. Alım talimatı değildir (23.12.2026)."""
     from src import birlesik_strateji as bs
 
     bugun = datetime.now(TR_SAAT).date()
+    bolum("Kâğıt üzerindeki strateji", "alım önerisi değil")
     try:
         kapi = (pv or {}).get("kapi") or (piyasa_kapisi() if bs.kapi_dagilima_bagli() else {})
     except Exception:
@@ -4282,52 +4388,38 @@ def karar_karti(pv: dict | None = None) -> None:
         h = bs.hedef()
     except Exception:
         h = None
-    parca = [f"<div class='ust'><span>Bugün yapılacak</span><span>{bugun.day} {AYLAR_TR[bugun.month - 1]}</span></div>"]
-
+    if not h or not h.get("dagilim"):
+        st.caption("Dağılım kaydı henüz yok; strateji ilk dengelemesini yapınca paylar burada görünür.")
+        return
     kapi_notu = ""
-    if h and h.get("dagilim"):
-        try:
-            g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], (kapi or {}).get("rejim"))
-        except Exception as e:  # bu kartın bir parçasındaki hata Bugün sayfasını düşürmesin
-            print(f"[uyari] kapı-dağılım: {type(e).__name__}: {e}", file=sys.stderr)
-            g = h["dagilim"]
-        tarih = _tarih_tr_kisa(h.get("tarih"))
-        try:
-            dengeleme_ayi = bs.dengeleme_gerekli(bugun, h)
-        except Exception:
-            dengeleme_ayi = False
-        if dengeleme_ayi:
-            baslik = "Bu ay dengeleme ayı"
-            ds = bs.dengeleme_durumu() or {}
-            bekler = ds.get("durum") == "bekliyor" and str(ds.get("tarih"))[:7] == bugun.isoformat()[:7]
-            alt = (f"Yeni hedef henüz yazılmadı: {ds.get('neden')}. " if bekler else
-                   "Yeni hedef paylar, önceki ayın enflasyonu açıklanınca hesaplanır. ")
-            alt += f"Aşağıdaki paylar {tarih} dengelemesinden ve yenisi yazılana kadar geçerli."
-        else:
-            baslik = "Bugün işlem gerekmiyor"
-            alt = f"Sonraki dengeleme: {_sonraki_dengeleme(bugun)}"
-        parca.append(f"<div class='karar-baslik'>{baslik}</div><div class='aciklama'>{alt}</div>")
-        varliklar = [("hisse", "Hisse"), ("altin", "Altın"), ("fon", "Fon")]
-        cubuk = "".join(f"<span style='flex:{g.get(k, 0):.4f};background:{VARLIK_RENK[k]}'></span>"
-                        for k, _ in varliklar if g.get(k, 0) > 0)
-        etiket = ", ".join(f"{_oran_tr(g.get(k, 0))} {ad}" for k, ad in varliklar)
-        parca.append(f"<div class='cubuk' role='img' aria-label='Hedef dağılım: {etiket}'>{cubuk}</div>")
-        parca.append("<div class='paylar'>" + "".join(
-            f"<span><i style='background:{VARLIK_RENK[k]}'></i>{ad} <b>{_oran_tr(g.get(k, 0))}</b></span>"
-            for k, ad in varliklar) + "</div>")
-        if h.get("reel_faiz") is None:   # eksik veriyle kurulan hedef ilk ekranda söylenir
-            parca.append(f"<div class='uyari'>{_reel_faiz_nedeni(h)}</div>")
+    try:
+        g, kapi_notu = bs.kapiya_gore_dagilim(h["dagilim"], (kapi or {}).get("rejim"))
+    except Exception as e:  # bu bölümün bir parçasındaki hata Bugün sayfasını düşürmesin
+        print(f"[uyari] kapı-dağılım: {type(e).__name__}: {e}", file=sys.stderr)
+        g = h["dagilim"]
+    varliklar = [("hisse", "Hisse"), ("altin", "Altın"), ("fon", "Fon")]
+    cubuk = "".join(f"<span style='flex:{g.get(k, 0):.4f};background:{VARLIK_RENK[k]}'></span>"
+                    for k, _ in varliklar if g.get(k, 0) > 0)
+    etiket = ", ".join(f"{_oran_tr(g.get(k, 0))} {ad}" for k, ad in varliklar)
+    st.markdown(f"<div class='dagilim'><div class='cubuk' role='img' aria-label='Kâğıttaki dağılım: {etiket}'>{cubuk}</div>"
+                "<div class='paylar'>" + "".join(
+                    f"<span><i style='background:{VARLIK_RENK[k]}'></i>{ad} <b>{_oran_tr(g.get(k, 0))}</b></span>"
+                    for k, ad in varliklar) + "</div></div>", unsafe_allow_html=True)
+    try:
+        dengeleme_ayi = bs.dengeleme_gerekli(bugun, h)
+    except Exception:
+        dengeleme_ayi = False
+    if dengeleme_ayi:
+        ds = bs.dengeleme_durumu() or {}
+        bekler = ds.get("durum") == "bekliyor" and str(ds.get("tarih"))[:7] == bugun.isoformat()[:7]
+        alt = "Bu ay dengeleme ayı. " + (f"Yeni paylar henüz yazılmadı: {ds.get('neden')}. " if bekler else
+                                         "Yeni paylar, önceki ayın enflasyonu açıklanınca hesaplanır. ")
+        alt += f"Bu paylar {_tarih_tr_kisa(h.get('tarih'))} dengelemesinden."
     else:
-        parca.append("<div class='karar-baslik'>Dağılım kaydı henüz yok</div><div class='aciklama'>Birleşik "
-                     "strateji ilk dengelemesini yapınca hedef paylar burada görünür.</div>")
-
-    if kapi_notu and bs.kapi_dagilima_bagli():   # yalnız kapı payları değiştiriyorsa talimatın parçasıdır
-        parca.append(f"<div class='aciklama'>{kapi_notu}</div>")
-    alarm = risk_alarmi_satiri()
-    if alarm:
-        parca.append(f"<div class='uyari'><b>Sert hareket:</b> {alarm}. Bu uyarı dağılımı değiştirmez; ayrıntı "
-                     "Diğer › Raporlar'da.</div>")
-    st.markdown("<div class='kart karar'>" + "".join(parca) + "</div>", unsafe_allow_html=True)
+        alt = f"Kural bu payları kâğıt üzerinde izler. Sonraki dengeleme: {_sonraki_dengeleme(bugun)}."
+    st.caption(alt + (f" {kapi_notu}" if kapi_notu and bs.kapi_dagilima_bagli() else ""))
+    if h.get("reel_faiz") is None:   # eksik veriyle kurulan hedef ilk ekranda söylenir
+        st.markdown(f"<span class='uyarirenk'>{_reel_faiz_nedeni(h)}</span>", unsafe_allow_html=True)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -4355,7 +4447,7 @@ def sepet_verisi() -> dict | None:
     except Exception:
         son = None
     v = {"sabit": h.get("mod") == "sabit", "hisseler": [], "faktor": [], "tarih": son, "degisim": "",
-         "hisse_payi": h["dagilim"].get("hisse", 0) or 0}
+         "hisse_payi": h["dagilim"].get("hisse", 0) or 0, "ust": bs.HISSE_USTU}
     if v["sabit"]:
         return v
     if h.get("kaynak") == "takip":
@@ -4376,12 +4468,13 @@ def sepet_verisi() -> dict | None:
 
 
 def sepet_bolumu(v: dict | None) -> None:
-    """Bugün > Sepetim: sepetin tek yeri. Hisseler takip listesinden, canlı skorla (12.12.2026, "Sepeti listeye
+    """Bugün > Kâğıt sepet: sepetin tek yeri. Hisseler takip listesinden, canlı skorla (12.12.2026, "Sepeti listeye
     bağla"); nasıl seçildiği ve sepete girmeyen faktör hisseleri açıklamada."""
-    bolum("Sepetim", f"{len(v['hisseler'])} hisse, eşit ağırlık" if v and v["hisseler"] else "")
+    from src import birlesik_strateji as bs
+
     if v is None:
-        st.caption("Dağılım kaydı henüz yok; ilk dengelemeden sonra sepet burada görünür.")
         return
+    alt_baslik("Kâğıt sepet")
     if v["sabit"]:
         st.caption("Hisse payı BIST 100 endeksinde (endeks fonu ile) tutuluyor; tek tek hisse seçilmiyor.")
         return
@@ -4391,13 +4484,16 @@ def sepet_bolumu(v: dict | None) -> None:
         hisse_satirlari("sepet", [{"kod": x.get("kod", ""), "puan": x.get("puan"), "fiyat": fiyat.get(x.get("kod")),
                                    "degisim": deg.get(x.get("kod"))}
                                   for x in sorted(hisseler, key=lambda x: -(x.get("puan") or 0))], gun)
-        st.caption(f"Hisse başına portföy payı {_oran_tr(v['hisse_payi'] / len(hisseler), 1)}. {v['degisim']}")
+        her, bos = bs.hisse_orani(len(hisseler), v["ust"])
+        st.markdown(f"Her hisseye hisse payının <b>{_oran_tr(her)}</b> kadarı" + (f"; boş kalan <b>{_oran_tr(bos)}</b> fonda. "
+                    if bos > 0 else ". ") + f"<span class='sonuk'>{v['degisim']}</span>", unsafe_allow_html=True)
     else:
         st.caption("Takip listesinde şu an hisse yok, bu yüzden sepet boş.")
     with st.expander("Sepet nasıl seçiliyor"):
         st.markdown("Hisseler takip listesinden gelir: son haftalık taramada canlı skoru (1-5) eşiği geçen, düşen "
                     "bıçak olmayan hisseler. Canlı skora göre en iyi 6 BIST 30 ve 4 diğer hisse alınır; listede daha "
-                    "az hisse varsa sepet o kadar hisse tutar."
+                    "az hisse varsa sepet o kadar hisse tutar. Bir hisseye hisse payının en çok %10'u gider, boş yer fonda "
+                    "durur; testte de böyleydi."
                     + (f" Sepet {v['tarih']} dengelemesinde donduruldu, getiri bununla ölçülür." if v["tarih"] else ""))
         if faktor:
             alt_baslik("Faktör puanı yüksek, sepette olmayanlar")
@@ -4406,6 +4502,30 @@ def sepet_bolumu(v: dict | None) -> None:
             st.caption("Sepete dahil değil, bilgi için. Eski puan 0 ile 1 arası: son 6 ayda endeksten iyi gitmesi, "
                        "temettü verimi ve kârının esas faaliyetten gelen payı sıralarının ortalaması. Testte canlı skor "
                        "bu puandan iyi çıktı.")
+
+
+YARIS_AD = {"ktv": "KTV", "bist30": "BIST 30 fonu", "sepet": "Kâğıt sepet"}
+
+
+def yaris_bolumu() -> None:
+    """Bugün > Kâğıt yarışı: KTV, BIST 30 fonu ve sepet aynı günden aynı parayla (src/kagit_yarisi, akşam işi yazar)."""
+    from src import kagit_yarisi as ky
+
+    alt_baslik("KTV, BIST 30 fonu ve sepet yarışı")
+    t = ky.tanim()
+    try:
+        v = json.loads((RAPORLAR / "kagit_yarisi.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        v = None
+    if not v:
+        st.caption(f"{_tarih_tr_kisa(t['baslangic'])} kapanışında üçü de {_sayi_tr(t['para_tl'], 0)} TL ile başlar; getiri ve en büyük "
+                   "düşüş burada görünür.")
+        return
+    sira = sorted(v["satirlar"], key=lambda x: -x["getiri"])
+    tablo([[f"<b>{YARIS_AD[x['ad']]}</b>", fark_html(x["getiri"]), fark_html(x["dusus"]) if x["dusus"] else "%0,0",
+            f"{_sayi_tr(v['para'] * (1 + x['getiri']), 0)} TL"] for x in sira], ["", "Getiri", "En büyük düşüş", "Bugünkü para"])
+    st.caption(f"{_tarih_tr_kisa(v['baslangic'])} ile {_tarih_tr_kisa(v['son'])} arası, kâğıt üzerinde. Vergi, alım satım masrafı ve "
+               f"temettü üçünde de aynı kuralla hesapta. Sepette hisse başına en çok %10; boş kalan {_oran_tr(v['bos'])} KTV'de.")
 
 
 def haber_html(baslik: str, alt: str, url: str | None = None, on: str = "") -> str:
@@ -4614,18 +4734,24 @@ def bugun_takip(favoriler: list[str], sepettekiler: set[str]) -> None:
         hisse_satirlari("fav", [{"kod": k, "fiyat": fiyat.get(k), "degisim": deg.get(k), "puan": puan.get(k)}
                                 for k in kalan], gun)
     if len(kalan) < len(favoriler):
-        st.caption(f"{', '.join(k for k in favoriler if k in sepettekiler)} sepetinde, fiyatı yukarıda.")
+        st.caption(f"{', '.join(k for k in favoriler if k in sepettekiler)} kâğıt sepette, fiyatı yukarıda.")
 
 
 def sekme_bugun() -> None:
-    """Bugün (22.12.2026 açık düzen, Mustafa "Yukarıda attığın fena değil, onu geliştirerek devam et"): yapılacak iş ve
-    dağılım, sepet, takip ettiklerimde yeni, piyasa özeti. Hepsi açık, kaydırarak okunur."""
-    karar_karti(_kapi_verisi())
+    """Bugün (22.12.2026 açık düzen; 23.12.2026 denetimiyle): öneri ve reel faiz, giriş işaretleri, kâğıt üzerindeki
+    strateji ve sepet, takip ettiklerimde yeni, piyasa özeti. Hepsi açık, kaydırarak okunur."""
+    ust = st.container()
     veri_sagligi_uyarisi(veri_sagligi_oku())
     v, favoriler = sepet_verisi(), favorileri_yukle()
+    strateji_dagilimi(_kapi_verisi())
     sepet_bolumu(v)
+    yaris_bolumu()
     takip = st.container()
     canli_kutular("bugun")
+    with ust:     # faiz ve enflasyon ağdan gelir (6 saatte bir): sayfanın kalanı beklemesin
+        d = giris_durumu(datetime.now(TR_SAAT).date())
+        oneri_karti(d)
+        giris_isaretleri_bolumu(d)
     with takip:   # KAP yanıtını beklerken piyasa özeti görünsün
         bugun_takip(favoriler, {str(x.get("kod")) for x in (v or {}).get("hisseler", [])})
 
@@ -4633,10 +4759,68 @@ def sekme_bugun() -> None:
 TAKIP_ILK = 15
 
 
+GERI_ALIM_ILK = 15
+
+
+def _geri_alim_satiri(p: dict) -> list[str]:
+    import html as _h
+
+    eksik = p.get("eksik") or {}
+    kucuk = lambda m: f"<br><small>{_h.escape(m)}</small>"  # noqa: E731
+    bas = p.get("bas") or p.get("karar")
+    if p.get("alim_nominal") == 0:
+        alim = "henüz yok"
+    elif p.get("alim_tl") is None:
+        alim = "–" + kucuk(eksik.get("alim_tl", "okunamadı"))
+    else:
+        alim = f"<b>{_kisa_tl(p['alim_tl'])}</b> TL"
+    if p.get("alim_oran"):
+        alim += kucuk(f"sermayenin %{_sayi_tr(p['alim_oran'], 2)}")
+    sinir = f"{_kisa_tl(p['limit_tl'])} TL" if p.get("limit_tl") else (
+        f"{_sayi_tr(p['limit_nominal'] / 1e6, 1)} mn adet" if p.get("limit_nominal") else "yazmıyor")
+    if p.get("sinir_asildi"):
+        sinir += kucuk("alımlar bu sınırı aşmış")
+    gun = lambda t: f"{t[8:10]}.{t[5:7]}.{t[2:4]}"  # noqa: E731  # kısa yıl: telefonda satır kaymasın
+    bitis = gun(p["bitis"]) if p.get("bitis") else (
+        f"süre {p['sure_ay'] // 12} yıl" if p.get("sure_ay") and p["sure_ay"] % 12 == 0 else f"süre {p['sure_ay']} ay") if p.get("sure_ay") else (
+        "yazmıyor")
+    return [f"<b>{_h.escape(p['kod'])}</b>" + kucuk(gun(bas) if bas else "yazmıyor"), alim,
+            sinir + kucuk(bitis), gun(p["son_alim"]) if p.get("son_alim") else "–"]
+
+
+def geri_alim_bolumu() -> None:
+    """Listeler > Şirketlerin geri alımları (src/geri_alim, KAP; Mustafa 23.12.2026 "Listeye ekle"). Yalnız bilgi."""
+    from src import geri_alim as ga
+
+    d = ga.oku()
+    liste = d.get("tablo") or []
+    bolum("Kendi hissesini geri alan şirketler", f"KAP, {_tarih_tr_kisa(d['tarih'])}" if d.get("tarih") else "")
+    if not liste:
+        st.caption("Henüz hesaplanmadı (hafta içi her sabah KAP'tan okunur).")
+        return
+    bas = ["Hisse<br>başlangıç", "Alınan<br>sermaye payı", "Sınır<br>bitiş", "Son alım"]
+    bankalar, diger = [p for p in liste if p.get("banka")], [p for p in liste if not p.get("banka")]
+    alt_baslik("Bankalar")
+    if bankalar:
+        tablo([_geri_alim_satiri(p) for p in bankalar], bas, "isaret")
+    else:
+        st.caption("Süren bir banka programı bulunmadı.")
+    if diger:
+        alt_baslik(f"Diğer şirketler ({len(diger)})")
+        tablo([_geri_alim_satiri(p) for p in diger[:GERI_ALIM_ILK]], bas, "isaret")
+        if len(diger) > GERI_ALIM_ILK:
+            with st.expander(f"Kalan {len(diger) - GERI_ALIM_ILK} şirket"):
+                tablo([_geri_alim_satiri(p) for p in diger[GERI_ALIM_ILK:]], bas, "isaret")
+    st.caption("Yalnız bilgi, puanı değiştirmez: testte geri alım açıklayan hisseler rastgele seçilenlerden iyi çıkmadı. Alınan tutar "
+               "programın KAP'ta yazan bütün alımlarının toplamı; geri satılan paylar düşülmedi."
+               + (f" {d['okunmayan']} şirketin son bildirimi okunamadı." if d.get("okunmayan") else ""))
+
+
 def sekme_listeler() -> None:
-    """Listeler: dört liste alt alta, açık."""
+    """Listeler: beş liste alt alta, açık."""
     sekme_takip()
     gun_hareketleri_bolumu()
+    geri_alim_bolumu()
     sekme_dayananlar()
     sekme_tarama()
 
@@ -5888,7 +6072,7 @@ def faiz_ve_dagilim_bolumu(pv: dict | None = None) -> None:
         if h and h.get("dagilim"):
             satirlar.append(_reel_faiz_nedeni(h))
             satirlar.append(f"Hedef paylar {_tarih_tr_kisa(h.get('tarih'))} dengelemesinde belirlendi ve dengelemeye kadar "
-                            "değişmez. Payın hedefin altındaysa ya da üstündeyse dengeleme günü bu oranlara dönülür.")
+                            "değişmez. Strateji kâğıt üzerinde izlenir, alım talimatı değildir.")
             try:
                 if not bs.kapi_dagilima_bagli() and (notu := bs.kapiya_gore_dagilim(h["dagilim"], kapi.get("rejim"))[1]):
                     satirlar.append(notu)
@@ -6578,9 +6762,9 @@ def sekme_yardim() -> None:
     bolum("Nasıl kullanılır")
     st.markdown(
         """
-- **Bugün:** Bugün işlem gerekip gerekmediği, hedef dağılım, sepetin, takip ettiklerindeki yenilikler ve kısa piyasa özeti.
+- **Bugün:** Bugünkü öneri ve reel faiz, hisseye giriş işaretleri, kâğıt üzerinde izlenen strateji, sepet ve yarış, takip ettiklerindeki yenilikler, kısa piyasa özeti.
 - **Hisse:** Kodu ya da şirket adını yaz, listeden seç. Üstte puan, sonuç ve adil değer; altında neden alınır, neden alınmaz, bilanço, fiyat, haberler ve diğer oranlar.
-- **Listeler:** Takip listesi, günün yükselen ve düşenleri, düşüşte dayananlar, tarama. Haftalık tarama her pazartesi kendiliğinden çalışır.
+- **Listeler:** Takip listesi, günün yükselen ve düşenleri, kendi hissesini geri alan şirketler, düşüşte dayananlar, tarama. Haftalık tarama her pazartesi kendiliğinden çalışır.
 - **Piyasa:** Endeksler ve grafikleri, faiz ve dağılım, piyasanın değerlemesi, hareketin nedeni, dünya piyasaları.
 - **Emtia:** Altın, gümüş, petrol, dolar ve euro: fiyat, grafik, hareketin nedeni.
 - **Fonlar:** Dağılımın her payı için aday fonlar.

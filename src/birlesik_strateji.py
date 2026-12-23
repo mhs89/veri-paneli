@@ -5,7 +5,8 @@ Kurallar `src/birlesik_test.py` ile aynıdır (test edilen hâli değiştirilmed
     5 puan ve üstü -> %40/%20/%40.
   - Hisse tarafı (12.12.2026, kullanıcı kararı "Sepeti listeye bağla"): sepet takip listesinden seçilir. Takip
     listesi = son haftalık taramada canlı skoru eşiği geçen, düşen bıçak olmayan hisseler (canli_takip.takip_secimi).
-    Canlı skora göre en iyi 6 BIST 30 + 4 diğer, eşit ağırlık; aynı resmi sektörden en çok 2 hisse (12.12.2026,
+    Canlı skora göre en iyi 6 BIST 30 + 4 diğer, hisse başına hisse payının en çok onda biri (23.12.2026, testteki
+    gibi; boş kalan yer katılım fonunda durur, aşağıda HISSE_USTU); aynı resmi sektörden en çok 2 hisse (12.12.2026,
     config/kurallar.yaml portfoy.sepet_sektor_hisse_max, test edilmedi); listede 10'dan az hisse varsa sepet o kadar hisse
     tutar. Gerekçe: M1 kıyasında canlı skor faktör karışımından iyi çıktı (DURUM.md).
     Eski faktör puanı (momentum + temettü verimi + esas faaliyet kârı payı sıralarının ortalaması, BIST 100,
@@ -35,6 +36,17 @@ from src.dengeleme_kosulu import dengeleme_gerekli, yarim_yil
 KOK = Path(__file__).resolve().parent.parent
 KLASOR = KOK / "data" / "birlesik"
 RAPOR = KOK / "raporlar" / "birlesik_son.md"
+# Hisse payının tek hisseye giden en büyük kısmı (23.12.2026, Mustafa "Buna göre düzenle"): testte 10 yer vardı ve boş yer
+# fonda duruyordu (model_testi.sepet 1/10); canlı ise parayı bulduğu hisselere bölüyor, 5 hissede %20'ye çıkıyordu.
+HISSE_USTU = 0.10
+
+
+def hisse_orani(n: int, ust: float | None = HISSE_USTU) -> tuple[float, float]:
+    """n hisselik sepette (hisse başına, boş kalan): hisse payının kesirleri. ust None ise eski kayıt: pay eşit bölünür."""
+    if n <= 0:
+        return 0.0, 0.0 if ust is None else 1.0
+    her = 1 / n if ust is None else min(ust, 1 / n)
+    return her, max(0.0, 1 - n * her)
 
 
 # ----------------------------------------------------------------- kayıtlar
@@ -75,18 +87,21 @@ def donem_getirisi(kayit: dict, fiyat: dict[str, float]) -> dict[str, float]:
         return f / giris - 1 if f and giris else 0.0
     d = kayit["dagilim"]
     hisseler = kayit["hisseler"]
+    bos = 0.0                                  # sepette boş kalan yer: katılım fonunda (kaydın kendi kuralıyla)
     if kayit.get("mod") == "sabit":
         hisse_r = r("BIST100", kayit["fiyatlar"].get("BIST100"))
     else:
-        hisse_r = float(np.mean([r(h["kod"], h["fiyat"]) for h in hisseler])) if hisseler else 0.0
+        her, bos = hisse_orani(len(hisseler), kayit.get("hisse_ustu"))
+        hisse_r = her * float(sum(r(h["kod"], h["fiyat"]) for h in hisseler))
     from src import vergi
     alt, fon_brut = r("altin", kayit["fiyatlar"].get("altin")), r("fon", kayit["fiyatlar"].get("fon"))
     fon = vergi.net_getiri(fon_brut)          # fon kazancından stopaj; hisse ve altında stopaj yok
     b100 = r("BIST100", kayit["fiyatlar"].get("BIST100"))
-    st = d["hisse"] * hisse_r + d["altin"] * alt + d["fon"] * fon
+    fon_payi = d["fon"] + d["hisse"] * bos
+    st = d["hisse"] * hisse_r + d["altin"] * alt + fon_payi * fon
     sab = SABIT["hisse"] * b100 + SABIT["altin"] * alt + SABIT["fon"] * fon
     return {"strateji": st, "sabit": sab, "bist100": b100,
-            "strateji_brut": st + d["fon"] * (fon_brut - fon), "sabit_brut": sab + SABIT["fon"] * (fon_brut - fon)}
+            "strateji_brut": st + fon_payi * (fon_brut - fon), "sabit_brut": sab + SABIT["fon"] * (fon_brut - fon)}
 
 
 def toplam_deger(kayitlar_: list[dict], fiyat: dict[str, float]) -> dict[str, float]:
@@ -140,7 +155,7 @@ def kapiya_gore_dagilim(dagilim: dict, rejim_kapi: str | None, bagli: bool | Non
     # iyileştirmedi (rastgele kapıların %36'sından iyi). Özet'te tek talimat dağılım hedefidir; kapı yalnız bilgi.
     return d, (f"BIST 100 40 haftalık ortalamanın altında; bu yalnız bilgi, talimatı değiştirmez. Dağılım kapıdan "
                f"bağımsız kuralla belirlendi: 2010-2025 testinde dağılımı kapıya bağlamak getiriyi ve düşüşü "
-               f"iyileştirmedi. %{d['hisse']*100:.0f} hisse payına dengeleme günü (sonraki: Ocak/Temmuz) gidilir.")
+               f"iyileştirmedi. Kâğıttaki %{d['hisse']*100:.0f} hisse payına dengeleme günü (sonraki: Ocak/Temmuz) gidilir.")
 
 
 # ----------------------------------------------------------------- canlı veri
@@ -334,13 +349,17 @@ def rapor(son: dict, deger: dict, bugun: date, not_: str) -> str:
     if son.get("mod") == "sabit":
         hisse_md = f"- BIST 100 endeksi (endeks fonu ile), %{d['hisse']*100:.0f}"
     else:
-        pay = d["hisse"] / max(len(son["hisseler"]), 1)
+        her, bos = hisse_orani(len(son["hisseler"]), son.get("hisse_ustu"))
+        pay = d["hisse"] * her
         def _f(x):
             return f"{x:.2f}" if isinstance(x, (int, float)) and not pd.isna(x) else "–"
         grup = "BIST 100" if son.get("kaynak") != "takip" else "Diğer"
         hisse_md = "\n".join(f"| {h['kod']} | {'BIST 30' if h.get('bist30') else grup} | %{pay*100:.0f} | "
                              f"{_f(h.get('fiyat'))} | {_f(h.get('puan'))} |" for h in son["hisseler"])
         hisse_md = "| Hisse | Grup | Pay | Dengeleme fiyatı | Puan |\n|---|---|---|---|---|\n" + hisse_md
+        if bos > 0:
+            hisse_md += (f"\n\nSepette boş kalan %{d['hisse']*bos*100:.0f} katılım fonunda durur (hisse başına hisse payının en çok "
+                         f"%{son['hisse_ustu']*100:.0f}'u).")
     yy = yarim_yil(bugun)
     sonraki = date(yy[0], 7, 1) if yy[1] == 1 else date(yy[0] + 1, 1, 1)
     rf = son.get("reel_faiz")
@@ -353,6 +372,7 @@ def rapor(son: dict, deger: dict, bugun: date, not_: str) -> str:
 
 Reel faiz {f'%{rf*100:+.1f}' if rf is not None else 'bilinmiyor'}{bilesen} -> dağılım **%{d['hisse']*100:.0f} hisse,
 %{d['altin']*100:.0f} gram altın, %{d['fon']*100:.0f} katılım fonu**. Arada hedef değişmez; dengeleme günü bu paylara dönülür.
+Bu strateji kâğıt üzerinde izlenir, alım talimatı değildir (23.12.2026 denetimi); güncel öneri uygulamanın Bugün sayfasında.
 {('> ' + not_) if not_ else ''}
 
 ## Hisse tarafı
@@ -449,7 +469,7 @@ def main() -> int:
             (KLASOR / f"dengeleme_{son['tarih']}.json").write_text(json.dumps(son, ensure_ascii=False, indent=1), encoding="utf-8")
         yeni = {"tarih": bugun.isoformat(), "mod": mod, "reel_faiz": reel, "rejim": None if reel is None else rejim(reel),
                 "faiz": vr.get("faiz"), "tufe": vr.get("tufe"), "tufe_ay": vr.get("tufe_ay"), "veri_kaynagi": vr.get("kaynak"),
-                "dagilim": dag,
+                "dagilim": dag, "hisse_ustu": None if mod == "sabit" else HISSE_USTU,
                 "hisseler": [{"kod": k, "fiyat": fiyat.get(k), "puan": round(float(puan.get(k, np.nan)), 3),
                               "bist30": k in bist30} for k in secim],
                 "kaynak": "takip",

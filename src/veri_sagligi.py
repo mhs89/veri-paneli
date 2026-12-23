@@ -29,6 +29,7 @@ KAYNAKLAR = [
     ("Haftalık tarama (takip listesi)", "ad", "data/takip/liste_*.csv", HAFTALIK, "her pazartesi"),
     ("Faiz (EVDS)", "dizin", "data/faiz_evds.csv", 21, "her cumartesi; tarih verinin kendi günü"),
     ("Düşüşte dayananlar", "json", "raporlar/dusus_dayanim.json", HAFTALIK, "her cumartesi"),
+    ("Geri alımlar (KAP)", "json", "data/geri_alim.json", GUNLUK, "hafta içi her gün"),
     ("Fonlar", "json", "raporlar/fonlar.json", HAFTALIK, "her cumartesi"),
     ("İleri kayıt", "json", "raporlar/izleme.json", AYLIK, "her ayın 4'ü"),
 ]

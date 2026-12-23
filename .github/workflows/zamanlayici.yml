@@ -10,10 +10,10 @@ name: Zamanlayici
 # Saatler UTC; açıklamalar İstanbul saati. Elle denemek için "saat" alanına aşağıdaki cron ifadelerinden birini yazın.
 on:
   schedule:
-    - cron: "0 3 * * 1-5"    # hafta içi 06:00: oranlar (hazır veri paketinden önce)
+    - cron: "0 3 * * 1-5"    # hafta içi 06:00: oranlar (hazır veri paketinden önce), geri alım tablosu
     - cron: "30 3 * * 1-5"   # hafta içi 06:30: hazır veri paketi
     - cron: "15 4 * * 1-5"   # hafta içi 07:15: denetim (sabahki paketten sonra)
-    - cron: "30 15 * * 1-5"  # hafta içi 18:30: makro kontrol, hedef kaydı, KAP anlaşma kaydı, piyasa değerlemesi
+    - cron: "30 15 * * 1-5"  # hafta içi 18:30: makro kontrol, hedef kaydı, KAP anlaşma kaydı, piyasa değerlemesi, kâğıt yarışı
     - cron: "45 15 * * 1-5"  # hafta içi 18:45: hazır veri paketi (kapanıştan sonra)
     - cron: "30 5 * * 1"     # pazartesi 08:30: haftalık tarama
     - cron: "0 4 * * 6"      # cumartesi 07:00: dağılım testi, geçmiş evren arşivi, EVDS verileri
@@ -70,10 +70,10 @@ jobs:
             fi
           fi
           case "$SAAT" in
-            "0 3 * * 1-5")   isler="oranlar.yml" ;;
+            "0 3 * * 1-5")   isler="oranlar.yml geri_alim.yml" ;;
             "30 3 * * 1-5")  isler="hazir_veri.yml" ;;
             "15 4 * * 1-5")  isler="denetim.yml" ;;
-            "30 15 * * 1-5") isler="makro.yml hedef_kaydi.yml kap_anlasma.yml piyasa_degerleme.yml" ;;
+            "30 15 * * 1-5") isler="makro.yml hedef_kaydi.yml kap_anlasma.yml piyasa_degerleme.yml kagit_yarisi.yml" ;;
             "45 15 * * 1-5") isler="hazir_veri.yml" ;;
             "30 5 * * 1")    isler="haftalik.yml" ;;
             "0 4 * * 6")     isler="dagilim.yml evren_gecmisi.yml faiz_verisi.yml" ;;

@@ -371,6 +371,13 @@ def test_adil_cubugu_uclarda_tasmaz():
         assert ("fiyat " in h.split("aria-label")[1].split(">", 1)[1]) == bool(fiyat)
 
 
+def test_adil_cubugu_hisse_fiyatini_tl_yazar():
+    import streamlit_app as app
+
+    h = app.adil_cubugu(108.0, 185.0, 166.7)
+    assert "mn" not in h and "108" in h and "185" in h and "fiyat 16" in h
+
+
 def test_bilanco_karsilastirma_gecen_yil_ayni_donem():
     import streamlit_app as app
     from tests.test_temel_ozet import _bilanco, _gelir
@@ -382,6 +389,9 @@ def test_bilanco_karsilastirma_gecen_yil_ayni_donem():
     assert d["Net nakit"][1] == "<b>50,0 mr</b>" and d["Özkaynak"][0] == "380 mr" and "+%32" in d["Özkaynak"][2]
     borclu = app.bilanco_karsilastirma({"gelir": None, "bilanco": _bilanco(400.0) * 1e9}, False)[0]
     assert ["Net borç", "250 mr", "<b>250 mr</b>"] in [x[:3] for x in borclu]
+    yeni_halka_acik = _bilanco() * 1e9                      # BETAE: geçen yılın sütunu sıfır geliyor, "0" değil boş yazılır
+    yeni_halka_acik.iloc[:, 4:] = 0.0
+    assert {x[1] for x in app.bilanco_karsilastirma({"gelir": None, "bilanco": yeni_halka_acik}, False)[0]} == {"–"}
     assert app.bilanco_karsilastirma({"gelir": None, "bilanco": None}, False) == ([], "")
 
 
@@ -974,7 +984,7 @@ def test_rakami_dogrulanamayan_hisse_uyariyla_listeden_cikar(sahte_veri, tmp_pat
     st.cache_data.clear()
     at = _hisse_uygulamasi()
     assert not at.exception, [e.message for e in at.exception]
-    assert any("puanına güvenme: satış 10 / KAP 20" in w.value for w in at.warning)
+    assert any("adil değerine güvenme: satış kaynakta 10, KAP'ta 20 mn TL" in w.value for w in at.warning)
     _ac(at, sayfa="Listeler")
     assert not at.exception, [e.message for e in at.exception]
     assert [b.key for b in at.button if (b.key or "").startswith("satir_dugme_takip_")] == ["satir_dugme_takip_CCOLA"]
@@ -1384,10 +1394,11 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    # Bugün: ne yapılacağı ve paylar; neden ve piyasa işareti Piyasa sayfasında
+    # Bugün: öneri, altında kâğıttaki paylar; bantlar ve piyasa işareti Piyasa sayfasında
     assert all(x in metin for x in ("</i>Hisse <b>%40</b>", "</i>Altın <b>%20</b>", "</i>Fon <b>%40</b>"))
-    assert "Bugün işlem gerekmiyor" in metin or "Bu ay dengeleme ayı" in metin
-    assert metin.lower().count("yatırım tavsiyesi") == 1 and "Piyasa işareti" not in metin and "reel faiz" not in metin
+    assert "Para KTV'de kalsın, sepeti alma" in metin and "alım önerisi değil" in metin   # 23.12.2026 denetimi
+    assert metin.index("sepeti alma") < metin.index("Kâğıt üzerindeki strateji") < metin.index("</i>Hisse <b>%40</b>")
+    assert metin.lower().count("yatırım tavsiyesi") == 1 and "Piyasa işareti" not in metin
     _ac(at, sayfa="Piyasa")
     metin = _sayfa_metni(at)
     assert "Piyasa işareti: Zayıf" in metin and "%19 altında" in metin
@@ -1874,7 +1885,7 @@ def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
     satirlar = {b.key: b.label for b in at.button if b.key and b.key.startswith("satir_dugme_sepet_")}
     assert list(satirlar) == ["satir_dugme_sepet_BBBBB", "satir_dugme_sepet_AAAAA"]   # canlı skoru yüksek olan üstte
     assert "**4,6**" in satirlar["satir_dugme_sepet_BBBBB"]
-    assert "getiri bununla ölçülür" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
+    assert "getiri bununla ölçülür" in metin and "<b>%10</b> kadarı; boş kalan <b>%80</b> fonda" in metin   # testteki pay
     assert "takip listesinden" in metin and "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
     assert metin.index("Faktör puanı yüksek") < metin.index("CCCCC") and ("0,84" in metin or "0,85" in metin)
     assert "AAAAA" not in metin                                 # sepetteki hisse faktör bölümünde tekrar etmez
@@ -1921,7 +1932,7 @@ def test_raporlarda_alarm_tek_satir_tamami_katlanir(sahte_veri, monkeypatch):
         # Açılış ekranında da yalnız tek satır, dağılımı değiştirmediği söylenir
         _sayfa_ac(at, "🏠 Özet")
         at.run()
-        assert "Bu uyarı dağılımı değiştirmez" in _sayfa_metni(at)
+        assert "Bu uyarı öneriyi değiştirmez" in _sayfa_metni(at)
         # Sonraki makro kontrol alarmsızsa eski alarm Özet'te ve Raporlar'da görünmez (17.12.2026 Brent)
         (klasor / "ALARM.md").write_text("# Günlük makro kontrol – 2026-12-12\n\n**RİSK ALARMI:** Brent petrol "
                                          "günlük -5.6% (eşik ±5%)\n", encoding="utf-8")
@@ -2211,7 +2222,7 @@ def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, saht
     _ac(at)
     # Bugün: kart, sepet, takip, piyasa özeti; hepsi açık ve bu sırada
     metin = _sayfa_metni(at)
-    sira = [metin.index(x) for x in ("class='kart karar'", ">Sepetim<", ">Takip ettiklerimde yeni<", ">Piyasa özeti<")]
+    sira = [metin.index(x) for x in ("class='kart karar'", ">Hisseye giriş işaretleri<", ">Kâğıt üzerindeki strateji<", ">Kâğıt sepet<", ">Takip ettiklerimde yeni<", ">Piyasa özeti<")]
     assert sira == sorted(sira)
     assert any((b.key or "") == "satir_dugme_sepet_AAAAA" for b in at.button)
     ust = metin[metin.index(">Piyasa özeti<"):]
@@ -2329,3 +2340,16 @@ def test_izleme_puansiz_kiyas_satiri(sahte_veri, sahte_raporlar):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     assert any("Puansız eşit ağırlıklı 10 hisse" in m.value and "%60'inden iyi" in m.value for m in at.markdown)
+
+
+def test_geri_alim_satiri_eksigi_nedeniyle_yazar():
+    import streamlit_app as app
+
+    p = {"kod": "GARAN", "bas": None, "karar": "2026-11-03", "alim_nominal": 1.0, "alim_tl": 7.7229e9, "alim_oran": 1.29985, "limit_tl": 11e9,
+         "bitis": None, "sure_ay": None, "son_alim": "2026-12-18", "eksik": {}}
+    assert app._geri_alim_satiri(p) == ["<b>GARAN</b><br><small>03.11.26</small>", "<b>7,7 mr</b> TL<br><small>sermayenin %1,30</small>",
+                                        "11,0 mr TL<br><small>yazmıyor</small>", "18.12.26"]
+    s = app._geri_alim_satiri({**p, "alim_tl": None, "sure_ay": 36, "sinir_asildi": True, "eksik": {"alim_tl": "fiyat yok"}})
+    assert "fiyat yok" in s[1] and "aşmış" in s[2] and "süre 3 yıl" in s[2]
+    s = app._geri_alim_satiri({**p, "alim_nominal": 0, "alim_tl": 0, "alim_oran": 0, "son_alim": None, "bitis": "2027-12-31"})
+    assert s[1] == "henüz yok" and s[2].endswith("<small>31.12.27</small>") and s[3] == "–"
