@@ -147,6 +147,11 @@ def main() -> int:
 
     def kayit():
         kapanis, endeks, _, _, tutar_ort = ik.veri_al()
+        inmeyen, onemli = ik.inmeyen_fiyat(kapanis, ik.kayitlar())
+        sat.append(f"Fiyatı inmeyen hisse: {len(inmeyen)}, çok işlem görenlerden {len(onemli)}"
+                   + (" (kayıt günü olsaydı ertesi güne kalırdı)." if onemli else "."))
+        if onemli:
+            eksik.append("çok işlem gören hissenin fiyatı")
         k = ik.kayit_kur(bugun, kapanis, tutar_ort)
         if secim is not None:
             k["listeler"][ik.LISTELER[1]] = secim
