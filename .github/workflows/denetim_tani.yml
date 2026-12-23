@@ -29,3 +29,13 @@ jobs:
       - run: pip install -q -r requirements.txt
       - run: time python -u -m src.geri_alim 2>&1 | tail -40
       - run: xz -9c data/geri_alim.json | base64 -w 6000 | sed 's/^/B64 /'
+  pgkap:
+    if: contains(github.event.head_commit.message, '[pgkap]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -u tani/pgkap.py 2>&1 | cut -c1-6000
