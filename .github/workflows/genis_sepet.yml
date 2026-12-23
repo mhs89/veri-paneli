@@ -1,0 +1,41 @@
+name: Geniş sepet testi
+
+# Ucuz ve kârlı 25 hisselik geniş sepet: veri onarımı, kontrol, sonra tek koşu. Dal claude/genis-sepet, birleştirilmez.
+on:
+  push:
+    branches: [claude/genis-sepet]
+    paths: [".github/genis_sepet_adim"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}
+
+jobs:
+  kos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Adım
+        run: |
+          mkdir -p cikti
+          python -m $(cat .github/genis_sepet_adim) > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
+      - name: Özet
+        if: always()
+        shell: bash
+        run: cat cikti/ozet.txt 2>/dev/null | head -c 60000 || echo "özet yok"
