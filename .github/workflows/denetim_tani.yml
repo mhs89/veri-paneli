@@ -5,43 +5,27 @@ on:
 permissions:
   contents: read
 jobs:
+  yaris:
+    if: contains(github.event.head_commit.message, '[yaris]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/denetim-duzeltme}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -u -m src.kagit_yarisi --prova 2>&1 | tail -30
+      - run: python -u -c "from src import giris_isaretleri as g; v=g.veri_al(); import datetime as d; print(g.hesapla(v['politika'], v['fonlama'], v['tufe'], d.date.today()))"
   geri:
     if: contains(github.event.head_commit.message, '[geri]')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with: {ref: claude/denetim-duzeltme}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python -u tani/geri2.py 2>&1
-  faiz:
-    if: contains(github.event.head_commit.message, '[faiz]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: pip install -q -r requirements.txt
-      - run: python -u tani/faiz.py 2>&1
-        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}"}
-  pgsus:
-    if: contains(github.event.head_commit.message, '[pgsus]')
-    strategy: {fail-fast: false, matrix: {taraf: [eski]}}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with: {path: tani}
-      - uses: actions/checkout@v4
-        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && '9fd925c56b435ff22082b1ab2dbfec8c2f2a8b79' || 'main' }}"}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -q -r requirements.txt
-        working-directory: kod
-      - working-directory: kod
-        run: python -m src.oranlar > ../o.txt 2>&1; tail -1 ../o.txt | cut -c1-200
-      - working-directory: kod
-        env: {TARAF: "${{ matrix.taraf }}"}
-        run: python -u ../tani/tani/pgsus.py 2> ../h.txt || (tail -5 ../h.txt; exit 1)
+      - run: time python -u -m src.geri_alim 2>&1 | tail -40
+      - run: xz -9c data/geri_alim.json | base64 -w 6000 | sed 's/^/B64 /'
