@@ -4281,7 +4281,7 @@ def _giris_verisi() -> dict | None:
     from src import giris_isaretleri as gi
 
     v = gi.veri_al()
-    if any(x is None for x in v.values()):
+    if v["politika"] is None or v["tufe"] is None:   # ağdan gelen ikisi; fonlama yerel dosyadan
         raise _EksikGiris(v)   # eksik sonuç 6 saat saklanmasın
     return v
 
@@ -4292,6 +4292,7 @@ class _EksikGiris(Exception):
         self.kismi = kismi
 
 
+@st.cache_data(ttl=600, show_spinner=False)   # kaynak kapalıyken her dokunuşta yeniden beklenmesin
 def giris_durumu(bugun) -> dict | None:
     """Üç giriş işareti ve reel faiz (src/giris_isaretleri); hiçbir veri yoksa None."""
     from src import giris_isaretleri as gi
