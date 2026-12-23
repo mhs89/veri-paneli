@@ -40,9 +40,11 @@ AN = orn._anahtar
 GRUPLAR = [{"KRDMA": 240.3e6, "KRDMB": 119.5e6, "KRDMD": 780.2e6}, {"ADANA": 88.2e6, "ADBGR": 82.9e6, "ADNAC": 165.3e6}]
 PAY_GRUBU = {k: g for g in GRUPLAR for k in g}
 # Kâr tablosunun geçen yıl sütunu raporun kendi özkaynak değişim tablosuyla çelişenler: özkaynak tablosundaki tutar (elle okundu).
-GECEN_YIL = {"KZBGY|2025Q2": 7219863617.0, "PEKGY|2025Q2": 561.2e6, "ZOREN|2016Q3": -381.2e6, "TSPOR|2025Q2": -625.8e6}
+GECEN_YIL = {"KZBGY|2025Q2": 7219863617.0, "PEKGY|2025Q2": 561.2e6, "ZOREN|2016Q3": -381.2e6, "TSPOR|2025Q2": -625.8e6,
+             "GSRAY|2017Q2": -144.7e6, "TAVHL|2019Q2": 460.0e6, "MOBTL|2022Q3": 107.0e6, "TMSN|2022Q3": 40.9e6, "TTKOM|2016Q3": -131.5e6,
+             "EGEEN|2016Q3": 83.4e6, "TURSG|2021Q2": 679.0e6, "AFYON|2018Q3": 26.2e6, "AFYON|2019Q1": -4.6e6}
 # Kâr tablosunda ana ortaklık satırı yanlış, bilançodaki dönem net kârı farklı olanlar (bilançodaki tutar).
-DONEM_KARI = {"PEKGY|2025Q2": 444.0e6, "AFYON|2017Q2": -5.9e6, "AFYON|2017Q3": 26.2e6, "AFYON|2019Q1": -14.5e6}
+DONEM_KARI = {"PEKGY|2025Q2": 444.0e6, "AFYON|2017Q2": -5.9e6, "AFYON|2017Q3": 26.2e6, "AFYON|2018Q3": 10.9e6, "AFYON|2019Q1": -14.5e6, "ALTNY|2024Q4": 304.4e6}
 
 
 def yeni_ad(k: str) -> str:

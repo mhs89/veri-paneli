@@ -16,8 +16,11 @@ for t in v.ev:
             continue
         gor.add((k, q))
         a, i = v._kap(k, q), v._isy(k, q)
-        if a[0] is None or i[0] is None or abs(i[0] / a[0] - 1) <= 0.02:
-            continue
+        if a[0] is not None and i[0] is None:         # ikinci kaynağı olmayanlar
+            r = v.rapor(k, q)
+            if r and r.get("no") and not r.get("eski"):
+                isler[(k, q)] = 0
+        continue
         g, f = v.tablo(k)[0], abs(i[0] / a[0] - 1)
         for x, w in ((q, "bu"), ((q[0] - 1, 4), "yıl")) if q[1] != 4 else ((q, "bu"),):
             r = v.rapor(k, x)
@@ -32,6 +35,10 @@ for t in v.ev:
 sira = sorted(isler, key=lambda z: -isler[z])[int(os.environ["PARCA"])::6]
 print("ayrışan dönem", len(gor), "bakılacak rapor", len(sira))
 basla = time.monotonic()
+if os.environ["PARCA"] == "0":
+    for q in ((2024, 2), (2024, 4), (2025, 2)):
+        r = v.rapor("GSRAY", q)
+        print("  GSRAY| tani", q, r and (r["bitis"], round(r["kum"]["net"] / 1e6, 1), round((r.get("kum0") or {}).get("net", 0) / 1e6, 1)))
 
 
 def bak(a):
