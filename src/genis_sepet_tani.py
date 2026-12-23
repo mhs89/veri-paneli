@@ -1,58 +1,48 @@
-"""Veri tanısı 6: fiyatı bölünmemiş sermaye artışları, KZBGY sütunları, iki kaynağın uzak düştüğü raporların iç tutarlılığı. (birleştirilmez)"""
-import httpx
+"""Veri tanısı 7: bölünme günleri, düzeltilmemiş bölünme kaldı mı, uzak düşen kârların bileşenleri. (birleştirilmez)"""
 import pandas as pd
-from src import genis_kur as gk, genis_veri as gv, kap_anlasma as ka, kap_bilanco as kb, oranlar as orn
+from src import genis_kur as gk, oranlar as orn
 
 v = gk.Veri()
+print("---- borsadan çıkmışların bölünmeleri")
+for x in v.bolunen:
+    print("  ", x)
 piy = v.k_gun.pct_change(fill_method=None).median(axis=1)
+print("---- sermaye artmış, fiyat o oranda düşmüş, ama düzeltilmemiş")
 hav = {k for d in v.ev.values() for k in d}
-print("---- fiyatı bölünmemiş, olay tablosunda olmayan artış: kod dönem oran beklenen | piyasaya göre en sert üç gün")
-for k in v.kodlar:
-    s = v._sermaye_serisi(k)
-    qs = list(s)
-    g = v.k_gun[k].dropna()
+for k in sorted(hav):
+    s, g = v._sermaye_serisi(k), v.k_gun[k].dropna()
     rel = g.pct_change() - piy.reindex(g.index)
-    for a, b in zip(qs, qs[1:]):
-        r = s[b] / s[a]
-        if r < 1.03:
+    for a, b in zip(list(s), list(s)[1:]):
+        e = s[a] / s[b] - 1
+        if e > -0.09:
             continue
-        x0, x1 = v._donem_sonu(k, a) - pd.Timedelta(days=60), v._donem_sonu(k, b) + pd.Timedelta(days=3)
-        if x1 < pd.Timestamp("2015-12-15") or x0 > pd.Timestamp("2026-12-10"):
+        w = rel[(rel.index > v._donem_sonu(k, a) - pd.Timedelta(days=75)) & (rel.index <= v._donem_sonu(k, b) + pd.Timedelta(days=100))]
+        w = w[w < -0.115]
+        for t, x in w.items():
+            i = v.adim.index.searchsorted(t)
+            if i < len(v.adim) and abs(v.adim[k].iloc[i] - 1) < 0.05:
+                print("  ", k, t.date(), "günlük", round(float(x), 3), "beklenen", round(e, 3), "adım", round(float(v.adim[k].iloc[i]), 3))
+print("---- günlük %25+ düşüş düzeltilmemiş")
+for k in sorted(hav):
+    g = v.k_gun[k].dropna().pct_change()
+    for t, x in g[g < -0.22].items():
+        i = v.adim.index.searchsorted(t)
+        if i < len(v.adim) and abs(v.adim[k].iloc[i] - 1) < 0.05:
+            print("  ", k, t.date(), round(float(x), 3))
+print("---- uzak kârlar: KAP bu dönem/geçen yıl sütunu/yıl sonu | İşY aynıları")
+m = lambda x: None if x is None else round(x / 1e6, 1)
+gor = set()
+for t in v.ev:
+    for k in v.ev[t]:
+        q = gk.gv.aciklanan(v.yayin(k), t)
+        if q is None or (k, q) in gor or k in gk.PAY_GRUBU:
             continue
-        if any(x0 - pd.Timedelta(days=60) <= t <= x1 + pd.Timedelta(days=30) for t in v.olaylar(k)):
+        gor.add((k, q))
+        a, i = v._kap(k, q), v._isy(k, q)
+        if a[0] is None or i[0] is None or abs(i[0] / a[0] - 1) <= 0.5:
             continue
-        ad = v.adim[k][(v.adim.index >= x0) & (v.adim.index <= x1 + pd.Timedelta(days=90))]
-        if (ad < 0.95).any():
-            continue
-        w = rel[(rel.index > x0) & (rel.index <= x1)].nsmallest(3)
-        print(f"{k} {orn._anahtar(b)} {s[a]/1e6:.0f}->{s[b]/1e6:.0f} {1/r-1:+.3f} | " + ", ".join(f"{t.date()} {z:+.3f}" for t, z in w.items()) + ("" if v.f["duz"].get(gk.yeni_ad(k)) is not None else "  (serisi yok)"))
-print("---- KZBGY")
-for q in ((2025, 2), (2024, 2), (2024, 4)):
-    r = v.rapor("KZBGY", q)
-    if not r:
-        print(q, "yok"); continue
-    print(q, r["no"], r.get("nitelik"), r.get("kum"), r.get("kum0"))
-    x = kb.ayristir(httpx.get(kb.URL.format(no=r["no"]), headers=ka.BASLIK, timeout=30, follow_redirects=True).text)
-    for rol, t in x["tablolar"].items():
-        for alan, d in t["satirlar"].items():
-            if "ProfitLoss" in alan and ("Parent" in alan or alan.endswith("ProfitLoss")):
-                print("   ", rol, t["sutunlar"], alan, d)
-print("---- uzak düşenlerin iç tutarlılığı: bu raporun geçen yıl sütunu, geçen yılın kendi raporu (aynı TL'ye çevrilmiş)")
-sat = []
-for a, r in v.kap.items():
-    k, q = a.split("|")
-    q = orn._q(q)
-    e = v.rapor(k, (q[0] - 1, q[1]))
-    if not e or not r.get("kum0") or not e.get("kum"):
-        continue
-    c = 1.0
-    if r["bitis"] >= "2024-01-01" and r["bicim"] == kb.GENEL:
-        c = gk.tms29.carpan(gk.kd._takvim(r["bitis"]), gk.kd._takvim(e["bitis"])) or 1.0
-    o = (r.get("bil") or {}).get("ozkaynak")
-    sat.append((k, a, r["kum0"]["net"] * v._kat(k, q, r), e["kum"]["net"] * c * v._kat(k, (q[0] - 1, q[1]), e), (o or 0) * v._kat(k, q, r)))
-d = pd.DataFrame(sat, columns=["k", "a", "x", "y", "oz"])
-f = (d["x"] - d["y"]).abs() / d["oz"].abs()
-print("rapor", len(d), "fark özkaynağın %1'inden az", round(float((f <= 0.01).mean()), 3), "%5'inden çok", int((f > 0.05).sum()))
-for i in f[f > 0.05].sort_values(ascending=False).index[:60]:
-    print("  ", d.at[i, "a"], f"{d.at[i,'x']/1e6:.0f} / {d.at[i,'y']/1e6:.0f} oz {d.at[i,'oz']/1e6:.0f}")
+        r, y = v.rapor(k, q), v.rapor(k, (q[0] - 1, 4))
+        g = v.tablo(k)[0]
+        z = [m(g["net"].get(gk.AN(x))) for x in (q, (q[0] - 1, q[1]), (q[0] - 1, 4))]
+        print(f"{k}|{gk.AN(q)} {m(r['kum']['net'])}/{m((r.get('kum0') or {}).get('net'))}/{m(((y or {}).get('kum') or {}).get('net'))} | {z[0]}/{z[1]}/{z[2]} özk {m(a[1])}")
 gk.kapi(v)

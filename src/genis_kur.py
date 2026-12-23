@@ -39,6 +39,8 @@ AN = orn._anahtar
 # piyasa değeri grupların toplamı (fiyat x o grubun payı).
 GRUPLAR = [{"KRDMA": 240.3e6, "KRDMB": 119.5e6, "KRDMD": 780.2e6}, {"ADANA": 88.2e6, "ADBGR": 82.9e6, "ADNAC": 165.3e6}]
 PAY_GRUBU = {k: g for g in GRUPLAR for k in g}
+# Kâr tablosunun geçen yıl sütunu raporun kendi özkaynak değişim tablosuyla çelişenler: özkaynak tablosundaki tutar (elle okundu).
+GECEN_YIL = {"KZBGY|2025Q2": 7219863617.0}
 
 
 def yeni_ad(k: str) -> str:
@@ -77,7 +79,9 @@ class Veri:
         1. TradingView'in bölünmeye göre düzeltilmiş serisi (ham).
         2. Bizim kurumsal_islem_duzelt o hafta bir DÜŞÜŞÜ silmişse onunki (TradingView'in atladığı artırım, büyük temettü).
         3. Bir YÜKSELİŞİ silmişse: yakında sermaye olayı varsa onunki, yoksa ham (gerçek yükseliş, ör. 03.2017 YESIL).
-        4. Sermaye olayı olmayan haftada ham ile bülten %5'ten çok ayrışıyorsa bülten (resmi kapanış)."""
+        4. Sermaye olayı olmayan haftada ham ile bülten %5'ten çok ayrışıyorsa bülten (resmi kapanış). Olay tablosu eksik olabilir
+           (AEFES 06.2025, TERA 10.2025): bülten düşmüş ve raporlardaki sermaye o dönemde artmışsa bölünmedir, ham kalır.
+        Hazır serisi olmayan (borsadan çıkmış) hissede bölünme günü _bedelsiz_bol ile bulunur."""
         out, arsiv, idx = {}, None, self.hk.index
         for k in self.kodlar:
             y = yeni_ad(k)
@@ -86,6 +90,7 @@ class Veri:
                 if arsiv is None:
                     arsiv = eg.arsiv_oku()
                 a = arsiv[arsiv["kod"] == k].drop_duplicates("tarih").set_index("tarih").sort_index()["kapanis"]
+                a = self._bedelsiz_bol(k, a)
                 out[k] = eg.sermaye_islemi_duzelt(a)[0].resample("W-FRI").last().reindex(idx)
                 continue
             ham, duz, b = ham.reindex(idx), duz.reindex(idx), self.hk[k]
@@ -94,7 +99,12 @@ class Veri:
             yakin = pd.Series([any(-10 <= (t - o).days <= 17 for o in olay) for t in idx], index=idx)
             son = b.last_valid_index()
             hedef = h.where(~(h / d < 0.97), d).where(~((h / d > 1.03) & yakin), d)
-            resmi = ~yakin & ((r / h - 1).abs() > 0.05) & (idx < son) & (hedef == h)
+            artis = pd.Series(False, index=idx)
+            s_ = self._sermaye_serisi(k)
+            for a, z in zip(list(s_), list(s_)[1:]):
+                if s_[z] / s_[a] > 1.03:
+                    artis |= (idx > self._donem_sonu(k, a) - pd.Timedelta(days=75)) & (idx <= self._donem_sonu(k, z) + pd.Timedelta(days=100))
+            resmi = ~yakin & ~(artis & (r / h < 0.95)) & ((r / h - 1).abs() > 0.05) & (idx < son) & (hedef == h)
             hedef = hedef.where(~resmi, r)
             azalis = [t for (t, c), (_, c0) in zip(list(self.olaylar(k).items())[1:], self.olaylar(k).items()) if c < c0]
             ters = (hedef / r < 0.95) & ~pd.Series([any(-10 <= (t - o).days <= 17 for o in azalis) for t in idx], index=idx) & (idx < son) & (r < 1.6)
@@ -107,6 +117,28 @@ class Veri:
             if k not in gv.AD_DEGISTI:
                 d.loc[d.index > son[k], k] = np.nan
         return d
+
+    def _bedelsiz_bol(self, k: str, a: pd.Series) -> pd.Series:
+        """Borsadan çıkmış hissenin %25'ten küçük bölünmesi (SODA, TRKCM, ANACM): raporda sermayenin arttığı dönemde, piyasaya göre
+        düşüşü beklenen orana (eski/yeni sermaye) en yakın gün; 3 puandan uzaksa bölünme yazılmaz."""
+        s = self._sermaye_serisi(k)
+        piy = self.k_gun.pct_change(fill_method=None).median(axis=1)
+        rel = a.pct_change() - piy.reindex(a.index)
+        a = a.copy()
+        self.bolunen = getattr(self, "bolunen", [])
+        for q, z in zip(list(s), list(s)[1:]):
+            b = s[q] / s[z] - 1
+            if not -0.25 < b < -0.03:
+                continue
+            w = rel[(rel.index > self._donem_sonu(k, q) - pd.Timedelta(days=30)) & (rel.index <= self._donem_sonu(k, z) + pd.Timedelta(days=60))]
+            if not len(w):
+                continue
+            t = (w - b).abs().idxmin()
+            tamam = abs(w[t] - b) <= 0.03
+            self.bolunen.append((k, str(t.date()), round(b, 3), round(float(w[t]), 3), [(str(i.date()), round(float(x), 3)) for i, x in w.nsmallest(3).items()], tamam))
+            if tamam:
+                a[a.index < t] *= 1 + b
+        return a
 
     def _adimlar(self) -> pd.DataFrame:
         """Ham / düzeltilmiş haftalık getiri oranı: 1'den farklıysa o hafta sermaye işlemi var."""
@@ -161,13 +193,13 @@ class Veri:
     def _kap(self, k: str, q) -> tuple[float | None, float | None, str]:
         """KAP ilk raporundan son 12 ay net kâr (ana ortaklık) ve özkaynak, raporun kendi TL'siyle."""
         r = self.rapor(k, q)
-        if not r or not r.get("kum") or not r.get("bil"):
+        if not r or not r.get("kum") or not r.get("bil") or r["kum"]["net"] == 0:     # 0: okunamamış satır (SODA 2015/4)
             return None, None, "KAP yok"
         kat, oz = self._kat(k, q, r), r["bil"]["ozkaynak"]
         if r["ay"] >= 12:
             return r["kum"]["net"] * kat, oz * kat, "KAP"
         y = self._yil_sonu(k, q, r)
-        if y is None or not r.get("kum0"):
+        if y is None or not r.get("kum0") or y["kum"]["net"] == 0:
             return None, oz * kat, "KAP yıl sonu yok"
         # Yıl sonu rakamını bu raporun TL'sine çeviren çarpan raporun kendisinde: aynı yıl sonu özkaynağının iki yazılışı.
         c, (a, b) = 1.0, ((r.get("bil0") or {}).get("ozkaynak_toplam"), (y.get("bil") or {}).get("ozkaynak_toplam"))
@@ -177,7 +209,8 @@ class Veri:
             if a and b:                       # rapor ne diyorsa o: TÜFE oranı mı, aynı tutar mı
                 nom = abs(a / b - 1) < abs(a / b / tufe - 1)
             c = 1.0 if nom else tufe
-        return (r["kum"]["net"] + y["kum"]["net"] * self._kat(k, (q[0] - 1, 4), y) / kat * c - r["kum0"]["net"]) * kat, oz * kat, "KAP"
+        net0 = GECEN_YIL.get(f"{k}|{AN(q)}", r["kum0"]["net"])
+        return (r["kum"]["net"] + y["kum"]["net"] * self._kat(k, (q[0] - 1, 4), y) / kat * c - net0) * kat, oz * kat, "KAP"
 
     def _kat(self, k: str, q, r: dict) -> float:
         """Birimi yanlış yazılmış rapor ('bin TL' / 'TL' / 'milyon TL'; VAKFN 2025, PGSUS 2021/1, THYAO 2015): sermayesi komşu
