@@ -4342,7 +4342,7 @@ def oneri_karti(d: dict | None) -> None:
 
 def giris_isaretleri_bolumu(d: dict | None) -> None:
     """Bugün > Hisseye giriş işaretleri: üç işaret, bugünkü değeri ve geldi / gelmedi."""
-    from src import beklenti_takvimi as bt
+    from src import beklenti_takvimi as bt, giris_isaretleri as gi
 
     bugun = datetime.now(TR_SAAT).date()
     bolum("Hisseye giriş işaretleri", "denenmemiş görüş")
@@ -4351,7 +4351,7 @@ def giris_isaretleri_bolumu(d: dict | None) -> None:
         return
     y = lambda v: "veri yok" if v is None else _oran_tr(v, 1)  # noqa: E731
     deger = [f"Faiz {y(d['politika'])}, fonlama {y(d['fonlama'])}" + (f" ({d['fonlama_tarihi']:%d.%m})" if d.get("fonlama_tarihi") else ""),
-             f"{'İndirim sayısı bilinmiyor' if d['indirim'] is None else f'{d['indirim']} indirim'}; enflasyon {y(d['tufe'])}, "
+             f"{ {None: 'İndirim sayısı bilinmiyor', 0: 'Henüz indirim yok'}.get(d['indirim'], f'{d['indirim']} indirim') }; enflasyon {y(d['tufe'])}, "
              f"önceki ay {y(d['tufe_onceki'])}",
              f"Bugün {'veri yok' if d['reel'] is None else _puan_metni(d['reel']) + ' puan'}"]
     satirlar = []
@@ -4364,7 +4364,7 @@ def giris_isaretleri_bolumu(d: dict | None) -> None:
                 v += ". Şu an koşul bozuldu"
         else:
             durum = "<b class='uyarirenk'>gelmedi</b>"
-        satirlar.append([f"<b>{i}. {x['ad']}</b><br><small>{v}</small>", x["parca"], durum])
+        satirlar.append([f"<b>{i}. {x['ad']}</b><br><small>{v}</small>", gi.KESIR[i - 1], durum])
     tablo(satirlar, ["İşaret ve bugünkü değer", "Parça", "Durum"], "isaret")
     ppk = next((t for t in bt.ppk_takvimi().get("kararlar") or [] if t > bugun), None)
     st.caption("Parça, hisseye ayırmak istediğin artışın ne kadarının BIST 30 fonuna geçeceği; işaret gelmezse para KTV'de "

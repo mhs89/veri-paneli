@@ -22,6 +22,7 @@ BASLANGIC = date(2026, 12, 22)   # planın yazıldığı gün; önceki indirimle
 FONLAMA_PAYI = 0.005             # fonlama maliyeti politika faizine bu kadar yakınsa "dönmüş" sayılır
 PARCA = ("dörtte biri", "dörtte biri", "kalan yarısı")
 OLCU = (0.25, 0.25, 0.50)
+KESIR = ("1/4", "1/4", "1/2")
 AD = ("İlk faiz indirimi, fonlama da politika faizinde", "İkinci indirim, enflasyon da düşüyor", "Reel faiz 5 puanın altında")
 # Denetim (22.12.2026'da biten dönemler, KTV vergi sonrası; BIST 30 fonu 3 yılda ZPX30, 5 yılda HSBC BIST 30 fonu)
 KIYAS = {"tarih": "22.12.2026", 3: {"KTV": 0.40, "BIST 30": 0.21}, 5: {"KTV": 0.33, "BIST 30": 0.49}}
