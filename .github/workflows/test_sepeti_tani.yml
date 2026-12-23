@@ -2,6 +2,7 @@ name: Test sepeti tanı
 on:
   push:
     branches: [claude/ileri-kayit-test-sepeti-tani]
+    paths: ["src/test_sepeti_tani.py"]
 permissions:
   contents: read
 jobs:

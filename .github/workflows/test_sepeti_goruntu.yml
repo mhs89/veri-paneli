@@ -1,0 +1,26 @@
+name: Test sepeti görüntü
+on:
+  push:
+    branches: [claude/ileri-kayit-test-sepeti-tani]
+    paths: ["goruntu_app.py", ".github/workflows/test_sepeti_goruntu.yml"]
+permissions:
+  contents: read
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - run: |
+          streamlit run goruntu_app.py --server.headless true --server.port 8599 > s.txt 2>&1 &
+          sleep 12
+          curl -s localhost:8599/_stcore/health
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=430,760 --force-device-scale-factor=2 --timeout=25000 --virtual-time-budget=60000 --screenshot=g.png http://localhost:8599 || true
+          tail -5 s.txt; ls -l g.png
+      - uses: actions/upload-artifact@v4
+        with: {name: g, path: g.png}
