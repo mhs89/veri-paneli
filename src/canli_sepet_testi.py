@@ -104,7 +104,7 @@ class Canli:
         out = {}
         for k in sorted(set(self.v.kodlar) | set(kat.columns)):
             e = self._eski(kat, k)
-            e = e.dropna() if e is not None else pd.Series(dtype=float)
+            e = e.dropna() if e is not None and len(e.dropna()) else pd.Series(dtype=float, index=pd.DatetimeIndex([]))
             out[k] = pd.concat([e[e.index < self.idx[0]], t[k]]) if k in t else e
         d = pd.DataFrame(out).sort_index().reindex(self.idx.union(pd.date_range("2014-01-03", self.idx[0], freq="W-FRI")))
         return d.fillna(0.0).rolling(52, min_periods=1).sum()
