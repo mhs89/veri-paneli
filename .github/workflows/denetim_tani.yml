@@ -66,4 +66,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python -u t/tani/metin.py 1666798 1594421 1713350 1708960 1713401 1712819 1708876 1712651 1712840 1709556 1710110 1688504 1639865 2>&1
+      - run: python -u t/tani/metin.py 1657026 1715426 1666350 1705596 >&1
