@@ -91,7 +91,7 @@ jobs:
   prova:
     if: inputs.prova == 'evet' || inputs.prova == 'mali'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300   # kaynak yavaşken 90 dakikayı aştı (23.12.2026); asıl işle aynı sınır
     permissions:
       contents: read
     steps:
