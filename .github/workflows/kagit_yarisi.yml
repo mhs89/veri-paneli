@@ -1,0 +1,41 @@
+name: Kagit yarisi (KTV, BIST 30 fonu, sepet)
+
+# src/kagit_yarisi.py: üçünün aynı günden getirisi ve en büyük düşüşü -> raporlar/kagit_yarisi.json (gizli repo).
+# Ocak 2027 dengelemesine kadar yalnız "başlamadı" yazar. Yalnız bilgi. Saat: zamanlayici.yml (hafta içi 18:30).
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  yaris:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests/test_kagit_yarisi.py tests/test_on_kayit_kilidi.py
+      - name: Yarış
+        run: python -m src.kagit_yarisi
+      - name: Gizli repoya kaydet
+        if: env.KISISEL_REPO != '' && hashFiles('raporlar/kagit_yarisi.json') != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/kagit_yarisi.json"
+          mesaj: "Kâğıt yarışı"

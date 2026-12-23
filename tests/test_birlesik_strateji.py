@@ -109,3 +109,15 @@ def test_sepet_sektoru_asil_ise_gore(monkeypatch):
     harita = aa.is_sektoru_haritasi({"FROTO": "Metal eşya, makine", "ASTOR": "Metal eşya, makine", "AKBNK": "Banka"})
     assert harita["FROTO"] == "Otomotiv üreticileri" and harita["AKBNK"] == "Banka"
     assert harita["FROTO"] != harita["ASTOR"]
+
+
+def test_hisse_basina_pay_en_cok_onda_bir_bos_yer_fonda():
+    """23.12.2026 denetimi: testte 10 yer vardı, boş yer fonda duruyordu; canlı 5 hisseye %20'şer veriyordu."""
+    assert bs.hisse_orani(5) == (0.1, 0.5) and bs.hisse_orani(10)[0] == 0.1 and abs(bs.hisse_orani(10)[1]) < 1e-9
+    assert bs.hisse_orani(0) == (0.0, 1.0) and bs.hisse_orani(4, None) == (0.25, 0.0)   # eski kayıt kendi kuralıyla ölçülür
+    k = {**_kayit("2027-01-04"), "hisse_ustu": bs.HISSE_USTU}
+    g = bs.donem_getirisi(k, {"A": 11.0, "B": 22.0, "BIST100": 100.0, "altin": 1000.0, "fon": 1.1})
+    fon = 0.1 * (1 - 0.175)
+    assert abs(g["strateji"] - (0.6 * 0.2 * 0.1 + (0.2 + 0.6 * 0.8) * fon)) < 1e-9
+    m = bs.rapor({**k, "reel_faiz": 0.03}, {"strateji": 1.0, "sabit": 1.0, "bist100": 1.0}, date(2027, 1, 4), "")
+    assert "| A | BIST 100 | %6 |" in m and "boş kalan %48 katılım fonunda" in m and "alım talimatı değildir" in m

@@ -1384,10 +1384,11 @@ def test_ozette_piyasa_kapisi_ve_dagilim(sahte_veri, monkeypatch):
     at.run()
     assert not at.exception, [e.message for e in at.exception]
     metin = _sayfa_metni(at)
-    # Bugün: ne yapılacağı ve paylar; neden ve piyasa işareti Piyasa sayfasında
+    # Bugün: öneri, altında kâğıttaki paylar; bantlar ve piyasa işareti Piyasa sayfasında
     assert all(x in metin for x in ("</i>Hisse <b>%40</b>", "</i>Altın <b>%20</b>", "</i>Fon <b>%40</b>"))
-    assert "Bugün işlem gerekmiyor" in metin or "Bu ay dengeleme ayı" in metin
-    assert metin.lower().count("yatırım tavsiyesi") == 1 and "Piyasa işareti" not in metin and "reel faiz" not in metin
+    assert "Para KTV'de kalsın, sepeti alma" in metin and "alım önerisi değil" in metin   # 23.12.2026 denetimi
+    assert metin.index("sepeti alma") < metin.index("Kâğıt üzerindeki strateji") < metin.index("</i>Hisse <b>%40</b>")
+    assert metin.lower().count("yatırım tavsiyesi") == 1 and "Piyasa işareti" not in metin
     _ac(at, sayfa="Piyasa")
     metin = _sayfa_metni(at)
     assert "Piyasa işareti: Zayıf" in metin and "%19 altında" in metin
@@ -1874,7 +1875,7 @@ def test_ozette_hisse_sepeti_ve_puanin_anlami(sahte_veri, monkeypatch):
     satirlar = {b.key: b.label for b in at.button if b.key and b.key.startswith("satir_dugme_sepet_")}
     assert list(satirlar) == ["satir_dugme_sepet_BBBBB", "satir_dugme_sepet_AAAAA"]   # canlı skoru yüksek olan üstte
     assert "**4,6**" in satirlar["satir_dugme_sepet_BBBBB"]
-    assert "getiri bununla ölçülür" in metin and "2 hisse, eşit ağırlık" in metin and "%30,0" in metin
+    assert "getiri bununla ölçülür" in metin and "<b>%10</b> kadarı; boş kalan <b>%80</b> fonda" in metin   # testteki pay
     assert "takip listesinden" in metin and "Faktör puanı yüksek, sepette olmayanlar" in metin and "Sepete dahil değil" in metin
     assert metin.index("Faktör puanı yüksek") < metin.index("CCCCC") and ("0,84" in metin or "0,85" in metin)
     assert "AAAAA" not in metin                                 # sepetteki hisse faktör bölümünde tekrar etmez
@@ -2211,7 +2212,7 @@ def test_ozet_telefon_duzeni_onemli_satirlar_ustte(sahte_veri, monkeypatch, saht
     _ac(at)
     # Bugün: kart, sepet, takip, piyasa özeti; hepsi açık ve bu sırada
     metin = _sayfa_metni(at)
-    sira = [metin.index(x) for x in ("class='kart karar'", ">Sepetim<", ">Takip ettiklerimde yeni<", ">Piyasa özeti<")]
+    sira = [metin.index(x) for x in ("class='kart karar'", ">Hisseye giriş işaretleri<", ">Kâğıt üzerindeki strateji<", ">Kâğıt sepet<", ">Takip ettiklerimde yeni<", ">Piyasa özeti<")]
     assert sira == sorted(sira)
     assert any((b.key or "") == "satir_dugme_sepet_AAAAA" for b in at.button)
     ust = metin[metin.index(">Piyasa özeti<"):]

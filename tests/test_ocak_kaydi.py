@@ -325,7 +325,7 @@ def test_temmuzda_geride_kalan_sepet_kapanmaz(ortam, monkeypatch):
     assert h["mod"] == "birlesik" and [x["kod"] for x in h["hisseler"]] == ["YENI"] and "Ocak 2028" in h["not"]
 
 
-def test_karar_karti_beklemeyi_ve_nedenini_yazar(ortam, monkeypatch):
+def test_kagit_strateji_beklemeyi_ve_nedenini_yazar(ortam, monkeypatch):
     from datetime import datetime
 
     import streamlit_app as sa
@@ -339,7 +339,8 @@ def test_karar_karti_beklemeyi_ve_nedenini_yazar(ortam, monkeypatch):
     yazilan = []
     monkeypatch.setattr(sa, "datetime", Saat)
     monkeypatch.setattr(sa.st, "markdown", lambda m, **k: yazilan.append(m))
-    sa.karar_karti({"kapi": {"rejim": "yukselis", "fark": 0.05}})
+    monkeypatch.setattr(sa.st, "caption", lambda m, **k: yazilan.append(m))
+    sa.strateji_dagilimi({"kapi": {"rejim": "yukselis", "fark": 0.05}})
     m = " ".join(yazilan)
     assert "Aralık 2026 TÜFE'si bekleniyor" in m and "08.12" in m or "8 Aralık" in m
     assert "%40" in m and "%60" not in m

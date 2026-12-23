@@ -291,7 +291,8 @@ def _birlesik_uygula(r: dict, h: dict | None, bugun: date) -> None:
     r["birlesik_listede"] = r["kod"] in kodlar
     dengeleme = date.fromisoformat(h["tarih"])
     if r["birlesik_listede"]:
-        pay = h["dagilim"]["hisse"] / max(len(kodlar), 1)
+        from src.birlesik_strateji import hisse_orani
+        pay = h["dagilim"]["hisse"] * hisse_orani(len(kodlar), h.get("hisse_ustu"))[0]
         r["gerekce"] += f"; birleşik stratejinin listesinde (hedef pay %{pay*100:.0f})"
     elif (bugun - dengeleme).days <= 7:
         r["oneri"] = "ÇIK"

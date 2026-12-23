@@ -1,0 +1,17 @@
+# KÂĞIT ÜZERİNDE YARIŞ: KTV, BIST 30 fonu ve sepet (KİLİTLİ). Yazıldı: 23.12.2026, yarış başlamadan (04.01.2027) ÖNCE.
+# İstek: Mustafa 23.12.2026 "Üçünü de yap". Okuyan kod: src/kagit_yarisi.py. SHA-256 tests/test_on_kayit_kilidi.py'de.
+# Yalnız bilgi: puan, liste, sepet ve kilitli ileri_kayit_2027*.yaml kararı buna bakmaz. Yatırım tavsiyesi değildir.
+baslangic: "2027-01-04"     # Ocak 2027 dengelemesi daha geç yazılırsa yarış o gün başlar; üçü hep aynı gün başlar
+para_tl: 100000
+fonlar:
+  ktv: {kod: KTV, tefas: KTV, ad: "KTV", stopaj: 0.175}
+  bist30: {kod: ZPX30, tefas: ZBB, ad: "BIST 30 fonu", stopaj: 0.0}      # hisse yoğun borsa fonu: kazançta stopaj yok
+sepet:
+  hisse_ustu: 0.10          # hisse başına paranın en çok %10'u; boş kalan KTV'de (testteki gibi)
+  yenileme: "Birleşik stratejinin dengelemesi (Ocak ve Temmuz); arada hisseler alındığı adetle tutulur"
+maliyet_tek_yon: 0.002      # borsada alım ya da satımda tutarın binde 2'si: sepet hisseleri ve ZPX30. TEFAS'taki KTV'de yok
+temettu_net: 0.85           # sepet hissesinin temettüsü %15 stopajdan sonra aynı hisseye eklenir; fonların temettüsü fiyatında
+olcum: >-
+  Aynı günün kapanışında aynı parayla girilir. TEFAS'ın D günü fiyatı bir önceki işlem gününün kapanışını taşıdığı için
+  fon değeri bir gün geri hizalanır. Getiri vergi sonrası (KTV kazancından %17,5). En büyük düşüş günlük kapanışlardan,
+  yarışın içindeki en yüksek değere göre. Son satışın masrafı düşülmez (üçünde de).

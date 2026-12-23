@@ -142,7 +142,7 @@ kovalar:
   hisse_aktif:
     ad: "Hisse seçen fonlar"
     tur: aktif
-    pay_notu: "Yeri: hisse payının içinde. Kendi sepetinizle aynı işi yapar, üstüne değil yerine düşünülür."
+    pay_notu: "Yeri: hisse payının içinde, BIST 30 fonunun yanına küçük bir çeşit."
     aciklama: "Hisseleri yöneticisi seçer. Geçmişte öne geçenin sonra da geçeceği gösterilemiyor; bu yüzden önce ücrete ve kötü dönemde dayanmasına bakıldı."
     kiyas: {tur: endeks, kod: XU100, ad: "BIST 100 (temettü dahil)"}
     stopaj: 0.0
@@ -165,7 +165,7 @@ kovalar:
   bist30:
     ad: "BIST 30 endeks fonu"
     tur: endeks
-    pay_notu: "Yeri: hisse payının yarısı (18.12.2026 kararınız)."
+    pay_notu: "Yeri: hisse almak isterseniz burası; sepet yalnız kâğıt üzerinde izlenir (23.12.2026 denetimi)."
     aciklama: "En büyük 30 şirketi endeksteki oranlarıyla tutar. İyi fon ucuz, büyük ve endeksine yakın olandır; endeksi çok geçen başka bir şey yapıyor demektir."
     kiyas: {tur: endeks, kod: XU030, ad: "BIST 30 (temettü dahil)"}
     stopaj: 0.0

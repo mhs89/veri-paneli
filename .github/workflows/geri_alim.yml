@@ -1,0 +1,41 @@
+name: Geri alimlar (KAP)
+
+# src/geri_alim.py: süren pay geri alım programları -> data/geri_alim.json (gizli repo). İlk koşu son 12 ayın bildirimlerini
+# tarar (~10 dk), sonra yalnız yeni bildirim okunur. Yalnız bilgi, puana girmez. Saat: zamanlayici.yml (hafta içi 06:00).
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash .github/calistir.sh {0}   # gizli modda adım çıktıları kayda yazılmaz
+
+jobs:
+  geri-alim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests/test_geri_alim.py
+      - name: Geri alımlar
+        run: python -m src.geri_alim
+      - name: Gizli repoya kaydet
+        if: env.KISISEL_REPO != '' && hashFiles('data/geri_alim.json') != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "data/geri_alim.json"
+          mesaj: "Geri alımlar"
