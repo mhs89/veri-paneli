@@ -293,9 +293,13 @@ def sektorlu_sepet(sec: dict, k: pd.DataFrame, is_sektoru: dict, rng) -> dict[st
 
 # ----------------------------------------------------------------- veri kapısı (K1-K6 genis_kur; ekler burada)
 def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
-    """K7 KAP satış, amortisman, nakit akışı, borç, nakit, cari oran: iki kaynağın oranı %2 içinde >= %85, %50'den uzak <= %5 (her kalem).
+    """K7 KAP satış, brüt kâr, amortisman, nakit akışı, borç, nakit, cari oran: iki kaynağın oranı %2 içinde >= %85, %50'den uzak <= %5
+       (her kalem). İş Yatırım geçmişi şirketin sonraki raporundaki haliyle yeniden yazıyor: rakamı şirketin BİR SONRAKİ YILIN raporundaki
+       geçen yıl sütunuyla tutuyorsa ilk rapor yanlış okunmuş değil, şirket sonradan değiştirmiştir (uyan sayılır, payı yazılır). İlk hali
+       kaynakta hiç kalmayan 2022/4-2023/3 ve finans kolu olan şirketin satışı (canlı kod o oranları zaten kullanmaz) karşılaştırılmaz.
     K8 canlı fonksiyonun son 12 ay kârı ve özkaynağı, genis_kur'un sınanmış rakamıyla %1 içinde >= %97.
-    K9 sektör endeksleri: hepsi var, haftalık değişim en çok %40, 2016'dan beri boş hafta yok (yeni endeks ayrı yazılır).
+    K9 sektör endeksleri: hepsi var, 2016'dan beri boş hafta en çok 3; haftalık değişim beş günlük fiyat sınırının içinde (+%61/-%41) ve
+       %25'i aşan haftada üye hisselerin eşit ağırlıklı getirisi aynı yönde ve en az üçte biri kadar.
     K10 fiyat geçmişinin eklendiği kopya ile onarılmış serinin 2016 haftalık getirileri: hisselerin >= %95'inde korelasyon >= 0,95.
     K11 kapsama: havuzda puanı olan >= %95; bağlam 250'sinde oranı olan her kararda >= %80."""
     v, s = c.v, {}
@@ -309,22 +313,30 @@ def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
         for a in k.index:
             q = gv.aciklanan(v.yayin(a), t)
             r, x = c.rapor(a, q), c._eski(c.mali, a) or {}
-            if not r or r["bicim"] != kb.GENEL or gk.yeni_ad(a) in gk.PAY_GRUBU:
+            if not r or r["bicim"] != kb.GENEL or gk.yeni_ad(a) in gk.PAY_GRUBU or q in gv.KAP_CEYREK:
                 continue
+            finans_kolu = abs(r["kum"].get("finans_brut") or 0) > gk.orn.FINANS_KOLU_PAYI * abs(r["kum"].get("brut") or 0)
+            sonra = c.rapor(a, (q[0] + 1, q[1])) or {}
             r["bil"]["borc"] = sum(r["bil"].get(b) or 0.0 for b in kd.BORC)
             for ad, (tab, p1, p2, i1, i2) in ESLE.items():
+                if tab == "kum" and finans_kolu:
+                    continue
                 kk = gk.orn._bol(r[tab].get(p1), r[tab].get(p2))
+                k0 = gk.orn._bol((sonra.get("kum0") or {}).get(p1), (sonra.get("kum0") or {}).get(p2)) if tab == "kum" else None
                 ii = gk.orn._bol((x.get(i1) or {}).get(AN(q)), (x.get(i2) or {}).get(AN(q)))
                 if kk is not None and ii is not None:
-                    f[ad].append((a, AN(q), abs(kk), abs(ii)))
+                    f[ad].append((a, AN(q), abs(kk), abs(ii), np.nan if k0 is None else abs(k0)))
     s["K7"] = True
     for ad, l in f.items():
-        d = pd.DataFrame(l, columns=["kod", "q", "kap", "isy"]).drop_duplicates(["kod", "q"])
+        d = pd.DataFrame(l, columns=["kod", "q", "kap", "isy", "sonra"]).drop_duplicates(["kod", "q"])
         e = (d["kap"] - d["isy"]).abs()
         g = e / d[["kap", "isy"]].max(axis=1).clip(lower=1e-9)
-        ok, uzak = (g <= 0.02) | (e <= 0.002), (g > 0.5) & (e > 0.02)
+        ayni = (g <= 0.02) | (e <= 0.002)
+        e2 = (d["sonra"] - d["isy"]).abs()
+        ok = ayni | (e2 <= 0.02 * d[["sonra", "isy"]].max(axis=1)) | (e2 <= 0.002)
+        uzak = ~ok & (g > 0.5) & (e > 0.02)
         s["K7"] &= bool(ok.mean() >= 0.85 and uzak.mean() <= 0.05)
-        yaz(f"K7 {ad}: {len(d)} dönem, uyan %{ok.mean()*100:.1f}, çok uzak %{uzak.mean()*100:.1f}: "
+        yaz(f"K7 {ad}: {len(d)} dönem, uyan %{ok.mean()*100:.1f} (aynı %{ayni.mean()*100:.1f}, gerisini şirket sonraki yılın raporunda değiştirmiş), çok uzak %{uzak.mean()*100:.1f}: "
             + "; ".join(f"{r.kod}|{r.q} {r.kap:.2f}/{r.isy:.2f}" for r in d[uzak].itertuples())[:1500])
         yaz("   yıllara göre uyum: " + str(ok.groupby(d["q"].str[:4]).mean().round(2).to_dict()))
     kot, n = [], 0
@@ -342,7 +354,17 @@ def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
     sic = {e: round(float(y.pct_change(fill_method=None).abs().max()), 2) for e, y in x.items()}
     yeni = {e: str(y.dropna().index[0].date()) for e, y in b.items() if y.dropna().index[0] > pd.Timestamp("2015-01-01")}
     bos = {e: int(y.loc[y.first_valid_index():].isna().sum()) for e, y in x.items()}
-    s["K9"] = not eksik and max(sic.values()) <= 0.40 and max(bos.values()) <= 3
+    g_, buyuk, kotu9 = c.fiyat.pct_change(fill_method=None), [], []
+    for e, y in x.items():
+        z = y.pct_change(fill_method=None)
+        for t, d_ in z[z.abs() > 0.25].items():
+            u = g_.loc[t, [k for k in g_ if c.harita.get(k) == evren.SEKTOR_ENDEKSLERI.get(e)]].dropna() if e != "XU100" else g_.loc[t].dropna()
+            o = float(u.mean()) if len(u) else np.nan
+            buyuk.append(f"{e} {t.date()} {d_:+.2f} (üye {len(u)}: {o:+.2f})")
+            if not (-0.41 <= d_ <= 0.62 and o / d_ >= 1 / 3):
+                kotu9.append(buyuk[-1])
+    s["K9"] = not eksik and not kotu9 and max(bos.values()) <= 3
+    yaz(f"   %25'i aşan haftalar {buyuk}; açıklanamayan {kotu9}")
     yaz(f"K9 sektör endeksi: eksik {eksik}, sonradan başlayan {yeni}, en büyük haftalık değişim {max(sic.items(), key=lambda z: z[1])}, boş hafta {({e: y for e, y in bos.items() if y})}")
     kor = {}
     for k in v.kodlar:
