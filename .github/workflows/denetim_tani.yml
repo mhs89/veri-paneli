@@ -28,14 +28,14 @@ jobs:
         env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}"}
   pgsus:
     if: contains(github.event.head_commit.message, '[pgsus]')
-    strategy: {fail-fast: false, matrix: {taraf: [eski, yeni]}}
+    strategy: {fail-fast: false, matrix: {taraf: [eski]}}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: {path: tani}
       - uses: actions/checkout@v4
-        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && '9fd925c' || 'main' }}"}
+        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && '9fd925c56b435ff22082b1ab2dbfec8c2f2a8b79' || 'main' }}"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
