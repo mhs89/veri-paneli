@@ -26,6 +26,7 @@ jobs:
           openssl smime -encrypt -aes256 -outform PEM -in c.txt .github/tani.pem
 
   prova:
+    needs: tani
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

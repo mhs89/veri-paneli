@@ -38,6 +38,7 @@ havuz = s["havuz"]["likit30"] + s["havuz"]["diger"]
 tn = kts.tanim()
 from src import adil_test as at, model_testi as mt, sektor_durumu as sd
 t = ik.hafta(kapanis.index, bugun)
+kapanis, tutar = kts.fiyat_tamamla(evren.evren_verisi(tanilama=False), kapanis, tutar, t)
 sira = at.likit_evren(tutar, kapanis, t, 250)
 k = kts.kesit(evren.evren_verisi(tanilama=False), sira, mt.fiyat_olculeri(kapanis[sira], endeks), tutar.loc[t] / 5, t, lambda x: sd.sektor_puani(x)[1], tn)
 on = list(k["on_skor"].sort_values(ascending=False).head(40).index)
@@ -46,4 +47,5 @@ print(json.dumps({"hafta": s["hafta"], "test": s["hisseler"], "fonda": s["fonda"
                   "kayitli_sepet": ik.sepet_son(bugun),
                   "neden": {a: {"likit_sira": sira.index(a) + 1 if a in sira else None, "b100": a in b100, "b30": a in b30, "sektor": harita.get(a),
                                 "test_skor": None if a not in k.index else float(k.at[a, "skor"]), "on40": a in on,
-                                "bicak": None if a not in k.index else bool(k.at[a, "bicak"])} for a in tum}}, ensure_ascii=False))
+                                "bicak": None if a not in k.index else bool(k.at[a, "bicak"])} for a in sorted(set(tum) | {"TCELL"})}, "ust": k.loc[on].sort_values("skor", ascending=False)["skor"].head(18).to_dict()}, ensure_ascii=False))
+# deneme 3
