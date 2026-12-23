@@ -313,7 +313,7 @@ def test_prova_hicbir_kayda_yazmaz(kayit_ortami, monkeypatch, tmp_path):
     m = (tmp_path / "ozet.txt").read_text(encoding="utf-8")
     assert "SONUÇ: hepsi dolu" in m and "Mali veri: evrendeki" in m, m
     assert "04.01.2027 dengelemesi Aralık 2026 TÜFE'sini bekler" in m and "eldeki Kasım 2026" in m
-    assert "Test sepeti (kâğıtta): 1 hisse" in m
+    assert "Test sepeti (kâğıtta): 1 hisse" in m and "Fiyatı inmeyen hisse: 0, çok işlem görenlerden 0." in m
     assert "YENI" not in m and "ESKI" not in m      # özet herkese açık: hisse kodu yok
 
 
@@ -396,3 +396,119 @@ def test_mali_veri_eksikken_kayit_yazilmaz(kayit_ortami, monkeypatch):
     assert ik.main() == 1 and not list(kayit_ortami.glob("kayit_2027*"))
     monkeypatch.setattr(ik, "mali_kapsama", lambda ev, g: 2)
     assert ik.main() == 0 and list(kayit_ortami.glob("kayit_2027*"))
+
+
+# ------------------------------------------------ fiyatı inmeyen hisse (23.12.2026, config/ileri_kayit_2027_fiyat.yaml)
+def _inmeyen(monkeypatch, kodlar, hacim=None):
+    """Kaynak bu hisseleri yeniden istenmesine rağmen vermedi."""
+    from src import evren
+    from src import toplam_getiri as tg
+    asil = tg.uzun_veri_toplam
+    monkeypatch.setattr(tg, "uzun_veri_toplam", lambda *a: (*asil(*a)[:4], {"inmeyen": kodlar}))
+
+    def ev(**k):
+        if hacim is None:
+            raise TimeoutError
+        return pd.DataFrame({"hacim_3a_mn_usd": hacim})
+    monkeypatch.setattr(evren, "evren_verisi", ev)
+
+
+BUYUK = pd.Series(range(500, 300, -1), index=[f"X{i}" for i in range(200)], dtype=float)
+
+
+def test_cok_islem_goren_hisse_eksikse_kayit_ertesi_gune_kalir(kayit_ortami, monkeypatch):
+    from src import dengeleme_kosulu as dk
+    from src import toplam_getiri as tg
+    _borsapy(monkeypatch)
+    bs.main()
+    asil = tg.uzun_veri_toplam
+    _inmeyen(monkeypatch, ["X5"], BUYUK)
+    assert ik.main() == 1 and not list(kayit_ortami.glob("kayit_2027*"))
+    kok = kayit_ortami.parent.parent.parent
+    assert dk.zincir_durumu(date(2027, 1, 5), kok)["kayit"]                 # ertesi günkü zamanlayıcı koşusu yeniden dener
+    monkeypatch.setattr(ik, "date", _gun(2027, 1, 5))
+    monkeypatch.setattr(tg, "uzun_veri_toplam", asil)
+    assert ik.main() == 0
+    dosya = [p.name for p in kayit_ortami.glob("kayit_2027*")]
+    k = _oku(kayit_ortami, "kayit_2027-01-05.json")
+    assert dosya == ["kayit_2027-01-05.json"] and k["fiyati_inmeyen"] == [] and k["hafta"] == "2027-01-01"
+    assert k["test_sepeti"]["secim"] == "2027-01-05"
+    monkeypatch.setattr(ik, "date", _gun(2027, 1, 6))                       # yedek koşu ikinci kayıt yazmaz, yazılanı değiştirmez
+    assert ik.main() == 0
+    assert [p.name for p in kayit_ortami.glob("kayit_2027*")] == dosya and _oku(kayit_ortami, dosya[0]) == k
+
+
+def test_ayin_15inde_eldekiyle_yazilir_eksik_adiyla_gorunur(kayit_ortami, monkeypatch):
+    _borsapy(monkeypatch)
+    bs.main()
+    _inmeyen(monkeypatch, ["X5", "X190"], BUYUK)
+    monkeypatch.setattr(ik, "date", _gun(2027, 1, 14))
+    assert ik.main() == 1 and not list(kayit_ortami.glob("kayit_2027*"))
+    monkeypatch.setattr(ik, "date", _gun(2027, 1, 15))
+    assert ik.main() == 0
+    assert _oku(kayit_ortami, "kayit_2027-01-15.json")["fiyati_inmeyen"] == ["X190", "X5"]
+    assert "Fiyatı inmeyen 2 hisse var (1 tanesi" in (ik.KOK / "raporlar" / "ileri_kayit_ozet.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("kod,hacim,erteler", [("X190", BUYUK, False), ("X190", None, True), ("B", BUYUK, True)])
+def test_hangi_eksik_kaydi_erteler(kayit_ortami, monkeypatch, kod, hacim, erteler):
+    """Az işlem gören ertelemez; hacim okunamazsa ya da hisse son kaydın evrenindeyse erteler."""
+    _borsapy(monkeypatch)
+    bs.main()
+    _inmeyen(monkeypatch, [kod], hacim)
+    assert ik.main() == int(erteler) and bool(list(kayit_ortami.glob("kayit_2027*"))) != erteler
+
+
+def test_yarim_kalan_kayda_eksik_fiyatla_izleme_listesi_eklenmez(kayit_ortami, monkeypatch):
+    _borsapy(monkeypatch)
+    bs.main()
+    ekle = ik.izlemeyi_ekle
+    monkeypatch.setattr(ik, "izlemeyi_ekle", lambda *a: (_ for _ in ()).throw(TimeoutError("yarıda kaldı")))
+    with pytest.raises(TimeoutError):
+        ik.main()
+    monkeypatch.setattr(ik, "izlemeyi_ekle", ekle)
+    monkeypatch.setattr(ik, "date", _gun(2027, 1, 5))
+    _inmeyen(monkeypatch, ["X5"], BUYUK)
+    assert ik.main() == 1
+    assert not any(a.startswith("L2") for a in _oku(kayit_ortami, "kayit_2027-01-04.json")["listeler"])
+
+
+def test_reddedilen_fiyat_yeniden_istenir(monkeypatch):
+    import sys
+    import types
+
+    from src import geri_test, veri
+    from src import sinyal_testi as st
+    from src import toplam_getiri as tg
+    gunler = pd.bdate_range("2025-01-01", periods=300)
+    seri = pd.DataFrame({"Open": 10.0, "High": 10.0, "Low": 10.0, "Close": 10.0, "Volume": 5.0}, index=gunler)
+    say: dict = {}
+
+    class Hisse:
+        def __init__(self, kod, **k):
+            self.kod = kod
+    monkeypatch.setitem(sys.modules, "borsapy", types.SimpleNamespace(Ticker=Hisse, Index=Hisse, Inflation=None))
+
+    def tarihce(nesne, bas, ad="", *a):
+        if isinstance(nesne, Hisse):
+            say[ad] = say.get(ad, 0) + 1
+            if ad == "HIC" or (ad == "GEC" and say[ad] < 3):
+                raise ConnectionError("429")
+            if ad == "BOS":
+                return seri.iloc[:0]
+            if ad == "YENI":
+                return seri.iloc[-50:]
+        return seri
+    monkeypatch.setattr(st, "uzun_tarihce", tarihce)
+    monkeypatch.setattr(st, "fiyatlar_ekle_cikanlar", lambda f: [])
+    monkeypatch.setattr(st, "tam_seri", lambda fn, bas, ad: geri_test._haftalik(seri)["Close"] if ad == "XU100" else
+                        pd.DataFrame({"MonthlyInflation": 1.0}, index=pd.date_range("2025-01-01", periods=14, freq="MS")))
+    monkeypatch.setattr(veri, "_standartlastir", lambda d: d)
+    monkeypatch.setattr(tg, "isy_verisi", lambda k: ({}, {}))
+    kodlar = ["TAM", "GEC", "HIC", "BOS", "YENI"]
+    f, *_, b = tg.uzun_veri_toplam(kodlar, "2025-01-01", 2, 3, 0.0)
+    assert set(f) == {"TAM", "GEC"} and b["inmeyen"] == ["BOS", "HIC"]
+    assert say == {"TAM": 1, "GEC": 3, "HIC": 4, "BOS": 4, "YENI": 1}
+    say.clear()
+    f, *_, b = tg.uzun_veri_toplam(kodlar, "2025-01-01", 2)                   # öbür kullananlar için eskisi gibi: tek istek
+    assert set(f) == {"TAM"} and say["GEC"] == 1 and b["inmeyen"] == ["BOS", "GEC", "HIC"]

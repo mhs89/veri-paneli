@@ -41,6 +41,7 @@ BASLANGIC = {**IZLEME, "P kâr sürprizi (elendi)": date(2026, 12, 12)}
 P_GECIKME_EK = 30
 # Kilitli ön kayıt (config/ileri_kayit_2027.yaml, 15.12.2026): çeyreklik dört dönem, rastgele + sektör eşli rastgele
 ON_KAYIT_2027 = KOK / "config" / "ileri_kayit_2027.yaml"
+FIYAT_2027 = KOK / "config" / "ileri_kayit_2027_fiyat.yaml"   # fiyatı inmeyen hisse (23.12.2026, kilitli)
 DONEM_TOHUM = 2027
 PARALEL = 6
 BICAK_SKOR = 3.2
@@ -544,20 +545,40 @@ def rapor(satirlar: list[dict]) -> tuple[str, list[str]]:
 
 
 def veri_al():
-    """Haftalık kapanış, BIST 100, TÜFE, temettü katkısı ve 26 haftalık ortalama işlem tutarı."""
+    """Haftalık kapanış, BIST 100, TÜFE, temettü katkısı ve 26 haftalık ortalama işlem tutarı. Yeniden istenmesine rağmen fiyatı
+    inmeyen hisseler kapanis.attrs["inmeyen"]'de."""
     import borsapy as bp
 
     from src import temel_skor
     from src import toplam_getiri as tg
 
     evren_tum = [c["symbol"] for c in bp.Index(temel_skor.kurallari_oku()["geri_test"].get("evren_endeks", "XUTUM")).components]
-    fiyatlar, endeks, enflasyon, katki, _ = tg.uzun_veri_toplam(evren_tum, "2024-01-01")
+    fiyatlar, endeks, enflasyon, katki, bilgi = tg.uzun_veri_toplam(evren_tum, "2024-01-01", 8, _on_kayit(FIYAT_2027)["yeniden_iste"])
     fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
     kapanis = pd.DataFrame({k: v["Close"] for k, v in fiyatlar.items()}).reindex(endeks.index)
     tutar = pd.DataFrame({k: v["Close"] * v["Volume"] for k, v in fiyatlar.items() if "Volume" in v}).reindex(
         index=endeks.index, columns=kapanis.columns)
     tutar_ort = tutar.rolling(26, min_periods=13).mean()
+    kapanis.attrs["inmeyen"] = list((bilgi or {}).get("inmeyen") or [])
     return kapanis, endeks, enflasyon, katki, tutar_ort
+
+
+def inmeyen_fiyat(kapanis: pd.DataFrame, ks: list[dict]) -> tuple[list[str], list[str]]:
+    """(fiyatı inmeyen hisseler, bunlardan çok işlem görenler). İkincisi doluysa en likit 100 eksik olabilir: kayıt ertelenir."""
+    hepsi = list(kapanis.attrs.get("inmeyen") or [])
+    if not hepsi:
+        return [], []
+    from src import evren
+
+    try:
+        hacim = evren.evren_verisi(tanilama=False)["hacim_3a_mn_usd"].dropna()
+    except Exception as e:
+        print(f"[uyari] işlem hacmi okunamadı: {type(e).__name__}", file=sys.stderr)
+        return hepsi, hepsi
+    if hacim.empty:
+        return hepsi, hepsi
+    ust = set(hacim.nlargest(_on_kayit(FIYAT_2027)["cok_islem_goren"]).index) | set(ks[-1].get("evren") or [] if ks else [])
+    return hepsi, [k for k in hepsi if k in ust]
 
 
 def main() -> int:
@@ -569,12 +590,18 @@ def main() -> int:
 
     KLASOR.mkdir(parents=True, exist_ok=True)
     ks = kayitlar()
-    mali_eksik = False
+    mali_eksik = fiyat_eksik = False
+    inmeyen, onemli = inmeyen_fiyat(kapanis, ks)
+    ertele = bool(onemli) and bugun.day < dk.KAYIT_SON_GUN      # config/ileri_kayit_2027_fiyat.yaml
     for gun in ([ILK_KAYIT] if not ks else []) + [bugun]:
         if ay_kayitli(ks, gun):
             continue
         if gun == bugun and dk.kayit_beklesin(bugun, birlesik_strateji.hedef()):
             print("[bilgi] ayın kaydı yazılmadı: önce bu yarıyılın dengelemesi", file=sys.stderr)
+            continue
+        if ertele:
+            print(f"[hata] ayın kaydı yazılmadı: çok işlem gören {len(onemli)} hissenin fiyatı inmedi, yarın yeniden denenecek")
+            fiyat_eksik = True
             continue
         k = kayit_kur(gun, kapanis, tutar_ort)
         if k and gun == bugun and bugun.day < dk.KAYIT_SON_GUN:
@@ -586,9 +613,12 @@ def main() -> int:
         if k:
             if gun == bugun:
                 k["dengeleme"] = dengeleme_bilgisi(bugun)
+            k["fiyati_inmeyen"] = inmeyen
             (KLASOR / f"kayit_{gun.isoformat()}.json").write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")
             ks.append(k)
-    yaz = bool(ks) and izlemeyi_ekle(ks[-1], bugun, kapanis, tutar_ort)
+    yaz = bool(ks) and not ertele and izlemeyi_ekle(ks[-1], bugun, kapanis, tutar_ort)
+    if yaz and inmeyen:
+        ks[-1]["fiyati_inmeyen"] = sorted({*(ks[-1].get("fiyati_inmeyen") or []), *inmeyen})
     yaz = (bool(ks) and sektor_tamamla(ks[-1], bugun)) or yaz
     try:  # puansız kıyasın havuzu (22.12.2026); alınamazsa ayın kaydı yine yazılır, yedek koşu tamamlar
         from src import esit_agirlik
@@ -605,6 +635,8 @@ def main() -> int:
     rng = np.random.default_rng(2026)
     satirlar = [s for k in ks for s in degerlendir(k, kapanis, endeks, tufe, rng)]
     metin, ozet = rapor(satirlar)
+    if inmeyen:
+        ozet.insert(-2, f"Fiyatı inmeyen {len(inmeyen)} hisse var ({len(onemli)} tanesi çok işlem gören); ölçümde dışarıda kaldılar.")
     donem = donem_degerlendir(ks, kapanis, endeks, tufe)
     for d in donem:
         if d.get("getiri") is not None:
@@ -642,7 +674,7 @@ def main() -> int:
     eksik = dk.kayit_eksikleri(ks[-1]) if ks and dk.tamamlanabilir(ks[-1], bugun) else []
     if eksik:   # yazılan kayıt eksik: iş kırmızı olsun ki yedek koşudan önce görülsün
         print(f"[hata] ayın kaydı eksik: {', '.join(eksik)}")
-    return 1 if eksik or mali_eksik else 0
+    return 1 if eksik or mali_eksik or fiyat_eksik else 0
 
 
 if __name__ == "__main__":

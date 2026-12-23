@@ -23,6 +23,7 @@ ortalama temettü katkısı fiyat endeksine eklenir (tahmin, raporda böyle yaz�
 from __future__ import annotations
 
 import sys
+import time
 
 import numpy as np
 import pandas as pd
@@ -146,11 +147,12 @@ class _Temettulu:
         return self.t.history(adjustment="dividends", **kw)
 
 
-def uzun_veri_toplam(evren: list[str], baslangic: str, es_zamanli: int = 8):
+def uzun_veri_toplam(evren: list[str], baslangic: str, es_zamanli: int = 8, tekrar: int = 0, bekle: float = 20.0):
     """sinyal_testi.uzun_veri'nin temettülü hali. Dönüş: (fiyatlar, endeks, enflasyon, katki, bilgi).
 
     fiyatlar: haftalık OHLCV (bizim düzeltmemizle; borsadan çıkanlar 2015 sonundan eklenir),
-    katki: haftalık brüt temettü katkısı (hisse kolonları), bilgi: kaynak sayıları ve karşılaştırma."""
+    katki: haftalık brüt temettü katkısı (hisse kolonları), bilgi: kaynak sayıları ve karşılaştırma.
+    tekrar: kaynağın reddettiği ya da boş döndüğü hisseler bu kadar tur daha, tek tek istenir; yine inmeyen bilgi["inmeyen"]'de."""
     from concurrent.futures import ThreadPoolExecutor
 
     import borsapy as bp
@@ -158,10 +160,14 @@ def uzun_veri_toplam(evren: list[str], baslangic: str, es_zamanli: int = 8):
     from src import geri_test, veri
     from src import sinyal_testi as st
 
+    inmeyen: set[str] = set()
+
     def bir(kod):
         try:
             tk = bp.Ticker(kod)
             ham = veri._standartlastir(st.uzun_tarihce(tk, baslangic, kod))
+            if not len(ham):
+                inmeyen.add(kod)
             if len(ham) <= 200:
                 return kod, None, None
             duz = veri.kurumsal_islem_duzelt(ham, kod)
@@ -176,10 +182,19 @@ def uzun_veri_toplam(evren: list[str], baslangic: str, es_zamanli: int = 8):
             return kod, h, tvk
         except Exception as e:
             print(f"[uyari] {kod} uzun fiyat: {type(e).__name__}: {e}", file=sys.stderr)
+            inmeyen.add(kod)
             return kod, None, None
 
     with ThreadPoolExecutor(max_workers=es_zamanli) as h:
         sonuc = list(h.map(bir, evren))
+    for tur in range(tekrar):       # kaynak yoğunken reddeder (TradingView 429, 23.12.2026): bekleyip tek tek yeniden
+        if not inmeyen:
+            break
+        time.sleep(bekle * (tur + 1))
+        eksik = sorted(inmeyen)
+        inmeyen.clear()
+        yeni = {k: bir(k) for k in eksik}
+        sonuc = [yeni.get(s[0], s) for s in sonuc]
     fiyatlar = {k: v for k, v, _ in sonuc if v is not None}
     tv = {k: d for k, v, d in sonuc if v is not None and d is not None}
     st.fiyatlar_ekle_cikanlar(fiyatlar)
@@ -209,7 +224,7 @@ def uzun_veri_toplam(evren: list[str], baslangic: str, es_zamanli: int = 8):
     idx = endeks.index
     kat = pd.DataFrame({k: v.reindex(idx, fill_value=0.0) for k, v in katki.items()}, index=idx)
     kat, atilan = temizle(kat)
-    bilgi = {"kaynak": kaynak, "atilan": atilan, "karsilastirma": kaynak_karsilastir(tv, isy_k),
+    bilgi = {"inmeyen": sorted(inmeyen), "kaynak": kaynak, "atilan": atilan, "karsilastirma": kaynak_karsilastir(tv, isy_k),
              "tv_denenen": sum(1 for _, v, _ in sonuc if v is not None), "tv_gelen": len(tv)}
     return fiyatlar, endeks, enflasyon, kat, bilgi
 
