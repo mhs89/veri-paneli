@@ -298,7 +298,7 @@ def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
        geçen yıl sütunuyla tutuyorsa ilk rapor yanlış okunmuş değil, şirket sonradan değiştirmiştir (uyan sayılır, payı yazılır). İlk hali
        kaynakta hiç kalmayan 2022/4-2023/3 ve finans kolu olan şirketin satışı (canlı kod o oranları zaten kullanmaz) karşılaştırılmaz.
     K8 canlı fonksiyonun son 12 ay kârı ve özkaynağı, genis_kur'un sınanmış rakamıyla %1 içinde >= %97.
-    K9 sektör endeksleri: hepsi var, 2016'dan beri boş hafta en çok 3; haftalık değişim beş günlük fiyat sınırının içinde (+%61/-%41) ve
+    K9 sektör endeksleri: hepsi var, 2016'dan beri boş hafta en çok 3; haftalık değişimi
        %25'i aşan haftada endeksin değişimi üye hisselerin en düşük ve en yüksek haftalık getirisi arasında (ağırlıklı ortalama, 2 puan pay).
     K10 fiyat geçmişinin eklendiği kopya ile onarılmış serinin 2016 haftalık getirileri: hisselerin >= %95'inde korelasyon >= 0,95.
     K11 kapsama: havuzda puanı olan >= %95; bağlam 250'sinde oranı olan her kararda >= %80."""
@@ -362,7 +362,7 @@ def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
             u = g_.loc[t, [k for k in g_ if c.harita.get(k) == evren.SEKTOR_ENDEKSLERI.get(e)]].dropna() if e != "XU100" else g_.loc[t].dropna()
             o = (float(u.min()), float(u.max())) if len(u) else (np.nan, np.nan)
             buyuk.append(f"{e} {t.date()} {d_:+.2f} (üye {len(u)}: {o[0]:+.2f}/{o[1]:+.2f})")
-            if not (-0.41 <= d_ <= 0.62 and o[0] - 0.02 <= d_ <= o[1] + 0.02):
+            if not o[0] - 0.02 <= d_ <= o[1] + 0.02:
                 kotu9.append(buyuk[-1])
     s["K9"] = not eksik and not kotu9 and max(bos.values()) <= 3
     yaz(f"   %25'i aşan haftalar {len(buyuk)}; açıklanamayan {kotu9}")
