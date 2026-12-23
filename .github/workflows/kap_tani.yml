@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {path: tani}
       - uses: actions/checkout@v4
-        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && 'main' || 'claude/kap-karsilastirma' }}"}
+        with: {path: kod, ref: "${{ matrix.taraf == 'eski' && '9fd925c' || 'main' }}"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
@@ -61,6 +61,7 @@ jobs:
         run: python -m src.oranlar > ../o.txt 2>&1; grep -E "^\[kap\]|^\[oranlar\]" ../o.txt | tail -2 | cut -c1-200; tail -1 ../o.txt | cut -c1-200
       - name: Puan
         working-directory: kod
+        env: {TARAF: "${{ matrix.taraf }}"}
         run: python -u ../tani/tani/puan.py ../sonuc.pkl 2> ../h.txt || (tail -5 ../h.txt; exit 1)
       - if: always()
         run: xz -9 sonuc.pkl; openssl smime -encrypt -binary -aes256 -outform DER -in sonuc.pkl.xz tani/tani/acik.pem | base64 -w 3000 | sed "s/^/B64${{ matrix.taraf }} /"

@@ -11,6 +11,11 @@ from src import tarama, temel_skor, tms29, secim_farki as sf, evren, canli_takip
 tarama.ES_ZAMANLI.sayi = 4; tarama.HISSE_SURE_SN = 1500
 tms29.yukle()
 out["oranlar"] = pd.read_csv("data/oranlar.csv", index_col="kod")
+if os.environ.get("TARAF") == "eski": an("yalniz oranlar"); sys.exit()   # 23.12: eski puanlar dunku kosuda
+out["evren"] = evren.evren_verisi(tanilama=False, hesap_oranlar=False); an(f"evren {len(out['evren'])}")
+try:
+    from src import finans_adil; out["varsayim"] = finans_adil.varsayimlari_getir()
+except Exception as e: an(f"varsayim {type(e).__name__}")
 KOD = "TAVHL PGSUS THYAO ISDMR ENKAI BMSTL TRALT SDTTR EREGL".split()
 aday = []; asil = tarama.puanla
 def kaydet(kodlar, *a, **k): aday.append(list(kodlar)); return asil(kodlar, *a, **k)
@@ -21,6 +26,5 @@ bul, adlar = canli_takip.etiket_bulucu()
 t = df.drop_duplicates("kod")
 out["kalan"], out["cikan"] = canli_takip.canli_secim(t.copy(), bul); out["adlar"] = adlar; an("liste")
 out["b30"] = evren.endeks_uyeleri("XU030"); out["sepet"] = sf.sepet(out["kalan"]); an("sepet")
-out["dokuz"] = asil(KOD, likit); an("dokuz")
-ek = [k for k in "EKGYO TRGYO AYGAZ ALBTN GRSEL TAVHL ATATR TCELL KCHOL DOHOL ASELS TUPRS FROTO TTKOM ARCLK MGROS BIMAS SAHOL PETKM TOASO SISE AKSEN ENJSA CCOLA ULKER AEFES MAVI".split() if k not in set(t["kod"])]
-out["ek"] = asil(ek, likit); an(f"ek {len(ek)}")
+from src import kap_denetimi as kd
+out["engelli"] = kd.engelliler(); an("bitti")
