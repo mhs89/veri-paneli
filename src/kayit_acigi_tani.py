@@ -1,12 +1,6 @@
-"""Yalnız test dalı: eksik hisselerin nedeni (herkese açık veri)."""
+"""Yalnız test dalı: canlı koşunun yazdığı tabloda satır var mı (hisse kodu yazmaz)."""
 import json
-import borsapy as bp
-import pandas as pd
-from src import sinyal_testi as st
-tum = {c["symbol"] for c in bp.Index("XUTUM").components}
-o = {"XUTUM": len(tum)}
-for k in ("ALARK", "EMPAE", "PEKGY", "GUNDG"):
-    h = st.uzun_tarihce(bp.Ticker(k), "2024-01-01", k)
-    i = pd.DatetimeIndex(h.index).tz_localize(None)
-    o[k] = {"xutum": k in tum, "ilk": str(i[0].date()), "gun": len(h), "gun_10_aralik": int((i <= pd.Timestamp("2026-12-10")).sum())}
-print(json.dumps(o))
+from pathlib import Path
+v = json.loads(Path("raporlar/izleme.json").read_text(encoding="utf-8"))
+print(json.dumps({"tarih": v["tarih"], "kurallar": [k["kural"] for k in v["kurallar"]], "son": v["kurallar"][-1],
+                  "kayitlar": sorted(p.name for p in Path("data/ileri_kayit").glob("kayit_*.json"))}, ensure_ascii=False))
