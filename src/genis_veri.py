@@ -151,7 +151,8 @@ def isy_al(kod: str, qs: list[tuple[int, int]]) -> dict:
 
 def is_isy(parca: int, sayi: int) -> None:
     hk, ort = haftalik(*bulten())
-    hep, qs = kodlar(evren(hk, ort))[parca::sayi], ceyrekler()
+    # 250: bugünkü sepetin kıyas zinciri sektör içi sıralamayı en likit 250 hissede yapıyor (model_testi.GENIS)
+    hep, qs = kodlar(evren(hk, ort, 250))[parca::sayi], ceyrekler()
 
     def bir(k):
         yol = DEPO / "isy" / f"{k}.json"
@@ -177,7 +178,13 @@ def is_liste(parca: int, sayi: int) -> None:
     yillar = list(range(2016, 2027))[parca::sayi]
     DEPO.mkdir(parents=True, exist_ok=True)
     for y in yillar:
-        l = kd.liste_guncelle({}, date(y, 1, 1), min(date(y, 12, 31), date(2026, 12, 18)))
+        if (DEPO / f"liste_{y}.json").exists():
+            continue
+        l: dict = {}
+        for a in range(1, 13):           # ay ay: KAP bağlantıyı keserse o ay uzun beklemeyle yinelenir
+            b, s = date(y, a, 1), min(date(y + a // 12, a % 12 + 1, 1) - timedelta(days=1), date(2026, 12, 18))
+            if b <= s:
+                l = kd.dene(lambda: kd.liste_guncelle(l, b, s), kez=4, bekle=60)
         (DEPO / f"liste_{y}.json").write_text(json.dumps(l), encoding="utf-8")
         print(f"liste {y}: {len(l)} kod, {sum(len(v) for v in l.values())} bildirim")
 
@@ -255,6 +262,14 @@ def aciklanan(l: dict, t: pd.Timestamp) -> tuple[int, int] | None:
     return max(q) if q else None
 
 
+def yayin(l: dict, k: str) -> dict:
+    """Kodun bildirimleri; KAP eski bildirimleri yeni kodla gösterebiliyor, ikisi birleştirilir."""
+    y = k
+    while y in AD_DEGISTI:
+        y = AD_DEGISTI[y]
+    return {**(l.get(y) or {}), **(l.get(k) or {})}
+
+
 def raporlar_q(l: dict, q: tuple[int, int]) -> list[tuple[str, str]]:
     return sorted((g, no) for no, (y, c, g) in l.items() if y and c and str(c).isdigit() and (int(y), int(c)) == q)
 
@@ -285,7 +300,7 @@ def kap_isleri() -> list[tuple[str, tuple[int, int], str]]:
     onar, aday = set(), []
     for t, s in ev.items():
         for k in s:
-            q = aciklanan(l.get(k) or {}, t)
+            q = aciklanan(yayin(l, k), t)
             if q is None:
                 continue
             d = json.loads((DEPO / "isy" / f"{k}.json").read_text()) if (DEPO / "isy" / f"{k}.json").exists() else {}
@@ -319,7 +334,7 @@ def is_kap(parca: int, sayi: int) -> None:
             time.sleep(2.0)
             return kd._duzelt(kb.indir(no))
         try:
-            depo[ad] = kd.dene(lambda: ilk_rapor(l.get(k) or {}, q, indir), kez=3, bekle=20)
+            depo[ad] = kd.dene(lambda: ilk_rapor(yayin(l, k), q, indir), kez=3, bekle=20)
         except Exception as e:
             hata += 1
             print(f"[uyari] {ad}: {type(e).__name__}", file=sys.stderr)
