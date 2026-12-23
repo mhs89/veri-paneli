@@ -10,8 +10,18 @@ from src import kagit_test_sepeti as kts
 
 # yalnız en likit 320 hisse indirilir (seçim en likit 250'yi kullanır): kaynak yavaşken bir saati aşıyordu
 from src import toplam_getiri as tg
-ev_ = evren.evren_verisi(tanilama=False)
-ust = set(ev_["hacim_3a_mn_usd"].fillna(0).nlargest(320).index)
+import sys, time
+from src import oranlar
+for _ in range(6):
+    ev_ = evren.evren_verisi(tanilama=False)
+    print("sütun", len(ev_.columns), sorted(c for c in ev_.columns if "_isy" not in c)[:40], file=sys.stderr)
+    if "hacim_3a_mn_usd" in ev_ and "temettu_verimi" in ev_:
+        break
+    time.sleep(60)
+if "hacim_3a_mn_usd" in ev_:
+    ust = set(ev_["hacim_3a_mn_usd"].fillna(0).nlargest(320).index)
+else:
+    ust = set(oranlar.oku()["piyasa_degeri"].nlargest(350).index) | set(ik.kayitlar()[-1]["evren"])
 asil = tg.uzun_veri_toplam
 tg.uzun_veri_toplam = lambda e, b: asil([k for k in e if k in ust], b)
 bugun = date.today()

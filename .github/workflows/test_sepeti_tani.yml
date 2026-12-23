@@ -21,6 +21,6 @@ jobs:
       - run: pip install -q -r requirements.txt
       - name: Seçim (şifreli)
         run: |
-          python -m src.test_sepeti_tani > cikti.txt 2> hata.txt || (tail -12 hata.txt >> cikti.txt)
+          python -m src.test_sepeti_tani > cikti.txt 2> hata.txt || true; grep -v analist hata.txt | tail -25 >> cikti.txt
           tail -c 12000 cikti.txt > c.txt
           openssl smime -encrypt -aes256 -outform PEM -in c.txt .github/tani.pem
