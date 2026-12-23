@@ -299,7 +299,7 @@ def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
        kaynakta hiç kalmayan 2022/4-2023/3 ve finans kolu olan şirketin satışı (canlı kod o oranları zaten kullanmaz) karşılaştırılmaz.
     K8 canlı fonksiyonun son 12 ay kârı ve özkaynağı, genis_kur'un sınanmış rakamıyla %1 içinde >= %97.
     K9 sektör endeksleri: hepsi var, 2016'dan beri boş hafta en çok 3; haftalık değişim beş günlük fiyat sınırının içinde (+%61/-%41) ve
-       %25'i aşan haftada üye hisselerin eşit ağırlıklı getirisi aynı yönde ve en az üçte biri kadar.
+       %25'i aşan haftada endeksin değişimi üye hisselerin en düşük ve en yüksek haftalık getirisi arasında (ağırlıklı ortalama, 2 puan pay).
     K10 fiyat geçmişinin eklendiği kopya ile onarılmış serinin 2016 haftalık getirileri: hisselerin >= %95'inde korelasyon >= 0,95.
     K11 kapsama: havuzda puanı olan >= %95; bağlam 250'sinde oranı olan her kararda >= %80."""
     v, s = c.v, {}
@@ -354,17 +354,18 @@ def kapi(c: Canli, K: dict, G: dict, yaz=print) -> bool:
     sic = {e: round(float(y.pct_change(fill_method=None).abs().max()), 2) for e, y in x.items()}
     yeni = {e: str(y.dropna().index[0].date()) for e, y in b.items() if y.dropna().index[0] > pd.Timestamp("2015-01-01")}
     bos = {e: int(y.loc[y.first_valid_index():].isna().sum()) for e, y in x.items()}
-    g_, buyuk, kotu9 = c.fiyat.pct_change(fill_method=None), [], []
+    buyuk, kotu9 = [], []
+    g_ = pd.DataFrame({a: y["Close"] for a, y in c.paket["fiyatlar"].items() if len(y)}).pct_change(fill_method=None)
     for e, y in x.items():
         z = y.pct_change(fill_method=None)
         for t, d_ in z[z.abs() > 0.25].items():
             u = g_.loc[t, [k for k in g_ if c.harita.get(k) == evren.SEKTOR_ENDEKSLERI.get(e)]].dropna() if e != "XU100" else g_.loc[t].dropna()
-            o = float(u.mean()) if len(u) else np.nan
-            buyuk.append(f"{e} {t.date()} {d_:+.2f} (üye {len(u)}: {o:+.2f})")
-            if not (-0.41 <= d_ <= 0.62 and o / d_ >= 1 / 3):
+            o = (float(u.min()), float(u.max())) if len(u) else (np.nan, np.nan)
+            buyuk.append(f"{e} {t.date()} {d_:+.2f} (üye {len(u)}: {o[0]:+.2f}/{o[1]:+.2f})")
+            if not (-0.41 <= d_ <= 0.62 and o[0] - 0.02 <= d_ <= o[1] + 0.02):
                 kotu9.append(buyuk[-1])
     s["K9"] = not eksik and not kotu9 and max(bos.values()) <= 3
-    yaz(f"   %25'i aşan haftalar {buyuk}; açıklanamayan {kotu9}")
+    yaz(f"   %25'i aşan haftalar {len(buyuk)}; açıklanamayan {kotu9}")
     yaz(f"K9 sektör endeksi: eksik {eksik}, sonradan başlayan {yeni}, en büyük haftalık değişim {max(sic.items(), key=lambda z: z[1])}, boş hafta {({e: y for e, y in bos.items() if y})}")
     kor = {}
     for k in v.kodlar:
