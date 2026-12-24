@@ -1,8 +1,8 @@
 name: KAP anlaşma kaydı (günlük, puana girmez)
 
 # Yeni iş ilişkisi / sözleşme / ihale bildirimlerindeki tutarı piyasa değerine oranlar (src/kap_anlasma.py),
-# data/kap_anlasma.csv'ye ekler (gizli repo). Hafta içi akşam son 3 gün; cumartesi ve elle "tam": tüm BIST
-# hisselerinin KAP listesi (yaklaşık son 1 yıl), kayıtta olmayanlar. Yalnız bilgi; puan, liste, sepet değişmez.
+# data/kap_anlasma.csv'ye ekler (gizli repo). Hafta içi akşam son 35 gün; cumartesi ve elle "tam": son 1 yıl.
+# Yalnız kayıtta olmayan, okunamayan ya da tutarı kontrol edilmemiş bildirimlerin sayfası açılır. Yalnız bilgi; puan, liste, sepet değişmez.
 on:
   # Saat: zamanlayici.yml başlatır
   workflow_dispatch:
@@ -49,7 +49,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ] || [ "$KIP" = tam ] || [ "$(TZ=Europe/Istanbul date +%u)" = 6 ]; then
             python -m src.kap_anlasma --tam
           else
-            python -m src.kap_anlasma --gun 3
+            python -m src.kap_anlasma --gun 35
           fi
       - name: Özet (yalnız sayılar, hisse adı yok)
         if: always()
@@ -76,5 +76,5 @@ jobs:
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "data/kap_anlasma.csv raporlar/kap_anlasma_ozet.txt"
+          yollar: "data/kap_anlasma.csv data/kap_anlasma_durum.json raporlar/kap_anlasma_ozet.txt"
           mesaj: "KAP anlaşma kaydı"
