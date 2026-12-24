@@ -888,6 +888,8 @@ def test_haberler_sayfasi_kategoriler(sahte_veri):
 
 
 def test_kap_listesi_adim_adim_ve_devre_kesici_ayri(sahte_veri, monkeypatch):
+    import streamlit as st
+
     from src import kap_akisi
 
     def kayit(i, kod, kategori):
@@ -895,6 +897,7 @@ def test_kap_listesi_adim_adim_ve_devre_kesici_ayri(sahte_veri, monkeypatch):
                 "url": "", "kategori": kategori}
     liste = [kayit(i, "ASELS", "Diğer") for i in range(70)] + [kayit(i, "THYAO", "Devre kesici") for i in range(70, 73)]
     monkeypatch.setattr(kap_akisi, "son", lambda *a, **k: liste)
+    st.cache_data.clear()   # önceki testin KAP listesi bellekte kalmasın
     at = _uygulama("📰 Haberler", google=False)
     at.run()
     m = _sayfa_metni(at)
@@ -904,14 +907,18 @@ def test_kap_listesi_adim_adim_ve_devre_kesici_ayri(sahte_veri, monkeypatch):
     assert "70 bildirim." in m and "bildirim-65-" in m and "bildirim-71-" not in m
     at.selectbox(key="kap_kategori").set_value("Devre kesici").run()
     assert not at.exception and "bildirim-71-" in _sayfa_metni(at)
+    st.cache_data.clear()
 
 
 def test_kap_kapaliysa_sayfa_nedenini_soyler(sahte_veri, monkeypatch):
+    import streamlit as st
+
     from src import kap_akisi
 
     def kapali(*a, **k):
         raise RuntimeError("KAP şu an yanıt vermiyor. Eksik liste göstermemek için liste boş bırakıldı")
     monkeypatch.setattr(kap_akisi, "son", kapali)
+    st.cache_data.clear()   # önceki testin KAP listesi bellekte kalmasın
     at = _uygulama("📰 Haberler", google=False)
     at.run()
     assert not at.exception and any("yanıt vermiyor" in e.value for e in at.error)
