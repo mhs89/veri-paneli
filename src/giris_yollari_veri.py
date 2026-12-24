@@ -109,21 +109,50 @@ def donemler(p: pd.Series) -> list[tuple[pd.Timestamp, pd.Timestamp | None]]:
     return out + ([(acik, None)] if acik is not None else [])
 
 
+def getiri_endeksleri(v: dict) -> dict[str, pd.Series]:
+    """Temettülü (net) günlük endeksler: kapanış x (EVDS getiri / fiyat oranı). BIST 30 ve banka için gerçek getiri endeksi
+    17.07.2018'den; öncesinde temettü BIST 100'ün ve mali endeksin oranından tahmin."""
+    gun = v["tv_x30"].index
+    gun = gun[(gun >= pd.Timestamp("2002-01-02")) & (gun <= v["x100_g"].index[-1])]
+
+    def oran(g, f):
+        r = (v[g] / v[f]).dropna()
+        return r.reindex(r.index.union(gun)).ffill().reindex(gun)
+
+    def kur(fiyat, g, f, gercek=None):
+        p = v[fiyat].reindex(v[fiyat].index.union(gun)).ffill().reindex(gun)
+        s = p * oran(g, f)
+        if gercek is None:
+            return s / s.iloc[0]
+        r, a = s.pct_change(fill_method=None), v[gercek].reindex(gun).ffill().pct_change(fill_method=None)
+        r = r.where(gun <= v[gercek].index[0], a)
+        return (1 + r.fillna(0.0)).cumprod()
+    return {"BIST 100": kur("tv_x100", "x100_g", "x100_f"), "BIST 30": kur("tv_x30", "x100_g", "x100_f", "tv_x30_g"),
+            "Banka": kur("tv_bank", "mali_g", "mali_f", "tv_bank_g"), "Sanayi": kur("y_sin", "sin_g", "sin_f")}
+
+
 def kontroller(v: dict) -> list[tuple[str, bool, str]]:
     out = []
     pg = lambda s: s.pct_change(fill_method=None)
     gun = v["x100_g"].index
     # K1 sıçrama: hiçbir endekste günlük %20'yi aşan değişim yok (2002'den)
-    m = {k: float(pg(v[k]["2002-01-01":]).abs().max()) for k in ("x100_g", "sin_g", "mali_g", "tv_x30", "tv_bank", "tv_x30_g", "tv_bank_g")}
+    m = {k: float(pg(v[k]["2002-01-01":]).abs().max()) for k in ("tv_x100", "y_sin", "tv_x30", "tv_bank", "tv_x30_g", "tv_bank_g")}
     out.append(("K1 günlük sıçrama < %20", max(m.values()) < 0.20, ", ".join(f"{k} %{100 * x:.1f}" for k, x in m.items())))
     # K2 iki kaynak: haftalık değişim farkı 0,5 puandan büyük haftaların payı < %1
     def fark(a, b):
         z = pd.concat([v[a], v[b]], axis=1, join="inner").loc["2002-01-01":].resample("W-FRI").last().dropna()
         f = (z.iloc[:, 0].pct_change() - z.iloc[:, 1].pct_change()).abs()
         return float((f > 0.005).mean()), float(f.max()), len(z)
-    for a, b in (("x100_f", "tv_x100"), ("tv_x30", "y_x30"), ("tv_bank", "y_bank"), ("sin_f", "tv_sin"), ("x100_g", "tv_x100_g")):
+    for a, b in (("tv_x100", "y_x100"), ("tv_x30", "y_x30"), ("tv_bank", "y_bank"), ("y_sin", "tv_sin"), ("x100_g", "tv_x100_g")):
         o, mx, n = fark(a, b)
         out.append((f"K2 {a} ile {b}", o < 0.01, f"{n} hafta, ayrışan %{100 * o:.2f}, en çok {100 * mx:.2f} puan"))
+    # K2b EVDS endeksi 2016 öncesinde kapanış değil (gün içi ortalama gibi): ondan yalnız getiri/fiyat ORANI (temettü) alınır.
+    # Düzeyi kapanıştan kalıcı sapmamalı: yıl ortancası %1 içinde, 2016'dan sonra aynı.
+    for a, b in (("x100_f", "tv_x100"), ("sin_f", "y_sin")):
+        r = (v[a] / v[b]).dropna()["2002":]
+        y = r.groupby(r.index.year).median()
+        yeni = float((r["2016-01-04":] - 1).abs().quantile(0.99))
+        out.append((f"K2b {a} düzeyi", bool((y - 1).abs().max() < 0.01) and yeni < 0.002, f"yıl ortancası en çok %{100 * (y - 1).abs().max():.2f} ayrı, 2016'dan sonra %99'luk sapma %{100 * yeni:.3f}"))
     # K3 temettü katkısı: getiri / fiyat oranı yılda %0-8 arasında artar, geri gitmez
     for g, f in (("x100_g", "x100_f"), ("sin_g", "sin_f"), ("mali_g", "mali_f"), ("tv_x30_g", "tv_x30"), ("tv_bank_g", "tv_bank")):
         r = (v[g] / v[f]).dropna()["2001-12-01":]
@@ -167,6 +196,11 @@ def kontroller(v: dict) -> list[tuple[str, bool, str]]:
 def main() -> int:
     y = DEPO / "veri.pkl"
     v = pickle.load(open(y, "rb")) if y.exists() else indir()
+    if "y_sin" not in v:
+        import yfinance as yf
+
+        for ad, e in (("y_x100", "XU100.IS"), ("y_sin", "XUSIN.IS")):
+            v[ad] = duz(yf.Ticker(e).history(start="2001-01-01", auto_adjust=False)["Close"])
     if "gecelik" not in v:
         v["gecelik"], v["tufe94"] = parcali("TP.PY.P06.ON", 2000), parcali("TP.FG.T01", 2000, 30)
     DEPO.mkdir(parents=True, exist_ok=True)
