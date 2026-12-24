@@ -1042,10 +1042,9 @@ def _sureli(fn, saniye: float = 12 * 3600):
 
 
 def _yavas_cagrilari_sakla() -> None:
-    """Her hisse raporunda yeniden alınan ama gün içinde değişmeyen veriler (TÜFE, katılım fonu getirisi)."""
+    """Her hisse raporunda yeniden alınan ama gün içinde değişmeyen veriler (katılım fonu getirisi). TÜFE'yi src/resmi_veri saklar."""
     from src import getiri
 
-    getiri.son_yillik_tufe = _sureli(getiri.son_yillik_tufe)
     getiri.fon_getirisi_12ay = _sureli(getiri.fon_getirisi_12ay)
     _sureli_mali_tablolar()
 
