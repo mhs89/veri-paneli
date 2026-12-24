@@ -195,6 +195,15 @@ def test_buyukler():
     assert ka.buyukler(pd.DataFrame())[2] == 0
 
 
+def test_buyukler_ayni_sirketin_cerceve_sozlesmeleri():
+    from datetime import date
+    df = pd.DataFrame([_satir("1", "AAA", "2026-12-21", 0.10, 1.5e9, asama="cerceve"),   # "toplam 5 satış noktası"
+                       _satir("2", "AAA", "2026-12-24", 0.14, 2.0e9, asama="cerceve"),   # "toplam 7 satış noktası"
+                       _satir("3", "BBB", "2026-12-21", 0.10, 1e9), _satir("4", "BBB", "2026-12-22", 0.10, 2e9)])
+    temiz, kuskulu, _ = ka.buyukler(df, date(2026, 12, 24))
+    assert sorted(temiz["no"]) == ["2", "3", "4"] and kuskulu[["no", "kontrol"]].values.tolist() == [["1", "yinelenen"]]
+
+
 def test_okunamayan_sayfa_eski_kaydi_silmez_ve_eski_satir_yeniden_okunur(tmp_path, monkeypatch):
     for ad in ("DOSYA", "DURUM", "OZET"):
         monkeypatch.setattr(ka, ad, tmp_path / ad)

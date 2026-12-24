@@ -142,6 +142,7 @@ KONTROL = {   # neden doğrulanamadı -> ekrandaki açıklama
     "suren_is": "süren bir işin toplamı ya da ek tutarı, yeni iş değil",
     "iptal": "bildirimde iptal ya da fesih geçiyor",
     "on_anlasma": "henüz kesin sözleşme değil",
+    "yinelenen": "şirketin daha yeni bir çerçeve sözleşmesi var, aynı işi kapsıyor olabilir",
     "cok_tutar": "bildirimde birbirinden farklı tutarlar var",
 }
 _KONTROL_DESEN = [(ad, re.compile(desen)) for ad, desen in (
@@ -389,6 +390,8 @@ def buyukler(df: pd.DataFrame, bugun: date | None = None) -> tuple[pd.DataFrame,
     d["oran"] = pd.to_numeric(d["oran"], errors="coerce")
     tam = d[(d["durum"] == "tamam") & d["kontrol"].notna() & d["oran"].notna()]
     buyuk = tam[tam["oran"] > BUYUK_ESIK].drop_duplicates(["kod", "para", "tutar"], keep="last").sort_values("oran", ascending=False)
+    cerceve = buyuk[(buyuk["kontrol"] == TEMIZ) & (buyuk["asama"] == "cerceve")].sort_values(["tarih", "saat"])
+    buyuk.loc[cerceve.index[cerceve.duplicated("kod", keep="last")], "kontrol"] = "yinelenen"   # toplam ikinci kez sayılmasın
     temiz = buyuk["kontrol"] == TEMIZ
     return buyuk[temiz], buyuk[~temiz], len(d) - len(tam)
 
