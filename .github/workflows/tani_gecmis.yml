@@ -1,0 +1,28 @@
+name: tani gecmis
+on:
+  push:
+    branches: [claude/fonlar-tani]
+permissions:
+  contents: read
+jobs:
+  say:   # yalnız tarih ve adet yazar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with: {token: "${{ secrets.KISISEL_TOKEN }}"}
+      - shell: bash
+        run: |
+          python3 - <<'P'
+          import csv, collections
+          d = collections.defaultdict(dict)
+          for r in csv.DictReader(open("data/skor_gecmisi.csv")):
+              try: d[r["tarih"]][r["kod"]] = float(r["skor"])
+              except ValueError: pass
+          t = sorted(d)
+          for a, b in zip([None] + t, t):
+              o = set(d[a]) & set(d[b]) if a else set()
+              f = [abs(d[a][k] - d[b][k]) for k in o]
+              if b in t[-6:]: print("GECMIS", b, "satir", len(d[b]), "ortak", len(o), ">=0.05:", sum(x >= .05 for x in f), ">=0.2:", sum(x >= .2 for x in f), "en cok", round(max(f, default=0), 2))
+          P
