@@ -1,21 +1,30 @@
-"""Yalnız test dalı: ihalelerin sonuç satırları ve PLTUR metni."""
-import re, sys
+"""Yalnız test dalı: yeni kuralla son 35 gün (KAP'ın herkese açık metni) ve bir yıllık listenin sayısı."""
+import sys, time
+from collections import Counter
 sys.path.insert(0, ".")
 from src import kap_anlasma as ka
-ham = ka._liste_gunluk(31)
-from concurrent.futures import ThreadPoolExecutor
-a = [x for x in ka.adaylar(ham, set())]
-print("KODLU", [x["kod"] for x in a if "," in x["kod"]])
-def al(b):
-    try: return b, ka.bildirim_metni(ka._getir(b["no"]))
-    except Exception as e: return b, ""
-al_ = [b for b in a if ka.tur(b["baslik"]) != "Yeni iş ilişkisi" or b["kod"] == "PLTUR"]
-with ThreadPoolExecutor(2) as h: L = list(h.map(al, al_))
-for b, m in L:
-    if b["kod"] == "PLTUR":
-        print("PLTUR", m[-2600:]); continue
-    def s(ad):
-        i = m.find(ad); return re.sub(r"\s+", " ", m[i+len(ad):i+len(ad)+190]) if i >= 0 else "?"
-    i = m.find("oda_ExplanationTextBlock|")
-    print("IH", b["kod"], b["no"], "| SONUC", s("Tender Result")[:150], "| PAY", s("Share of Company in Tender Value")[:70], "| GRUP", s("Tender as a Group")[:60], "| ACK", m[i+25:i+430])
-K = re.compile("konsorsiyum|iş ortaklığı|ortak girişim|adi ortaklık|yatırım yap|fatura|artışla|artır|ulaşm|opsiyon|çerçeve|iptal|fesih|feshe|niyet|mutabakat|ön protokol|revize|ek sözleşme|zeyil", re.I)
+if "yil" in sys.argv:
+    t = time.time(); h = ka._liste(365); a = [x for x in h if ka.tur(x["baslik"])]
+    print("YIL", len(h), "anlasma", len(a), "ay", sorted(Counter(x["tarih_saat"][6:10] + x["tarih_saat"][3:5] for x in a).items()), f"{time.time()-t:.0f}sn"); sys.exit()
+metin = {}; asil = ka._getir
+def getir(no, *a, **k):
+    m = asil(no, *a, **k); metin[str(no)] = ka.bildirim_metni(m); return m
+ka._getir = getir
+ka.calistir(gun=35)
+df = ka.oku()
+print("KONTROL", df["kontrol"].value_counts(dropna=False).to_dict(), df["asama"].value_counts(dropna=False).to_dict(), df["durum"].value_counts().to_dict())
+t, k, n = ka.buyukler(df)
+for ad, x in (("TEMIZ", t), ("KUSKU", k)):
+    for r in x.to_dict("records"):
+        print(ad, r["kod"], r["no"], r["tarih"], f"{r['oran']:.3f}", ka.tutar_metni(r["tutar"], r["para"]), f"{r['tutar_tl']/1e6:.0f}mn", r["piyasa_degeri_mn_tl"], r["kapanis_once"], r["kapanis_tarihi"], r["asama"], r["kontrol"])
+print("OKUNAMAYAN", n)
+gor = set(t["no"]) | set(k["no"])
+for r in df.to_dict("records"):
+    if r["no"] in gor: continue
+    if r["durum"] != "tamam" or r["kontrol"] != "temiz":
+        print("DIGER", r["durum"], r["kontrol"], r["kod"], r["no"], r["oran"], "|", ka.aciklama(metin.get(r["no"], ""))[:330])
+for no in ("1716812", "1714462"):
+    print("CWENE", no, ka.aciklama(metin.get(no, ""))[:1500])
+for r in t.to_dict("records"):
+    print("METIN", r["kod"], ka.aciklama(metin.get(r["no"], ""))[:420])
+df.to_csv("kayit.csv", index=False)

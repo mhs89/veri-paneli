@@ -4,6 +4,7 @@ on:
     branches: [claude/anlasma-yokla]
 jobs:
   yokla:
+    strategy: {matrix: {kip: [ay, yil]}, fail-fast: false}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -11,4 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python scripts/anlasma_yokla.py
+      - run: python scripts/anlasma_yokla.py ${{ matrix.kip }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.kip == 'ay'
+        with: {name: kayit, path: kayit.csv, retention-days: 1}
