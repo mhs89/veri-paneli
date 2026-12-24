@@ -548,14 +548,14 @@ def rapor(satirlar: list[dict]) -> tuple[str, list[str]]:
 
 def veri_al():
     """Haftalık kapanış, BIST 100, TÜFE, temettü katkısı ve 26 haftalık ortalama işlem tutarı. Yeniden istenmesine rağmen fiyatı
-    inmeyen hisseler kapanis.attrs["inmeyen"]'de; TÜFE'nin kaynağı kapanis.attrs["tufe"]'de (inmezse seri boş)."""
+    inmeyen hisseler kapanis.attrs["inmeyen"]'de; TÜFE'nin kaynağı kapanis.attrs["tufe"]'de."""
     import borsapy as bp
 
-    from src import fiyat_tamamla, temel_skor, tufe_yedek
+    from src import fiyat_tamamla, resmi_veri, temel_skor
     from src import toplam_getiri as tg
 
     evren_tum = [c["symbol"] for c in bp.Index(temel_skor.kurallari_oku()["geri_test"].get("evren_endeks", "XUTUM")).components]
-    with tufe_yedek.yedekli() as tufe_bilgi:
+    with resmi_veri.yerine_gec() as tufe_bilgi:     # TCMB, EVDS, son kayıt (config/ileri_kayit_2027_tufe.yaml)
         fiyatlar, endeks, enflasyon, katki, _ = tg.uzun_veri_toplam(evren_tum, "2024-01-01")
     fiyatlar = {k: v for k, v in fiyatlar.items() if len(v)}
     inmeyen = fiyat_tamamla.tamamla(fiyatlar, katki, evren_tum, "2024-01-01", _on_kayit(FIYAT_2027)["yeniden_iste"])
@@ -564,7 +564,7 @@ def veri_al():
         index=endeks.index, columns=kapanis.columns)
     tutar_ort = tutar.rolling(26, min_periods=13).mean()
     kapanis.attrs["inmeyen"] = inmeyen
-    kapanis.attrs["tufe"] = dict(tufe_bilgi)
+    kapanis.attrs["tufe"] = tufe_bilgi
     return kapanis, endeks, enflasyon, katki, tutar_ort
 
 
@@ -587,16 +587,20 @@ def inmeyen_fiyat(kapanis: pd.DataFrame, ks: list[dict]) -> tuple[list[str], lis
 
 
 def main() -> int:
-    from src import birlesik_strateji, tufe_yedek
+    from src import birlesik_strateji, resmi_veri, tms29
 
     bugun = date.today()
+    # Kârlar enflasyona göre düzeltilmeden seçim yapılmaz (config/ileri_kayit_2027_tufe.yaml, 24.12.2026)
+    if not resmi_veri.duzeltme_hazir() or not tms29.yukle():
+        print("[hata] ayın kaydı yazılmadı: enflasyon verisi yetersiz, şirket kârları düzeltilemiyor; yarın yeniden denenecek")
+        return 1
     kapanis, endeks, enflasyon, katki, tutar_ort = veri_al()
     tufe = enflasyon.reindex(endeks.index, method="ffill")
 
     KLASOR.mkdir(parents=True, exist_ok=True)
     ks = kayitlar()
     mali_eksik = fiyat_eksik = False
-    tufe_bilgi = dict(kapanis.attrs.get("tufe") or {"kaynak": None, "son_ay": None})
+    tufe_bilgi = kapanis.attrs.get("tufe")
     inmeyen, onemli = inmeyen_fiyat(kapanis, ks)
     ertele = bool(onemli) and bugun.day < dk.KAYIT_SON_GUN      # config/ileri_kayit_2027_fiyat.yaml
     for gun in ([ILK_KAYIT] if not ks else []) + [bugun]:
@@ -642,7 +646,8 @@ def main() -> int:
     rng = np.random.default_rng(2026)
     satirlar = [s for k in ks for s in degerlendir(k, kapanis, endeks, tufe, rng)]
     metin, ozet = rapor(satirlar)
-    ozet.insert(-2, tufe_yedek.satir(tufe_bilgi))
+    if tufe_bilgi:
+        ozet.insert(-2, f"Enflasyon: {tufe_bilgi['kaynak']}, son ay {dk.ay_yaz(tufe_bilgi['son_ay'])}.")
     if inmeyen:
         ozet.insert(-2, f"Fiyatı inmeyen {len(inmeyen)} hisse var ({len(onemli)} tanesi çok işlem gören); ölçümde dışarıda kaldılar.")
     donem = donem_degerlendir(ks, kapanis, endeks, tufe)

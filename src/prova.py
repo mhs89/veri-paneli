@@ -53,13 +53,11 @@ def veri_satirlari(bugun: date, hedef_gun: date, vr: dict, yedek_faiz: float | N
 
 
 def tufe_kiyas_satiri(k: dict | None, sinir: float) -> tuple[str, list[str]]:
-    """İki enflasyon kaynağının aynı aylarda aynı sayıyı verip vermediği (config/ileri_kayit_2027_tufe.yaml)."""
+    """İki enflasyon kaynağı aynı aylarda aynı sayıyı veriyor mu (config/ileri_kayit_2027_tufe.yaml)."""
     if k is None:
-        return "Aylık TÜFE iki kaynakta karşılaştırılamadı (biri yanıt vermedi).", []
-    v = lambda x: f"{x:.2f}".replace(".", ",")
-    return (f"Aylık TÜFE iki kaynakta: {k['ay']} ay, farklı {k['farkli']} ay, en büyük fark {v(k['en_buyuk'])} puan; son ay "
-            f"{dk.ay_yaz(k['son'][0])} ve EVDS {dk.ay_yaz(k['son'][1])}; birikimli fark {v(k['birikimli_fark'] * 100)} puan."), (
-        ["TÜFE iki kaynakta farklı"] if k["en_buyuk"] > sinir else [])
+        return "TÜFE iki kaynakta karşılaştırılamadı (biri yanıt vermedi).", []
+    return (f"TÜFE iki kaynakta: {k['ay']} ay, en büyük fark {k['fark']:.2f} puan; son ay {dk.ay_yaz(k['son'][0])}, "
+            f"EVDS {dk.ay_yaz(k['son'][1])}."), ["TÜFE iki kaynakta farklı"] if k["fark"] > sinir else []
 
 
 def mali_kontrol() -> int:
@@ -111,10 +109,9 @@ def mali_kontrol() -> int:
 
 def main() -> int:
     from src import birlesik_strateji as bs
-    from src import canli_takip, esit_agirlik, evds, tms29
+    from src import canli_takip, esit_agirlik, evds, resmi_veri, tms29
     from src import ileri_kayit as ik
     from src import kagit_test_sepeti as kts
-    from src import tufe_yedek
 
     bugun = date.today()
     hedef_gun = sonraki_kayit(bugun)
@@ -138,7 +135,7 @@ def main() -> int:
         s, e = veri_satirlari(bugun, hedef_gun, vr, evds.politika_faizi_yedek(), evds.tufe_yillik_yedek())
         sat.extend(s)
         eksik.extend(e)
-        s, e = tufe_kiyas_satiri(tufe_yedek.karsilastir(), tufe_yedek.tanim()["kiyas_siniri"])
+        s, e = tufe_kiyas_satiri(resmi_veri.kiyasla(), resmi_veri.KIYAS_SINIRI)
         sat.append(s)
         eksik.extend(e)
         return vr
@@ -160,8 +157,13 @@ def main() -> int:
         return secim
 
     def kayit():
+        tms29.yukle()      # asıl işteki gibi, seçimden önce
         kapanis, endeks, _, _, tutar_ort = ik.veri_al()
-        sat.append("Kayıt: " + tufe_yedek.satir(kapanis.attrs.get("tufe")))
+        tb = kapanis.attrs.get("tufe")
+        sat.append(f"Kaydın enflasyonu: {tb['kaynak']}, son ay {dk.ay_yaz(tb['son_ay'])}; kâr düzeltmesi "
+                   f"{'yüklü' if tms29.yuklu_mu() else 'YOK'}." if tb else "Kaydın enflasyonu alınamadı.")
+        if not tb or not resmi_veri.duzeltme_hazir() or not tms29.yuklu_mu():
+            eksik.append("enflasyon düzeltmesi")
         inmeyen, onemli = ik.inmeyen_fiyat(kapanis, ik.kayitlar())
         sat.append(f"Fiyatı inmeyen hisse: {len(inmeyen)}, çok işlem görenlerden {len(onemli)}"
                    + (" (kayıt günü olsaydı ertesi güne kalırdı)." if onemli else "."))

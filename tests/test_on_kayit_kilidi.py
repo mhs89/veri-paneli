@@ -15,8 +15,8 @@ KILITLI = {
     "config/ileri_kayit_2027_test_sepeti.yaml": "bd6aba0ae9deb679c9f722195c91f61f47fd362b810f16c2686f92b1dc1fe1bf",
     # Fiyatı inmeyen hisse: yeniden iste, ertele, adıyla yaz (23.12.2026, ilk kayıttan önce)
     "config/ileri_kayit_2027_fiyat.yaml": "8842f4dd71814e38410c195991bce361228d8ca81f94baa6dce8e0dec5ca9c4d",
-    # İnmeyen enflasyon verisi: EVDS yedeği, o da yoksa boş (24.12.2026, ilk kayıttan önce)
-    "config/ileri_kayit_2027_tufe.yaml": "646247f74ca5e4af60cf988571451966551b241cc9893da9a407b1a74d7c400d",
+    # Enflasyon verisi: yedek sırası, düzeltme şartı, yetmezse erteleme (24.12.2026, ilk kayıttan önce)
+    "config/ileri_kayit_2027_tufe.yaml": "cad183ca9c2dc83562c33c868ad7a901ea40d69ad3caaabe72ea8b4c31019786",
 }
 
 

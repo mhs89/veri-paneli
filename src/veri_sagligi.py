@@ -27,6 +27,7 @@ KAYNAKLAR = [
     ("Kurum hedef fiyatları", "csv", "data/hedef_gecmisi.csv", GUNLUK, "hafta içi her gün"),
     ("Piyasa değerlemesi", "json", "raporlar/piyasa_degerleme.json", GUNLUK, "hafta içi her gün"),
     ("Haftalık tarama (takip listesi)", "ad", "data/takip/liste_*.csv", HAFTALIK, "her pazartesi"),
+    ("Politika faizi ve enflasyon kaydı", "resmi", "data/resmi_oranlar.json", GUNLUK, "hafta içi her gün"),
     ("Faiz (EVDS)", "dizin", "data/faiz_evds.csv", 21, "her cumartesi; tarih verinin kendi günü"),
     ("Düşüşte dayananlar", "json", "raporlar/dusus_dayanim.json", HAFTALIK, "her cumartesi"),
     ("Geri alımlar (KAP)", "json", "data/geri_alim.json", GUNLUK, "hafta içi her gün"),
@@ -50,6 +51,9 @@ def son_tarih(tur: str, yol: str, kok: Path = KOK) -> date | None:
         dosya = kok / yol
         if tur == "json":
             return _gun(json.loads(dosya.read_text(encoding="utf-8")).get("tarih"))
+        if tur == "resmi":      # kaydın en son yenilendiği gün
+            return max(filter(None, (_gun(v.get("alindi")) for v in json.loads(dosya.read_text(encoding="utf-8")).values()
+                                     if isinstance(v, dict))), default=None)
         if tur == "baslik":
             return _gun(dosya.read_text(encoding="utf-8").lstrip().splitlines()[0])
         sutun = pd.read_csv(dosya, usecols=["tarih"] if tur == "csv" else [0]).iloc[:, 0]

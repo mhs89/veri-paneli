@@ -4154,11 +4154,28 @@ def risk_alarmi_satiri() -> str | None:
     return "Günlük makro kontrolde alarm var" + gun
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def _guncel_reel_faiz() -> float | None:
     from src import birlesik_strateji as bs
 
     return bs._reel_faiz()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _resmi_veri_notu() -> tuple[str, bool]:
+    """Faiz ve enflasyonun altına: (not, uyarı mı); sayılar canlı ve güncelse boş (src/resmi_veri)."""
+    try:
+        from src import resmi_veri
+        return resmi_veri.ekran_notu()
+    except Exception as e:
+        print(f"[uyari] resmi veri notu: {type(e).__name__}: {e}", file=sys.stderr)
+        return "", False
+
+
+def resmi_veri_notu_yaz() -> None:
+    n, uyari = _resmi_veri_notu()
+    if n:
+        st.markdown(f"<span class='uyarirenk'>{n}</span>", unsafe_allow_html=True) if uyari else st.caption(n)
 
 
 def _puan_tr(v: float) -> str:
@@ -4181,6 +4198,7 @@ def ne_olursa_paneli(h: dict | None, bugun) -> None:
         esik = "; ".join(f"{_puan_tr(f)} puan {'yükselirse' if f > 0 else 'düşerse'} {ad[r]} bandına geçer"
                          for r, f in n["esikler"])
         st.markdown(f"Reel faiz {kaynak} **{_oran_tr(reel, 1)}**: {esik}.")
+        resmi_veri_notu_yaz()
     pay = lambda d, k: _oran_tr(d.get(k) or 0, 1 if round((d.get(k) or 0) * 100, 1) % 1 else 0)  # noqa: E731
     satirlar = []
     for s in n["satirlar"]:
@@ -4210,7 +4228,7 @@ def _beklenti_anketi() -> dict | None:
         return None
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def _faiz_ve_tufe():
     from src import birlesik_strateji as bs
 
@@ -4232,6 +4250,7 @@ def beklenti_takvimi_paneli(bugun) -> None:
         tablo([[f"{bt.AY_AD[n['tarih'].month - 1]} {n['tarih'].year}", _oran_tr(n["faiz"], 1), _oran_tr(n["tufe"], 1),
                 f"<b>{_oran_tr(n['reel'], 1)}</b>", _oran_tr(DAGILIM[rejim(n['reel'])]['hisse'])] for n in yol],
               ["Dengeleme", "Faiz", "Enflasyon", "Reel faiz", "Hisse payı"])
+        resmi_veri_notu_yaz()
     with st.expander("PPK tarihleri, anket ve hesap" if yol else "PPK tarihleri ve anket"):
         for satir in bt.metin(anket, ft, ppk, bugun):
             st.markdown(satir)
@@ -4278,35 +4297,17 @@ def piyasa_sinyalleri_bolumu() -> None:
                   ps.ALT_SATIR)
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner=False)
-def _giris_verisi() -> dict | None:
-    from src import giris_isaretleri as gi
-
-    v = gi.veri_al()
-    if v["politika"] is None or v["tufe"] is None:   # ağdan gelen ikisi; fonlama yerel dosyadan
-        raise _EksikGiris(v)   # eksik sonuç 6 saat saklanmasın
-    return v
-
-
-class _EksikGiris(Exception):
-    def __init__(self, kismi: dict):
-        super().__init__("eksik giriş verisi")
-        self.kismi = kismi
-
-
-@st.cache_data(ttl=600, show_spinner=False)   # kaynak kapalıyken her dokunuşta yeniden beklenmesin
+@st.cache_data(ttl=600, show_spinner=False)   # canlı sayılar src/resmi_veri'de saklanır; tazelik 10 dakikada bir yeniden bakılır
 def giris_durumu(bugun) -> dict | None:
-    """Üç giriş işareti ve reel faiz (src/giris_isaretleri); hiçbir veri yoksa None."""
+    """Üç giriş işareti ve reel faiz (src/giris_isaretleri); kaynak susarsa son resmi sayılarla."""
     from src import giris_isaretleri as gi
 
     try:
-        v = _giris_verisi()
-    except _EksikGiris as e:
-        v = e.kismi
+        v = gi.veri_al()
     except Exception as e:
         print(f"[uyari] giriş işaretleri: {type(e).__name__}: {e}", file=sys.stderr)
         return None
-    return gi.hesapla(v["politika"], v["fonlama"], v["tufe"], bugun)
+    return gi.hesapla(v["politika"], v["fonlama"], v["tufe"], bugun, durum=v["durum"])
 
 
 def _puan_metni(v: float) -> str:
@@ -4328,11 +4329,16 @@ def oneri_karti(d: dict | None) -> None:
                f"eşiğin {_puan_metni(abs(fark))} puan altında: beklemenin getirisi azaldı")
         parca.append(
             "<div class='reel'><div class='reel-ust'><span>Reel faiz</span><b>" + _puan_metni(d["reel"]) + " puan</b></div>"
-            + f"<div class='reel-hesap'>Politika faizi {_oran_tr(d['politika'], 1)} − yıllık enflasyon {_oran_tr(d['tufe'], 1)}"
+            + f"<div class='reel-hesap'>Politika faizi {_oran_tr(d['politika'], 1)}"
+            + (f" ({d['politika_tarihi'].day} {AYLAR_TR[d['politika_tarihi'].month - 1]})" if d.get("politika_tarihi") else "")
+            + f" − yıllık enflasyon {_oran_tr(d['tufe'], 1)}"
             + (f" ({_tufe_ayi_adi(d['tufe_ay'])})" if d.get("tufe_ay") else "") + "</div>"
             + f"<div class='reel-hesap'>{_puan_metni(d['esik']).replace(',0', '')} puanlık {yer}.</div></div>")
-    else:
-        parca.append("<div class='uyari'>Faiz ya da enflasyon verisi şu an alınamadı; reel faiz gösterilemiyor.</div>")
+    veri_notu, veri_uyari = _resmi_veri_notu()
+    if veri_notu:
+        parca.append(f"<div class='{'uyari' if veri_uyari else 'aciklama'}'>{veri_notu}</div>")
+    elif not d or d.get("reel") is None:
+        parca.append("<div class='uyari'>Faiz ve enflasyon şu an okunamadı; reel faiz gösterilemiyor.</div>")
     k3, k5 = gi.KIYAS[3], gi.KIYAS[5]
     parca.append(f"<div class='aciklama'><b>KTV her zaman önde değil.</b> Yıllık kazanç son 3 yılda KTV {_oran_tr(k3['KTV'])}, BIST 30 "
                  f"fonu {_oran_tr(k3['BIST 30'])}; son 5 yılda KTV {_oran_tr(k5['KTV'])}, BIST 30 fonu {_oran_tr(k5['BIST 30'])}.</div>")
@@ -4359,7 +4365,7 @@ def giris_isaretleri_bolumu(d: dict | None) -> None:
     satirlar = []
     for i, (x, v) in enumerate(zip(d["isaretler"], deger), 1):
         if x["geldi"] is None:
-            durum = "<span class='sonuk'>veri yok</span>"
+            durum = "<span class='sonuk'>" + ("yeni veri bekleniyor" if x.get("eski") else "veri yok") + "</span>"
         elif x["geldi"]:
             durum = f"<b class='artis'>geldi</b><br><small>{x['tarih']:%d.%m.%Y}</small>"
             if not x["simdi"]:

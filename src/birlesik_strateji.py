@@ -186,9 +186,14 @@ def _yillik_tufe() -> tuple[pd.Timestamp, float] | None:
 
 def faiz_ve_tufe() -> tuple[float, tuple[pd.Timestamp, float]] | None:
     """Bugünkü politika faizi ve bilinen son yıllık TÜFE (ay, değer); oranlar ondalık. Reel faizin iki bileşeni
-    (beklenti takvimi aynı tanımı kullanır, 16.12.2026)."""
-    faiz, tufe = _politika_faizi(), _yillik_tufe()
-    return None if faiz is None or tufe is None else (faiz, tufe)
+    (beklenti takvimi aynı tanımı kullanır, 16.12.2026). Yalnız ekranlar içindir: kaynak susarsa son resmi sayı
+    (src/resmi_veri.py). Dengeleme kendi verisini `dengeleme_verisi` ile alır, eski sayıyla hedef yazmaz."""
+    from src import resmi_veri
+
+    d = resmi_veri.durum()
+    if any(d[k]["hal"] in ("yok", "kullanilmaz") for k in ("politika", "tufe")):
+        return None
+    return d["politika"]["deger"] / 100, (pd.Timestamp(d["tufe"]["tarih"] + "-01"), d["tufe"]["deger"] / 100)
 
 
 def dengeleme_verisi(bugun: date) -> dict:

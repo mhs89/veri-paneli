@@ -36,6 +36,10 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest -q
+      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; düzeltmeye yetmezse iş durur, eski puanlar kalır
+        run: python -m src.resmi_veri
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Oranları hesapla ve kaynaklarla karşılaştır
         run: python -m src.oranlar
         timeout-minutes: 45
@@ -59,5 +63,5 @@ jobs:
         if: env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "data/oranlar.csv data/kap_rapor.json raporlar/oran_farklari_*.md"
+          yollar: "data/resmi_oranlar.json data/oranlar.csv data/kap_rapor.json raporlar/oran_farklari_*.md"
           mesaj: "Oranlar"

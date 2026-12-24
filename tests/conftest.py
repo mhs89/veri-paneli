@@ -31,6 +31,13 @@ def _ag_kapali(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _resmi_veri_yalitim():
+    from src import resmi_veri
+    resmi_veri._BELLEK.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _tms29_yalitim(monkeypatch):
     from src import tms29
     monkeypatch.setattr(tms29, "_ENDEKS", None)

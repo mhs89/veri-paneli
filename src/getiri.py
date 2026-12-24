@@ -92,12 +92,10 @@ def varsayimlari_guncelle(varsayim: dict) -> dict:
 def aylik_tufe(baslangic: str | None = None) -> pd.Series | None:
     """Açıklanmış aylık TÜFE (oran), indeks ayın ilk günü. Alınamazsa None."""
     try:
-        import borsapy as bp
+        from src import resmi_veri
 
-        df = bp.Inflation().tufe(start=baslangic)
-        s = pd.to_numeric(df["MonthlyInflation"], errors="coerce") / 100
-        s.index = pd.to_datetime(df.index).to_period("M").to_timestamp()
-        return s.dropna().sort_index()
+        df = resmi_veri.tufe(baslangic)
+        return None if df is None else (df["MonthlyInflation"] / 100).dropna()
     except Exception as e:
         print(f"[uyari] aylık TÜFE: {type(e).__name__}: {e}", file=sys.stderr)
         return None
@@ -130,12 +128,11 @@ def donem_enflasyonu(alim: date, bugun: date, tahmini_yillik: float | None,
 
 
 def son_yillik_tufe() -> float | None:
-    """Son açıklanan yıllık TÜFE (oran). Alınamazsa None."""
+    """Son açıklanan yıllık TÜFE (oran); kaynak susarsa son resmi kayıt (src/resmi_veri.py). İki ay geride kaldıysa None."""
     try:
-        import borsapy as bp
+        from src import resmi_veri
 
-        son = bp.Inflation().latest("tufe")
-        y = son.get("yearly_inflation") or son.get("YearlyInflation")
-        return float(y) / 100 if y is not None else None
+        d = resmi_veri.durum()["tufe"]
+        return d["deger"] / 100 if d["hal"] in ("guncel", "eski") else None
     except Exception:
         return None

@@ -238,9 +238,8 @@ def main() -> int:
     except Exception as e:
         print(f"[uyari] dolar: {type(e).__name__}: {e}", file=sys.stderr)
     try:
-        f = bp.TCMB().history("policy", period="max")
-        sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
-        f = _gunluk(f[sut[0]]).dropna()
+        from src import resmi_veri
+        f = resmi_veri.politika().dropna()
         faiz = f[~f.index.duplicated(keep="last")].resample("W-FRI").last().ffill()
     except Exception as e:
         print(f"[uyari] faiz: {type(e).__name__}: {e}", file=sys.stderr)
