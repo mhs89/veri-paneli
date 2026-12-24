@@ -53,3 +53,10 @@ def test_veri_yoksa_gelmedi_denmez():
     d = g.hesapla(None, None, TUFE, date(2026, 12, 23))
     assert [x["geldi"] for x in d["isaretler"]] == [None] * 3 and d["reel"] is None
     assert g.oneri(None)[0].startswith("Para KTV")
+
+
+def test_indirim_yazisi_sayimin_baslangicini_soyler_ekimi_yok_saymaz():
+    assert g.indirim_yazisi(0) == "22.12.2026'dan beri indirim yok (son indirim 22.10.2026)"
+    assert g.indirim_yazisi(1) == "22.12.2026'dan beri 1 indirim"
+    assert g.indirim_yazisi(None) == "İndirim sayısı bilinmiyor"
+    assert g.ONCEKI_INDIRIM < g.BASLANGIC
