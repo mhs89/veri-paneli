@@ -14,7 +14,8 @@ def sor(a, b, s):
         return j, len(r.content)
     t = time.time(); j, n = dene(al, kez=3); return j, round(time.time() - t, 1), n
 def no(u): return u.rsplit("/", 1)[1]
-t = time.time(); g = k._genel(); print("genel sayfa:", len(g), "kodlu", sum(bool(x["kod"]) for x in g), round(time.time()-t, 1), "sn", min(x["tarih_saat"] for x in g), max(x["tarih_saat"] for x in g))
+t = time.time(); g = k._genel(); print("genel sayfa:", len(g), "kodlu", sum(bool(x["kod"]) for x in g), round(time.time()-t, 1), "sn", [x["tarih_saat"] for x in g][:1], [x["tarih_saat"] for x in g][-1:])
+t = time.time(); eski = k.son(3); print("BUGUN EKRAN son(3):", len(eski), "hisse", len({x["kod"] for x in eski}), round(time.time()-t), "sn")
 gn = {no(x["url"]) for x in g if x["kod"]}
 hepsi = {}
 for s in ("", "ODA", "FR", "DG", "DUY", "CA"):
@@ -34,6 +35,8 @@ if t3:
     gunler = collections.Counter(x["publishDate"][:10] for x in kn.values()); print("sorgu gun gun", dict(gunler))
     print("genel gun gun", dict(collections.Counter(x["tarih_saat"][:10] for x in g if x["kod"])))
     print("genelde olup sorguda olmayan", len(gn - set(kn)), [(x["kod"], x["baslik"], x["tarih_saat"]) for x in g if no(x["url"]) in gn - set(kn)][:5])
+    en = {no(x["url"]) for x in eski}; print("ekranda", len(en), "sorguda", len(kn), "ekranda eksik", len(set(kn) - en), "eksik hisse", len({x["stockCodes"] for n, x in kn.items() if n not in en}), "ekranda fazla", len(en - set(kn)))
+    print("eksik yeni is iliskisi", sum("yeni iş" in x["subject"].lower().replace("i̇","i") for n, x in kn.items() if n not in en))
     print("cok kodlu", [x["stockCodes"] for x in kn.values() if "," in x["stockCodes"]][:5])
     print("ozet dolu", sum(bool(x.get("summary")) for x in kn.values()), "konular", collections.Counter(x["subject"] for x in kn.values()).most_common(12))
     print("kodsuz ornek", collections.Counter((x.get("subject"), str(x.get("relatedStocks"))[:20]) for x in t3 if not str(x.get("stockCodes") or "").strip()).most_common(12))
