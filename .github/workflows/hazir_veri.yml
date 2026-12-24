@@ -33,6 +33,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; düzeltmeye yetmezse iş durur, eski puanlar kalır
+        run: python -m src.resmi_veri
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Paketi hazırla
         run: python -m src.hazir_veri
       # Paket favori/portföy hisselerinin kodlarını içerir: kişisel repo ayarlıysa oraya yazılır.

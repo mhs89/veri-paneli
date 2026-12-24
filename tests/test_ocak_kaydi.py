@@ -157,8 +157,11 @@ def kayit_ortami(ortam, tmp_path, monkeypatch):
     """ik.main'i geçici klasörde koşturur; Aralık kaydı var, Ocak kaydı yok."""
     import borsapy as bp
     from src import esit_agirlik, evren, ileri_olcum, kagit_test_sepeti
+    from src import resmi_veri, tms29
     from src import toplam_getiri as tg
 
+    monkeypatch.setattr(resmi_veri, "duzeltme_hazir", lambda *a: True)      # kendi testi: tests/test_resmi_veri.py
+    monkeypatch.setattr(tms29, "yukle", lambda *a: tms29.ayarla({"2026Q3": 1.0}, "sahte") or True)
     klasor = tmp_path / "data" / "ileri_kayit"
     klasor.mkdir(parents=True)
     tum = {ad: ["A"] for ad in ik.LISTELER}

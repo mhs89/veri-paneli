@@ -69,6 +69,10 @@ jobs:
       - name: Durum              # sırada beklerken haftalık iş dengelemeyi yapmış olabilir: güncel kayıtla yeniden bak
         id: durum
         run: python -m src.dengeleme_kosulu
+      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; düzeltmeye yetmezse tarama ve kayıt yapılmaz
+        run: python -m src.resmi_veri
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Tarama
         if: steps.durum.outputs.tarama == 'evet'
         run: python -m src.tarama
@@ -81,6 +85,8 @@ jobs:
       - name: Aylik ileri kayit   # dengeleme bekliyorsa yeni kayıt yazmaz, yalnız raporları yeniler
         if: ${{ !cancelled() && steps.testler.outcome == 'success' }}
         run: python -m src.ileri_kayit
+        env:                    # enflasyonun yedek kaynağı (src/resmi_veri.py)
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Çıktıları gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet

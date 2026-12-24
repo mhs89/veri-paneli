@@ -485,8 +485,11 @@ def haftalik_secim(df: pd.DataFrame, ayar: dict) -> tuple[pd.DataFrame, pd.DataF
 def main(argv: list[str]) -> int:
     from src import tms29
 
-    tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (ağ yoksa düzeltmesiz)
+    duzeltme = tms29.yukle()  # TMS 29 dönemi çeyreklik rakamları için TÜFE (src/resmi_veri.py)
     kodlar = [k.upper() for k in argv[1:]]
+    if not kodlar and not duzeltme:
+        print("[hata] enflasyon verisi yok, şirket kârları düzeltilemiyor; tarama yapılmadı, eski liste ve puanlar geçerli", file=sys.stderr)
+        return 1
     evren_df = None
     if kodlar:
         df = puanla(kodlar)

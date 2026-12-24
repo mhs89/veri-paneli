@@ -131,10 +131,8 @@ def ons_turet(seriler: dict, gram: str = "gram-altin") -> pd.Series:
 
 def _enflasyon_12ay() -> float | None:
     try:
-        import borsapy as bp
-        son = bp.Inflation().latest("tufe")
-        y = son.get("yearly_inflation") or son.get("YearlyInflation")
-        return float(y) / 100 if y is not None else None
+        from src import getiri
+        return getiri.son_yillik_tufe()
     except Exception as e:
         print(f"[uyari] enflasyon: {e}", file=sys.stderr)
         return None

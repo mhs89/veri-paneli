@@ -1,0 +1,22 @@
+# 2027 ileri kaydına EK UYGULAMA NOTU: ENFLASYON VERİSİ. Yazıldı: 24.12.2026, ilk karar kaydından (04.01.2027) önce. KİLİTLİ.
+# İstek: Mustafa 24.12.2026 08:24 "Evet, hazırla". config/ileri_kayit_2027.yaml ve öbür kilitli dosyalar değişmez: kurallar (M2, L2, Q, D),
+# eşikler, dönemler, evren ve ölçüm yöntemi aynen geçerlidir. Bu dosya yalnız enflasyonun nereden okunacağını ve eksikse ne
+# yapılacağını yazar. Okuyan kod: src/ileri_kayit.py, src/resmi_veri.py. Yatırım tavsiyesi değildir.
+ad: ileri_kayit_2027_tufe
+yazildi: 2026-12-24
+neden: >-
+  24.12.2026 gecesi TCMB sayfası okunamadığı için iki koşu kayıt adımında durdu. Enflasyon iki yerde kullanılır: getiriyle kıyasta ve
+  şirket kârlarının enflasyona göre düzeltilmesinde (TMS 29; M2, Q ve sektör puanları). İkincisi seçimi etkiler.
+kaynak_sirasi: "TCMB enflasyon tablosu; EVDS TÜFE endeksi (aynı biçim, iki hane); son resmi kayıt (data/resmi_oranlar.json)."
+duzeltme: >-
+  Kayıt günü seçimden önce enflasyon düzeltmesi yüklenir. Kurallar geçmiş testte böyle ölçüldü (agirlik_testi, model_testi); canlı
+  iş bunu açıkça yüklemiyordu, M2 seçilirken düzeltme yapılmamış olabiliyordu.
+veri_yetmezse: >-
+  Hiçbir kaynakta 2015'ten beri eksiksiz ve en çok bir ay geride bir TÜFE serisi yoksa kayıt yazılmaz, iş kırmızı biter, ertesi gün
+  yeniden denenir. Ayın 15'inden sonra da düzeltilmemiş rakamla kayıt yazılmaz.
+karar: >-
+  Yıl sonu kararında kural öbür şartları geçmiş ama enflasyon yoksa sonuç "Enflasyon verisi bekleniyor" yazılır; eksik veri kuralı ne
+  aday yapar ne de geri çevirir.
+reel_getiri: "Kayıt enflasyon ya da reel getiri saklamaz; her koşuda listelerden yeniden hesaplanır, geç gelen veri seçimi değiştirmez."
+iz: "Kayda o günkü kaynak ve son TÜFE ayı yazılır (tufe_verisi). Rapor da yazar."
+kiyas: "Prova iki kaynağın aynı aylarını karşılaştırır; en büyük fark 0,02 puanı aşarsa prova EKSİK biter."
