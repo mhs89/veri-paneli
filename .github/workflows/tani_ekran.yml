@@ -16,8 +16,9 @@ jobs:
       - run: echo "127.0.0.1 www.tcmb.gov.tr tcmb.gov.tr evds2.tcmb.gov.tr evds3.tcmb.gov.tr" | sudo tee -a /etc/hosts
       - run: |
           (streamlit run streamlit_app.py --server.headless true --server.port 8501 > a.txt 2>&1 &)
-          sleep 8; python cek.py 8501 simdi.png
-          (streamlit run ekran_eski.py --server.headless true --server.port 8502 > b.txt 2>&1 &)
-          sleep 8; python cek.py 8502 eski.png; tail -5 b.txt
-      - uses: actions/upload-artifact@v4
-        with: {name: ekran, path: "*.png"}
+          sleep 8; python cek.py 8501 simdi.jpg
+          pkill -f streamlit; sed -i 's/^    return datetime.now(TR)$/    return datetime(2027, 1, 21, 15, 0, tzinfo=TR)/' src/resmi_veri.py; grep -c 'datetime(2027' src/resmi_veri.py
+          (streamlit run streamlit_app.py --server.headless true --server.port 8502 > b.txt 2>&1 &)
+          sleep 8; python cek.py 8502 eski.jpg; tail -5 b.txt
+      - run: |
+          for f in simdi eski; do echo "BAS_$f"; base64 -w 200 $f.jpg; echo "SON_$f"; done

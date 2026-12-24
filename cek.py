@@ -7,4 +7,4 @@ with sync_playwright() as p:
         s.get_by_text("Reel faiz 5 puanın altında").wait_for(timeout=240000); s.wait_for_timeout(8000)
     except Exception as e:
         print(type(e).__name__)
-    s.screenshot(path=sys.argv[2]); print(s.inner_text("body")[:1800])
+    s.screenshot(path=sys.argv[2], type="jpeg", quality=60); print(s.inner_text("body")[:1800])
