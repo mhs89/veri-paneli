@@ -5,14 +5,8 @@ on:
 permissions:
   contents: read
 jobs:
-  kiyas:
+  sertifika:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: pip install -r requirements.txt
       - run: |
-          for u in https://www.tcmb.gov.tr/ https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/istatistikler/enflasyon+verileri; do curl -s -o g.html -m 30 -w "HTTP %{http_code} boy %{size_download}\n" "$u" || true; sed 's/<[^>]*>//g' g.html | tr -s ' \n\t' ' ' | cut -c1-300; echo; done
-      - run: python tani_tufe.py kiyas
-        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}", PYTHONPATH: .}
+          for h in www.tcmb.gov.tr evds3.tcmb.gov.tr evds2.tcmb.gov.tr; do echo "== $h"; timeout 25 openssl s_client -connect $h:443 -servername $h -showcerts </dev/null > c.txt 2>&1 || true; grep -E "^ *[0-9] s:|^ *i:|NotBefore|Verify return code" c.txt | head -14; done
