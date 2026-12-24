@@ -2391,3 +2391,36 @@ def test_geri_alim_satiri_eksigi_nedeniyle_yazar():
     assert "fiyat yok" in s[1] and "aşmış" in s[2] and "süre 3 yıl" in s[2]
     s = app._geri_alim_satiri({**p, "alim_nominal": 0, "alim_tl": 0, "alim_oran": 0, "son_alim": None, "bitis": "2027-12-31"})
     assert s[1] == "henüz yok" and s[2].endswith("<small>31.12.27</small>") and s[3] == "–"
+
+
+def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
+    import datetime as dt
+
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+
+    from src import kap_anlasma as ka
+
+    gun = dt.date.today() - dt.timedelta(days=5)
+
+    def satir(no, kod, oran, **ek):
+        return {"no": str(no), "tarih": gun.isoformat(), "saat": "10:00", "kod": kod, "baslik": "Yeni İş İlişkisi", "tutar": 1e6 * no,
+                "para": "TL", "tutar_tl": 1e6 * no, "oran": oran, "durum": "tamam", "kontrol": "temiz", "asama": "imzali", **ek}
+    df = pd.DataFrame([satir(101, "BUYUK", 0.862), satir(102, "IHALE", 0.071, asama="ihale"), satir(103, "KUCUK", 0.04),
+                       satir(104, "ORTAK", 0.675, kontrol="ortaklik"), satir(105, "YAZIK", None, durum="tutar_yok", kontrol=None)])
+    monkeypatch.setattr(ka, "oku", lambda *a, **k: df)
+    monkeypatch.setattr(ka, "son_tarama", lambda *a, **k: gun.isoformat())
+    st.cache_data.clear()
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    _ac(at, sayfa="Listeler")
+    tablolar = [m.value for m in at.markdown if "Bildirim/10" in m.value]
+    assert len(tablolar) == 2
+    asil, disarida = tablolar
+    assert "%86" in asil and "%7,1" in asil and "ihale, henüz sözleşme yok" in asil and asil.index("BUYUK") < asil.index("IHALE")
+    assert "ORTAK" not in asil and "KUCUK" not in asil and "ORTAK" in disarida and "%67" not in disarida
+    yazi = " ".join(c.value for c in at.caption)
+    assert "Tutar cirodur, kâr değildir" in yazi and "Fiyata etkisi ölçülmedi" in yazi and "1 bildirimde tutar yazmıyor" in yazi
+    monkeypatch.setattr(ka, "son_tarama", lambda *a, **k: None)      # kayıt yoksa boş tablo "anlaşma yok" gibi görünmesin
+    st.cache_data.clear()
+    at.run()
+    assert any("Henüz hesaplanmadı (hafta içi her akşam" in c.value for c in at.caption)
