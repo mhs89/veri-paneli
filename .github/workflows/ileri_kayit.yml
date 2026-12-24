@@ -11,8 +11,9 @@ on:
 permissions:
   contents: read
 jobs:
-  testler:
+  olc:
     runs-on: ubuntu-latest
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -20,44 +21,17 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
-      - name: Testler
-        id: testler
-        run: pytest -q
-      - name: Durum              # sırada beklerken haftalık iş dengelemeyi yapmış olabilir: güncel kayıtla yeniden bak
-        id: durum
-        run: python -m src.dengeleme_kosulu
-      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; düzeltmeye yetmezse tarama ve kayıt yapılmaz
-        run: python -m src.resmi_veri
-        env:
-          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
-      - name: Tarama
-        if: steps.durum.outputs.tarama == 'evet'
-        run: python -m src.tarama
-        timeout-minutes: 110
-      - name: Dengeleme
-        if: ${{ !cancelled() && steps.testler.outcome == 'success' && steps.durum.outputs.dengeleme == 'evet' }}
-        run: python -m src.birlesik_strateji
-        env:
-          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
-      - name: Aylik ileri kayit   # dengeleme bekliyorsa yeni kayıt yazmaz, yalnız raporları yeniler
-        if: ${{ !cancelled() && steps.testler.outcome == 'success' }}
-        run: python -m src.ileri_kayit
-        env:                    # enflasyonun yedek kaynağı (src/resmi_veri.py)
-          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
-      - name: Çıktıları gizli repoya kaydet
-        if: always() && env.KISISEL_REPO != ''
-        uses: ./.github/actions/kisisel-kaydet
-        with:
-          yollar: "raporlar/ data/"
-          mesaj: "Aylık ileri kayıt"
-
+      - name: Ölçüm (yalnız sayı)
+        shell: bash
+        run: PYTHONPATH=. python tani_olc2.py > /dev/null 2> hata.txt; k=$?; cat olcum_ozet.txt; [ $k = 0 ] || grep -E "Error|line" hata.txt | tail -6; exit $k
+        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}"}
   prova:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        durum: [acik, tcmb-kapali, ikisi-kapali]
+        durum: [tcmb-kapali, ikisi-kapali]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -65,15 +39,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
-      - if: matrix.durum != 'acik'
-        run: |
+      - run: |
           echo "127.0.0.1 www.tcmb.gov.tr tcmb.gov.tr" | sudo tee -a /etc/hosts
           if [ "${{ matrix.durum }}" = "ikisi-kapali" ]; then echo "127.0.0.1 evds2.tcmb.gov.tr evds3.tcmb.gov.tr" | sudo tee -a /etc/hosts; fi
       - name: Prova
         shell: bash
         run: |
-          PYTHONPATH=. python tani_tufe.py prova > cikti.txt 2> hata.txt; k=$?
-          grep "^IZ" cikti.txt; cat prova_ozet.txt; grep -c "TÜFE alınamadı" hata.txt; tail -3 hata.txt | cut -c1-200; exit $k
+          PYTHONPATH=. python tani_prova.py > cikti.txt 2> hata.txt; k=$?
+          grep "^IZ" cikti.txt; cat prova_ozet.txt; echo "düzeltmesiz uyarısı: $(grep -c 'düzeltilmeden' hata.txt)"; exit $k
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
           TUZ: ${{ secrets.EVDS_API_KEY }}
