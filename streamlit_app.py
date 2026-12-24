@@ -2726,8 +2726,8 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
     sinirlar = hd.sinirlar(analiz, aralik, fiyat)
     if sinirlar:
         alt_baslik("Fikrimi ne değiştirir")
-        tablo(he.sinir_satirlari(sinirlar), ["Ölçü", "Şimdi", "Şu olursa"])
-        st.caption("Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.")
+        tablo(he.sinir_satirlari(sinirlar), ["Ölçü", "Şimdi", "Ne olursa ne değişir"])
+        st.caption("Yeşil: hissenin lehine olur. Kırmızı: aleyhine olur. Al ya da sat işareti değildir.")
     if not analiz or analiz["durum"] == "yok":
         st.caption("Son bilanço KAP'tan okunamadı; nedenler günlük rapordan.")
     st.caption(ba.NOT)

@@ -1,30 +1,21 @@
-"""Yalnız test dalı: son 31 günün anlaşma bildirimlerini KAP'tan (herkese açık) okuyup büyükleri metniyle yazar."""
+"""Yalnız test dalı: ihalelerin sonuç satırları ve PLTUR metni."""
 import re, sys
-from collections import Counter
 sys.path.insert(0, ".")
 from src import kap_anlasma as ka
-metinler = {}
-asil = ka._getir
-def getir(no, *a, **k):
-    m = asil(no, *a, **k); metinler[str(no)] = ka.bildirim_metni(m); return m
-ka._getir = getir
-from datetime import date, timedelta
 ham = ka._liste_gunluk(31)
-print("LISTE", len(ham), Counter(x["baslik"] for x in ham if ka.tur(x["baslik"])))
-print("BENZER", Counter(x["baslik"] for x in ham if not ka.tur(x["baslik"]) and re.search("iş|ihale|sözle|sipariş", ka._kucuk(x["baslik"]))).most_common(12))
-ka.calistir(gun=31)
-df = ka.oku()
-print("DURUM", df["durum"].value_counts().to_dict(), "gunler", df["tarih"].min(), df["tarih"].max())
-print("SAAT", df.groupby("tarih").size().to_dict())
-def tum(m):
-    t = [(x.start(), x.group(0)) for d in (ka._ONCE_SAYI, ka._ONCE_PARA) for x in d.finditer(m)]
-    return [y for _, y in sorted(t)][:8]
-b = df[df["oran"] >= 0.03].sort_values("oran", ascending=False)
-for r in b.to_dict("records"):
-    m = metinler.get(str(r["no"]), "")
-    i = m.find(str(r["baglam"])[:30])
-    print(f"## {r['kod']} {r['no']} {r['tarih']} {r['tur']} oran={r['oran']:.3f} {r['tutar']:.0f}{r['para']} pd={r['piyasa_degeri_mn_tl']}mn\n   TUTARLAR {tum(m)}\n   {m[max(0, i-450):i+500]}")
-for r in df[~df["durum"].isin(["tamam"])].to_dict("records"):
-    m = metinler.get(str(r["no"]), "")
-    i = max(m.find("xplanationTextBlock"), 0)
-    print(f"-- {r['durum']} {r['kod']} {r['no']} {r['tarih']} {r['baslik']} {tum(m)[:3]} | {m[i:i+260]}")
+from concurrent.futures import ThreadPoolExecutor
+a = [x for x in ka.adaylar(ham, set())]
+print("KODLU", [x["kod"] for x in a if "," in x["kod"]])
+def al(b):
+    try: return b, ka.bildirim_metni(ka._getir(b["no"]))
+    except Exception as e: return b, ""
+al_ = [b for b in a if ka.tur(b["baslik"]) != "Yeni iş ilişkisi" or b["kod"] == "PLTUR"]
+with ThreadPoolExecutor(2) as h: L = list(h.map(al, al_))
+for b, m in L:
+    if b["kod"] == "PLTUR":
+        print("PLTUR", m[-2600:]); continue
+    def s(ad):
+        i = m.find(ad); return re.sub(r"\s+", " ", m[i+len(ad):i+len(ad)+190]) if i >= 0 else "?"
+    i = m.find("oda_ExplanationTextBlock|")
+    print("IH", b["kod"], b["no"], "| SONUC", s("Tender Result")[:150], "| PAY", s("Share of Company in Tender Value")[:70], "| GRUP", s("Tender as a Group")[:60], "| ACK", m[i+25:i+430])
+K = re.compile("konsorsiyum|iş ortaklığı|ortak girişim|adi ortaklık|yatırım yap|fatura|artışla|artır|ulaşm|opsiyon|çerçeve|iptal|fesih|feshe|niyet|mutabakat|ön protokol|revize|ek sözleşme|zeyil", re.I)
