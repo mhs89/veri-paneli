@@ -5,8 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
-  sertifika:
+  tohum:   # yalnız herkese açık resmi veri (TÜFE, politika faizi, fonlama maliyeti); gizli depo okunmaz
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          for h in www.tcmb.gov.tr evds3.tcmb.gov.tr evds2.tcmb.gov.tr; do echo "== $h"; timeout 25 openssl s_client -connect $h:443 -servername $h -showcerts </dev/null > c.txt 2>&1 || true; grep -E "^ *[0-9] s:|^ *i:|NotBefore|Verify return code" c.txt | head -14; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python -m src.resmi_veri; echo; echo -n "TOHUM "; cat data/resmi_oranlar.json; echo; echo SON
+        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}"}
