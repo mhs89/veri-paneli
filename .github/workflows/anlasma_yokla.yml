@@ -2,7 +2,7 @@ name: Anlasma yokla (yalniz test dali)
 on:
   push:
     branches: [claude/anlasma-yokla]
-permissions: {contents: read, actions: read}
+permissions: {contents: write, actions: read}
 jobs:
   ekran:
     runs-on: ubuntu-latest
@@ -18,5 +18,9 @@ jobs:
           mv data/kayit.csv data/kap_anlasma.csv; echo "{\"tarih\": \"$(TZ=Europe/Istanbul date +%F)\"}" > data/kap_anlasma_durum.json; mkdir ekran
           (streamlit run streamlit_app.py --server.headless true > /tmp/st.log 2>&1 &); sleep 8
           python scripts/ekran.py; tail -n 5 /tmp/st.log
-      - uses: actions/upload-artifact@v4
-        with: {name: ekran, path: ekran, retention-days: 1}
+      - run: |
+          PYTHONPATH=. python -c "
+          from src import kap_anlasma as ka
+          d=ka.oku(); t,k,n=ka.buyukler(d); print('SAYI',len(d),len(t),len(k),n,list(t.kod),list(zip(k.kod,k.kontrol)))"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ekran; git commit -qm "Ekran goruntuleri [skip ci]"; git push -q
