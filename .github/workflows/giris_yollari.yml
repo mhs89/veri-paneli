@@ -1,0 +1,45 @@
+name: Giris yollari karsilastirmasi
+
+# Yalnız bilgi karşılaştırması. Dal claude/giris-yollari, birleştirilmez. .github/giris_yollari_adim: çalışacak modül.
+on:
+  push:
+    branches: [claude/giris-yollari]
+    paths: [".github/giris_yollari_adim"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  kos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/giris_yollari
+          key: giris-yok
+          restore-keys: giris-veri-
+      - name: Adım
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+        run: |
+          mkdir -p cikti data/giris_yollari
+          python -m $(head -1 .github/giris_yollari_adim) > cikti/ozet.txt 2> cikti/hata.txt || { tail -n 30 cikti/hata.txt; exit 1; }
+      - name: Özet
+        if: always()
+        run: head -c 30000 cikti/ozet.txt; echo; echo "uyarı $(wc -l < cikti/hata.txt)"; tail -5 cikti/hata.txt | cut -c1-200
+      - uses: actions/cache/save@v4
+        if: success()
+        with:
+          path: data/giris_yollari
+          key: giris-veri-${{ github.run_id }}
