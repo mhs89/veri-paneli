@@ -1,0 +1,32 @@
+name: tani kod yazisi
+on:
+  push:
+    branches: [claude/kod-yazisi-tani]
+permissions:
+  contents: read
+jobs:
+  eski_kod_yakalaniyor_mu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: pytest -q -k "ciplak or kaynak_notu" tests/test_arayuz_duman.py | tail -5
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/mhs89/veri-paneli/c762378/streamlit_app.py -o streamlit_app.py
+          pytest -q -k "ciplak or kaynak_notu" tests/test_arayuz_duman.py | grep -E "^FAILED|passed|failed" | cut -c1-250 || true
+  ekran:   # gizli depo okunmaz: ekranda kişisel veri yok
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt playwright && playwright install --with-deps chromium > /dev/null
+      - run: echo "127.0.0.1 www.tcmb.gov.tr tcmb.gov.tr" | sudo tee -a /etc/hosts
+      - run: |
+          (streamlit run streamlit_app.py --server.headless true --server.port 8501 > a.txt 2>&1 &)
+          sleep 8; python cek.py piyasa.jpg
+      - run: echo BAS_; base64 -w 200 piyasa.jpg; echo SON_
