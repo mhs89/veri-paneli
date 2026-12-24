@@ -2,17 +2,21 @@ name: Anlasma yokla (yalniz test dali)
 on:
   push:
     branches: [claude/anlasma-yokla]
+permissions: {contents: read, actions: read}
 jobs:
-  yokla:
-    strategy: {matrix: {kip: [ay, yil]}, fail-fast: false}
+  ekran:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
-      - run: pip install -q -r requirements.txt
-      - run: python scripts/anlasma_yokla.py ${{ matrix.kip }}
+      - uses: actions/download-artifact@v4
+        with: {name: kayit, path: data, run-id: 51664118212, github-token: "${{ github.token }}"}
+      - run: pip install -q -r requirements.txt playwright && playwright install --with-deps chromium > /dev/null
+      - run: |
+          mv data/kayit.csv data/kap_anlasma.csv; echo "{\"tarih\": \"$(TZ=Europe/Istanbul date +%F)\"}" > data/kap_anlasma_durum.json; mkdir ekran
+          (streamlit run streamlit_app.py --server.headless true > /tmp/st.log 2>&1 &); sleep 8
+          python scripts/ekran.py; tail -n 5 /tmp/st.log
       - uses: actions/upload-artifact@v4
-        if: matrix.kip == 'ay'
-        with: {name: kayit, path: kayit.csv, retention-days: 1}
+        with: {name: ekran, path: ekran, retention-days: 1}
