@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  say:   # yalnız tarih ve adet yazar
+  say:   # yalnız saat ve adet yazar
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -15,14 +15,16 @@ jobs:
       - shell: bash
         run: |
           python3 - <<'P'
-          import csv, collections
-          d = collections.defaultdict(dict)
-          for r in csv.DictReader(open("data/skor_gecmisi.csv")):
-              try: d[r["tarih"]][r["kod"]] = float(r["skor"])
-              except ValueError: pass
-          t = sorted(d)
-          for a, b in zip([None] + t, t):
-              o = set(d[a]) & set(d[b]) if a else set()
-              f = [abs(d[a][k] - d[b][k]) for k in o]
-              if b in t[-6:]: print("GECMIS", b, "satir", len(d[b]), "ortak", len(o), ">=0.05:", sum(x >= .05 for x in f), ">=0.2:", sum(x >= .2 for x in f), "en cok", round(max(f, default=0), 2))
+          import csv, io, subprocess
+          F = "data/skor_gecmisi.csv"
+          g = lambda *a: subprocess.run(["git", "-C", "_kisisel", *a], capture_output=True, text=True).stdout
+          once, tum = {}, {}
+          for s in reversed(g("log", "--since=2026-12-20", "--format=%H %cI", "--", F).split("\n")):
+              if not s: continue
+              h, t = s.split()
+              r = {(x["tarih"], x["kod"]): x["skor"] for x in csv.DictReader(io.StringIO(g("show", f"{h}:{F}")))}
+              d = {k: v for k, v in r.items() if k[0] == "2026-12-23"}
+              diger = {k: v for k, v in r.items() if k[0] != "2026-12-23"}
+              print("GECMIS", t, "toplam", len(r), "| 23.12:", len(d), "yeni", len(d.keys() - once.keys()), "degisen", sum(once[k] != d[k] for k in d.keys() & once.keys()), "ayni", sum(once[k] == d[k] for k in d.keys() & once.keys()), "| 24.12:", sum(k[0] == "2026-12-24" for k in r))
+              once = d
           P
