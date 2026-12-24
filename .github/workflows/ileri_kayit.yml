@@ -81,6 +81,8 @@ jobs:
       - name: Aylik ileri kayit   # dengeleme bekliyorsa yeni kayıt yazmaz, yalnız raporları yeniler
         if: ${{ !cancelled() && steps.testler.outcome == 'success' }}
         run: python -m src.ileri_kayit
+        env:                    # yalnız TÜFE yedeği (src/tufe_yedek.py)
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Çıktıları gizli repoya kaydet
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet

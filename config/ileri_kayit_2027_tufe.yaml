@@ -1,0 +1,22 @@
+# 2027 ileri kaydına EK UYGULAMA NOTU: İNMEYEN ENFLASYON VERİSİ. Yazıldı: 24.12.2026, ilk karar kaydından (04.01.2027) önce. KİLİTLİ.
+# İstek: Mustafa 24.12.2026 08:24 "Evet, hazırla". config/ileri_kayit_2027.yaml ve öbür kilitli dosyalar değişmez: kurallar (M2, L2, Q, D),
+# eşikler, dönemler, evren ve ölçüm yöntemi aynen geçerlidir. Bu dosya yalnız enflasyonun nereden okunacağını yazar.
+# Neden: TÜFE hisse seçiminde kullanılmıyor, yalnız getiriyle kıyaslanıyor; yine de sayfa yanıt vermeyince ayın kaydı yazılamıyordu
+# (24.12.2026 gecesi iki koşu). Okuyan kod: src/tufe_yedek.py, src/ileri_kayit.py. Yatırım tavsiyesi değildir.
+ad: ileri_kayit_2027_tufe
+yazildi: 2026-12-24
+normal_kaynak: "TCMB enflasyon tablosu (borsapy), aylık değişim"
+dene: 3                      # normal kaynak bu kadar denenir
+yedek: >-
+  EVDS TÜFE genel endeksi (2003=100 serisi TP.FG.J0, sonrası 2025=100 serisi TP.TUKFIY2025.GENEL). Aylık değişim iki haneye
+  yuvarlanır ve ay başı tarihiyle yazılır, yani normal kaynakla aynı biçim. Ortada ay eksikse ya da son ayı eskiyse kullanılmaz.
+en_eski_son_ay: 2            # yedeğin son ayı, içinde bulunulan aydan en çok bu kadar ay geride olabilir
+ikisi_de_yoksa: >-
+  Kayıt yine yazılır; enflasyon ve reel getiri boş kalır. Kayıt enflasyon ya da reel getiri saklamaz, ikisi de her koşuda listelerden
+  yeniden hesaplanır; veri gelince boşluk kendiliğinden dolar, seçilen hisseler değişmez.
+karar: >-
+  Yıl sonu kararında kural öbür şartları geçmiş ama enflasyon yoksa sonuç "Enflasyon verisi bekleniyor" yazılır; eksik veri kuralı ne
+  aday yapar ne de geri çevirir.
+iz: "Kayda o günkü kaynak ve son TÜFE ayı yazılır (tufe_verisi). Rapor da kullandığı kaynağı yazar."
+kiyas: "Prova iki kaynağın aynı aylarını karşılaştırır; en büyük fark puan olarak kiyas_siniri'nı aşarsa prova EKSİK biter."
+kiyas_siniri: 0.02
