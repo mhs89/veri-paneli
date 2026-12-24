@@ -4827,10 +4827,57 @@ def geri_alim_bolumu() -> None:
                + (f" {d['okunmayan']} şirketin son bildirimi okunamadı." if d.get("okunmayan") else ""))
 
 
+ANLASMA_ILK = 10
+
+
+def _anlasma_satiri(r: dict) -> list[str]:
+    import html as _h
+
+    from src import kap_anlasma as ka
+
+    t = str(r["tarih"])
+    bag = (f"<br><small><a href='{ka.KAP_URL.format(no=_h.escape(str(r['no'])))}' target='_blank' rel='noopener'>"
+           f"{t[8:10]}.{t[5:7]}.{t[2:4]}</a></small>")
+    not_ = ka.ASAMA.get(r.get("asama"))
+    return [f"<b>{_h.escape(str(r['kod']))}</b>{bag}", f"{_kisa_tl(float(r['tutar_tl']))} TL" + (f"<br><small>{not_}</small>" if not_ else ""),
+            f"<b>%{_sayi_tr(r['oran'] * 100, 0 if r['oran'] >= 0.1 else 1)}</b>"]
+
+
+def buyuk_anlasma_bolumu() -> None:
+    """Listeler > son 30 günde piyasa değerinin %5'ini geçen yeni KAP anlaşmaları (24.12.2026, "Şimdi yap"). Yalnız bilgi."""
+    import html as _h
+
+    from src import kap_anlasma as ka
+
+    gun = ka.son_tarama()
+    bolum("Şirketine göre büyük yeni anlaşmalar", f"KAP, {_tarih_tr_kisa(gun)}" if gun else "")
+    if not gun:
+        st.caption("Henüz hesaplanmadı (hafta içi her akşam KAP'tan okunur).")
+        return
+    temiz, kuskulu, okunamayan = ka.buyukler(kap_anlasma_kaydi())
+    st.caption("Son 30 günde, tutarı şirketin piyasa değerinin %5'ini geçenler. Tarihe dokununca KAP bildirimi açılır.")
+    if temiz.empty:
+        st.caption("Bu dönemde böyle bir anlaşma yok.")
+    satirlar = [_anlasma_satiri(r) for r in temiz.to_dict("records")]
+    bas = ["Hisse<br>tarih", "Anlaşma tutarı", "Piyasa<br>değerine oranı"]
+    tablo(satirlar[:ANLASMA_ILK], bas, "isaret")
+    if len(satirlar) > ANLASMA_ILK:
+        with st.expander(f"Kalan {len(satirlar) - ANLASMA_ILK} anlaşma"):
+            tablo(satirlar[ANLASMA_ILK:], bas, "isaret")
+    st.caption("Tutar cirodur, kâr değildir; birkaç yıla yayılabilir. Fiyata etkisi ölçülmedi, puanı değiştirmez.")
+    if len(kuskulu):
+        with st.expander(f"Tutarı doğrulanamadığı için tabloya alınmayan {len(kuskulu)} bildirim"):
+            tablo([[_anlasma_satiri(r)[0], _h.escape(ka.KONTROL.get(r["kontrol"], "doğrulanamadı"))]
+                   for r in kuskulu.to_dict("records")], ["Hisse<br>tarih", "Neden"], "yazi")
+    if okunamayan:
+        st.caption(f"{okunamayan} bildirimde tutar yazmıyor ya da okunamadı.")
+
+
 def sekme_listeler() -> None:
-    """Listeler: beş liste alt alta, açık."""
+    """Listeler: altı liste alt alta, açık."""
     sekme_takip()
     gun_hareketleri_bolumu()
+    buyuk_anlasma_bolumu()
     geri_alim_bolumu()
     sekme_dayananlar()
     sekme_tarama()
@@ -6776,7 +6823,7 @@ def sekme_yardim() -> None:
         """
 - **Bugün:** Bugünkü öneri ve reel faiz, hisseye giriş işaretleri, kâğıt üzerinde izlenen strateji, sepet ve yarış, takip ettiklerindeki yenilikler, kısa piyasa özeti.
 - **Hisse:** Kodu ya da şirket adını yaz, listeden seç. Üstte puan, sonuç ve adil değer; altında neden alınır, neden alınmaz, bilanço, fiyat, haberler ve diğer oranlar.
-- **Listeler:** Takip listesi, günün yükselen ve düşenleri, kendi hissesini geri alan şirketler, düşüşte dayananlar, tarama. Haftalık tarama her pazartesi kendiliğinden çalışır.
+- **Listeler:** Takip listesi, günün yükselen ve düşenleri, şirketine göre büyük yeni anlaşmalar, kendi hissesini geri alan şirketler, düşüşte dayananlar, tarama. Haftalık tarama her pazartesi kendiliğinden çalışır.
 - **Piyasa:** Endeksler ve grafikleri, faiz ve dağılım, piyasanın değerlemesi, hareketin nedeni, dünya piyasaları.
 - **Emtia:** Altın, gümüş, petrol, dolar ve euro: fiyat, grafik, hareketin nedeni.
 - **Fonlar:** Dağılımın her payı için aday fonlar.

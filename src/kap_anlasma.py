@@ -10,26 +10,28 @@ fiyat etkisi henüz test edilmedi. Kayıt ileride ön kayıtlı fiyat etkisi tes
 
 Kaynak: KAP'ın herkese açık bildirim sayfaları (kap.org.tr/tr/Bildirim/<no>), yalnız okuma, düşük hızla.
 Hisse bildirim listesi KAP'ta yaklaşık son 1 yılı gösterir; geriye doldurma bu kadar gider.
-Komut: python -m src.kap_anlasma [--gun 3 | --tam]   (--tam: tüm BIST hisseleri, kayıtta olmayanlar)
+Komut: python -m src.kap_anlasma [--gun 35 | --tam]   (--tam: son 1 yıl)
 """
 from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
 
 KOK = Path(__file__).resolve().parent.parent
 DOSYA = KOK / "data" / "kap_anlasma.csv"
+DURUM = KOK / "data" / "kap_anlasma_durum.json"   # son taramanın zamanı (ekranda ve Veri sağlığında yazar)
 OZET = KOK / "raporlar" / "kap_anlasma_ozet.txt"
 SUTUNLAR = ["no", "tarih", "saat", "kod", "baslik", "tur", "tutar", "para", "kur", "tutar_tl",
-            "piyasa_degeri_mn_tl", "oran", "kapanis_once", "kapanis_tarihi", "durum", "baglam"]
+            "piyasa_degeri_mn_tl", "oran", "kapanis_once", "kapanis_tarihi", "durum", "baglam", "kontrol", "asama"]
 KAP_URL = "https://www.kap.org.tr/tr/Bildirim/{no}"
 BASLIK = {"User-Agent": "Mozilla/5.0"}
 
@@ -45,9 +47,12 @@ _PARA = [  # (kod, desen) sıra önemli: "ABD Doları" "Dolar"dan önce
 _PARA_DESEN = "|".join(f"(?P<{k}>{d})" for k, d in _PARA)
 _SAYI = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
 _OLCEK = r"milyar|milyon|bin"
-_ONCE_SAYI = re.compile(rf"(?<![\d.,])(?P<sayi>{_SAYI})\s*(?P<olcek>{_OLCEK})?\s*(?:{_PARA_DESEN})(?![A-Za-zçğıöşüÇĞİÖŞÜ])(?!\s*/)",
+# "1.880.900.000,- TL", "3.000.000.-EUR" ve "1.060.000 (BirMilyonAltmışBin) USD" yazımları (24.12.2026)
+_KUYRUK = r"(?:,-{1,2}|\.-)?"
+_YAZIYLA = r"(?:\([^()\d]{3,120}\)\s*)?"
+_ONCE_SAYI = re.compile(rf"(?<![\d.,])(?P<sayi>{_SAYI}){_KUYRUK}\s*(?P<olcek>{_OLCEK})?\s*{_YAZIYLA}(?:{_PARA_DESEN})(?![A-Za-zçğıöşüÇĞİÖŞÜ])(?!\s*/)",
                         re.IGNORECASE)
-_ONCE_PARA = re.compile(rf"(?<![A-Za-zçğıöşüÇĞİÖŞÜ])(?:{_PARA_DESEN})\s*(?P<sayi>{_SAYI})(?![\d])\s*(?P<olcek>{_OLCEK})?",
+_ONCE_PARA = re.compile(rf"(?<![A-Za-zçğıöşüÇĞİÖŞÜ])(?:{_PARA_DESEN})\s*(?P<sayi>{_SAYI})(?!\d|,\d{{3}})\s*(?P<olcek>{_OLCEK})?",
                         re.IGNORECASE)
 _CARPAN = {"milyar": 1e9, "milyon": 1e6, "bin": 1e3}
 EN_AZ_TUTAR_TL = 100_000   # bundan küçük "tutar" yanlış okumadır (ör. sayfa numarası)
@@ -81,15 +86,11 @@ def _para(m: re.Match) -> str | None:
     return next((k for k, _ in _PARA if m.group(k)), None)
 
 
-def tutar_bul(metin: str) -> tuple[float, str, str] | None:
-    """Bildirim metnindeki ilk para tutarı: (tutar, para kodu, kısa bağlam). Yoksa None.
-
-    İlk tutar alınır: bildirimlerde Türkçe metin önce gelir ve ilk tutar çoğunlukla anlaşmanın kendisidir."""
-    if not metin:
-        return None
+def _tutarlar(metin: str) -> list[tuple[int, float, str]]:
+    """Metindeki bütün para tutarları: [(yer, tutar, para)]. İngilizce yazım (EUR 14,900,000) alınmaz."""
     adaylar = []
     for desen in (_ONCE_SAYI, _ONCE_PARA):
-        for m in desen.finditer(metin):
+        for m in desen.finditer(metin or ""):
             para = _para(m)
             if not para:
                 continue
@@ -97,9 +98,16 @@ def tutar_bul(metin: str) -> tuple[float, str, str] | None:
                 deger = _sayi(m.group("sayi")) * _CARPAN.get(_kucuk(m.group("olcek") or ""), 1)
             except ValueError:
                 continue
-            if deger <= 0:
-                continue
-            adaylar.append((m.start(), deger, para))
+            if deger > 0:
+                adaylar.append((m.start(), deger, para))
+    return adaylar
+
+
+def tutar_bul(metin: str) -> tuple[float, str, str] | None:
+    """Bildirim metnindeki ilk para tutarı: (tutar, para kodu, kısa bağlam). Yoksa None.
+
+    İlk tutar alınır: bildirimlerde Türkçe metin önce gelir ve ilk tutar çoğunlukla anlaşmanın kendisidir."""
+    adaylar = _tutarlar(metin)
     if not adaylar:
         return None
     bas, deger, para = min(adaylar)
@@ -120,8 +128,76 @@ def bildirim_metni(sayfa: str) -> str:
     bas = d.find("oda_")
     if bas < 0:
         return ""
-    son = re.search(r'\s\d{1,3}:\["\$"', d[bas:])
+    son = re.search(r'\s[0-9a-f]{1,3}:\["\$"', d[bas:])
     return d[bas: bas + (son.start() if son else 8000)][:8000]
+
+
+# ---------------------------------------------------------------- tutar gerçekten yeni işin tutarı mı
+
+TEMIZ = "temiz"
+KONTROL = {   # neden doğrulanamadı -> ekrandaki açıklama
+    "gider": "şirketin alacağı değil, ödeyeceği para",
+    "ortaklik": "işte ortaklık var, tutarın tamamı şirketin olmayabilir",
+    "yatirim": "yatırım harcaması, satış değil",
+    "suren_is": "süren bir işin toplamı ya da ek tutarı, yeni iş değil",
+    "iptal": "bildirimde iptal ya da fesih geçiyor",
+    "on_anlasma": "henüz kesin sözleşme değil",
+    "yinelenen": "şirketin daha yeni bir çerçeve sözleşmesi var, aynı işi kapsıyor olabilir",
+    "cok_tutar": "bildirimde birbirinden farklı tutarlar var",
+}
+_KONTROL_DESEN = [(ad, re.compile(desen)) for ad, desen in (
+    ("gider", r"futbolcu|basketbolcu|voleybolcu|teknik direktör|oyuncuya"),
+    ("iptal", r"feshed|feshi\b|fesih|iptal edil|sona er(?:di|miş)"),
+    ("on_anlasma", r"niyet mektub|niyet sözleşme|mutabakat zapt|ön protokol|ön sözleşme|ön anlaşma"),
+    ("yatirim", r"yatırım yapıl|tutarında yatırım|yatırım tutar|yatırım bedel|yatırım harca"),
+    ("suren_is", r"kesilen fatura|fatura\w* toplam|artışla|(?:iş|keşif) artış|ek sözleşme|zeyil|revize edil"),
+    ("ortaklik", r"konsorsiyum|iş ortaklığı|ortak girişim|adi ortaklı"))]
+
+
+def _alan(metin: str, ad: str) -> str:
+    """KAP formundaki tek alanın metni ("oda_<ad>| ..."); yoksa boş."""
+    bas = metin.find(f"oda_{ad}|")
+    if bas < 0:
+        return ""
+    son = metin.find("oda_", bas + 4)
+    return metin[bas + len(ad) + 5: son if son >= 0 else None]
+
+
+def aciklama(metin: str) -> str:
+    return _alan(metin, "ExplanationTextBlock") or metin
+
+
+def kontrol(metin: str, tutar_tl: float, kur: dict[str, float]) -> str:
+    """Bulunan tutar yeni işin şirkete kalan tutarı mı? 'temiz' ya da KONTROL'deki neden. Kuşkuda temiz denmez.
+
+    24.12.2026: son 30 günün %5'i geçen 22 bildiriminde konsorsiyum toplamı, fabrika yatırımı ve süren işin fatura
+    toplamı da "anlaşma" görünüyordu."""
+    m = aciklama(metin)
+    k = _kucuk(m)
+    nitelik = _alan(metin, "NatureOfTheOtherPartyWithWhichNewBusinessRelationWillStart")
+    if "(Supplier)" in nitelik and "(Customer)" not in nitelik:
+        return "gider"
+    pay = tutar_bul(_alan(metin, "ShareOfCompanyInTenderValue"))
+    for ad, desen in _KONTROL_DESEN:
+        if desen.search(k) and not (ad == "ortaklik" and pay):
+            return ad
+    for _, deger, para in _tutarlar(m):
+        tl = deger * kur[para] if para in kur else None
+        if tl and tl >= max(EN_AZ_TUTAR_TL, 0.05 * tutar_tl) and abs(tl / tutar_tl - 1) > 0.10:
+            return "cok_tutar"
+    return TEMIZ
+
+
+ASAMA = {"ihale": "ihale, henüz sözleşme yok", "cerceve": "çerçeve sözleşme"}
+_IMZALI = re.compile(r"imzalanmış|imzalamış|imzalandı|imza süreci[^.]{0,40}tamamlan|akdedil|sipariş[^.]{0,80}\b(?:al|iletil|ver)\w*mış")
+
+
+def asama(metin: str) -> str:
+    """'cerceve' | 'imzali' | 'ihale' | 'diger': ihale kazanmak sözleşme imzalamak değildir."""
+    k = _kucuk(aciklama(metin))
+    if _IMZALI.search(k):
+        return "cerceve" if re.search(r"çerçeve (?:\w+ )?(?:sözleşme|anlaşma)", k) else "imzali"
+    return "ihale" if "ihale" in k else "diger"
 
 
 def _yeniden(is_, deneme: int = 4, bekle: float = 2.0):
@@ -194,12 +270,16 @@ def hesapla(b: dict, metin: str, kur: dict[str, pd.Series], pd_mn_simdi: float |
              "baslik": b["baslik"], "tur": tur(b["baslik"]), "durum": "tamam"}
     if not metin:
         return {**kayit, "durum": "sayfa_okunamadi"}
+    kayit["asama"] = asama(metin)
     if kayit["tur"] == "İhale" and any(a in _kucuk(metin) for a in IHALE_OLUMSUZ):
         return {**kayit, "durum": "ihale_olumsuz"}
     bulunan = tutar_bul(metin)
     if not bulunan:
         return {**kayit, "durum": "tutar_yok"}
     tutar, para, baglam = bulunan
+    pay = tutar_bul(_alan(metin, "ShareOfCompanyInTenderValue"))   # ortak girilen ihalede şirketin payı
+    if pay:
+        tutar, para = pay[:2]
     kayit.update(tutar=tutar, para=para, baglam=baglam[:150])
     kur_deger = 1.0 if para == "TL" else _son_deger(kur.get(para), pd.Timestamp(z.date()))[0]
     if kur_deger is None:
@@ -208,6 +288,8 @@ def hesapla(b: dict, metin: str, kur: dict[str, pd.Series], pd_mn_simdi: float |
     kayit.update(kur=round(kur_deger, 4), tutar_tl=round(tutar_tl))
     if tutar_tl < EN_AZ_TUTAR_TL:
         return {**kayit, "durum": "tutar_supheli"}
+    kurlar_o_gun = {"TL": 1.0} | {p: v for p, s in kur.items() if (v := _son_deger(s, pd.Timestamp(z.date()))[0])}
+    kayit.update(kontrol=kontrol(metin, tutar_tl, kurlar_o_gun))
     once, once_t = kapanis_once(fiyat, z)
     if once is not None:
         kayit.update(kapanis_once=round(once, 4), kapanis_tarihi=once_t.strftime("%Y-%m-%d"))
@@ -235,12 +317,16 @@ def canli(no: str, kod: str, baslik: str, zaman: datetime, pd_mn_simdi: float | 
 def oku(yol: Path = DOSYA) -> pd.DataFrame:
     if not yol.exists():
         return pd.DataFrame(columns=SUTUNLAR)
-    return pd.read_csv(yol, dtype={"no": str, "kod": str})
+    df = pd.read_csv(yol, dtype={"no": str, "kod": str})
+    return df.reindex(columns=[*SUTUNLAR, *(c for c in df.columns if c not in SUTUNLAR)])
 
 
 def kaydet(yeni: list[dict], yol: Path = DOSYA) -> pd.DataFrame:
     """Eskiyle birleştirir; aynı bildirim no varsa yenisi geçerli. Tarihe göre sıralı yazar."""
     eski = oku(yol)
+    if len(eski):   # bu kez okunamayan sayfa, önceden okunmuş kaydı silmesin
+        okunmus = set(eski.loc[eski["durum"] != "sayfa_okunamadi", "no"].astype(str))
+        yeni = [k for k in yeni if k["durum"] != "sayfa_okunamadi" or str(k["no"]) not in okunmus]
     df = pd.concat([eski, pd.DataFrame(yeni, columns=SUTUNLAR)], ignore_index=True) if yeni else eski
     df = df.drop_duplicates("no", keep="last").sort_values(["tarih", "saat", "no"]).reindex(columns=SUTUNLAR)
     yol.parent.mkdir(parents=True, exist_ok=True)
@@ -269,6 +355,8 @@ def satir_metni(r) -> str | None:
     """'Anlaşma tutarı = piyasa değerinin %2,1 (58,6 mn USD ≈ 2,5 mlr TL)'. Oran yoksa nedenini söyler."""
     get = r.get if isinstance(r, dict) else (lambda k, v=None: r[k] if k in r and pd.notna(r[k]) else v)
     oran, tutar, para = get("oran"), get("tutar"), get("para")
+    if get("kontrol") in KONTROL and tutar is not None and pd.notna(tutar):
+        return f"Bildirimdeki tutar {tutar_metni(tutar, para)}: {KONTROL[get('kontrol')]}"
     if oran is not None and pd.notna(oran):
         ek = f" ({tutar_metni(tutar, para)}" + (f" ≈ {tutar_metni(get('tutar_tl'), 'TL')})" if para != "TL" else ")")
         return f"Anlaşma tutarı = piyasa değerinin {oran_metni(oran)}{ek}"
@@ -289,6 +377,33 @@ def hisse_kayitlari(df: pd.DataFrame, kod: str, gun: int = 365) -> pd.DataFrame:
     return s.sort_values(["tarih", "saat"], ascending=False)
 
 
+BUYUK_GUN, BUYUK_ESIK = 30, 0.05
+
+
+def buyukler(df: pd.DataFrame, bugun: date | None = None) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """Son 30 günde piyasa değerinin %5'ini geçen anlaşmalar: (doğrulananlar, tutarı doğrulanamayanlar, tutarı okunamayan
+    bildirim sayısı). Aynı şirketin aynı tutarlı bildirimleri (önce ihale, sonra sözleşme) tek satır, sonuncusu."""
+    d = pd.DataFrame(df).reindex(columns=SUTUNLAR)
+    sinir = ((bugun or date.today()) - timedelta(days=BUYUK_GUN)).isoformat()
+    d = d[(d["tarih"].astype(str) >= sinir) & (d["durum"] != "ihale_olumsuz")]
+    d = d[d["baslik"].map(lambda b: tur(str(b)) is not None).astype(bool)].sort_values(["tarih", "saat"])
+    d["oran"] = pd.to_numeric(d["oran"], errors="coerce")
+    tam = d[(d["durum"] == "tamam") & d["kontrol"].notna() & d["oran"].notna()]
+    buyuk = tam[tam["oran"] > BUYUK_ESIK].drop_duplicates(["kod", "para", "tutar"], keep="last").sort_values("oran", ascending=False)
+    cerceve = buyuk[(buyuk["kontrol"] == TEMIZ) & (buyuk["asama"] == "cerceve")].sort_values(["tarih", "saat"])
+    buyuk.loc[cerceve.index[cerceve.duplicated("kod", keep="last")], "kontrol"] = "yinelenen"   # toplam ikinci kez sayılmasın
+    temiz = buyuk["kontrol"] == TEMIZ
+    return buyuk[temiz], buyuk[~temiz], len(d) - len(tam)
+
+
+def son_tarama(yol: Path = DURUM) -> str | None:
+    """Kaydın KAP'tan en son yenilendiği gün (YYYY-AA-GG)."""
+    try:
+        return json.loads(yol.read_text(encoding="utf-8"))["tarih"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def no_bul(url: str | None) -> str | None:
     m = re.search(r"/Bildirim/(\d+)", url or "")
     return m.group(1) if m else None
@@ -304,34 +419,44 @@ def _say(ad: str) -> None:
     SAYAC[ad] = SAYAC.get(ad, 0) + 1
 
 
-def _liste_tam(kodlar: list[str]) -> list[dict]:
-    from borsapy._providers.kap import get_kap_provider
-    kp = get_kap_provider()
-    if not _yeniden(lambda: kp.get_member_oid("THYAO")):
-        raise RuntimeError("KAP şirket listesi alınamadı")
+def _liste(gun: int) -> list[dict]:
+    """Bütün şirketlerin son `gun` gündeki özel durum açıklamaları, KAP'ın bildirim sorgusundan.
 
-    def al(kod):
-        try:
-            df = _yeniden(lambda: kp.get_disclosures(kod, limit=2000))
-        except Exception as e:
-            print(f"[uyari] {kod} KAP listesi: {type(e).__name__}", file=sys.stderr)
-            _say("liste_hatasi")
-            return []
-        finally:
-            time.sleep(1.0)
-        if df.empty:
-            _say("liste_bos")
-        return [{"kod": kod, "baslik": r["Title"], "url": r["URL"], "tarih_saat": str(r["Date"])}
-                for _, r in df.iterrows()]
-
-    # KAP hızlı istekte bağlantı kesiyor (14.12.2026 ilk tam taramada 215 hisse listesi alınamadı): tek tek, yavaş
-    return [x for kod in kodlar for x in al(kod)]
+    24.12.2026'ya kadar günlük iş genel akış sayfasını okuyordu (yalnız günün son bildirimleri: yeni anlaşmaların çoğu
+    kayda girmiyordu), cumartesi işi de hisse hisse soruyordu (116 hissenin listesi alınamıyordu). Sorgu okunamazsa iş
+    hata verir: eksik liste tam sayılmaz."""
+    bit = datetime.now().date()
+    a, sonuc = bit - timedelta(days=gun), []
+    while a <= bit:
+        b = min(a + timedelta(days=11), bit)
+        sonuc += _liste_sor(a, b)
+        a = b + timedelta(days=1)
+    return sonuc
 
 
-def _liste_gunluk(gun: int) -> list[dict]:
-    from src import kap_akisi
-    return [{"kod": b["kod"], "baslik": b["baslik"], "url": b["url"], "tarih_saat": f"{b['tarih']} {b['saat']}:00"}
-            for b in kap_akisi.son(gun=gun)]
+def _liste_sor(bas: date, bit: date) -> list[dict]:
+    import httpx
+
+    from src.kap_denetimi import LISTE_URL
+
+    def al():
+        r = httpx.post(LISTE_URL, timeout=60, headers={**BASLIK, "Content-Type": "application/json", "Accept": "application/json",
+                                                       "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu"},
+                       json={"fromDate": bas.isoformat(), "toDate": bit.isoformat(), "mkkMemberOidList": [],
+                             "disclosureClass": "ODA", "subjectList": []})
+        r.raise_for_status()
+        j = r.json()
+        if not isinstance(j, list):
+            raise ValueError(f"KAP listesi beklenmeyen yanıt: {str(j)[:80]}")
+        return j
+    time.sleep(1)
+    j = _yeniden(al, deneme=6)
+    if len(j) >= 2000 and bit > bas:   # KAP bir sorguda en çok 2000 satır verir
+        orta = bas + (bit - bas) // 2
+        return _liste_sor(bas, orta) + _liste_sor(orta + timedelta(days=1), bit)
+    return [{"kodlar": [k.strip() for k in str(x["stockCodes"]).split(",") if k.strip()], "baslik": str(x.get("subject") or "").strip(),
+             "url": KAP_URL.format(no=x["disclosureIndex"]), "tarih_saat": str(x["publishDate"])}
+            for x in j if str(x.get("stockCodes") or "").strip()]
 
 
 def _zaman(s: str) -> datetime | None:
@@ -364,7 +489,7 @@ def _piyasa_degerleri() -> dict[str, float]:
     return s[~s.index.duplicated()].to_dict()
 
 
-def calistir(gun: int = 3, tam: bool = False, yeniden: bool = False) -> dict:
+def calistir(gun: int = 35, tam: bool = False, yeniden: bool = False) -> dict:
     from src.veri import fiyat_gecmisi
 
     eski = oku()
@@ -375,8 +500,12 @@ def calistir(gun: int = 3, tam: bool = False, yeniden: bool = False) -> dict:
     if yeniden:
         eski = eski.iloc[0:0]
     pdler = _piyasa_degerleri()
-    ham = _liste_tam(sorted(pdler)) if tam else _liste_gunluk(gun)
-    bilinen = set(eski.loc[eski["durum"] != "sayfa_okunamadi", "no"].astype(str))
+    ham = _liste(365 if tam else gun)
+    for x in ham:   # birden çok kodlu şirkette (ör. ISATR, ISBTR, ISCTR) piyasa değeri bilinen kod
+        x["kod"] = next((k for k in x["kodlar"] if k in pdler), x["kodlar"][0])
+    # Okunamayanlar ve tutarı henüz kontrol edilmemiş eski satırlar yeniden okunur
+    eksik = (eski["durum"] == "sayfa_okunamadi") | (eski["durum"].isin(["tamam", "tutar_yok", "tutar_supheli"]) & eski["asama"].isna())
+    bilinen = set(eski.loc[~eksik, "no"].astype(str))
     liste = adaylar(ham, bilinen)
     print(f"aday bildirim: {len(liste)} (taranan {len(ham)})")
     if not liste:
@@ -417,6 +546,7 @@ def ozet_yaz(df: pd.DataFrame, yeni: int, taranan: int, tam: bool) -> dict:
          "oran_ortanca": float(oran.median()) if len(oran) else None,
          "oran_5_ustu": int((oran >= 0.05).sum()), "oran_20_ustu": int((oran >= 0.20).sum()),
          "ilk_tarih": df["tarih"].min() if len(df) else None}
+    b_temiz, b_kuskulu, b_okunamayan = buyukler(df)
     satirlar = [
         f"KAP anlaşma kaydı ({datetime.now():%d.%m.%Y %H:%M}, {'tam tarama' if tam else 'günlük'}). Kaynak: kap.org.tr "
         f"bildirim sayfaları; kur Yahoo; piyasa değeri İş Yatırım × fiyat oranı.",
@@ -424,11 +554,14 @@ def ozet_yaz(df: pd.DataFrame, yeni: int, taranan: int, tam: bool) -> dict:
         f"Tür: {o['tur']}",
         f"Durum: {durum} (tutar_yok = metinde tutar okunamadı). Erişim: {SAYAC or 'hatasız'}",
         f"Oran ortancası: {oran_metni(o['oran_ortanca']) if o['oran_ortanca'] is not None else '-'}; "
-        f"%5 ve üstü {o['oran_5_ustu']}, %20 ve üstü {o['oran_20_ustu']}.",
+        f"%5 ve üstü {o['oran_5_ustu']}, %20 ve üstü {o['oran_20_ustu']}. Son {BUYUK_GUN} günde %5'i geçen: {len(b_temiz)} "
+        f"doğrulandı, {len(b_kuskulu)} doğrulanamadı; tutarı okunamayan {b_okunamayan}.",
         "Yalnız bilgi; puan/takip listesi/sepet değişmez. Fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.",
         "Yatırım tavsiyesi değildir.",
     ]
     OZET.parent.mkdir(parents=True, exist_ok=True)
+    DURUM.parent.mkdir(parents=True, exist_ok=True)
+    DURUM.write_text(json.dumps({"tarih": f"{datetime.now():%Y-%m-%d}", "saat": f"{datetime.now():%H:%M}"}), encoding="utf-8")
     OZET.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
     print("\n".join(satirlar))
     return o
@@ -436,7 +569,7 @@ def ozet_yaz(df: pd.DataFrame, yeni: int, taranan: int, tam: bool) -> dict:
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("--gun", type=int, default=3)
+    a.add_argument("--gun", type=int, default=35)
     a.add_argument("--tam", action="store_true")
     a.add_argument("--yeniden", action="store_true", help="kayıttakileri de yeniden oku (kural değişince)")
     g = a.parse_args()

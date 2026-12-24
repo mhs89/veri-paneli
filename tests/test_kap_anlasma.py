@@ -124,3 +124,110 @@ def test_fiyat_onbellegi_eskiyince_yenilenir(tmp_path, monkeypatch):
     assert len(veri.fiyat_gecmisi("ABC", "1y", azami_yas_dk=15)) == 2     # eskimiş: yeniden indirilir
     os.utime(yol, (0, 0))
     assert veri.onbellek_tazele("ABC", "1y", 15) and not yol.exists()
+
+
+@pytest.mark.parametrize("metin,tutar,para", [
+    ("kapsamında, toplam 1.880.900.000,- TL (yaklaşık 36.953.000,- USD) tutarında", 1_880_900_000, "TL"),
+    ("için 3.000.000.-EUR garanti ücret", 3_000_000, "EUR"),
+    ("Sipariş bedelleri 1.060.000 (BirMilyonAltmışBin) USD ve", 1_060_000, "USD"),
+    ("$ 24.399.000 (YirmiDörtMilyon) tutarında", 24_399_000, "USD")])
+def test_tutar_yazimlari(metin, tutar, para):
+    assert ka.tutar_bul(metin)[:2] == (tutar, para)
+
+
+def test_ingilizce_yazim_ve_sayfa_artigi_tutar_sayilmaz():
+    assert ka.tutar_bul("amounting to EUR 14,900,000 and TRY 825,679,030") is None
+    m = ka.bildirim_metni('oda_ExplanationTextBlock| tutar yok 3a:["$","$L44",null] 500 TL')
+    assert "500" not in m and ka.tutar_bul(m) is None
+
+
+KUR = {"TL": 1.0, "EUR": 55.0, "USD": 51.0}
+
+
+@pytest.mark.parametrize("metin,tutar_tl,beklenen", [   # Aralık 2026'nın gerçek bildirim cümleleri
+    ("Şirketimiz toplam 76.445.000,00 Euro (yaklaşık 4.208.526.585,00 Türk Lirası) bedelli sözleşme imzalamıştır.", 76_445_000 * 55, "temiz"),
+    ("X-Y Technology konsorsiyumu olarak toplam 23.804.933 Euro tutarında sözleşme; üstlendiğimiz işlerin bedeli 5.270.600 Avro", 23_804_933 * 55, "ortaklik"),
+    ("toplam 670 milyon Avro (yaklaşık 750 milyon ABD Doları) yatırım yapılması öngörülmektedir", 670e6 * 55, "yatirim"),
+    ("Projesi'nde 719.280.250 TL tutarındaki kesilen faturalar toplamı 34.269.010 TL artışla 753.549.260 TL tutarına ulaşmıştır", 719_280_250, "suren_is"),
+    ("Profesyonel futbolcu ile anlaşma sağlanmıştır; oyuncuya 3.000.000.-EUR garanti ücret", 3e6 * 55, "gider"),
+    ("Sözleşmenin tutarı 9.000.000 USD olup ilk yıl 3 milyon ABD Doları öngörülmektedir", 9e6 * 51, "cok_tutar"),
+    ("Şirketimiz ile A.Ş. arasındaki 5.000.000 USD tutarlı sözleşme feshedilmiştir", 5e6 * 51, "iptal")])
+def test_kontrol(metin, tutar_tl, beklenen):
+    assert ka.kontrol(metin, tutar_tl, KUR) == beklenen
+
+
+def test_kontrol_tedarikci_bildirimi_giderdir():
+    m = ("oda_NatureOfTheOtherPartyWithWhichNewBusinessRelationWillStart| Niteliği Nature Tedarikçi (Supplier) "
+         "oda_ExplanationTextBlock| 5.000.000 USD tutarında sözleşme imzalanmıştır.")
+    assert ka.kontrol(m, 5e6 * 51, KUR) == "gider"
+
+
+def test_ortak_ihalede_sirketin_payi_alinir():
+    m = ("oda_TenderValue| İhale Bedeli Tender Value 100.000.000 TL oda_ShareOfCompanyInTenderValue| Share 40.000.000 TL "
+         "oda_ExplanationTextBlock| İş ortaklığımız 100.000.000 TL bedelli ihaleyi kazanmıştır.")
+    b = {"no": "9", "kod": "ABC", "baslik": "İhale Süreci / Sonucu", "zaman": datetime(2026, 12, 2, 10, 0)}
+    k = ka.hesapla(b, m, {}, None, None)
+    assert k["tutar"] == 40_000_000 and k["asama"] == "ihale" and k["kontrol"] == "cok_tutar"   # kuşkuda temiz denmez
+
+
+def test_asama():
+    assert ka.asama("ihale üzerimizde kalmış olup sözleşme imzalanması için davet beklenmektedir") == "ihale"
+    assert ka.asama("ihalesine ilişkin sözleşme imzalanmıştır") == "imzali"
+    assert ka.asama("ürün satışı çerçeve sözleşmesi imzalanmıştır") == "cerceve"
+    assert ka.asama("yaklaşık 127 milyon ABD doları tutarında yeni satış siparişleri almıştır") == "imzali"
+
+
+def _satir(no, kod, tarih, oran, tutar=1e8, **ek):
+    return {"no": no, "tarih": tarih, "saat": "10:00", "kod": kod, "baslik": "Yeni İş İlişkisi", "tur": "Yeni iş ilişkisi",
+            "tutar": tutar, "para": "TL", "tutar_tl": tutar, "oran": oran, "durum": "tamam", "kontrol": "temiz", "asama": "imzali", **ek}
+
+
+def test_buyukler():
+    from datetime import date
+    df = pd.DataFrame([
+        _satir("1", "AAA", "2026-12-01", 0.08, asama="ihale"), _satir("2", "AAA", "2026-12-20", 0.09),   # ihale sonra sözleşme
+        _satir("3", "BBB", "2026-12-10", 0.30), _satir("4", "CCC", "2026-12-10", 0.05), _satir("5", "DDD", "2026-11-20", 0.50),
+        _satir("6", "EEE", "2026-12-11", 0.67, kontrol="ortaklik"), _satir("7", "FFF", "2026-12-11", 0.67, kontrol=None),
+        _satir("8", "GGG", "2026-12-11", None, durum="tutar_yok"), _satir("9", "HHH", "2026-12-11", None, durum="ihale_olumsuz")])
+    temiz, kuskulu, okunamayan = ka.buyukler(df, date(2026, 12, 24))
+    assert list(temiz["no"]) == ["3", "2"] and list(kuskulu["no"]) == ["6"] and okunamayan == 2
+    assert "ortaklık" in ka.satir_metni(kuskulu.iloc[0]) and "piyasa değerinin" not in ka.satir_metni(kuskulu.iloc[0])
+    assert ka.buyukler(pd.DataFrame())[2] == 0
+
+
+def test_buyukler_ayni_sirketin_cerceve_sozlesmeleri():
+    from datetime import date
+    df = pd.DataFrame([_satir("1", "AAA", "2026-12-21", 0.10, 1.5e9, asama="cerceve"),   # "toplam 5 satış noktası"
+                       _satir("2", "AAA", "2026-12-24", 0.14, 2.0e9, asama="cerceve"),   # "toplam 7 satış noktası"
+                       _satir("3", "BBB", "2026-12-21", 0.10, 1e9), _satir("4", "BBB", "2026-12-22", 0.10, 2e9)])
+    temiz, kuskulu, _ = ka.buyukler(df, date(2026, 12, 24))
+    assert sorted(temiz["no"]) == ["2", "3", "4"] and kuskulu[["no", "kontrol"]].values.tolist() == [["1", "yinelenen"]]
+
+
+def test_okunamayan_sayfa_eski_kaydi_silmez_ve_eski_satir_yeniden_okunur(tmp_path, monkeypatch):
+    for ad in ("DOSYA", "DURUM", "OZET"):
+        monkeypatch.setattr(ka, ad, tmp_path / ad)
+    monkeypatch.setattr(ka.kaydet, "__defaults__", (tmp_path / "DOSYA",))
+    monkeypatch.setattr(ka.oku, "__defaults__", (tmp_path / "DOSYA",))
+    monkeypatch.setattr(ka.time, "sleep", lambda s: None)
+    from src import veri
+    bugun = datetime.now()
+    seri = pd.DataFrame({"Close": [10.0, 10.0]}, index=[pd.Timestamp(bugun.date()) - pd.Timedelta(days=9), pd.Timestamp(bugun.date())])
+    monkeypatch.setattr(veri, "fiyat_gecmisi", lambda *a, **k: seri)
+    monkeypatch.setattr(ka, "_piyasa_degerleri", lambda: {"ISCTR": 1000.0})
+    monkeypatch.setattr(ka, "kurlar", lambda *a, **k: {})
+    monkeypatch.setattr(ka, "_liste_sor", lambda a, b: [
+        {"kodlar": ["ISATR", "ISCTR"], "baslik": "Yeni İş İlişkisi", "url": "https://x/tr/Bildirim/7", "tarih_saat": f"{b:%d.%m.%Y} 10:00:00"}])
+    eski = {k: v for k, v in _satir("7", "ISCTR", f"{bugun:%Y-%m-%d}", 0.2).items() if k not in ("kontrol", "asama")}
+    ka.kaydet([eski])
+
+    def kapali(no):
+        raise RuntimeError("KAP kapalı")
+    monkeypatch.setattr(ka, "_getir", kapali)
+    ka.calistir(gun=5)
+    assert ka.oku()["durum"].tolist() == ["tamam"]
+    monkeypatch.setattr(ka, "_getir", lambda no: "oda_ExplanationTextBlock| 100.000.000 TL tutarında sözleşme imzalanmıştır.")
+    ka.calistir(gun=5)
+    r = ka.oku().iloc[0]
+    assert (r["kod"], r["oran"], r["kontrol"], r["asama"]) == ("ISCTR", 0.1, "temiz", "imzali")
+    assert ka.son_tarama(tmp_path / "DURUM") == f"{datetime.now():%Y-%m-%d}"
