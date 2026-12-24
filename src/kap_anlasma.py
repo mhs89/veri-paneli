@@ -20,7 +20,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -329,9 +329,37 @@ def _liste_tam(kodlar: list[str]) -> list[dict]:
 
 
 def _liste_gunluk(gun: int) -> list[dict]:
-    from src import kap_akisi
-    return [{"kod": b["kod"], "baslik": b["baslik"], "url": b["url"], "tarih_saat": f"{b['tarih']} {b['saat']}:00"}
-            for b in kap_akisi.son(gun=gun)]
+    """Bütün şirketlerin son `gun` gündeki özel durum açıklamaları, KAP'ın bildirim sorgusundan (tek istekte tüm BIST).
+
+    24.12.2026'ya kadar genel akış sayfası okunuyordu; o sayfa yalnız günün son bildirimlerini verdiği için yeni
+    anlaşmaların çoğu cumartesi taramasına kadar kayda girmiyordu. Sorgu okunamazsa iş hata verir: eksik liste tam sayılmaz."""
+    bit = datetime.now().date()
+    return _liste_sor(bit - timedelta(days=gun), bit)
+
+
+def _liste_sor(bas: date, bit: date) -> list[dict]:
+    import httpx
+
+    from src.kap_denetimi import LISTE_URL
+
+    def al():
+        r = httpx.post(LISTE_URL, timeout=60, headers={**BASLIK, "Content-Type": "application/json", "Accept": "application/json",
+                                                       "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu"},
+                       json={"fromDate": bas.isoformat(), "toDate": bit.isoformat(), "mkkMemberOidList": [],
+                             "disclosureClass": "ODA", "subjectList": []})
+        r.raise_for_status()
+        j = r.json()
+        if not isinstance(j, list):
+            raise ValueError(f"KAP listesi beklenmeyen yanıt: {str(j)[:80]}")
+        return j
+    time.sleep(1)
+    j = _yeniden(al, deneme=6)
+    if len(j) >= 2000 and bit > bas:   # KAP bir sorguda en çok 2000 satır verir
+        orta = bas + (bit - bas) // 2
+        return _liste_sor(bas, orta) + _liste_sor(orta + timedelta(days=1), bit)
+    return [{"kod": str(x["stockCodes"]).split(",")[0].strip(), "baslik": str(x.get("subject") or "").strip(),
+             "url": KAP_URL.format(no=x["disclosureIndex"]), "tarih_saat": str(x["publishDate"])}
+            for x in j if str(x.get("stockCodes") or "").strip()]
 
 
 def _zaman(s: str) -> datetime | None:
