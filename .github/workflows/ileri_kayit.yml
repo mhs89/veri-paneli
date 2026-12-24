@@ -20,17 +20,37 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
-      - run: pytest -q 2>&1 | tail -15
-        shell: bash -o pipefail {0}
-  kiyas:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: pip install -r requirements.txt
-      - run: python tani_tufe.py kiyas
-        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}", PYTHONPATH: .}
+      - name: Testler
+        id: testler
+        run: pytest -q
+      - name: Durum              # sırada beklerken haftalık iş dengelemeyi yapmış olabilir: güncel kayıtla yeniden bak
+        id: durum
+        run: python -m src.dengeleme_kosulu
+      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; düzeltmeye yetmezse tarama ve kayıt yapılmaz
+        run: python -m src.resmi_veri
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+      - name: Tarama
+        if: steps.durum.outputs.tarama == 'evet'
+        run: python -m src.tarama
+        timeout-minutes: 110
+      - name: Dengeleme
+        if: ${{ !cancelled() && steps.testler.outcome == 'success' && steps.durum.outputs.dengeleme == 'evet' }}
+        run: python -m src.birlesik_strateji
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+      - name: Aylik ileri kayit   # dengeleme bekliyorsa yeni kayıt yazmaz, yalnız raporları yeniler
+        if: ${{ !cancelled() && steps.testler.outcome == 'success' }}
+        run: python -m src.ileri_kayit
+        env:                    # enflasyonun yedek kaynağı (src/resmi_veri.py)
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+      - name: Çıktıları gizli repoya kaydet
+        if: always() && env.KISISEL_REPO != ''
+        uses: ./.github/actions/kisisel-kaydet
+        with:
+          yollar: "raporlar/ data/"
+          mesaj: "Aylık ileri kayıt"
+
   prova:
     runs-on: ubuntu-latest
     timeout-minutes: 300

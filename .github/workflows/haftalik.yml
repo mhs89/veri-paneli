@@ -39,6 +39,10 @@ jobs:
       - name: Veri doğrulama (iki kaynak karşılaştırması)
         run: python -m src.dogrulama
         continue-on-error: true
+      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; düzeltmeye yetmezse iş durur, eski puanlar kalır
+        run: python -m src.resmi_veri
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Takip listesi taraması
         run: python -m src.tarama
         timeout-minutes: 110

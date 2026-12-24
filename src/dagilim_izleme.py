@@ -51,20 +51,15 @@ def ozet(endeks: pd.Series, bugun: date) -> dict:
         import borsapy as bp
 
         from src import adil_test as at
-        from src import katilim_fonu, vergi
+        from src import katilim_fonu, resmi_veri, vergi
         from src.birlesik_test import reel_faiz
         from src.temel_skor import kurallari_oku
 
         idx = endeks.index
         bas = pd.Timestamp(BASLANGIC)
-        f = bp.TCMB().history("policy", period="max")
-        sut = [c for c in f.columns if "lend" in c.lower() or "borç" in c.lower() or "rate" in c.lower()] or list(f.columns)
-        faiz = pd.to_numeric(f[sut[0]], errors="coerce").dropna()
-        faiz.index = pd.to_datetime(faiz.index).tz_localize(None)
-        faiz = faiz.sort_index()
-        t_ay = bp.Inflation().tufe(start="2024-01-01")
-        t_ay.index = pd.to_datetime(t_ay.index).tz_localize(None)
-        reel = reel_faiz(faiz, pd.to_numeric(t_ay.sort_index()["YearlyInflation"], errors="coerce") / 100, idx)
+        faiz, t_ay = resmi_veri.politika(), resmi_veri.tufe("2024-01-01")
+        faiz.attrs.clear()
+        reel = reel_faiz(faiz, t_ay["YearlyInflation"] / 100, idx)
         kural = kurallari_oku()["geri_test"]
         _, fon = katilim_fonu.seri(kural.get("nakit_fon_kodu") or "otomatik", "2025-01-01")
         fon_r = at.nakit_getirisi(idx, faiz, at._gunluk_haftalik(fon) if fon is not None else None, vergi.fon_orani())

@@ -236,9 +236,10 @@ def risk_havasi(satirlar: list[dict]) -> str | None:
 
 
 def _politika() -> float | None:
-    import borsapy as bp
+    from src import resmi_veri
 
-    return bp.TCMB().policy_rate
+    d = resmi_veri.durum()["politika"]
+    return d["deger"] if d["hal"] == "guncel" else None
 
 
 def _fred_dgs2() -> pd.Series:

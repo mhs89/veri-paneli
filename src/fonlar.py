@@ -503,10 +503,9 @@ def dunya_serisi(kod: str, bas: str) -> pd.Series | None:
 def tufe_endeksi() -> pd.Series | None:
     """Aylık TÜFE değişiminden zincirlenmiş seviye."""
     try:
-        t = _bp().Inflation().tufe(start="2018-01-01").sort_index()
-        t.index = pd.to_datetime(t.index).tz_localize(None)
-        aylik = pd.to_numeric(t["MonthlyInflation"], errors="coerce") / 100
-        return (1 + aylik.fillna(0)).cumprod()
+        from src import resmi_veri
+        t = resmi_veri.tufe("2018-01-01")
+        return None if t is None else (1 + t["MonthlyInflation"].fillna(0) / 100).cumprod()
     except Exception as e:
         print(f"[uyari] TÜFE: {type(e).__name__}: {e}", file=sys.stderr)
         return None

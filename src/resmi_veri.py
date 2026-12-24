@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -240,6 +241,37 @@ def fonlama() -> pd.Series | None:
     return s
 
 
+@contextmanager
+def yerine_gec():
+    """İçeride bp.Inflation().tufe buradan okur. toplam_getiri.uzun_veri_toplam eski testlerin de ortak kodu olduğu için
+    değiştirilmedi; yalnız ileri kaydın veri çekimi sürerken kullanılır."""
+    import borsapy as bp
+
+    asil, hazir = bp.Inflation, tufe()
+
+    class Kayitli:
+        def tufe(self, start: str, **k):
+            if hazir is None:
+                raise ValueError("enflasyon verisi yok")
+            return hazir[hazir.index >= pd.Timestamp(start)].copy()
+    bp.Inflation = Kayitli
+    try:
+        yield None if hazir is None else {"kaynak": hazir.attrs["kaynak"], "son_ay": f"{hazir.index[-1]:%Y-%m}"}
+    finally:
+        bp.Inflation = asil
+
+
+def kiyasla() -> dict | None:
+    """TCMB tablosu ile EVDS'nin aynı ayları (2005'ten): {ay, fark, son}. Biri yanıt vermezse None."""
+    from src import evds
+
+    t, e = _dene(tablo_tufe), _dene(evds_tufe) if evds.anahtar() else None
+    if t is None or e is None:
+        return None
+    n, f = _fark(t, e)
+    return {"ay": n, "fark": f, "son": (f"{t.index[-1]:%Y-%m}", f"{e.index[-1]:%Y-%m}")}
+
+
 # ----------------------------------------------------------------- tazelik
 def beklenen_tufe_ayi(an: datetime) -> str:
     """an itibarıyla açıklanmış olması gereken son ay ('2026-11'); TÜİK sabah 10.00'da açıklar."""
@@ -253,11 +285,11 @@ def beklenen_tufe_ayi(an: datetime) -> str:
 
 
 def _kacan_karar(gozlem: date, an: datetime) -> list[date]:
-    """gozlem gününün sayısında olmayan faiz kararları (karar 14.00'te çıkar, ertesi gün geçerli olur)."""
+    """gozlem gününden sonraki, açıklanmış faiz kararları (14.00'te çıkar; EVDS karar gününe yeni faizi yazar)."""
     from src import beklenti_takvimi as bt
 
     return [d for d in bt.ppk_takvimi().get("kararlar") or []
-            if gozlem <= d and (d < an.date() or (d == an.date() and an.hour >= 14))]
+            if gozlem < d and (d < an.date() or (d == an.date() and an.hour >= 14))]
 
 
 def durum(an: datetime | None = None) -> dict:

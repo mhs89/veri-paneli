@@ -30,6 +30,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Politika faizi ve enflasyon   # kaynak susarsa EVDS, o da yoksa son kayıt; akşam yenilemesi
+        run: python -m src.resmi_veri || true
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
       - name: Makro kontrol
         run: python -m src.makro
       - name: Altın, gümüş ve dolar raporu
@@ -62,6 +66,6 @@ jobs:
         if: env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "raporlar/ data/fon_akisi.csv data/beklentiler/"
+          yollar: "raporlar/ data/resmi_oranlar.json data/fon_akisi.csv data/beklentiler/"
           mesaj: "Günlük makro kontrol"
           sil: "raporlar/ALARM.md"   # alarm geçtiyse eski alarm gizli repoda kalmasın
