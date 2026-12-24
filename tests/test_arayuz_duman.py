@@ -462,7 +462,7 @@ def test_kaynak_notu_butun_sayfalarda_duz_metin(sahte_veri, monkeypatch, uyari):
         if sayfa == "Hisse":
             at.session_state["sorgu_kodu"] = "THYAO"
         _ac(at, sayfa=sayfa, **({"alt_sayfa": alt} if alt else {}))
-        assert not at.get("doc_string"), (sayfa, alt)
+        assert not [e for e in at._tree if e.type in ("help_info", "doc_string")], (sayfa, alt)   # yeni ve eski Streamlit adı
         if any("KAYNAK NOTU" in str(e.value) for e in list(at.markdown) + list(at.caption)):
             goren.add(sayfa)
     assert {"Bugün", "Piyasa"} <= goren, goren
