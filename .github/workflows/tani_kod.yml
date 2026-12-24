@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
-      - run: python -m pytest -q -s -k test_x tests/test_tani_x.py | grep -E "X[123]|passed|failed|Error" | cut -c1-900
+      - run: python -m pytest -q -k "ciplak or kaynak_notu" tests/test_arayuz_duman.py | grep -E "^FAILED|passed|failed" | cut -c1-200
