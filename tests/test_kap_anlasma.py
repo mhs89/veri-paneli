@@ -204,7 +204,7 @@ def test_buyukler_ayni_sirketin_cerceve_sozlesmeleri():
     assert sorted(temiz["no"]) == ["2", "3", "4"] and kuskulu[["no", "kontrol"]].values.tolist() == [["1", "yinelenen"]]
 
 
-def test_okunamayan_sayfa_eski_kaydi_silmez_ve_eski_satir_yeniden_okunur(tmp_path, monkeypatch):
+def _sahte_kaynaklar(tmp_path, monkeypatch) -> datetime:
     for ad in ("DOSYA", "DURUM", "OZET"):
         monkeypatch.setattr(ka, ad, tmp_path / ad)
     monkeypatch.setattr(ka.kaydet, "__defaults__", (tmp_path / "DOSYA",))
@@ -215,9 +215,16 @@ def test_okunamayan_sayfa_eski_kaydi_silmez_ve_eski_satir_yeniden_okunur(tmp_pat
     seri = pd.DataFrame({"Close": [10.0, 10.0]}, index=[pd.Timestamp(bugun.date()) - pd.Timedelta(days=9), pd.Timestamp(bugun.date())])
     monkeypatch.setattr(veri, "fiyat_gecmisi", lambda *a, **k: seri)
     monkeypatch.setattr(ka, "_piyasa_degerleri", lambda: {"ISCTR": 1000.0})
-    monkeypatch.setattr(ka, "kurlar", lambda *a, **k: {})
+    monkeypatch.setattr(ka, "EN_AZ_PD", 1)
+    monkeypatch.setattr(ka, "SAYAC", {})
+    monkeypatch.setattr(ka, "kurlar", lambda *a, **k: {p: pd.Series([40.0], index=[pd.Timestamp("2020-01-01")]) for p in ("USD", "EUR", "GBP")})
     monkeypatch.setattr(ka, "_liste_sor", lambda a, b: [
         {"kodlar": ["ISATR", "ISCTR"], "baslik": "Yeni İş İlişkisi", "url": "https://x/tr/Bildirim/7", "tarih_saat": f"{b:%d.%m.%Y} 10:00:00"}])
+    return bugun
+
+
+def test_okunamayan_sayfa_eski_kaydi_silmez_ve_eski_satir_yeniden_okunur(tmp_path, monkeypatch):
+    bugun = _sahte_kaynaklar(tmp_path, monkeypatch)
     eski = {k: v for k, v in _satir("7", "ISCTR", f"{bugun:%Y-%m-%d}", 0.2).items() if k not in ("kontrol", "asama")}
     ka.kaydet([eski])
 
@@ -231,3 +238,50 @@ def test_okunamayan_sayfa_eski_kaydi_silmez_ve_eski_satir_yeniden_okunur(tmp_pat
     r = ka.oku().iloc[0]
     assert (r["kod"], r["oran"], r["kontrol"], r["asama"]) == ("ISCTR", 0.1, "temiz", "imzali")
     assert ka.son_tarama(tmp_path / "DURUM") == f"{datetime.now():%Y-%m-%d}"
+
+
+METIN = "oda_ExplanationTextBlock| 100.000.000 TL tutarında sözleşme imzalanmıştır."
+
+
+@pytest.mark.parametrize("bozuk", [TimeoutError("zaman aşımı"), {}])   # yanıt yok ya da yarım yanıt
+def test_is_yatirim_gec_yanit_verirse_kendisi_yeniden_dener(tmp_path, monkeypatch, bozuk):
+    _sahte_kaynaklar(tmp_path, monkeypatch)
+    monkeypatch.setattr(ka, "_getir", lambda no: METIN)
+    yanitlar, beklenen = [bozuk, bozuk, {"ISCTR": 1000.0}], []
+
+    def pd_al():
+        y = yanitlar.pop(0)
+        if isinstance(y, Exception):
+            raise y
+        return y
+    monkeypatch.setattr(ka, "_piyasa_degerleri", pd_al)
+    monkeypatch.setattr(ka.time, "sleep", beklenen.append)
+    o = ka.calistir(gun=5)
+    assert beklenen[:2] == [60, 180] and o["yeni"] == 1 and ka.oku().iloc[0]["oran"] == 0.1
+    assert "İş Yatırım yeniden denendi" in (tmp_path / "OZET").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("kaynak", ["_piyasa_degerleri", "_liste", "kurlar"])
+def test_kaynak_hic_gelmezse_kayit_ve_tarihi_degismez(tmp_path, monkeypatch, kaynak):
+    _sahte_kaynaklar(tmp_path, monkeypatch)
+    ka.kaydet([_satir("1", "AAA", "2026-12-01", 0.1)])
+    (tmp_path / "DURUM").write_text('{"tarih": "2026-12-01"}', encoding="utf-8")
+    once = (tmp_path / "DOSYA").read_bytes()
+
+    def kapali(*a, **k):
+        raise TimeoutError("zaman aşımı")
+    monkeypatch.setattr(ka, kaynak, kapali)
+    with pytest.raises(RuntimeError, match="kayıt değiştirilmedi"):
+        ka.calistir(gun=5)
+    assert (tmp_path / "DOSYA").read_bytes() == once and ka.son_tarama(tmp_path / "DURUM") == "2026-12-01"
+
+
+def test_kuru_ya_da_piyasa_degeri_eksik_satir_sonraki_kosuda_tamamlanir(tmp_path, monkeypatch):
+    bugun = _sahte_kaynaklar(tmp_path, monkeypatch)
+    monkeypatch.setattr(ka, "_getir", lambda no: METIN)
+    ka.kaydet([{**_satir("7", "ISCTR", f"{bugun:%Y-%m-%d}", None), "durum": "pd_yok"}])
+    ka.calistir(gun=5)
+    r = ka.oku().iloc[0]
+    assert (r["durum"], r["oran"]) == ("tamam", 0.1)
+    ka.kaydet([{**_satir("7", "ISCTR", f"{bugun:%Y-%m-%d}", None), "durum": "kur_yok"}])   # yarım satır tam satırı silmez
+    assert ka.oku().iloc[0]["durum"] == "tamam"

@@ -905,7 +905,7 @@ def _isit_ortak() -> None:
 
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="isitma_ortak") as havuz:
         list(havuz.map(calis, isler))
-    calis(lambda: kap_listesi(3))  # en ağırı (100 hissenin KAP akışı) en sona, tek başına
+    calis(lambda: kap_listesi(3))  # hisse listesi ve endeks üyeleri hazır olunca
 
 
 def _isit_dongu() -> None:
@@ -5539,10 +5539,12 @@ def sektor_gidisati(sektor: str) -> list[dict]:
     return uyarilar
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
 def sektor_kap(uyeler: tuple[str, ...], gun: int = 7) -> list[dict]:
+    """Sektör üyelerinin KAP bildirimleri, bütün BIST listesinden (devre kesiciler hariç: onlar KAP sayfasında ayrı tür)."""
     from src import kap_akisi
-    return kap_akisi.son(gun, kodlar=list(uyeler))
+    kume = set(uyeler)
+    return [b for b in kap_listesi(gun) or []
+            if kume & set(b.get("kodlar") or [b.get("kod")]) and b.get("kategori") != kap_akisi.DEVRE]
 
 
 def not_depo():
@@ -5994,11 +5996,17 @@ def sekme_sektorler() -> None:
 
 @st.cache_data(ttl=900, show_spinner=False)
 def kap_listesi(gun: int) -> list[dict] | None:
+    """Payı borsada işlem gören bütün şirketlerin son bildirimleri. KAP yanıt vermezse hata (önbelleğe girmez)."""
     try:
         from src import kap_akisi
     except ImportError:
         return None
-    return kap_akisi.son(gun)
+    paylar = {_secimden_kod(x) for x in hisse_listesi()}
+    try:
+        oncelik = set(endeks_uyeleri("XU100"))
+    except Exception:
+        oncelik = set()
+    return kap_akisi.son(gun, paylar=paylar if len(paylar) > 300 else None, oncelik=oncelik)   # liste alınamadıysa süzme
 
 
 HABER_TURLERI = ["KAP", "Gündem", "Dünya", "Döviz", "Altın", "Emtia", "Hisse"]
@@ -6250,16 +6258,19 @@ def sekme_haberler() -> None:
         st.caption(f"Haberler alınamadı: {e}")
 
 
+KAP_ADIM = 60
+
+
 def sekme_kap() -> None:
     bolum("KAP bildirimleri")
     k1, k2 = st.container(key="kap_suz").columns(2)
     gun = k1.selectbox("Dönem", [1, 3, 7], index=1, format_func=lambda g: f"Son {g} gün", key="kap_gun",
                        label_visibility="collapsed")
     try:
-        with st.spinner("KAP bildirimleri alınıyor (ilk açılış 30–60 sn sürebilir)…"):
+        with st.spinner("KAP bildirimleri alınıyor…"):
             liste = kap_listesi(gun)
     except Exception as e:
-        st.error(f"KAP bildirimleri alınamadı: {e}")
+        st.error(str(e))
         return
     if liste is None:
         st.info("Tüm BIST KAP akışı bir sonraki güncellemeyle gelecek. Tek hissenin bildirimleri şimdiden "
@@ -6276,19 +6287,29 @@ def sekme_kap() -> None:
     filtre = st.selectbox("Hisseye göre süz", hisse_listesi(), index=None, key="kap_hisse",
                           placeholder="Hisse ara (isteğe bağlı)…", label_visibility="collapsed")
     uyeler = endeks_filtresi("kap_endeks")
+    kodlar = [set(b.get("kodlar") or [str(b.get("kod")).upper()]) for b in liste]
     if uyeler is not None:
-        df = df[df["kod"].astype(str).str.upper().isin(uyeler)]
+        df = df.loc[[i for i in df.index if kodlar[i] & uyeler]]
+    if filtre:
+        df = df.loc[[i for i in df.index if _secimden_kod(filtre) in kodlar[i]]]
+    ek = ""
     if kategori:
         df = df[df["kategori"] == kategori]
-    if filtre:
-        df = df[df["kod"].astype(str).str.upper() == _secimden_kod(filtre)]
-    st.caption(f"{len(df)} bildirim")
+    elif not filtre and (devre := int((df["kategori"] == "Devre kesici").sum())):
+        df = df[df["kategori"] != "Devre kesici"]
+        ek = f" Ayrıca {_fmt(devre, 0)} devre kesici bildirimi var; görmek için türlerden seçin."
+    sayac = f"kap_adet_{gun}_{kategori}_{filtre}_{st.session_state.get('kap_endeks')}"   # süzgeç değişince baştan başlar
+    adet = st.session_state.get(sayac, KAP_ADIM)
+    st.caption(f"{_fmt(len(df), 0)} bildirim" + (f", en yeni {adet} tanesi aşağıda." if len(df) > adet else ".") + ek)
     satirlar = []
-    for _, b in df.head(60).iterrows():
+    for _, b in df.head(adet).iterrows():
         zaman = " ".join(str(x) for x in (b.get("tarih"), b.get("saat")) if isinstance(x, str) and x)
         alt = ", ".join(x for x in (b.get("sirket"), zaman, b.get("ozet")) if isinstance(x, str) and x)
         satirlar.append(haber_html(b.get("baslik") or "KAP bildirimi", alt, b.get("url"), f"<b>{b.get('kod', '')}</b> "))
     st.markdown("".join(satirlar), unsafe_allow_html=True)
+    if len(df) > adet and st.button(f"{min(KAP_ADIM, len(df) - adet)} bildirim daha göster", key="kap_daha", use_container_width=True):
+        st.session_state[sayac] = adet + KAP_ADIM
+        st.rerun()
 
 
 def sekme_raporlar() -> None:

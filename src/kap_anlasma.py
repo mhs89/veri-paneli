@@ -321,12 +321,15 @@ def oku(yol: Path = DOSYA) -> pd.DataFrame:
     return df.reindex(columns=[*SUTUNLAR, *(c for c in df.columns if c not in SUTUNLAR)])
 
 
+YARIM = ("sayfa_okunamadi", "kur_yok", "pd_yok")   # kaynak yanıt vermediği için eksik kalan satır; sonraki koşuda yeniden denenir
+
+
 def kaydet(yeni: list[dict], yol: Path = DOSYA) -> pd.DataFrame:
     """Eskiyle birleştirir; aynı bildirim no varsa yenisi geçerli. Tarihe göre sıralı yazar."""
     eski = oku(yol)
-    if len(eski):   # bu kez okunamayan sayfa, önceden okunmuş kaydı silmesin
-        okunmus = set(eski.loc[eski["durum"] != "sayfa_okunamadi", "no"].astype(str))
-        yeni = [k for k in yeni if k["durum"] != "sayfa_okunamadi" or str(k["no"]) not in okunmus]
+    if len(eski):   # bu kez eksik kalan satır, önceden tam okunmuş kaydı silmesin
+        okunmus = set(eski.loc[~eski["durum"].isin(YARIM), "no"].astype(str))
+        yeni = [k for k in yeni if k["durum"] not in YARIM or str(k["no"]) not in okunmus]
     df = pd.concat([eski, pd.DataFrame(yeni, columns=SUTUNLAR)], ignore_index=True) if yeni else eski
     df = df.drop_duplicates("no", keep="last").sort_values(["tarih", "saat", "no"]).reindex(columns=SUTUNLAR)
     yol.parent.mkdir(parents=True, exist_ok=True)
@@ -479,6 +482,39 @@ def adaylar(ham: list[dict], bilinen: set[str]) -> list[dict]:
     return sonuc
 
 
+BEKLE_DK = (1, 3, 10, 20, 40)   # kaynak yanıt vermezse denemeler arası dakika (toplam 74); iş 170 dakikaya kadar sürebilir
+EN_AZ_PD = 450                  # İş Yatırım bundan az hissenin piyasa değerini verdiyse yanıt yarımdır (olağanı 600 dolayı)
+
+
+def _kaynak(ad: str, al):
+    """Kaynağı alır; alınamazsa uzun aralıklarla yeniden dener. Sonunda da olmazsa hata verir: kayda hiçbir şey yazılmaz,
+    ekranda son sağlam kayıt kendi tarihiyle kalır (18.12 ve 24.12.2026'da ilk zaman aşımında duruyordu)."""
+    for i, dk in enumerate((*BEKLE_DK, None)):
+        try:
+            return al()
+        except Exception as e:
+            if dk is None:
+                raise RuntimeError(f"{ad} {i + 1} denemede de alınamadı, kayıt değiştirilmedi") from e
+            print(f"[uyari] {ad}: {type(e).__name__}: {str(e)[:120]}; {dk} dk sonra yeniden denenecek", file=sys.stderr)
+            _say(f"{ad} yeniden denendi")
+            time.sleep(dk * 60)
+
+
+def _tam_kurlar(baslangic: pd.Timestamp) -> dict[str, pd.Series]:
+    k = kurlar(baslangic)
+    eksik = [p for p in ("USD", "EUR", "GBP") if k.get(p) is None or k[p].empty]
+    if eksik:
+        raise ValueError(f"kur yok: {', '.join(eksik)}")
+    return k
+
+
+def _tam_piyasa_degerleri() -> dict[str, float]:
+    p = _piyasa_degerleri()
+    if len(p) < EN_AZ_PD:
+        raise ValueError(f"yarım yanıt, yalnız {len(p)} hisse")
+    return p
+
+
 def _piyasa_degerleri() -> dict[str, float]:
     from src.evren import _ekran
     ham = _ekran("market_cap")
@@ -486,12 +522,17 @@ def _piyasa_degerleri() -> dict[str, float]:
     kimlik = get_screener_provider().CRITERIA_MAP.get("market_cap")
     sutun = next(c for c in (f"criteria_{kimlik}", "market_cap") if c in ham.columns)
     s = pd.to_numeric(ham.set_index("symbol")[sutun], errors="coerce").dropna()
-    return s[~s.index.duplicated()].to_dict()
+    return s[(s > 0) & ~s.index.duplicated()].to_dict()
 
 
 def calistir(gun: int = 35, tam: bool = False, yeniden: bool = False) -> dict:
     from src.veri import fiyat_gecmisi
 
+    # Kaynaklar önce, eksiksiz alınır; kayda ancak hepsi geldikten sonra dokunulur
+    pdler = _kaynak("İş Yatırım", _tam_piyasa_degerleri)
+    ham = _kaynak("KAP listesi", lambda: _liste(365 if tam else gun))
+    if not ham:
+        raise RuntimeError("KAP listesi boş geldi, kayıt değiştirilmedi")
     eski = oku()
     gecerli = eski["baslik"].map(lambda b: tur(b) is not None) if len(eski) else pd.Series(dtype=bool)
     if len(eski) and not gecerli.all():  # tür kuralı daraldıysa eski satırları ayıkla
@@ -499,23 +540,21 @@ def calistir(gun: int = 35, tam: bool = False, yeniden: bool = False) -> dict:
         eski.to_csv(DOSYA, index=False)
     if yeniden:
         eski = eski.iloc[0:0]
-    pdler = _piyasa_degerleri()
-    ham = _liste(365 if tam else gun)
     for x in ham:   # birden çok kodlu şirkette (ör. ISATR, ISBTR, ISCTR) piyasa değeri bilinen kod
         x["kod"] = next((k for k in x["kodlar"] if k in pdler), x["kodlar"][0])
-    # Okunamayanlar ve tutarı henüz kontrol edilmemiş eski satırlar yeniden okunur
-    eksik = (eski["durum"] == "sayfa_okunamadi") | (eski["durum"].isin(["tamam", "tutar_yok", "tutar_supheli"]) & eski["asama"].isna())
+    # Okunamayanlar, kuru ya da piyasa değeri eksik kalanlar ve tutarı henüz kontrol edilmemiş eski satırlar yeniden okunur
+    eksik = eski["durum"].isin(YARIM) | (eski["durum"].isin(["tamam", "tutar_yok", "tutar_supheli"]) & eski["asama"].isna())
     bilinen = set(eski.loc[~eksik, "no"].astype(str))
     liste = adaylar(ham, bilinen)
     print(f"aday bildirim: {len(liste)} (taranan {len(ham)})")
     if not liste:
         df = kaydet([])
         return ozet_yaz(df, 0, len(ham), tam)
-    kur = kurlar(pd.Timestamp(min(b["zaman"] for b in liste).date()))
+    kur = _kaynak("döviz kuru", lambda: _tam_kurlar(pd.Timestamp(min(b["zaman"] for b in liste).date())))
     fiyatlar = {}
     for kod in sorted({b["kod"] for b in liste}):
         try:
-            fiyatlar[kod] = fiyat_gecmisi(kod, "2y")["Close"]
+            fiyatlar[kod] = _yeniden(lambda: fiyat_gecmisi(kod, "2y")["Close"], deneme=2)
         except Exception:
             fiyatlar[kod] = None
     def isle(b):
