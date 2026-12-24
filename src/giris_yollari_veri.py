@@ -8,7 +8,6 @@ import json
 import pickle
 import sys
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -68,41 +67,124 @@ def indir() -> dict:
 
 
 def politika(v: dict) -> pd.Series:
-    """TCMB'nin politika faizi: 20.05.2010'a kadar gecelik borçlanma, sonra 1 haftalık repo."""
-    a = v["borclanma"][v["borclanma"].index < TEKNIK]
+    """TCMB'nin politika faizi: 20.05.2010'a kadar gecelik borçlanma, sonra 1 haftalık repo. Temmuz 2002 öncesinde kotasyon
+    kullanılmadığı için gerçekleşen gecelik faiz (yuvarlanmış)."""
+    g = v["gecelik"][v["gecelik"].index < pd.Timestamp("2002-07-01")].round(0)
+    a = v["borclanma"][(v["borclanma"].index >= pd.Timestamp("2002-07-01")) & (v["borclanma"].index < TEKNIK)]
     b = pd.Series({pd.Timestamp(t): x for t, x in REPO.items()})
     c = v["repo"][v["repo"].index >= pd.Timestamp("2018-09-14")]
-    s = pd.concat([a, b, c]).sort_index()
+    s = pd.concat([g, a, b, c]).sort_index()
     return s[s.diff().abs().fillna(1) > 1e-9]
 
 
-def grup_ara(kelimeler=("TÜKETİCİ FİYAT", "TÜKETICI", "Tüketici")):
-    for taban in evds.ADRESLER:
-        try:
-            def ist(yol):
-                i = urllib.request.Request(taban + yol, headers={"key": evds.anahtar(), "User-Agent": "veri-paneli"})
-                return json.loads(urllib.request.urlopen(i, timeout=60).read().decode())
-            for x in ist("datagroups/mode=0&type=json"):
-                if any(w in str(x.get("DATAGROUP_NAME", "")) for w in kelimeler):
-                    print("  grup", x["DATAGROUP_CODE"], x["DATAGROUP_NAME"][:80], x.get("START_DATE"), x.get("END_DATE"))
-                    if int(str(x.get("START_DATE", "01-01-2020"))[-4:]) < 2003:
-                        for y in ist(f"serieList/type=json&code={x['DATAGROUP_CODE']}")[:2]:
-                            print("     ", y["SERIE_CODE"], y["SERIE_NAME"][:80], y.get("START_DATE"), y.get("END_DATE"))
-            return
-        except Exception as e:
-            print(type(e).__name__, str(e)[:80])
+def tufe_endeks(v: dict) -> pd.Series:
+    """Aylık TÜFE düzeyi (ay başı tarihli): 1994=100, 2003=100 ve 2025=100 serileri oranla zincirli."""
+    a, b, c = v["tufe94"], v["tufe03"], v["tufe25"]
+    t = pd.Timestamp("2003-01-01")
+    s = pd.concat([a[a.index < t] * b[t] / a[t], b])
+    son = b.index[-1]
+    return pd.concat([s, c[c.index > son] * b[son] / c[son]])
+
+
+def tufe_yillik(v: dict) -> pd.Series:
+    """O gün açıklanmış yıllık enflasyon: 2004 sonuna kadar 1994=100, 2026 Ocak'a kadar 2003=100, sonra 2025=100."""
+    y = {k: v[k] / v[k].shift(12) - 1 for k in ("tufe94", "tufe03", "tufe25")}
+    s = pd.concat([y["tufe94"][:"2004-12-31"], y["tufe03"]["2005-01-01":"2026-01-31"], y["tufe25"]["2026-02-01":]])
+    return s.dropna()
+
+
+def donemler(p: pd.Series) -> list[tuple[pd.Timestamp, pd.Timestamp | None]]:
+    """[(ilk indirim, dönemi bitiren ilk artış)]: indirim dönemi, bir artıştan sonraki ilk indirimle başlar; aradaki bekleme
+    dönemi bölmez; bir sonraki artışla biter. 20.05.2010 araç değişikliği artış sayılmaz."""
+    d = p.diff()
+    d[d.index == TEKNIK] = 0.0
+    out, acik, artis = [], None, False
+    for t, x in d.items():
+        if x > 0:
+            if acik is not None:
+                out.append((acik, t))
+            acik, artis = None, True
+        elif x < 0 and acik is None and artis:
+            acik = t
+    return out + ([(acik, None)] if acik is not None else [])
+
+
+def kontroller(v: dict) -> list[tuple[str, bool, str]]:
+    out = []
+    pg = lambda s: s.pct_change(fill_method=None)
+    gun = v["x100_g"].index
+    # K1 sıçrama: hiçbir endekste günlük %20'yi aşan değişim yok (2002'den)
+    m = {k: float(pg(v[k]["2002-01-01":]).abs().max()) for k in ("x100_g", "sin_g", "mali_g", "tv_x30", "tv_bank", "tv_x30_g", "tv_bank_g")}
+    out.append(("K1 günlük sıçrama < %20", max(m.values()) < 0.20, ", ".join(f"{k} %{100 * x:.1f}" for k, x in m.items())))
+    # K2 iki kaynak: haftalık değişim farkı 0,5 puandan büyük haftaların payı < %1
+    def fark(a, b):
+        z = pd.concat([v[a], v[b]], axis=1, join="inner").loc["2002-01-01":].resample("W-FRI").last().dropna()
+        f = (z.iloc[:, 0].pct_change() - z.iloc[:, 1].pct_change()).abs()
+        return float((f > 0.005).mean()), float(f.max()), len(z)
+    for a, b in (("x100_f", "tv_x100"), ("tv_x30", "y_x30"), ("tv_bank", "y_bank"), ("sin_f", "tv_sin"), ("x100_g", "tv_x100_g")):
+        o, mx, n = fark(a, b)
+        out.append((f"K2 {a} ile {b}", o < 0.01, f"{n} hafta, ayrışan %{100 * o:.2f}, en çok {100 * mx:.2f} puan"))
+    # K3 temettü katkısı: getiri / fiyat oranı yılda %0-8 arasında artar, geri gitmez
+    for g, f in (("x100_g", "x100_f"), ("sin_g", "sin_f"), ("mali_g", "mali_f"), ("tv_x30_g", "tv_x30"), ("tv_bank_g", "tv_bank")):
+        r = (v[g] / v[f]).dropna()["2001-12-01":]
+        y = r.resample("YE").last().pct_change().dropna()
+        geri = float((r / r.cummax() - 1).min())
+        out.append((f"K3 temettü {g}", bool(y.between(-0.002, 0.08).all()) and geri > -0.01,
+                    f"yılda en az %{100 * y.min():.1f}, ortanca %{100 * y.median():.1f}, en çok %{100 * y.max():.1f}; geri gidiş %{100 * geri:.2f}"))
+    # K4 temettü tahmini: 2019-2026'da BIST 30 ve banka için vekil ile gerçek temettü katkısının yıllık farkı < 1,5 puan
+    for g, f, vg, vf in (("tv_x30_g", "tv_x30", "x100_g", "x100_f"), ("tv_bank_g", "tv_bank", "mali_g", "mali_f")):
+        a, b = (v[g] / v[f]).dropna(), (v[vg] / v[vf]).dropna()
+        yil = (a.index[-1] - a.index[0]).days / 365.25
+        fa, fb = (a.iloc[-1] / a.iloc[0]) ** (1 / yil) - 1, (b.asof(a.index[-1]) / b.asof(a.index[0])) ** (1 / yil) - 1
+        out.append((f"K4 temettü tahmini {g}", abs(fa - fb) < 0.015, f"gerçek yılda %{100 * fa:.2f}, vekil %{100 * fb:.2f}"))
+    # K5 politika faizi BIS ay sonu serisiyle aynı (2002-02'den); en çok 3 ay ayrışabilir (ay içi tarih farkı)
+    p = politika(v)
+    ay = v["bis"].index + pd.offsets.MonthEnd(0)
+    pay = pd.Series([p.asof(t) for t in ay], index=ay)
+    b = pd.Series(v["bis"].to_numpy(), index=ay)
+    ay_fark = (pay - b).abs() > 0.01
+    out.append(("K5 politika faizi = BIS", int(ay_fark.sum()) <= 3, f"{len(b)} ay, ayrışan {int(ay_fark.sum())}: "
+                + ", ".join(f"{t:%Y-%m} {pay[t]:g}/{b[t]:g}" for t in ay_fark[ay_fark].index[:12])))
+    # K6 boşluklar
+    for k, bas, s in (("fonlama", "2011-01-03", 12), ("mevduat", "2002-01-04", 14), ("x100_g", "2002-01-02", 12), ("tv_x30", "2002-01-02", 12), ("ktv", "2021-12-24", 12)):
+        d = v[k][bas:].index.to_series().diff().dt.days.max()
+        out.append((f"K6 boşluk {k}", v[k].index[0] <= pd.Timestamp(bas) and d <= s, f"en uzun {d:.0f} gün"))
+    # K7 enflasyon: her ay var, uygulamanın resmi kaydıyla aynı (2005'ten)
+    y = tufe_yillik(v) * 100
+    k = json.loads((DEPO.parent.parent / "config" / "resmi_oranlar_ilk.json").read_text(encoding="utf-8"))["tufe"]["aylar"]
+    r = pd.Series({pd.Timestamp(a + "-01"): x[1] for a, x in k.items()})
+    f = (y.reindex(r.index) - r).abs()
+    tam = len(pd.date_range("2001-01-01", "2026-11-01", freq="MS").difference(y.index))
+    out.append(("K7 yıllık TÜFE = resmi kayıt", bool(f.max() <= 0.06) and tam == 0, f"{len(r)} ay, en büyük fark {f.max():.2f}, eksik ay {tam}; 2001-12 %{y['2001-12-01']:.1f}, 2002-12 %{y['2002-12-01']:.1f}, 2004-12 %{y['2004-12-01']:.1f}"))
+    # K8 mevduat serisi KTV ile aynı düzeyde (2022-2026 yıllık, vergi öncesi; yalnız bilgi, sınır 15 puan)
+    n = v["ktv"]
+    yil = (n.index[-1] - n.index[0]).days / 365.25
+    out.append(("K8 KTV günlük değişim", float(pg(n).abs().max()) < 0.02 and float(pg(n).min()) > -0.005, f"en çok %{100 * pg(n).max():.2f}, en az %{100 * pg(n).min():.2f}"))
+    out.append(("K9 son gün", gun[-1] >= pd.Timestamp("2026-12-22"), f"{gun[-1]:%d.%m.%Y}"))
+    return out
 
 
 def main() -> int:
-    grup_ara()
-    v = indir()
+    y = DEPO / "veri.pkl"
+    v = pickle.load(open(y, "rb")) if y.exists() else indir()
+    if "gecelik" not in v:
+        v["gecelik"], v["tufe94"] = parcali("TP.PY.P06.ON", 2000), parcali("TP.FG.T01", 2000, 30)
     DEPO.mkdir(parents=True, exist_ok=True)
-    pickle.dump(v, open(DEPO / "veri.pkl", "wb"))
-    for k, s in v.items():
-        b = s.index.to_series().diff().dt.days
-        print(f"{k}: {len(s)} {s.index[0]:%Y-%m-%d}..{s.index[-1]:%Y-%m-%d} boşluk {b.max():.0f} ({b.idxmax():%Y-%m-%d}), en büyük günlük değişim %{100 * s.pct_change().abs().max():.1f}" if len(s) > 1 else f"{k}: {len(s)}")
+    pickle.dump(v, open(y, "wb"))
+    g = v["gecelik"]["2000-12-01":"2002-07-01"].round(0)
+    print("gecelik 2001-02:", " ".join(f"{t:%y%m%d}:{x:g}" for t, x in g[g.diff().abs().fillna(1) > 0].items())[-900:])
     p = politika(v)
-    print("politika", " ".join(f"{t:%y%m%d}:{x:g}" for t, x in p.items()))
+    print("Dönemler:", "; ".join(f"{a:%d.%m.%Y} - {'sürüyor' if b is None else f'{b:%d.%m.%Y}'}" for a, b in donemler(p)))
+    k = kontroller(v)
+    for ad, tamam, ne in k:
+        print("GEÇTİ" if tamam else "KALDI", ad, "|", ne)
+    import csv
+    for f in ("data/faiz_evds.csv",):
+        q = DEPO.parent.parent / f
+        if q.exists():
+            r = list(csv.DictReader(open(q)))
+            print(f, len(r), r[0].get("Tarih"), {c: next((x["Tarih"] for x in r if x[c]), None) for c in r[0] if c != "Tarih"})
+    print("SONUÇ:", "hepsi geçti" if all(t for _, t, _ in k) else "KALAN VAR")
     return 0
 
 
