@@ -15,9 +15,11 @@ if sys.argv[1] == "kiyas":
         a.index = pd.to_datetime(a.index)
         print("normal gün", a.index[0], a.index[-1])
     except Exception as e:
-        print("normal kaynak:", type(e).__name__); a = None
+        print("normal kaynak:", str(e)[:300]); a = None
     e = ty.evds_aylik("2024-01-01")
     print("evds", None if e is None else (len(e), str(e.index[0]), str(e.index[-1])))
+    if e is not None:
+        print("EVDS_SERI", " ".join(f"{d:%Y-%m}={v:.2f}" for d, v in e["MonthlyInflation"].items()))
     if a is not None and e is not None:
         t = pd.DataFrame({"n": a, "e": e["MonthlyInflation"]}); print(t[t.n.round(4) != t.e.round(4)].to_string() or "fark yok"); print(t.tail(4).to_string())
 else:
