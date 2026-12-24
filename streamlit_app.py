@@ -1105,7 +1105,10 @@ def tarama_calistir(kodlar: tuple[str, ...], bildir=None, onizleme=None) -> pd.D
 
         def bildir(oran, metin, alt=""):
             cubuk.progress(oran, text=metin)
-            (bilgi.caption(alt) if alt else bilgi.empty())
+            if alt:
+                bilgi.caption(alt)
+            else:
+                bilgi.empty()
 
     if onizleme is not None and not tum_bist:
         try:
@@ -4174,7 +4177,10 @@ def _resmi_veri_notu() -> tuple[str, bool]:
 def resmi_veri_notu_yaz() -> None:
     n, uyari = _resmi_veri_notu()
     if n:
-        st.markdown(f"<span class='uyarirenk'>{n}</span>", unsafe_allow_html=True) if uyari else st.caption(n)
+        if uyari:   # tek satırlık "a if x else b" yazılmaz: Streamlit sonucunu ekrana basar
+            st.markdown(f"<span class='uyarirenk'>{n}</span>", unsafe_allow_html=True)
+        else:
+            st.caption(n)
 
 
 def _puan_tr(v: float) -> str:

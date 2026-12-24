@@ -27,6 +27,19 @@ def test_pyflakes_tanimsiz_ad_yok():
     assert sayi == 0, cikti.getvalue()
 
 
+def test_ciplak_ifade_yok():
+    """Streamlit, ana dosyada tek başına duran ifadeyi (x if k else y, değişken, demet...) ekrana basar: 24.12.2026'da
+    Piyasa'da kod satırı ve DeltaGenerator yardımı göründü. Çağrı ve açıklama metni (docstring) dışında ifade yazılmaz."""
+    import ast
+
+    agac = ast.parse((KOK / "streamlit_app.py").read_text(encoding="utf-8"))
+    aciklama = {id(n.body[0]) for n in ast.walk(agac)
+                if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and ast.get_docstring(n)}
+    ciplak = [f"{n.lineno}: {ast.unparse(n)[:80]}" for n in ast.walk(agac) if isinstance(n, ast.Expr)
+              and not isinstance(n.value, (ast.Call, ast.Await, ast.Yield, ast.YieldFrom)) and id(n) not in aciklama]
+    assert not ciplak, ciplak
+
+
 # Açık repoda raporlar/ yok (gizli depodan iner): testler bu sahte raporlarla çalışır
 SAHTE_RAPORLAR = {
     "tarama_2026-12-01.md": "# Haftalık tarama\n\nTHYAO 3,9\n",
@@ -429,6 +442,31 @@ def test_sayfa_hatasiz_acilir(sahte_veri, sayfa):
     assert not at.exception, [e.message + "\n" + "\n".join(e.stack_trace) for e in at.exception]
     surum = [c.value for c in at.caption if c.value.startswith("Sürüm ")]
     assert surum and "son güncelleme" in surum[-1] and "(İstanbul)" in surum[-1], surum
+
+
+@pytest.mark.parametrize("uyari", [False, True])
+def test_kaynak_notu_butun_sayfalarda_duz_metin(sahte_veri, monkeypatch, uyari):
+    """Merkez Bankası okunamazken not çıkan sayfalar: yalnız not görünür, kod ya da yardım metni düşmez."""
+    import streamlit as st
+    import streamlit_app as app
+    from src import birlesik_strateji, resmi_veri
+    from streamlit.testing.v1 import AppTest
+
+    st.cache_data.clear()
+    monkeypatch.setattr(resmi_veri, "ekran_notu", lambda *a, **k: ("KAYNAK NOTU denemesi", uyari))
+    monkeypatch.setattr(birlesik_strateji, "_reel_faiz", lambda *a, **k: 0.059)
+    goren = set()
+    yerler = [(s, None) for s in ("Bugün", "Hisse", "Listeler", "Piyasa", "Emtia", "Fonlar")] + [("Diğer", a) for a in app.DIGER]
+    for sayfa, alt in yerler:
+        at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+        if sayfa == "Hisse":
+            at.session_state["sorgu_kodu"] = "THYAO"
+        _ac(at, sayfa=sayfa, **({"alt_sayfa": alt} if alt else {}))
+        assert not [e for e in at._tree if e.type in ("help_info", "doc_string")], (sayfa, alt)   # yeni ve eski Streamlit adı
+        if any("KAYNAK NOTU" in str(e.value) for e in list(at.markdown) + list(at.caption)):
+            goren.add(sayfa)
+    assert {"Bugün", "Piyasa"} <= goren, goren
+    st.cache_data.clear()
 
 
 @pytest.fixture
