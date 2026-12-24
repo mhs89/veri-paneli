@@ -19,6 +19,7 @@ import pandas as pd
 from src.birlesik_test import ESIK_YUKSEK as ESIK
 
 BASLANGIC = date(2026, 12, 22)   # planın yazıldığı gün; önceki indirimler (son: Ekim 2026) sayılmaz
+ONCEKI_INDIRIM = date(2026, 10, 22)   # sayılmayan son indirim: %37 -> %36 (EVDS politika faizi); yalnız ekran yazısı için
 FONLAMA_PAYI = 0.005             # fonlama maliyeti politika faizine bu kadar yakınsa "dönmüş" sayılır
 PARCA = ("dörtte biri", "dörtte biri", "kalan yarısı")
 OLCU = (0.25, 0.25, 0.50)
@@ -91,6 +92,15 @@ def hesapla(politika: pd.Series | None, fonlama: pd.Series | None, tufe: pd.Seri
             "politika_tarihi": ((durum or {}).get("politika") or {}).get("tarih"), "durum": durum,
             "tufe_ay": None if tufe is None or tufe.dropna().empty else str(pd.Timestamp(tufe.dropna().sort_index().index[-1]).to_period("M")),
             "isaretler": isaretler}
+
+
+def indirim_yazisi(n: int | None) -> str:
+    """Ekrandaki indirim sayısı: sayımın nereden başladığı yazılır, Ekim 2026 indirimi yok sayılmış gibi görünmez."""
+    if n is None:
+        return "İndirim sayısı bilinmiyor"
+    if n:
+        return f"{BASLANGIC:%d.%m.%Y}'dan beri {n} indirim"
+    return f"{BASLANGIC:%d.%m.%Y}'dan beri indirim yok (son indirim {ONCEKI_INDIRIM:%d.%m.%Y})"
 
 
 # ----------------------------------------------------------------- veri

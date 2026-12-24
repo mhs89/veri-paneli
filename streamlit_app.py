@@ -4364,7 +4364,7 @@ def giris_isaretleri_bolumu(d: dict | None) -> None:
         return
     y = lambda v: "veri yok" if v is None else _oran_tr(v, 1)  # noqa: E731
     deger = [f"Faiz {y(d['politika'])}, fonlama {y(d['fonlama'])}" + (f" ({d['fonlama_tarihi']:%d.%m})" if d.get("fonlama_tarihi") else ""),
-             f"{ {None: 'İndirim sayısı bilinmiyor', 0: 'Henüz indirim yok'}.get(d['indirim'], f'{d['indirim']} indirim') }; enflasyon {y(d['tufe'])}, "
+             f"{gi.indirim_yazisi(d['indirim'])}; enflasyon {y(d['tufe'])}, "
              f"önceki ay {y(d['tufe_onceki'])}",
              f"Bugün {'veri yok' if d['reel'] is None else _puan_metni(d['reel']) + ' puan'}"]
     satirlar = []
