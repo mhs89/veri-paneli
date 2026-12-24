@@ -11,27 +11,13 @@ on:
 permissions:
   contents: read
 jobs:
-  olc:
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/kisisel-al
-        with: {token: "${{ secrets.KISISEL_TOKEN }}"}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: pip install -r requirements.txt
-      - name: Ölçüm (yalnız sayı)
-        shell: bash
-        run: PYTHONPATH=. python tani_olc2.py > /dev/null 2> hata.txt; k=$?; cat olcum_ozet.txt; [ $k = 0 ] || grep -E "Error|line" hata.txt | tail -6; exit $k
-        env: {EVDS_API_KEY: "${{ secrets.EVDS_API_KEY }}"}
   prova:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        durum: [tcmb-kapali, ikisi-kapali]
+        durum: [ikisi-kapali]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -45,8 +31,8 @@ jobs:
       - name: Prova
         shell: bash
         run: |
-          PYTHONPATH=. python tani_prova.py > cikti.txt 2> hata.txt; k=$?
-          grep "^IZ" cikti.txt; cat prova_ozet.txt; echo "düzeltmesiz uyarısı: $(grep -c 'düzeltilmeden' hata.txt)"; exit $k
+          PYTHONPATH=. python tani_prova.py > cikti.txt 2> hata.txt && k=0 || k=$?
+          grep "^IZ" cikti.txt || true; cat prova_ozet.txt; echo "düzeltmesiz uyarısı: $(grep -c 'düzeltilmeden' hata.txt)"; grep '^\[hata\]' hata.txt | cut -c1-150 || true; exit $k
         env:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
           TUZ: ${{ secrets.EVDS_API_KEY }}
