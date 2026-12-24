@@ -5,7 +5,7 @@
 
 Kaynak KAP'ın bildirim sorgusu. 25.12.2026'ya kadar genel akış sayfası okunuyordu: yalnız o günün son bildirimlerini
 veriyor, gece yarısından sonra boş kalıyordu; yedeği de yalnız BIST 100'ü tek tek soruyor, alınamayanı sessizce atlıyordu
-(3 günde 712 bildirimin 547'si ekranda yoktu). Sorgu alınamazsa hata verilir: eksik liste tam gibi gösterilmez.
+(3 günde 587 bildirimin 422'si ekranda yoktu). Sorgu alınamazsa hata verilir: eksik liste tam gibi gösterilmez.
 """
 from __future__ import annotations
 
