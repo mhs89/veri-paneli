@@ -1,65 +1,59 @@
-"""Giriş yolları karşılaştırması: yalnız veri tanısı (dal claude/giris-yollari, birleştirilmez). Getiri hesaplamaz."""
+"""Giriş yolları karşılaştırması: yalnız veri tanısı 2 (dal claude/giris-yollari, birleştirilmez). Getiri hesaplamaz."""
 from __future__ import annotations
 
 import json
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
 from src import evds
 
 
-def ozet(ad, s):
-    s = pd.Series(s).dropna()
-    b = s.index.to_series().diff().dt.days.max() if len(s) > 1 else None
-    print(f"{ad}: {len(s)} gözlem, {s.index[0]:%Y-%m-%d} .. {s.index[-1]:%Y-%m-%d}, en uzun boşluk {b} gün" if len(s) else f"{ad}: BOŞ")
+def parcali(kod, bas=1996, adim=2):
+    """EVDS bir yanıtta en çok 1000 satır verir: iki yıllık parçalarla istenir."""
+    def al(y):
+        try:
+            d = evds.cek({"x": kod}, bas=f"01-01-{y}", bit=f"31-12-{y + adim - 1}")
+            return None if d is None else d["x"].dropna()
+        except Exception:
+            return None
+    with ThreadPoolExecutor(4) as h:
+        p = [x for x in h.map(al, range(bas, 2027, adim)) if x is not None and len(x)]
+    s = pd.concat(p).sort_index() if p else pd.Series(dtype=float)
+    return s[~s.index.duplicated(keep="last")]
 
 
-def dene(ad, fn):
-    try:
-        ozet(ad, fn())
-    except Exception as e:
-        print(f"{ad}: {type(e).__name__}: {str(e)[:120]}")
+def degisim(s):
+    return s[s.diff().abs().fillna(1) > 1e-9]
 
 
-def duz(s):
-    s = s.copy()
-    i = pd.DatetimeIndex(pd.to_datetime(s.index))
-    s.index = i.tz_localize(None) if i.tz is not None else i
-    return s
-
-
-def grup_ara():
-    k = evds.anahtar()
+def iste(yol):
     for taban in evds.ADRESLER:
         try:
-            istek = urllib.request.Request(taban + "datagroups/mode=0&type=json", headers={"key": k, "User-Agent": "veri-paneli"})
-            g = json.loads(urllib.request.urlopen(istek, timeout=60).read().decode())
-            for x in g:
-                ad = str(x.get("DATAGROUP_NAME", ""))
-                if any(w in ad.upper() for w in ("BIST", "BORSA", "İMKB", "IMKB", "GECELİK", "POLİTİKA", "TCMB FAİZ", "FON GETİRİ", "MEVDUAT FAİZ")) or "faiz oran" in ad.lower():
-                    print("  grup", x.get("DATAGROUP_CODE"), ad[:90], x.get("START_DATE"), x.get("END_DATE"))
-            return
+            i = urllib.request.Request(taban + yol, headers={"key": evds.anahtar(), "User-Agent": "veri-paneli"})
+            return json.loads(urllib.request.urlopen(i, timeout=60).read().decode())
         except Exception as e:
-            print("grup", taban[:30], type(e).__name__, str(e)[:80])
+            print(taban[8:20], type(e).__name__, str(e)[:80])
 
 
 def main():
-    for kod in ("TP.PY.P02.1H", "TP.PY.P01.1H", "TP.PY.P01.ON", "TP.PY.P02.ON", "TP.PY.P06.ON", "TP.APIFON4", "TP.TRY.MT06", "TP.TRY.MT02",
-                "TP.MK.F.BILESIK", "TP.MK.G.BILESIK", "TP.MK.F.BANKA", "TP.MK.F.SINAI"):
-        dene(f"EVDS {kod}", lambda: evds.cek({"x": kod}, bas="01-01-2002")["x"])
-    grup_ara()
-    import borsapy as bp
-    import yfinance as yf
-
-    from src import katilim_fonu
-    for e in ("XU100", "XU030", "XBANK", "XUSIN", "XU030_CFNNTLTL", "XU100_CFNNTLTL", "XBANK_CFNNTLTL", "XUSIN_CFNNTLTL"):
-        dene(f"TV {e} günlük", lambda: duz(bp.Index(e).history(start="1997-01-01")["Close"]))
-        dene(f"TV {e} haftalık", lambda: duz(bp.Index(e).history(start="1997-01-01", interval="1wk")["Close"]))
-    for e in ("XU100.IS", "XU030.IS", "XBANK.IS", "XUSIN.IS", "DJIST.IS", "ZPX30.IS"):
-        dene(f"Yahoo {e}", lambda: duz(yf.Ticker(e).history(start="1997-01-01", auto_adjust=False)["Close"]))
-    for f in ("KTV", "HBU", "TI2", "PPG"):
-        dene(f"TEFAS {f}", lambda: katilim_fonu._gecmis(f, "2002-01-01"))
+    for g in ("bie_mkbrgn", "bie_bispolfaiz"):
+        for x in iste(f"serieList/type=json&code={g}") or []:
+            ad = x.get("SERIE_NAME", "")
+            if g == "bie_mkbrgn" or "rkiye" in ad:
+                print(g, x.get("SERIE_CODE"), ad[:80], x.get("START_DATE"), x.get("END_DATE"))
+    for ara in ("TP.PY.P01.1H", "TP.PY.P02.1H", "TP.PY.P01.ON", "TP.PY.P02.ON", "TP.PY.P06.ON"):
+        for x in iste(f"serieList/type=json&code={ara}") or []:
+            print(ara, x.get("SERIE_NAME", "")[:90], x.get("START_DATE"))
+    for kod in ("TP.PY.P02.1H", "TP.PY.P01.ON", "TP.PY.P02.ON", "TP.PY.P06.ON"):
+        s = degisim(parcali(kod, 2002))
+        print(kod, len(s), " ".join(f"{t:%y%m%d}:{v:g}" for t, v in s.items()))
+    s = parcali("TP.APIFON4", 2010)
+    a = s.resample("ME").last().dropna()
+    print("APIFON4 ay sonu", f"{s.index[0]:%Y-%m-%d}", " ".join(f"{t:%y%m}:{v:g}" for t, v in a.items()))
+    m = parcali("TP.TRY.MT06", 2002, 6)
+    print("mevduat", len(m), f"{m.index[0]:%Y-%m-%d}", "en uzun boşluk", m.index.to_series().diff().dt.days.max(), " ".join(f"{t:%y%m}:{v:g}" for t, v in m.resample("QE").last().items()))
 
 
 if __name__ == "__main__":
