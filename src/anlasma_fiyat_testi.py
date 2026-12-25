@@ -22,8 +22,9 @@ from src import kap_anlasma as ka
 C = Path("cikti")
 SON = pd.Timestamp("2026-12-24")
 YIL1 = pd.Timestamp("2025-12-25")
-ESIK, PENCERE = 0.05, (21, 63)
+ESIK, AZAMI_ORAN, PENCERE = 0.05, 3.0, (21, 63)
 SINIR = pd.Timestamp("2020-03-13")
+ELLE_DISI: dict[str, str] = {}      # bildirim no -> neden (metni okundu, tutar anlaşmanın tutarı değil); getiri görülmeden kapanır
 AD = {"DGKLB": "DGNMO", "EFORC": "EFOR", "GUSGR": "TURSG", "IPEKE": "TRENJ", "KOZAA": "TRMET", "KOZAL": "TRALT", "ITTFH": "LRSHO",
       "KARYE": "A1YEN", "KERVT": "BESLR", "MIPAZ": "LYDHO", "PEHOL": "TEHOL", "RHEAG": "ICUGS", "TIRE": "MNDTR", "YKGYO": "KGYO",
       "MRDIN": "OYAKC"}
@@ -111,9 +112,18 @@ def endeks() -> tuple[pd.Series, pd.Series]:
     import borsapy as bp
 
     from src import fonlar
-    g = lambda s: s.set_axis(pd.to_datetime(s.index).tz_localize(None).normalize()).loc[:SON].dropna()
+    def g(s):      # borsapy başlangıç tarihini gözetmeyebiliyor
+        s = s.set_axis(pd.to_datetime(s.index).tz_localize(None).normalize()).loc["2016-10-01":SON].dropna()
+        return s[~s.index.duplicated(keep="last")]
     fiyat = g(ka._yeniden(lambda: bp.Index("XU100").history(start="2016-10-01"))["Close"])
     return fiyat, g(fonlar.endeks_serisi("XU100", "2016-10-01"))
+
+
+def birlesik(xu: pd.Series, xt: pd.Series) -> pd.Series:
+    """Temettülü BIST 100; getiri endeksinin başlamadığı eski yıllarda fiyat endeksiyle geriye zincirlenir."""
+    b = xt.index[0]
+    t = xt.reindex(xu.index).ffill()
+    return t.where(t.index >= b, xu / xu.asof(b) * xt.iloc[0])
 
 
 # ------------------------------------------------------------------ olaylar
@@ -131,6 +141,8 @@ def olay_sec(aday: list[dict], isy: dict[str, pd.DataFrame], takvim: pd.Datetime
     s = lambda a: say.__setitem__(a, say.get(a, 0) + 1)
     out, son_ayni, son_olay = [], {}, {}
     for b in sorted(aday, key=lambda x: (x["zaman"], x["no"])):
+        if b["no"] in ELLE_DISI:
+            s("elle_disi"); continue
         kod = next((AD.get(k, k) for k in b["kodlar"] if AD.get(k, k) in isy), None)
         if kod is None:
             s("fiyat_yok"); continue
@@ -149,6 +161,8 @@ def olay_sec(aday: list[dict], isy: dict[str, pd.DataFrame], takvim: pd.Datetime
         oran = b["tutar_tl"] / (p.ham * p.sermaye)
         if oran <= ESIK:
             s("kucuk"); continue
+        if oran > AZAMI_ORAN:
+            s("tutar_yanlis"); continue
         s("buyuk")
         ayni = (kod, b["para"], b["tutar"])
         if ayni in son_ayni and (z - son_ayni[ayni]).days <= 365:
@@ -236,7 +250,7 @@ def is_sec() -> None:
     olay, say = olay_sec(aday, isy, xu.index)
     y = _yahoo(sorted(set(fr) | set(isy)))
     y.to_parquet(C / "yahoo.parquet")
-    pd.DataFrame({"fiyat": xu, "getiri": xt.reindex(xu.index)}).to_parquet(C / "endeks.parquet")
+    pd.DataFrame({"fiyat": xu, "getiri": birlesik(xu, xt)}).to_parquet(C / "endeks.parquet")
     (C / "olay_ham.json").write_text(json.dumps(olay, ensure_ascii=False, default=float))
     d = pd.DataFrame(olay)
     yz = pd.to_datetime(d["zaman"])
@@ -246,15 +260,15 @@ def is_sec() -> None:
     print(f"OZET süzgeç {say}; fiyatı ek istenen {eksik[:20]}, hâlâ yok {sorted(set(eksik) - set(isy))}")
     print(f"OZET olay {len(d)} ({d['kod'].nunique()} şirket), son 1 yıl {int((yz >= YIL1).sum())}; yıllara göre {yz.dt.year.value_counts().sort_index().to_dict()}; "
           f"tavan yüzünden kayan {int((d['kayma'] > 0).sum())}")
-    r = (xt / xt.shift(1)).reindex(xu.index)
-    print(f"OZET endeks: gün {len(xu)}, getiri endeksi dolu {xt.reindex(xu.index).notna().mean():.3f}, günlük korelasyon "
-          f"{np.corrcoef(xu.pct_change()[1:].fillna(0), r[1:].fillna(1) - 1)[0, 1]:.4f}, yıllık temettü farkı "
-          f"{((xt.iloc[-1] / xt.iloc[0]) / (xu.iloc[-1] / xu.iloc[0])) ** (252 / len(xu)) - 1:.4f}, kapanış {xu.iloc[-1]:.0f} {xu.index[-1].date()}")
+    o = pd.DataFrame({"a": xu, "b": xt}).dropna()
+    k = o.pct_change().dropna()
+    print(f"OZET endeks: gün {xu.groupby(xu.index.year).size().to_dict()}, getiri endeksi {xt.index[0].date()}..{xt.index[-1].date()}, ortak dönemde eksik "
+          f"{len(xu.loc[xt.index[0]:]) - len(o)}, günlük korelasyon {k['a'].corr(k['b']):.4f}, en büyük günlük ayrılık {(k['a'] - k['b']).abs().max():.4f}, "
+          f"yıllık fark {((o['b'].iloc[-1] / o['b'].iloc[0]) / (o['a'].iloc[-1] / o['a'].iloc[0])) ** (250 / len(o)) - 1:.4f}, kapanış {xu.iloc[-1]:.0f} {xu.index[-1].date()}")
+    print(f"OZET takvim: BIST 100 günü olup hiçbir hissede olmayan {len(set(xu.index) - set().union(*(set(f.index) for f in isy.values())))}, tersi {len(set().union(*(set(f.index) for f in isy.values())) - set(xu.index) - set(pd.date_range('2016-01-01', '2016-10-01')))}")
     print(f"OZET yahoo {y.shape[1]} hisse; olay şirketinden eksik {sorted(set(d['kod']) - set(y.columns))[:20]}")
-    for _, x in d[d["oran"] > 1].sort_values("oran", ascending=False).head(40).iterrows():
-        print(f"BUYUK {x['no']} {x['kod']} {x['zaman'][:10]} oran {x['oran']:.2f} pd {x['pd_mn']:.0f}mn {x['tutar']:.0f} {x['para']} | {x['baglam']}")
-    for _, x in d[d["oran"] <= 1].sample(min(25, len(d)), random_state=1).iterrows():
-        print(f"ORNEK {x['no']} {x['kod']} {x['zaman'][:16]} oran {x['oran']:.3f} pd {x['pd_mn']:.0f}mn {x['tutar']:.0f} {x['para']} | {x['baglam'][:110]}")
+    for _, x in d[d["baglam"].str.contains(r"ciro|pazar[ıi]|büyüklü|hacm|kredi|yatırım|sermaye|bütçe|milyar", case=False)].iterrows():
+        print(f"BAK {x['no']} {x['kod']} {x['zaman'][:10]} oran {x['oran']:.2f} {x['tutar']:.0f} {x['para']} | {x['baglam'][:135]}")
 
 
 def is_rapor(parca: int, sayi: int) -> None:
