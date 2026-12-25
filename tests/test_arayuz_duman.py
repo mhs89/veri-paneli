@@ -2430,6 +2430,19 @@ def test_geri_alim_satiri_eksigi_nedeniyle_yazar():
     assert s[1] == "henüz yok" and s[2].endswith("<small>31.12.27</small>") and s[3] == "–"
 
 
+def test_anlasma_kari_hucresi():
+    import importlib
+    app = importlib.import_module("streamlit_app")
+    from src import anlasma_kari as ak
+    h = lambda tutar, **o: app._anlasma_kari_hucresi(tutar, o)
+    assert h(903.9e6, alt=0.0586, ust=0.1617).startswith("<b>53–146 mn TL</b><br><small>oran %6–16</small>")
+    assert h(5e9, alt=0.1, ust=0.3).startswith("<b>500 mn–1,5 mr TL</b>")
+    assert h(1e9, alt=0.2, ust=0.2, kisa_ay=9) == "<b>200 mn TL</b><br><small>oran %20 (9 ay)</small>"
+    assert "−50 mn ile 120 mn TL arası" in h(1e9, alt=-0.05, ust=0.12) and "oran %−5 ile 12" in h(1e9, alt=-0.05, ust=0.12)
+    assert h(1e9, neden=ak.OYNAK, zarar=-2e6, zarar_ay=12) == f"–<br><small>{ak.OYNAK}</small><br><small class='uyarirenk'>1 yılda 2,0 mn zarar</small>"
+    assert ak.RAPOR_YOK in app._anlasma_kari_hucresi(1e9, None)
+
+
 def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
     import datetime as dt
 
@@ -2447,6 +2460,9 @@ def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
                        satir(104, "ORTAK", 0.675, kontrol="ortaklik"), satir(105, "YAZIK", None, durum="tutar_yok", kontrol=None)])
     monkeypatch.setattr(ka, "oku", lambda *a, **k: df)
     monkeypatch.setattr(ka, "son_tarama", lambda *a, **k: gun.isoformat())
+    from src import anlasma_kari as ak
+    monkeypatch.setattr(ak, "oranlar", lambda kodlar, **k: {"BUYUK": {"alt": 0.0586, "ust": 0.1617, "zarar": -133e6, "zarar_ay": 9},
+                                                            "IHALE": {"neden": ak.FINANS}})
     st.cache_data.clear()
     at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
     _ac(at, sayfa="Listeler")
@@ -2455,7 +2471,10 @@ def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
     asil, disarida = tablolar
     assert "%86" in asil and "%7,1" in asil and "ihale, henüz sözleşme yok" in asil and asil.index("BUYUK") < asil.index("IHALE")
     assert "ORTAK" not in asil and "KUCUK" not in asil and "ORTAK" in disarida and "%67" not in disarida
+    assert "Tahmini<br>brüt kâr" in asil and "5,9–16 mn TL" in asil and "oran %6–16" in asil and "9 ayda 133 mn zarar" in asil
+    assert "–<br><small>" + ak.FINANS in asil and "brüt" not in disarida
     yazi = " ".join(c.value for c in at.caption)
+    assert "Şirketler işin kârını açıklamaz" in yazi
     assert "Tutar cirodur, kâr değildir" in yazi and "Fiyata etkisi ölçülmedi" in yazi and "1 bildirimde tutar yazmıyor" in yazi
     monkeypatch.setattr(ka, "son_tarama", lambda *a, **k: None)      # kayıt yoksa boş tablo "anlaşma yok" gibi görünmesin
     st.cache_data.clear()
