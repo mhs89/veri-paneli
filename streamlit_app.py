@@ -2242,6 +2242,11 @@ def rapor_linkleri(raporlar: list[dict], en_fazla: int = 15) -> None:
         _haber_satirlari(satirlar, "", "Önceki raporlar")
 
 
+# 25.12.2026 ölçümü (DURUM.md "Büyük anlaşmadan sonra fiyat ölçüldü"): yalnız %5'i geçenler; küçük anlaşmalar ölçülmedi.
+ANLASMA_OLCUMU = ("Son 10 yılda tutarı piyasa değerinin %5'ini geçen 365 anlaşma ölçüldü: 3 ay sonra hisse, anlaşmaların %42'sinde "
+                  "BIST 100'ü geçti; aynı günlerde sıradan hisselerde de oran %42. Büyük anlaşma tek başına alım nedeni değil.")
+
+
 def kap_anlasma_bolumu(kod: str) -> None:
     """Son 1 yılın KAP anlaşma bildirimleri ve piyasa değerine oranı. Bilgi; puana girmez."""
     from src import kap_anlasma as ka
@@ -2262,7 +2267,8 @@ def kap_anlasma_bolumu(kod: str) -> None:
         tur = r.get("tur") if isinstance(r.get("tur"), str) else "KAP"
         satirlar.append(haber_html(ka.satir_metni(r) or "Tutar okunamadı", f"{tur}, {tarih}", ka.KAP_URL.format(no=r["no"])))
     _haber_satirlari(satirlar, "", "Önceki anlaşmalar")
-    st.caption("Tutar bildirimdeki ilk tutardır; döviz o günün kuruyla TL'ye çevrilir. Fiyat etkisi test edilmedi.")
+    st.caption("Tutar bildirimdeki ilk tutardır; döviz o günün kuruyla TL'ye çevrilir.")
+    st.caption(ANLASMA_OLCUMU)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -4913,7 +4919,8 @@ def buyuk_anlasma_bolumu() -> None:
                    "çok değiştiyse en düşük ve en yüksek yazar. Şirketler işin kârını açıklamaz, gerçek kâr farklı çıkabilir; genel "
                    "gider, faiz ve vergi düşülmedi. Zarar: şirketin esas faaliyet zararı."
                    + (" Parantezde ay yazıyorsa şirket yeni halka açılmıştır, 1 yıllık oranı yoktur." if any(o.get("kisa_ay") for o in kar.values()) else ""))
-    st.caption("Tutar cirodur, kâr değildir; birkaç yıla yayılabilir. Fiyata etkisi ölçülmedi, puanı değiştirmez.")
+    st.caption("Tutar cirodur, kâr değildir; birkaç yıla yayılabilir. Puanı değiştirmez.")
+    st.caption(ANLASMA_OLCUMU)
     if len(kuskulu):
         with st.expander(f"Tutarı doğrulanamadığı için tabloya alınmayan {len(kuskulu)} bildirim"):
             tablo([[_anlasma_satiri(r)[0], _h.escape(ka.KONTROL.get(r["kontrol"], "doğrulanamadı"))]
@@ -5274,7 +5281,7 @@ def hareket_bolumu(kod: str, ad: str | None) -> None:
     if anlasma:
         metin = "<br>".join(f"{o['tarih']:%d.%m} · {o['ek_bilgi']}" if hasattr(o.get("tarih"), "strftime")
                             else o["ek_bilgi"] for o in anlasma)
-        satirlar.append(f"<div class='madde'><b>KAP anlaşmaları (bilgi; fiyat etkisi henüz test edilmedi)</b><br>"
+        satirlar.append(f"<div class='madde'><b>KAP anlaşmaları (bilgi; büyükleri de tek başına alım nedeni değil)</b><br>"
                         f"<span class='kucuk'>{metin}</span></div>")
     st.markdown("".join(satirlar), unsafe_allow_html=True)
     baglam = emtia_haber_basliklari(tuple(anahtarlar), HAREKET_PENCERE[gun]) if anahtarlar else []

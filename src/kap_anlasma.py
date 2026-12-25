@@ -1,7 +1,7 @@
 """KAP anlaşma büyüklüğü: yeni iş ilişkisi / sözleşme / ihale bildirimlerindeki tutarın piyasa değerine oranı.
 
 Mustafa'nın isteği (14.12.2026, "KAP tutar oranını ekle"). YALNIZ BİLGİ: puan, takip listesi, sepet değişmez;
-fiyat etkisi henüz test edilmedi. Kayıt ileride ön kayıtlı fiyat etkisi testi için tutulur.
+fiyat etkisi 25.12.2026'da ölçüldü (DURUM.md): %5'i geçen anlaşma tek başına alım nedeni değil.
 
     from src import kap_anlasma as ka
     ka.tutar_bul("... 58.600.000 ABD doları tutarında ...")  # (58600000.0, "USD", "…bağlam…")
@@ -595,7 +595,7 @@ def ozet_yaz(df: pd.DataFrame, yeni: int, taranan: int, tam: bool) -> dict:
         f"Oran ortancası: {oran_metni(o['oran_ortanca']) if o['oran_ortanca'] is not None else '-'}; "
         f"%5 ve üstü {o['oran_5_ustu']}, %20 ve üstü {o['oran_20_ustu']}. Son {BUYUK_GUN} günde %5'i geçen: {len(b_temiz)} "
         f"doğrulandı, {len(b_kuskulu)} doğrulanamadı; tutarı okunamayan {b_okunamayan}.",
-        "Yalnız bilgi; puan/takip listesi/sepet değişmez. Fiyat etkisi testi birkaç ay kayıt birikince, ön kayıtla.",
+        "Yalnız bilgi; puan/takip listesi/sepet değişmez. Fiyat etkisi 25.12.2026'da ölçüldü: tek başına alım nedeni değil.",
         "Yatırım tavsiyesi değildir.",
     ]
     OZET.parent.mkdir(parents=True, exist_ok=True)

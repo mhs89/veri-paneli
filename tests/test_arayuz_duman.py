@@ -2444,6 +2444,24 @@ def test_anlasma_kari_hucresi():
     assert ak.RAPOR_YOK in app._anlasma_kari_hucresi(1e9, None)
 
 
+def test_hisse_anlasma_notu_olcum_sonucunu_soyler(sahte_veri, monkeypatch):
+    import datetime as dt
+
+    import streamlit as st
+    import streamlit_app as app
+
+    from src import kap_anlasma as ka
+
+    gun = (dt.date.today() - dt.timedelta(days=5)).isoformat()
+    monkeypatch.setattr(ka, "oku", lambda *a, **k: pd.DataFrame([{
+        "no": "201", "tarih": gun, "saat": "10:00", "kod": "THYAO", "baslik": "Yeni İş İlişkisi", "tur": "Yeni iş ilişkisi", "tutar": 2e8,
+        "para": "TL", "tutar_tl": 2e8, "oran": 0.08, "durum": "tamam", "kontrol": "temiz", "asama": "imzali"}]))
+    st.cache_data.clear()
+    yazi = [c.value for c in _hisse_uygulamasi().caption]
+    assert yazi.count(app.ANLASMA_OLCUMU) == 1 and not any("Fiyat etkisi test edilmedi" in y for y in yazi)
+    assert "365 anlaşma" in app.ANLASMA_OLCUMU and app.ANLASMA_OLCUMU.count("%42") == 2 and "%5'ini geçen" in app.ANLASMA_OLCUMU
+
+
 def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
     import datetime as dt
 
@@ -2476,7 +2494,7 @@ def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
     assert "–<br><small>" + ak.FINANS in asil and "brüt" not in disarida
     yazi = " ".join(c.value for c in at.caption)
     assert "Şirketler işin kârını açıklamaz" in yazi
-    assert "Tutar cirodur, kâr değildir" in yazi and "Fiyata etkisi ölçülmedi" in yazi and "1 bildirimde tutar yazmıyor" in yazi
+    assert "Tutar cirodur, kâr değildir" in yazi and "Büyük anlaşma tek başına alım nedeni değil" in yazi and "ölçülmedi" not in yazi and "1 bildirimde tutar yazmıyor" in yazi
     monkeypatch.setattr(ka, "son_tarama", lambda *a, **k: None)      # kayıt yoksa boş tablo "anlaşma yok" gibi görünmesin
     st.cache_data.clear()
     at.run()
