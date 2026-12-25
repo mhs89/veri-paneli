@@ -226,7 +226,7 @@ def rapor(o: dict, fr: dict, bellek: dict) -> dict:
 
 def isy_oku() -> dict[str, pd.DataFrame]:
     d = pd.concat([pd.read_parquet(f) for f in sorted(C.rglob("isy_*.parquet"))])
-    d = d[(d["gun"] <= SON) & (d["duz"] > 0)]
+    d = d[(d["gun"] <= SON) & (d["duz"] > 0)].drop_duplicates(["kod", "gun"])
     return {k: x.set_index("gun").drop(columns="kod") for k, x in d.groupby("kod")}
 
 
