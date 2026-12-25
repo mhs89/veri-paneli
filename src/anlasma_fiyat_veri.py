@@ -1,6 +1,6 @@
 """Büyük anlaşma sonrası fiyat ölçümü, 1. adım: KAP listeleri ve bildirim metinleri (ölçüm ön kaydı: on_kayit.yaml, anlasma_fiyat).
 
-    python -m src.anlasma_fiyat_veri 7      # 7. yarıyıl (0 = 25.12.2016'dan başlayan altı ay)
+    python -m src.anlasma_fiyat_veri 7      # 100 parçanın 7.si (0 = 25.12.2016'dan başlayan ~36 gün)
 Yalnız okur, getiri hesaplamaz. Çıktı: cikti/kap_<n>.json {oda: [...], fr: {kod: {no: [yıl, çeyrek, gün]}}}
 """
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from src import kap_anlasma as ka, kap_denetimi as kd
 
-BAS, BIT, PARCA_SAYISI = date(2016, 12, 25), date(2026, 12, 24), 20
+BAS, BIT, PARCA_SAYISI = date(2016, 12, 25), date(2026, 12, 24), 100   # KAP bir adresten ~200 sayfadan sonra kesiyor: küçük parça
 
 
 def aralik(n: int) -> tuple[date, date]:
@@ -44,15 +44,17 @@ def main(n: int) -> None:
 
     with ThreadPoolExecutor(2) as h:
         list(h.map(oku, liste))
-    for _ in range(4):                      # KAP arada keser: kalanlar için bekleyip yeniden
+    basla = time.time()
+    for _ in range(4):                      # KAP arada keser: kalanlar için bekleyip yeniden, en çok 12 dk
         kalan = [b for b in liste if not b["metin"]]
-        if not kalan:
+        if not kalan or time.time() - basla > 720:
             break
         time.sleep(90)
         for b in kalan:
-            oku(b)
+            if time.time() - basla < 720:
+                oku(b)
     Path("cikti").mkdir(exist_ok=True)
-    Path(f"cikti/kap_{n}.json").write_text(json.dumps({"oda": liste, "fr": fr}, ensure_ascii=False))
+    Path(f"cikti/kap_y{n}.json").write_text(json.dumps({"oda": liste, "fr": fr}, ensure_ascii=False))
     print(f"OZET {n} {a}..{son}: özel durum {len(ham)}, anlaşma türü {len(liste)}, okunamayan "
           f"{sum(not b['metin'] for b in liste)}, finansal rapor {sum(map(len, fr.values()))}; {datetime.now():%H:%M}")
 
