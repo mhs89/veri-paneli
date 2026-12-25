@@ -7,7 +7,7 @@ ve önceki tam yıl oranları birbirinden belirgin ayrıysa en düşük ve en y�
 Rakamlar yalnız şirketin KAP finansal raporundan (kap_denetimi deposu, her sabah yenilenir). Şüphede sayı yazılmaz, nedeni yazılır.
 
     from src import anlasma_kari as ak
-    ak.oranlar(["ALCTL"])          -> {"ALCTL": {alt, ust, on_iki, bu_yil, onceki_yil, zarar, zarar_ay, kisa_ay, bitis} ya da {neden}}
+    ak.oranlar(["ALCTL"])          -> {"ALCTL": {alt, ust, ana, bu_yil, onceki_yil, kisa_ay, zarar, zarar_ay, bitis} ya da {neden, ...}}
     ak.tahmin(903.9e6, o["ALCTL"]) -> (alt TL, üst TL)
 """
 from __future__ import annotations
@@ -78,33 +78,30 @@ def hesapla(r: dict | None, bugun: date | None = None) -> dict:
         return {"neden": FINANS}
     if ((bugun or date.today()) - date.fromisoformat(son["bitis"])).days > AZAMI_GUN:
         return {"neden": ESKI}
+    s12, e = _on_iki_ay(r), _esas(son["kum"])
+    zarar, ay = (e, son["ay"]) if (e or 0) < 0 else (s12["esas"], 12) if s12 and s12["esas"] < 0 else (None, None)
+    z = {"zarar": zarar, "zarar_ay": ay, "bitis": son["bitis"]}
     bu = _oran(son["kum"].get("satis"), son["kum"].get("brut"))
     if bu is None:
-        return {"neden": BRUT_YOK}
-    s12 = _on_iki_ay(r)
-    on_iki = _oran(s12["satis"], s12["brut"]) if s12 else None
-    kisa = on_iki is None and r.get("yil") is None and son["ay"] >= 6 and bool(son.get("kum0"))
-    if on_iki is None and not kisa:
-        return {"neden": YIL_YOK}
+        return {"neden": BRUT_YOK, **z}
+    ana = _oran(s12["satis"], s12["brut"]) if s12 else None
     # Yeni halka açılanın önceki yıl raporu KAP'ta yoktur: bu yıl ile geçen yılın aynı ayları, ekranda "9 ay" diye yazar
-    y = (son.get("kum0") if son["ay"] == 12 or kisa else r["yil"]["kum"]) or {}
+    kisa = ana is None and r.get("yil") is None and son["ay"] >= 6
+    y = (son.get("kum0") if son["ay"] == 12 or kisa else (r.get("yil") or {}).get("kum")) or {}
     onceki = _oran(y.get("satis"), y.get("brut"))
-    if kisa and onceki is None:
-        return {"neden": YIL_YOK}
-    esas_12 = None if kisa else s12["esas"]
-    ana = bu if kisa else on_iki
-    hepsi = [x for x in (on_iki, bu, onceki) if x is not None]
+    if kisa and onceki is not None:
+        ana = bu
+    if ana is None:
+        return {"neden": YIL_YOK, **z}
+    hepsi = [x for x in (ana, bu, onceki) if x is not None]
     alt, ust = min(hepsi), max(hepsi)
-    if ust <= 0:
-        return {"neden": ZARARINA}
+    if ana <= 0:             # son dönemde zararına satıyor: tutarı eksi oranla çarpmak bu iş için bir şey söylemez
+        return {"neden": ZARARINA, **z}
     if ust - alt > ASIRI:
-        return {"neden": OYNAK}
+        return {"neden": OYNAK, **z}
     if ust - alt <= max(ARALIK_PUAN, ARALIK_PAY * abs(ana)):
         alt = ust = ana
-    e = _esas(son["kum"])
-    zarar, ay = (e, son["ay"]) if e < 0 else (esas_12, 12) if (esas_12 or 0) < 0 else (None, None)
-    return {"alt": alt, "ust": ust, "on_iki": on_iki, "bu_yil": bu, "onceki_yil": onceki, "kisa_ay": son["ay"] if kisa else None,
-            "zarar": zarar, "zarar_ay": ay, "bitis": son["bitis"]}
+    return {"alt": alt, "ust": ust, "ana": ana, "bu_yil": bu, "onceki_yil": onceki, "kisa_ay": son["ay"] if kisa else None, **z}
 
 
 def oranlar(kodlar: list[str], bugun: date | None = None, depo: dict | None = None, engelli: dict | None = None) -> dict[str, dict]:
