@@ -179,7 +179,7 @@ def sahte_veri(monkeypatch, sahte_raporlar):
              "degisim_bp": None, "zaman": __import__("datetime").datetime(2026, 12, 10)},
             {"ad": "ABD 10 yıllık faiz", "grup": "Dolar ve ABD faizi", "tur": "faiz", "deger": 4.12, "degisim": None,
              "degisim_bp": -3.0, "zaman": __import__("datetime").datetime(2026, 12, 10)}]),
-        ("src.kap_akisi", "son", lambda gun=3, kodlar=None: [{"kod": "THYAO", "sirket": "THY", "tarih": "07.12.2026",
+        ("src.kap_akisi", "son", lambda gun=3, paylar=None, oncelik=None: [{"kod": "THYAO", "sirket": "THY", "tarih": "07.12.2026",
                                                               "saat": "10:00", "baslik": "x", "ozet": "", "url": "",
                                                               "kategori": "Diğer"}]),
     ]:
@@ -885,6 +885,43 @@ def test_haberler_sayfasi_kategoriler(sahte_veri):
         assert not at.exception, [e.message for e in at.exception]
         assert f"{tur} haberleri" in _sayfa_metni(at) and "example.com/h" in _sayfa_metni(at)
         assert "Neden düştü / yükseldi" not in _sayfa_metni(at)  # Emtia ve Döviz'e taşındı (14.12.2026)
+
+
+def test_kap_listesi_adim_adim_ve_devre_kesici_ayri(sahte_veri, monkeypatch):
+    import streamlit as st
+
+    from src import kap_akisi
+
+    def kayit(i, kod, kategori):
+        return {"kod": kod, "kodlar": [kod], "sirket": "", "tarih": "24.12.2026", "saat": "10:00", "baslik": f"bildirim-{i}-", "ozet": "",
+                "url": "", "kategori": kategori}
+    liste = [kayit(i, "ASELS", "Diğer") for i in range(70)] + [kayit(i, "THYAO", "Devre kesici") for i in range(70, 73)]
+    monkeypatch.setattr(kap_akisi, "son", lambda *a, **k: liste)
+    st.cache_data.clear()   # önceki testin KAP listesi bellekte kalmasın
+    at = _uygulama("📰 Haberler", google=False)
+    at.run()
+    m = _sayfa_metni(at)
+    assert not at.exception and "70 bildirim, en yeni 60 tanesi aşağıda. Ayrıca 3 devre kesici" in m and "bildirim-65-" not in m
+    at.button(key="kap_daha").click().run()
+    m = _sayfa_metni(at)
+    assert "70 bildirim." in m and "bildirim-65-" in m and "bildirim-71-" not in m
+    at.selectbox(key="kap_kategori").set_value("Devre kesici").run()
+    assert not at.exception and "bildirim-71-" in _sayfa_metni(at)
+    st.cache_data.clear()
+
+
+def test_kap_kapaliysa_sayfa_nedenini_soyler(sahte_veri, monkeypatch):
+    import streamlit as st
+
+    from src import kap_akisi
+
+    def kapali(*a, **k):
+        raise RuntimeError("KAP şu an yanıt vermiyor. Eksik liste göstermemek için liste boş bırakıldı")
+    monkeypatch.setattr(kap_akisi, "son", kapali)
+    st.cache_data.clear()   # önceki testin KAP listesi bellekte kalmasın
+    at = _uygulama("📰 Haberler", google=False)
+    at.run()
+    assert not at.exception and any("yanıt vermiyor" in e.value for e in at.error)
 
 
 def test_emtia_doviz_neden_bolumu(sahte_veri):
