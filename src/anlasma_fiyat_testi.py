@@ -1,7 +1,7 @@
 """Büyük anlaşma sonrası fiyat ölçümü (ön kayıt: config/on_kayit.yaml, anlasma_fiyat). YALNIZ BİLGİ, tek koşu.
 
     python -m src.anlasma_fiyat_testi isy 0 6    # İş Yatırım günlük fiyat + sermaye (parça)
-    python -m src.anlasma_fiyat_testi olay       # olaylar, bilançolar, Yahoo; veri kapısı. Getiri YAZMAZ.
+    python -m src.anlasma_fiyat_testi sec | rapor 0 6 | kapi    # olaylar, bilançolar, veri kontrolü. Getiri YAZMAZ.
     python -m src.anlasma_fiyat_testi sonuc      # ölçüm (kapı geçtiyse)
 Girdi: cikti/kap_*.json (src/anlasma_fiyat_veri.py)
 """
@@ -215,57 +215,74 @@ def isy_oku() -> dict[str, pd.DataFrame]:
     return {k: x.set_index("gun").drop(columns="kod") for k, x in d.groupby("kod")}
 
 
-def is_olay() -> None:
+def is_sec() -> None:
+    """Olayları seçer, Yahoo ve endeksi indirir. Getiri yazmaz."""
     oda, fr = kap()
     t = tutarli(oda)
     isy = isy_oku()
     xu, xt = endeks()
-    takvim = xu.index
     drm = pd.Series([b["durum"] if b["durum"] != "pd_yok" else "tutar_var/" + b["kontrol"] for b in t]).value_counts().to_dict()
     aday = [b for b in t if b.get("tutar_tl") and b.get("kontrol") == ka.TEMIZ and b["durum"] == "pd_yok"]
     eksik = sorted({AD.get(k, k) for b in aday for k in b["kodlar"]} - set(isy))
     for k in eksik:      # fiyat adımından sonra gelen şirketler
-        x = _isy(k)
+        try:
+            x = _isy(k)
+        except Exception:
+            continue
         if len(x):
             x = x[(x["gun"] <= SON) & (x["duz"] > 0)]
             isy[k] = x.set_index("gun").drop(columns="kod")
             x.to_parquet(C / f"isy_ek_{k}.parquet")
-    olay, say = olay_sec(aday, isy, takvim)
-    bellek: dict = {}
-    with ThreadPoolExecutor(2) as h:
-        rp = list(h.map(lambda o: rapor(o, fr, bellek), olay))
-    for o, r in zip(olay, rp):
-        o.update(r)
-        f = isy[o["kod"]]
-        s = f.loc[:r["bitis"], "sermaye"] if r.get("bitis") else []
-        o["sermaye_uyum"] = None if not r.get("sermaye_kap") or not len(s) else bool(abs(s.iloc[-1] / r["sermaye_kap"] - 1) <= 0.05)
-        o["sermaye_isy_donem"] = float(s.iloc[-1]) if len(s) else None
-    evren = sorted(set(fr) | set(isy))
-    y = _yahoo(evren)
+    olay, say = olay_sec(aday, isy, xu.index)
+    y = _yahoo(sorted(set(fr) | set(isy)))
     y.to_parquet(C / "yahoo.parquet")
     pd.DataFrame({"fiyat": xu, "getiri": xt.reindex(xu.index)}).to_parquet(C / "endeks.parquet")
-    (C / "olaylar.json").write_text(json.dumps(olay, ensure_ascii=False, default=float))
+    (C / "olay_ham.json").write_text(json.dumps(olay, ensure_ascii=False, default=float))
     d = pd.DataFrame(olay)
     yz = pd.to_datetime(d["zaman"])
+    yy = pd.Series([b["zaman"][:4] for b in oda])
     print(f"OZET bildirim {len(t)}, durum {drm}")
-    yy = pd.Series({b["no"]: b["zaman"][:4] for b in oda})
     print(f"OZET okunamayan sayfa {sum(not b['metin'] for b in oda)}; yıllara göre bildirim {yy.value_counts().sort_index().to_dict()}")
-    print(f"OZET süzgeç {say}; fiyatı ek istenen {eksik[:20]}")
-    print(f"OZET olay {len(d)} ({d['kod'].nunique()} şirket), son 1 yıl {int((yz >= YIL1).sum())}; yıllara göre {yz.dt.year.value_counts().sort_index().to_dict()}")
-    print(f"OZET kâr durumu {d['kar'].value_counts().to_dict()}, neden {d['neden'].value_counts().to_dict()}")
-    print(f"OZET sermaye uyumu {d['sermaye_uyum'].value_counts(dropna=False).to_dict()}; tavan yüzünden kayan {int((d['kayma'] > 0).sum())}")
+    print(f"OZET süzgeç {say}; fiyatı ek istenen {eksik[:20]}, hâlâ yok {sorted(set(eksik) - set(isy))}")
+    print(f"OZET olay {len(d)} ({d['kod'].nunique()} şirket), son 1 yıl {int((yz >= YIL1).sum())}; yıllara göre {yz.dt.year.value_counts().sort_index().to_dict()}; "
+          f"tavan yüzünden kayan {int((d['kayma'] > 0).sum())}")
     r = (xt / xt.shift(1)).reindex(xu.index)
     print(f"OZET endeks: gün {len(xu)}, getiri endeksi dolu {xt.reindex(xu.index).notna().mean():.3f}, günlük korelasyon "
           f"{np.corrcoef(xu.pct_change()[1:].fillna(0), r[1:].fillna(1) - 1)[0, 1]:.4f}, yıllık temettü farkı "
           f"{((xt.iloc[-1] / xt.iloc[0]) / (xu.iloc[-1] / xu.iloc[0])) ** (252 / len(xu)) - 1:.4f}, kapanış {xu.iloc[-1]:.0f} {xu.index[-1].date()}")
     print(f"OZET yahoo {y.shape[1]} hisse; olay şirketinden eksik {sorted(set(d['kod']) - set(y.columns))[:20]}")
-    for a, n in ((1.0, 40),):
-        for _, x in d[d["oran"] > a].sort_values("oran", ascending=False).head(n).iterrows():
-            print(f"BUYUK {x['no']} {x['kod']} {x['zaman'][:10]} oran {x['oran']:.2f} pd {x['pd_mn']:.0f}mn {x['tutar']:.0f} {x['para']} | {x['baglam']}")
+    for _, x in d[d["oran"] > 1].sort_values("oran", ascending=False).head(40).iterrows():
+        print(f"BUYUK {x['no']} {x['kod']} {x['zaman'][:10]} oran {x['oran']:.2f} pd {x['pd_mn']:.0f}mn {x['tutar']:.0f} {x['para']} | {x['baglam']}")
     for _, x in d[d["oran"] <= 1].sample(min(25, len(d)), random_state=1).iterrows():
-        print(f"ORNEK {x['no']} {x['kod']} {x['zaman'][:16]} oran {x['oran']:.3f} pd {x['pd_mn']:.0f}mn {x['tutar']:.0f} {x['para']} {x['kar']} {x.get('donem')} | {x['baglam'][:110]}")
+        print(f"ORNEK {x['no']} {x['kod']} {x['zaman'][:16]} oran {x['oran']:.3f} pd {x['pd_mn']:.0f}mn {x['tutar']:.0f} {x['para']} | {x['baglam'][:110]}")
+
+
+def is_rapor(parca: int, sayi: int) -> None:
+    _, fr = kap()
+    olay, bellek = json.loads((C / "olay_ham.json").read_text()), {}
+    kod = sorted({o["kod"] for o in olay})[parca::sayi]
+    out = {o["no"]: rapor(o, fr, bellek) for o in olay if o["kod"] in kod}
+    (C / f"rapor_{parca}.json").write_text(json.dumps(out, default=float))
+    print(f"OZET rapor {parca}: olay {len(out)}, sayfa {len(bellek)}, hata {sum(1 for x in bellek.values() if x and x.get('hata'))}, tanınmayan {sum(x is None for x in bellek.values())}")
+
+
+def is_kapi() -> None:
+    olay, isy, rp = json.loads((C / "olay_ham.json").read_text()), isy_oku(), {}
+    for f in C.rglob("rapor_*.json"):
+        rp.update(json.loads(f.read_text()))
+    for o in olay:
+        r = rp[o["no"]]
+        o.update(r)
+        s = isy[o["kod"]].loc[:r["bitis"], "sermaye"] if r.get("bitis") else []
+        o["sermaye_uyum"] = None if not r.get("sermaye_kap") or not len(s) else bool(abs(s.iloc[-1] / r["sermaye_kap"] - 1) <= 0.05)
+        o["sermaye_isy_donem"] = float(s.iloc[-1]) if len(s) else None
+    (C / "olaylar.json").write_text(json.dumps(olay, ensure_ascii=False, default=float))
+    d = pd.DataFrame(olay)
+    print(f"OZET kâr durumu {d['kar'].value_counts().to_dict()}, neden {d['neden'].value_counts().to_dict()}; son 1 yıl {d[d['zaman'] >= str(YIL1)[:10]]['kar'].value_counts().to_dict()}")
+    print(f"OZET sermaye uyumu {d['sermaye_uyum'].value_counts(dropna=False).to_dict()}")
     for _, x in d[d["sermaye_uyum"] == False].head(15).iterrows():  # noqa: E712
         print(f"SERMAYE {x['kod']} {x['zaman'][:10]} {x['bitis']} KAP {x['sermaye_kap']:.0f} İY {x['sermaye_isy_donem']:.0f}")
+    print(f"OZET rapor okunamayan {d[d['neden'].isin(['rapor_okunamadi', 'rapor_yok', 'rapor_eski'])][['kod', 'neden', 'zaman']].head(15).values.tolist()}")
 
 
 # ------------------------------------------------------------------ sonuç
@@ -413,4 +430,4 @@ def is_sonuc() -> None:
 
 if __name__ == "__main__":
     C.mkdir(exist_ok=True)
-    {"isy": lambda: is_isy(int(sys.argv[2]), int(sys.argv[3])), "olay": is_olay, "sonuc": is_sonuc}[sys.argv[1]]()
+    {"isy": lambda: is_isy(int(sys.argv[2]), int(sys.argv[3])), "sec": is_sec, "rapor": lambda: is_rapor(int(sys.argv[2]), int(sys.argv[3])), "kapi": is_kapi, "sonuc": is_sonuc}[sys.argv[1]]()

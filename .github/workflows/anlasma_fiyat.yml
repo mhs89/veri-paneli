@@ -48,21 +48,56 @@ jobs:
       - run: python -m src.anlasma_fiyat_testi isy ${{ matrix.p }} 8
       - uses: actions/upload-artifact@v4
         with: {name: "isy-${{ matrix.p }}", path: cikti/isy_*.parquet, retention-days: 30}
-  olay:
+  sec:
     needs: adim
     if: needs.adim.outputs.ne == 'olay'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt pyarrow
-      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'kap-*' -D cikti/$r; done
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'kap-*' -D cikti/$r || true; done
         env: {GH_TOKEN: "${{ github.token }}"}
-      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'isy-*' -D cikti/$r; done
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'isy-*' -D cikti/$r || true; done
         env: {GH_TOKEN: "${{ github.token }}"}
-      - run: python -m src.anlasma_fiyat_testi olay
+      - run: python -m src.anlasma_fiyat_testi sec
+      - uses: actions/upload-artifact@v4
+        with: {name: ham, path: "cikti/**/*.parquet\ncikti/olay_ham.json", retention-days: 30}
+  rapor:
+    needs: [adim, sec]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: {p: [0,1,2,3,4,5,6,7]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt pyarrow
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'kap-*' -D cikti/$r || true; done
+        env: {GH_TOKEN: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        with: {name: ham, path: cikti}
+      - run: python -m src.anlasma_fiyat_testi rapor ${{ matrix.p }} 8
+      - uses: actions/upload-artifact@v4
+        with: {name: "rapor-${{ matrix.p }}", path: cikti/rapor_*.json, retention-days: 30}
+  kapi:
+    needs: [adim, rapor]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt pyarrow
+      - uses: actions/download-artifact@v4
+        with: {name: ham, path: cikti}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "rapor-*", path: cikti/rapor, merge-multiple: true}
+      - run: python -m src.anlasma_fiyat_testi kapi
       - uses: actions/upload-artifact@v4
         with: {name: hazir, path: "cikti/**/*.parquet\ncikti/olaylar.json", retention-days: 30}
   sonuc:
