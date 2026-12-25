@@ -4850,8 +4850,8 @@ def _anlasma_kari_hucresi(tutar_tl: float, o: dict | None) -> str:
     o = o or {"neden": ak.RAPOR_YOK}
     yuzde = lambda v: _sayi_tr(v * 100, 0).replace("-", "−")
 
-    def para(v: float) -> str:      # tahmin olduğu için küsuratsız: 53 mn (10'un altında 5,3 mn)
-        bolen, ek = next(((b, e) for b, e in ((1e12, "trl"), (1e9, "mr")) if abs(v) >= b), (1e6, "mn"))
+    def para(v: float, birim: float | None = None) -> str:      # tahmin olduğu için küsuratsız: 53 mn (10'un altında 5,3 mn)
+        bolen, ek = next((b, e) for b, e in ((1e12, "trl"), (1e9, "mr"), (1e6, "mn")) if (birim or abs(v)) >= b or b == 1e6)
         x = abs(v) / bolen
         return f"{'−' if v < 0 else ''}{_sayi_tr(x, 0 if x >= 10 else 1)} {ek}"
 
@@ -4859,7 +4859,7 @@ def _anlasma_kari_hucresi(tutar_tl: float, o: dict | None) -> str:
     if t is None:
         h = f"–<br><small>{o['neden']}</small>"
     else:
-        a, u = para(t[0]), para(t[1])
+        a, u = para(t[0], t[1] if abs(t[0]) >= t[1] / 20 else None), para(t[1])     # iki uç aynı birimle: "1,0–1,4 mr"
         if a == u:
             deger = f"{a} TL"
         elif t[0] < 0:
@@ -4869,7 +4869,7 @@ def _anlasma_kari_hucresi(tutar_tl: float, o: dict | None) -> str:
         oran = f"%{yuzde(o['alt'])}" + ("" if o["alt"] == o["ust"] else f" ile {yuzde(o['ust'])}" if o["alt"] < 0 else f"–{yuzde(o['ust'])}")
         h = f"<b>{deger}</b><br><small>oran {oran}" + (f" ({o['kisa_ay']} ay)" if o.get("kisa_ay") else "") + "</small>"
     if o.get("zarar"):
-        h += f"<br><small class='uyarirenk'>{'1 yılda' if o['zarar_ay'] == 12 else str(o['zarar_ay']) + ' ayda'} {_kisa_tl(-o['zarar'])} zarar</small>"
+        h += f"<br><small class='uyarirenk'>{'1 yılda' if o['zarar_ay'] == 12 else str(o['zarar_ay']) + ' ayda'} {para(-o['zarar'])} zarar</small>"
     return h
 
 
@@ -4903,15 +4903,16 @@ def buyuk_anlasma_bolumu() -> None:
         st.caption("Bu dönemde böyle bir anlaşma yok.")
     kar = anlasma_kar_oranlari(tuple(sorted(set(temiz["kod"].astype(str))))) if len(temiz) else {}
     satirlar = [_anlasma_satiri(r) + [_anlasma_kari_hucresi(float(r["tutar_tl"]), kar.get(str(r["kod"])))] for r in temiz.to_dict("records")]
-    bas = ["Hisse<br>tarih", "Anlaşma<br>tutarı", "Piyasa<br>değerine", "Tahmini<br>brüt kâr"]
+    bas = ["Hisse<br>tarih", "Anlaşma<br>tutarı", "Piyasa<br>değerinin", "Tahmini<br>brüt kâr"]
     tablo(satirlar[:ANLASMA_ILK], bas, "isaret")
     if len(satirlar) > ANLASMA_ILK:
         with st.expander(f"Kalan {len(satirlar) - ANLASMA_ILK} anlaşma"):
             tablo(satirlar[ANLASMA_ILK:], bas, "isaret")
     if satirlar:
         st.caption("Tahmini brüt kâr = tutar × şirketin son 1 yıldaki brüt kâr oranı (KAP bilançosu). Oran bu yıl ile geçen yıl arasında "
-                   "çok değiştiyse en düşük ve en yüksek birlikte yazar. Şirketler işin kârını açıklamaz: gerçek kâr farklı çıkabilir, "
-                   "genel giderler, faiz ve vergi de düşülmedi. Zarar, şirketin esas faaliyet zararıdır.")
+                   "çok değiştiyse en düşük ve en yüksek yazar. Şirketler işin kârını açıklamaz, gerçek kâr farklı çıkabilir; genel "
+                   "gider, faiz ve vergi düşülmedi. Zarar: şirketin esas faaliyet zararı."
+                   + (" Parantezde ay yazıyorsa şirket yeni halka açılmıştır, 1 yıllık oranı yoktur." if any(o.get("kisa_ay") for o in kar.values()) else ""))
     st.caption("Tutar cirodur, kâr değildir; birkaç yıla yayılabilir. Fiyata etkisi ölçülmedi, puanı değiştirmez.")
     if len(kuskulu):
         with st.expander(f"Tutarı doğrulanamadığı için tabloya alınmayan {len(kuskulu)} bildirim"):
