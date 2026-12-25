@@ -1,0 +1,17 @@
+name: Anlaşma sonrası fiyat ölçümü (yalnız test dalı, birleştirilmez)
+on:
+  push:
+    branches: [claude/anlasma-fiyat]
+    paths: [".github/anlasma_fiyat_adim"]
+permissions: {contents: read}
+concurrency: {group: anlasma-fiyat, cancel-in-progress: false}
+jobs:
+  yokla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -m src.anlasma_fiyat_yokla
