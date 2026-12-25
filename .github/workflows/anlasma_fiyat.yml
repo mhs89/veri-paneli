@@ -64,7 +64,7 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
       - run: python -m src.anlasma_fiyat_testi olay
       - uses: actions/upload-artifact@v4
-        with: {name: hazir, path: "cikti/*.parquet\ncikti/olaylar.json", retention-days: 30}
+        with: {name: hazir, path: "cikti/**/*.parquet\ncikti/olaylar.json", retention-days: 30}
   sonuc:
     needs: adim
     if: needs.adim.outputs.ne == 'sonuc'
