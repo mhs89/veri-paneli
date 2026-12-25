@@ -32,9 +32,9 @@ ISY = "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.as
 
 def kap() -> tuple[list[dict], dict]:
     oda, fr = {}, {}
-    for f in sorted(C.glob("kap_*.json")):
+    for f in sorted(C.rglob("kap_*.json")):
         d = json.loads(f.read_text())
-        oda.update({b["no"]: b for b in d["oda"]})
+        oda.update({b["no"]: b for b in d["oda"] if b["metin"] or b["no"] not in oda})
         for k, v in d["fr"].items():
             fr.setdefault(k, {}).update(v)
     return sorted(oda.values(), key=lambda b: (b["zaman"], b["no"])), fr
@@ -73,7 +73,7 @@ def _isy(kod: str) -> pd.DataFrame:
 
 def is_isy(parca: int, sayi: int) -> None:
     oda, _ = kap()
-    kodlar = sorted({AD.get(k, k) for b in tutarli(oda) if b.get("tutar_tl") and b.get("kontrol") == ka.TEMIZ for k in b["kodlar"]})[parca::sayi]
+    kodlar = sorted({AD.get(k, k) for b in oda for k in b["kodlar"]})[parca::sayi]
     hata = []
 
     def al(k):
@@ -210,7 +210,7 @@ def rapor(o: dict, fr: dict, bellek: dict) -> dict:
 
 
 def isy_oku() -> dict[str, pd.DataFrame]:
-    d = pd.concat([pd.read_parquet(f) for f in sorted(C.glob("isy_*.parquet"))])
+    d = pd.concat([pd.read_parquet(f) for f in sorted(C.rglob("isy_*.parquet"))])
     d = d[(d["gun"] <= SON) & (d["duz"] > 0)]
     return {k: x.set_index("gun").drop(columns="kod") for k, x in d.groupby("kod")}
 
@@ -223,6 +223,13 @@ def is_olay() -> None:
     takvim = xu.index
     drm = pd.Series([b["durum"] if b["durum"] != "pd_yok" else "tutar_var/" + b["kontrol"] for b in t]).value_counts().to_dict()
     aday = [b for b in t if b.get("tutar_tl") and b.get("kontrol") == ka.TEMIZ and b["durum"] == "pd_yok"]
+    eksik = sorted({AD.get(k, k) for b in aday for k in b["kodlar"]} - set(isy))
+    for k in eksik:      # fiyat adımından sonra gelen şirketler
+        x = _isy(k)
+        if len(x):
+            x = x[(x["gun"] <= SON) & (x["duz"] > 0)]
+            isy[k] = x.set_index("gun").drop(columns="kod")
+            x.to_parquet(C / f"isy_ek_{k}.parquet")
     olay, say = olay_sec(aday, isy, takvim)
     bellek: dict = {}
     with ThreadPoolExecutor(2) as h:
@@ -241,7 +248,9 @@ def is_olay() -> None:
     d = pd.DataFrame(olay)
     yz = pd.to_datetime(d["zaman"])
     print(f"OZET bildirim {len(t)}, durum {drm}")
-    print(f"OZET süzgeç {say}")
+    yy = pd.Series({b["no"]: b["zaman"][:4] for b in oda})
+    print(f"OZET okunamayan sayfa {sum(not b['metin'] for b in oda)}; yıllara göre bildirim {yy.value_counts().sort_index().to_dict()}")
+    print(f"OZET süzgeç {say}; fiyatı ek istenen {eksik[:20]}")
     print(f"OZET olay {len(d)} ({d['kod'].nunique()} şirket), son 1 yıl {int((yz >= YIL1).sum())}; yıllara göre {yz.dt.year.value_counts().sort_index().to_dict()}")
     print(f"OZET kâr durumu {d['kar'].value_counts().to_dict()}, neden {d['neden'].value_counts().to_dict()}")
     print(f"OZET sermaye uyumu {d['sermaye_uyum'].value_counts(dropna=False).to_dict()}; tavan yüzünden kayan {int((d['kayma'] > 0).sum())}")

@@ -1,21 +1,19 @@
 name: Anlaşma sonrası fiyat ölçümü (yalnız test dalı, birleştirilmez)
-# .github/anlasma_fiyat_adim: 1. satır adım (veri | hazirla | sonuc), 2. (ve 3.) satır verinin alındığı koşu numarası
+# .github/anlasma_fiyat_adim: 1. satır adım (veri | isy | olay | sonuc), 2. satır girdinin alındığı koşu numaraları
 on:
   push:
     branches: [claude/anlasma-fiyat]
     paths: [".github/anlasma_fiyat_adim"]
 permissions: {contents: read, actions: read}
-concurrency: {group: anlasma-fiyat, cancel-in-progress: false}
 jobs:
   adim:
     runs-on: ubuntu-latest
-    outputs: {ne: "${{ steps.o.outputs.ne }}", kosu: "${{ steps.o.outputs.kosu }}", kosu2: "${{ steps.o.outputs.kosu2 }}"}
+    outputs: {ne: "${{ steps.o.outputs.ne }}", kosu: "${{ steps.o.outputs.kosu }}"}
     steps:
       - uses: actions/checkout@v4
       - id: o
         run: |
           echo "ne=$(sed -n 1p .github/anlasma_fiyat_adim)" >> "$GITHUB_OUTPUT"
-          echo "kosu2=$(sed -n 3p .github/anlasma_fiyat_adim)" >> "$GITHUB_OUTPUT"
           echo "kosu=$(sed -n 2p .github/anlasma_fiyat_adim)" >> "$GITHUB_OUTPUT"
   veri:
     needs: adim
@@ -24,7 +22,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: {p: [55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99]}
+      matrix: {p: [67,70,71,72,76,79,85,89,90,99]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,7 +33,7 @@ jobs:
         with: {name: "kap-y${{ matrix.p }}", path: cikti/*.json, retention-days: 30}
   isy:
     needs: adim
-    if: needs.adim.outputs.ne == 'hazirla'
+    if: needs.adim.outputs.ne == 'isy'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -45,15 +43,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt pyarrow
-      - uses: actions/download-artifact@v4
-        with: {pattern: "kap-*", path: cikti, merge-multiple: true, run-id: "${{ needs.adim.outputs.kosu }}", github-token: "${{ github.token }}"}
-      - uses: actions/download-artifact@v4
-        with: {pattern: "kap-*", path: cikti, merge-multiple: true, run-id: "${{ needs.adim.outputs.kosu2 }}", github-token: "${{ github.token }}"}
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'kap-*' -D cikti/$r; done
+        env: {GH_TOKEN: "${{ github.token }}"}
       - run: python -m src.anlasma_fiyat_testi isy ${{ matrix.p }} 8
       - uses: actions/upload-artifact@v4
         with: {name: "isy-${{ matrix.p }}", path: cikti/isy_*.parquet, retention-days: 30}
   olay:
-    needs: [adim, isy]
+    needs: adim
+    if: needs.adim.outputs.ne == 'olay'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -61,12 +58,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt pyarrow
-      - uses: actions/download-artifact@v4
-        with: {pattern: "kap-*", path: cikti, merge-multiple: true, run-id: "${{ needs.adim.outputs.kosu }}", github-token: "${{ github.token }}"}
-      - uses: actions/download-artifact@v4
-        with: {pattern: "kap-*", path: cikti, merge-multiple: true, run-id: "${{ needs.adim.outputs.kosu2 }}", github-token: "${{ github.token }}"}
-      - uses: actions/download-artifact@v4
-        with: {pattern: "isy-*", path: cikti, merge-multiple: true}
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'kap-*' -D cikti/$r; done
+        env: {GH_TOKEN: "${{ github.token }}"}
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'isy-*' -D cikti/$r; done
+        env: {GH_TOKEN: "${{ github.token }}"}
       - run: python -m src.anlasma_fiyat_testi olay
       - uses: actions/upload-artifact@v4
         with: {name: hazir, path: "cikti/*.parquet\ncikti/olaylar.json", retention-days: 30}

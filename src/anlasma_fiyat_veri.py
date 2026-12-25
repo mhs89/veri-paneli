@@ -35,24 +35,27 @@ def main(n: int) -> None:
             liste.append({"no": no, "kodlar": h["kodlar"], "baslik": h["baslik"], "zaman": z.isoformat()})
     fr = kd.liste_guncelle({}, a, son)
 
+    basla, SURE = time.time(), 900
+
     def oku(b):
+        if time.time() - basla > SURE:      # KAP yanıt vermiyorsa eldekini yaz, kalanı sonraki koşu okusun
+            b["metin"], b["hata"] = "", "sure"
+            return
         try:
-            b["metin"] = ka.bildirim_metni(ka._getir(b["no"], deneme=3))
+            b["metin"] = ka.bildirim_metni(ka._getir(b["no"], deneme=2))
         except Exception as e:
             b["metin"], b["hata"] = "", type(e).__name__
         time.sleep(0.7)
 
     with ThreadPoolExecutor(2) as h:
         list(h.map(oku, liste))
-    basla = time.time()
-    for _ in range(4):                      # KAP arada keser: kalanlar için bekleyip yeniden, en çok 12 dk
+    for _ in range(4):                      # KAP arada keser: kalanlar için bekleyip yeniden
         kalan = [b for b in liste if not b["metin"]]
-        if not kalan or time.time() - basla > 720:
+        if not kalan or time.time() - basla > SURE - 90:
             break
         time.sleep(90)
         for b in kalan:
-            if time.time() - basla < 720:
-                oku(b)
+            oku(b)
     Path("cikti").mkdir(exist_ok=True)
     Path(f"cikti/kap_y{n}.json").write_text(json.dumps({"oda": liste, "fr": fr}, ensure_ascii=False))
     print(f"OZET {n} {a}..{son}: özel durum {len(ham)}, anlaşma türü {len(liste)}, okunamayan "
