@@ -79,6 +79,8 @@ jobs:
       - run: pip install -q -r requirements.txt pyarrow
       - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'kap-*' -D cikti/$r || true; done
         env: {GH_TOKEN: "${{ github.token }}"}
+      - run: for r in ${{ needs.adim.outputs.kosu }}; do gh run download "$r" -p 'rapor-*' -D cikti/$r || true; done
+        env: {GH_TOKEN: "${{ github.token }}"}
       - uses: actions/download-artifact@v4
         with: {name: ham, path: cikti}
       - run: python -m src.anlasma_fiyat_testi rapor ${{ matrix.p }} 8

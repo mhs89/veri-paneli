@@ -24,7 +24,8 @@ SON = pd.Timestamp("2026-12-24")
 YIL1 = pd.Timestamp("2025-12-25")
 ESIK, AZAMI_ORAN, PENCERE = 0.05, 3.0, (21, 63)
 SINIR = pd.Timestamp("2020-03-13")
-ELLE_DISI: dict[str, str] = {}      # bildirim no -> neden (metni okundu, tutar anlaşmanın tutarı değil); getiri görülmeden kapanır
+ELLE_DISI = {"1352116": "YEOTK: yatırım bütçesi, satış değil", "1632197": "YEOTK: kendi projesinin yatırım büyüklüğü",
+             "1515312": "ONRYT: eski sözleşmenin büyüklüğü, yeni iş 391.620 USD"}      # bildirim no -> neden (metni okundu, tutar anlaşmanın tutarı değil); getiri görülmeden kapanır
 AD = {"DGKLB": "DGNMO", "EFORC": "EFOR", "GUSGR": "TURSG", "IPEKE": "TRENJ", "KOZAA": "TRMET", "KOZAL": "TRALT", "ITTFH": "LRSHO",
       "KARYE": "A1YEN", "KERVT": "BESLR", "MIPAZ": "LYDHO", "PEHOL": "TEHOL", "RHEAG": "ICUGS", "TIRE": "MNDTR", "YKGYO": "KGYO",
       "MRDIN": "OYAKC"}
@@ -275,7 +276,10 @@ def is_rapor(parca: int, sayi: int) -> None:
     _, fr = kap()
     olay, bellek = json.loads((C / "olay_ham.json").read_text()), {}
     kod = sorted({o["kod"] for o in olay})[parca::sayi]
-    out = {o["no"]: rapor(o, fr, bellek) for o in olay if o["kod"] in kod}
+    eski = {}      # önceki koşuda okunan raporlar yeniden indirilmez
+    for f in C.rglob("rapor_*.json"):
+        eski.update({k: v for k, v in json.loads(f.read_text()).items() if v.get("neden") != "rapor_okunamadi"})
+    out = {o["no"]: eski.get(o["no"]) or rapor(o, fr, bellek) for o in olay if o["kod"] in kod}
     (C / f"rapor_{parca}.json").write_text(json.dumps(out, default=float))
     print(f"OZET rapor {parca}: olay {len(out)}, sayfa {len(bellek)}, hata {sum(1 for x in bellek.values() if x and x.get('hata'))}, tanınmayan {sum(x is None for x in bellek.values())}")
 
@@ -296,6 +300,9 @@ def is_kapi() -> None:
     print(f"OZET sermaye uyumu {d['sermaye_uyum'].value_counts(dropna=False).to_dict()}")
     for _, x in d[d["sermaye_uyum"] == False].head(15).iterrows():  # noqa: E712
         print(f"SERMAYE {x['kod']} {x['zaman'][:10]} {x['bitis']} KAP {x['sermaye_kap']:.0f} İY {x['sermaye_isy_donem']:.0f}")
+    x = d[d["zaman"] >= "2026-11-15"]
+    print("OZET sağlama (canlı tabloyla karşılaştırılacak): " + "; ".join(f"{a} %{100 * b:.1f} {c} {e / 1e6 if e == e and e is not None else 0:.0f}mn {f}" for a, b, c, e, f in
+                                                                       x[["kod", "oran", "kar", "esas", "donem"]].values))
     print(f"OZET rapor okunamayan {d[d['neden'].isin(['rapor_okunamadi', 'rapor_yok', 'rapor_eski'])][['kod', 'neden', 'zaman']].head(15).values.tolist()}")
 
 
