@@ -2436,7 +2436,8 @@ def test_anlasma_kari_hucresi():
     from src import anlasma_kari as ak
     h = lambda tutar, **o: app._anlasma_kari_hucresi(tutar, o)
     assert h(903.9e6, alt=0.0586, ust=0.1617).startswith("<b>53–146 mn TL</b><br><small>oran %6–16</small>")
-    assert h(5e9, alt=0.1, ust=0.3).startswith("<b>500 mn–1,5 mr TL</b>")
+    assert h(5e9, alt=0.1, ust=0.3).startswith("<b>0,5–1,5 mr TL</b>")
+    assert h(2e10, alt=0.001, ust=0.1).startswith("<b>20 mn–2,0 mr TL</b>")
     assert h(1e9, alt=0.2, ust=0.2, kisa_ay=9) == "<b>200 mn TL</b><br><small>oran %20 (9 ay)</small>"
     assert "−50 mn ile 120 mn TL arası" in h(1e9, alt=-0.05, ust=0.12) and "oran %−5 ile 12" in h(1e9, alt=-0.05, ust=0.12)
     assert h(1e9, neden=ak.OYNAK, zarar=-2e6, zarar_ay=12) == f"–<br><small>{ak.OYNAK}</small><br><small class='uyarirenk'>1 yılda 2,0 mn zarar</small>"
