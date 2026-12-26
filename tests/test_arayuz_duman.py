@@ -1411,6 +1411,46 @@ def test_adil_deger_uygun_emsal_yoksa_model_dusulur_fark_buyukse_belirsiz(sahte_
     assert not any(m.value == "-35%" for m in at.metric)
 
 
+def test_adil_aralik_yoksa_yontemlerin_fiyati_ilk_ekranda(sahte_veri, monkeypatch):
+    """Aralık gizlenince boşluk kalmaz: her yöntemin fiyatı ve kısa neden puanın hemen altında, bir kez yazılır."""
+    import re
+    import streamlit as st
+    from src import adil_aralik as aa
+    sys.path.insert(0, str(KOK / "tests"))
+    from test_adil_aralik import _sonuc, thyao_canli
+
+    def ac(s):
+        s = {"uyeler": ["THYAO"], "yontem": "", "gerekceler": [], "grup": "Havayolu", **s}
+        monkeypatch.setattr(aa, "hesapla", lambda *a, **k: s)
+        st.cache_data.clear()
+        metin = _sayfa_metni(_hisse_uygulamasi())
+        assert "class='bant'" not in metin and metin.count("Tek bir adil değer verilemiyor") == 1
+        ust = metin[metin.index("class='puan'"):metin.index("Neden alınır")]
+        return metin, re.sub(r"<br>", " ", ust)
+
+    metin, ust = ac(thyao_canli())
+    assert "yöntemlere göre" in ust and "<b>220</b>" in ust and "<b>441</b>" in ust and "+%31" in ust and "−%35" in ust
+    assert metin.count("Net kâra göre ucuz, faaliyet kârı") == 1 and "Yöntemler birbirinden çok uzak" not in metin
+    _, ust = ac(_sonuc(100, ("PD/DD–ROE", (60, 95, 130)), ("F/K (tekrarlayan kâr)", (65, 98, 135))))
+    assert "<th>Aralık</th>" in ust and "60,0–130" in ust and aa.GENIS_NEDEN in ust
+    _, ust = ac(_sonuc(100, ("F/K", (240, 250, 260)), ("FD/FAVÖK", (210, 220, 230))))
+    assert "güvenilir sonuç yok" in ust and "<b>220" not in ust and "<span class='sonuk'>220</span>" in ust
+    _, ust = ac(_sonuc(100, ("PD/DD–ROE", (290, 300, 310)), ("F/K", (55, 60, 65)), ("FD/FAVÖK", (110, 120, 130))))
+    assert ust.count("aşırı uçta, sayılmadı") == 1 and "<b>120</b>" in ust and "<b>300" not in ust
+    # Rakamı KAP ile doğrulanamayan hissede yöntem fiyatı yazılmaz
+    import streamlit_app as app
+    s = thyao_canli()
+    cizilen = []
+    monkeypatch.setattr(app, "adil_aralik_hesabi", lambda *a: (s, 337.25))
+    monkeypatch.setattr(app, "yontem_tablosu", cizilen.append)
+    import types
+    r = types.SimpleNamespace(karar=("sinirda",), skor={"skor": 3.0})
+    for uyari, sayi in (("rakamlar doğrulanamadı", 0), (None, 1)):
+        monkeypatch.setattr(app, "veri_uyarisi", lambda k, u=uyari: u)
+        app.hisse_sonucu("THYAO", r, 337.25)
+        assert len(cizilen) == sayi
+
+
 def test_geri_tusu_icin_sayfa_ve_hisse_adrese_yazilir(sahte_veri):
     from streamlit.testing.v1 import AppTest
 

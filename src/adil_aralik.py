@@ -56,6 +56,15 @@ AYRISMA_MAX = 0.5            # modellerin orta fiyatları arası fark / fiyat; �
 GENISLIK_MAX = 0.6           # (üst − alt) / fiyat; üstünde aralık verilmez
 UC_UST, UC_ALT = 1.0, -0.6   # InvestingPro gibi: fiyata göre +%100 üstü / −%60 altı sonuç güvenilmez sayılır
 ROE_MIN = 0.03
+# Aralık neden verilmedi (sonuc["durum"]): yöntemler ayrışıyor / aralık çok geniş / bütün sonuçlar aşırı uçta
+AYRISIK, GENIS, UCTA = "ayrisik", "genis", "ucta"
+GENIS_NEDEN = "Hesabın verdiği aralık, tek bir adil değer demek için çok geniş."
+# Yöntemin ekrandaki sade adı ve oranı
+YONTEM_ADI = {"F/K": ("Net kâra göre", "F/K"), "FD/FAVÖK": ("Faaliyet kârı ve borca göre", "FD/FAVÖK"),
+              "PD/DD": ("Özkaynağa göre", "PD/DD"), "PD/DD–ROE": ("Özkaynak kârlılığına göre", "PD/DD"),
+              "F/K (tekrarlayan kâr)": ("Tekrarlayan kâra göre", "F/K"),
+              "Gerekçeli PD/DD": ("Özkaynak kârlılığına göre", "PD/DD"),
+              "Gerekçeli PD/DD (reel)": ("Özkaynak kârlılığına göre", "PD/DD")}
 BENZER_YONTEM = ("Yöntem Simply Wall St'in \"adil F/K\" yaklaşımına (şirketin marjı ve gidişatına göre "
                  "sektörün normal çarpanı) ve Morningstar'ın aralıklı adil değerine benzer; aracı kurumlar "
                  "ise çoğunlukla kâr tahminine dayalı indirgenmiş nakit akımı (İNA) kullanır.")
@@ -239,7 +248,8 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
             continue
         sonuc["modeller"].append({"model": ad, "simdi": simdi, "bant": (alt_c, orta_c, ust_c), "hedef": hedefler[1],
                                   "fiyatlar": [max(f, 0.0) for f in fiyatlar], "kaynak": kaynak,
-                                  "sektor_simdi": _sektor_simdi(evren, likit, sutun, kod, ust_sinir)})
+                                  "sektor_simdi": _sektor_simdi(evren, likit, sutun, kod, ust_sinir),
+                                  "borc_orani": (nb_model + az_model) / pdg if ad == "FD/FAVÖK" else None})
     # PD/DD–ROE: ROE'ye göre hak edilen PD/DD (grubun bugünkü oranları)
     pddd, roe = _sayi(r, "pddd"), _sayi(r, "roe")
     pddd = pddd * c_olcek if pddd else pddd
@@ -285,6 +295,7 @@ def _topla(sonuc: dict, fiyat: float, r) -> dict:
     m = [x for x in sonuc["modeller"] if x["kullanildi"]]
     if not m:
         sonuc["belirsizlik"] = "çok yüksek"
+        sonuc["durum"] = UCTA
         sonuc["neden"] = ("Modellerin hepsi aşırı uçta kaldı (fiyata göre +%100 üstü ya da −%60 altı). Kâr geçici olarak "
                           "çok düşük/yüksek ya da çarpanlar olağan dışı; güvenilir bir aralık verilemiyor.")
         return sonuc
@@ -299,7 +310,8 @@ def _topla(sonuc: dict, fiyat: float, r) -> dict:
     sonuc["genislik"] = (sonuc["ust"] - sonuc["alt"]) / taban
     if ayrisma > AYRISMA_MAX or sonuc["genislik"] > GENISLIK_MAX:
         sonuc["belirsizlik"] = "çok yüksek"
-        sonuc["neden"] = ayrisma_nedeni(m, fiyat, r)
+        sonuc["durum"] = AYRISIK if ayrisma > AYRISMA_MAX else GENIS
+        sonuc["neden"] = ayrisma_nedeni(m, fiyat, r) if ayrisma > AYRISMA_MAX else GENIS_NEDEN
         sonuc["alt"] = sonuc["orta"] = sonuc["ust"] = None
     else:
         if len(m) == 1 or kendi_kullanildi:
@@ -310,6 +322,42 @@ def _topla(sonuc: dict, fiyat: float, r) -> dict:
             sira = ["düşük", "orta", "yüksek"]
             sonuc["belirsizlik"] = sira[min(sira.index(sonuc["belirsizlik"]) + sonuc["kademe"], 2)]
     return sonuc
+
+
+def yontem_fiyatlari(s: dict) -> list[dict]:
+    """Aralık verilemeyen hissede her yöntemin sonucu: [{ad, oran, alt, orta, ust, fark, sayildi}], düşük fiyattan
+    yükseğe, aşırı uçta kalıp hesaba katılmayanlar sonda. Aralık varsa ya da hiç yöntem yoksa boş."""
+    if not s.get("durum"):
+        return []
+    satirlar = []
+    for m in s["modeller"]:
+        ad, oran = YONTEM_ADI.get(m["model"], (m["model"], ""))
+        a, o, u = m["fiyatlar"]
+        satirlar.append({"ad": ad, "oran": oran, "alt": a, "orta": o, "ust": u, "fark": m["potansiyel"],
+                         "sayildi": m["kullanildi"]})
+    return sorted(satirlar, key=lambda x: (not x["sayildi"], x["orta"]))
+
+
+def kisa_neden(s: dict) -> str:
+    """İlk ekrandaki kısa neden (fiyatlar tabloda durur, burada yinelenmez)."""
+    if s.get("durum") == UCTA:
+        tek = len(s["modeller"]) == 1
+        return ("Sonuç" if tek else "Bütün sonuçlar") + (" bugünkü fiyattan aşırı uzak, adil değer sayılmaz. Kâr geçici "
+                                                         "olarak çok yüksek ya da düşük olabilir.")
+    if s.get("durum") == GENIS:
+        return GENIS_NEDEN
+    if s.get("durum") != AYRISIK:
+        return ""
+    m = sorted([x for x in s["modeller"] if x["kullanildi"]], key=lambda x: x["fiyatlar"][1])
+    dusuk, yuksek = m[0], m[-1]
+    ad = lambda x: YONTEM_ADI.get(x["model"], (x["model"],))[0]  # noqa: E731
+    if dusuk["potansiyel"] < 0 < yuksek["potansiyel"]:
+        metin = f"{ad(yuksek)} ucuz, {ad(dusuk)[0].lower() + ad(dusuk)[1:]} pahalı görünüyor."
+    else:
+        metin = "Yöntemlerin verdiği fiyatlar birbirinden çok uzak."
+    if any((x.get("borc_orani") or 0) > 1 for x in m):
+        metin += " Net borcu piyasa değerinden büyük, bu yüzden borcu sayan sonuç küçük değişiklikle bile çok oynar."
+    return metin
 
 
 def ayrisma_nedeni(modeller: list[dict], fiyat: float, r) -> str:

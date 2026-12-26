@@ -2407,7 +2407,8 @@ def adil_aralik_bolumu(kod: str, r, ev) -> None:
         st.markdown(s["neden"] or "Aralık verilemiyor.")
         return
     if s.get("alt") is None:
-        st.markdown(f"**Belirsiz.** {s['neden']}")
+        st.markdown(s["neden"] if veri_uyarisi(kod) else
+                    "Tek bir aralık verilmedi; yöntemlerin fiyatları ve nedeni sayfanın başında. Hesapları:")
     else:
         _adil_aralik_ozeti(s, fiyat)
     satirlar = []
@@ -2511,7 +2512,7 @@ def adil_deger_bolumu(kod: str, r) -> None:
         st.markdown(f"**Ortak sonuç çıkmadı.** {adil_deger_nedeni(s)}")
     elif (s.get("belirsizlik") or 0) > BELIRSIZ_FARK:
         st.markdown(f"**Belirsiz.** Modeller birbirinden {s['belirsizlik'] * 100:.0f} puan ayrışıyor; "
-                    "tek bir adil fiyat vermek yanıltıcı olur. Yukarıdaki aralığa bakın.")
+                    "tek bir adil fiyat vermek yanıltıcı olur. Yukarıdaki hesaba bakın.")
     else:
         c1, c2 = st.columns(2)
         c1.metric("Modellerin ortancası", f"{s['potansiyel'] * 100:+.0f}%")
@@ -2804,8 +2805,8 @@ def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
     if a is not None and fiyat:
         cumle += " Fiyatı adil değer aralığının " + ("altında." if fiyat < a else "üstünde." if fiyat > u else "içinde.")
     else:
-        cumle += " Adil değeri " + ("belirsiz, modeller ayrışıyor." if (aralik or {}).get("modeller")
-                                    else "hesaplanamadı.")
+        cumle += (" Tek bir adil değer verilemiyor." if (aralik or {}).get("modeller")
+                  else " Adil değeri hesaplanamadı.")
     st.markdown(f"<div class='sonuc'><div class='puan'>{puan}<small> / 5 puan</small></div>"
                 f"<div class='cumle'>{cumle}</div></div>", unsafe_allow_html=True)
     if uyari := veri_uyarisi(kod):
@@ -2813,7 +2814,33 @@ def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
     if a is not None:
         bolum("Adil değer", f"TL, belirsizlik {aralik.get('belirsizlik') or '–'}")
         st.markdown(adil_cubugu(a, u, fiyat), unsafe_allow_html=True)
+    elif aralik and not uyari:   # rakamı doğrulanamayan hissede yöntem fiyatı da yazılmaz
+        yontem_tablosu(aralik)
     return aralik
+
+
+def yontem_tablosu(s: dict) -> None:
+    """Aralık verilemeyen hissede, çubuğun yerinde: her yöntemin fiyatı ve kısa neden. Aşırı uçtaki sonuç soluktur."""
+    from src import adil_aralik as aa
+
+    satirlar = aa.yontem_fiyatlari(s)
+    if not satirlar:
+        return
+    ucta = s["durum"] == aa.UCTA
+    genis = s["durum"] == aa.GENIS
+    hucreler = []
+    for x in satirlar:
+        h = ((f"<span style='white-space:nowrap'>{_tl_kisa(x['alt'])}–{_tl_kisa(x['ust'])}</span>", _tl_kisa(x["orta"])) if genis
+             else (_tl_kisa(x["orta"]), fark_metni(x["fark"], 0)))
+        ad = f"{x['ad']} <span class='sonuk'>{x['oran']}</span>"
+        if x["sayildi"]:
+            hucreler.append([ad, f"<b>{h[0]}</b>", h[1]])
+        else:
+            notu = "" if ucta else "<br><span class='sonuk'>aşırı uçta, sayılmadı</span>"
+            hucreler.append([ad + notu] + [f"<span class='sonuk'>{v}</span>" for v in h])
+    bolum("Adil değer", "TL, güvenilir sonuç yok" if ucta else "TL, yöntemlere göre")
+    tablo(hucreler, ["Yöntem", *(("Aralık", "Ortası") if genis else ("Sonuç" if ucta else "Adil fiyat", "Fiyata göre"))])
+    st.markdown(f"<div style='margin-top:8px'>{aa.kisa_neden(s)}</div>", unsafe_allow_html=True)
 
 
 def _kisa_tl(v) -> str:
