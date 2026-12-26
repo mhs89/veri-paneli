@@ -1,0 +1,19 @@
+name: Tarihsel ortalama kontrolu (yalniz test dali)
+on:
+  push:
+    branches: [claude/tarihsel-ortalama]
+    paths: [".github/tarihsel_adim"]
+permissions: {contents: read, actions: read}
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python scripts/tarihsel_tani.py 2> hata.log || (tail -15 hata.log; exit 1)
