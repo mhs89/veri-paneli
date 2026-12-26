@@ -150,3 +150,63 @@ def test_yeni_emsal_gruplari():
     alt = aa.alt_sektor_haritasi()
     assert alt["ASTOR"] == alt["EUPWR"] == alt["GEREL"]
     assert alt.get("BVSAN") != alt["ASTOR"]
+
+
+def thyao_canli():
+    """THYAO'nun 25.12.2026 rakamları (KAP ile tutan): havayolunda emsal az, iki yöntem de kendi geçmişine göre."""
+    ortak = dict(sektor="Havayolu", favok_marji=0.1225, net_marj=0.0943, hacim_3a_mn_usd=200)
+    ev = pd.DataFrame({
+        "THYAO": dict(ortak, fk=4.0, fd_favok=7.65, pddd=0.41, roe=0.1187, fk_tarihsel_ort=5.43, fd_favok_tarihsel_ort=6.87,
+                      favok_soy=152581862310.0, net_borc=697273e6, azinlik=0.0, piyasa_degeri_mn_tl=465405.0),
+        "PGSUS": dict(ortak, fk=8.0, fd_favok=6.0, fk_tarihsel_ort=7.5, fd_favok_tarihsel_ort=6.0,
+                      piyasa_degeri_mn_tl=1e5)}).T.infer_objects()
+    trend = {"marj_once": 0.12, "marj_simdi": 0.09, "degisim": -0.03}
+    return aa.hesapla("THYAO", ev, 337.25, trend=trend, alt={})
+
+
+def test_ayrisan_hissede_her_yontemin_fiyati_ve_kisa_neden():
+    s = thyao_canli()
+    assert s["durum"] == aa.AYRISIK and s["alt"] is None
+    y = aa.yontem_fiyatlari(s)
+    assert [(x["oran"], round(x["orta"] / 10) * 10, x["sayildi"]) for x in y] == [("FD/FAVÖK", 220, True), ("F/K", 440, True)]
+    assert y[0]["fark"] < 0 < y[1]["fark"]
+    n = aa.kisa_neden(s)
+    assert n.startswith("Net kâra göre ucuz, faaliyet kârı ve borca göre pahalı") and "piyasa değerinden büyük" in n
+    assert not any(k.isdigit() for k in n)          # fiyatlar tabloda, nedende yinelenmez
+
+
+def _sonuc(fiyat, *modeller, taban=None):
+    m = [{"model": ad, "fiyatlar": list(f), "simdi": 1.0, "bant": (1, 1, 1), "hedef": 1.0, "kaynak": "grup"} for ad, f in modeller]
+    return aa._topla({"kod": "X", "modeller": m, "alt": None, "orta": None, "ust": None, "neden": None, "belirsizlik": None}, fiyat, {})
+
+
+def test_genis_aralikta_yontemler_uzak_denmez():
+    s = _sonuc(100, ("PD/DD–ROE", (60, 95, 130)), ("F/K (tekrarlayan kâr)", (65, 98, 135)))
+    assert s["durum"] == aa.GENIS and s["neden"] == aa.kisa_neden(s) == aa.GENIS_NEDEN and "uzak" not in s["neden"]
+    assert [(x["alt"], x["ust"]) for x in aa.yontem_fiyatlari(s)] == [(60, 130), (65, 135)]
+
+
+def test_uctaki_yontem_sayilmadi_diye_ayrilir():
+    s = _sonuc(100, ("F/K", (240, 250, 260)), ("FD/FAVÖK", (210, 220, 230)))
+    assert s["durum"] == aa.UCTA and not any(x["sayildi"] for x in aa.yontem_fiyatlari(s))
+    assert aa.kisa_neden(s).startswith("Bütün sonuçlar") and "bu fiyatları adil değer sayma" in aa.kisa_neden(s)
+    assert aa.kisa_neden(_sonuc(100, ("F/K", (240, 250, 260)))).startswith("Sonuç bugünkü")
+    s = _sonuc(100, ("PD/DD–ROE", (290, 300, 310)), ("F/K", (55, 60, 65)), ("FD/FAVÖK", (110, 120, 130)))
+    y = aa.yontem_fiyatlari(s)
+    assert s["durum"] == aa.AYRISIK and [x["orta"] for x in y] == [60, 120, 300] and not y[-1]["sayildi"]
+    assert aa.kisa_neden(s).startswith("Faaliyet kârı ve borca göre ucuz, net kâra göre pahalı")   # uçtaki yöntem anılmaz
+    s = _sonuc(100, ("F/K", (105, 110, 115)), ("FD/FAVÖK", (170, 175, 180)))
+    assert aa.kisa_neden(s).startswith("Yöntemlerin verdiği fiyatlar birbirinden çok uzak")        # ikisi de fiyatın üstünde
+
+
+def test_aralik_varsa_ya_da_yontem_yoksa_tablo_yok():
+    s = _sonuc(100, ("F/K", (100, 110, 120)), ("FD/FAVÖK", (110, 120, 130)))
+    assert s["alt"] is not None and aa.yontem_fiyatlari(s) == [] and aa.kisa_neden(s) == ""
+    assert aa.yontem_fiyatlari(_sonuc(100)) == []
+
+
+def test_butun_yontemlerin_sade_adi_var():
+    kaynak = (aa.KOK / "src" / "finans_adil.py").read_text(encoding="utf-8")
+    import re
+    assert set(re.findall(r'"model": "([^"]+)"', kaynak)) <= set(aa.YONTEM_ADI)
+    assert {m[0] for m in aa.MODELLER} <= set(aa.YONTEM_ADI)
