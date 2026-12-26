@@ -90,10 +90,10 @@ jobs:
       - name: Yalniz hesaplanmis oranlar kalsin, veri indir
         env: {KOSU: "${{ needs.adim.outputs.kosu }}", NE: "${{ needs.adim.outputs.ne }}"}
         run: |
-          cp data/oranlar.csv /tmp/oranlar.csv
+          cp data/oranlar.csv /tmp/oranlar.csv; mkdir -p /tmp/kopya; cp -r data/kopya/2026-12-13/model_mali.pkl.gz /tmp/kopya/
           rm -rf _kisisel portfoy raporlar data
           git checkout -q -- .
-          mkdir -p data/genis cikti && cp /tmp/oranlar.csv data/oranlar.csv
+          mkdir -p data/genis cikti && cp /tmp/oranlar.csv data/oranlar.csv; mkdir -p data/kopya/2026-12-13 && cp /tmp/kopya/* data/kopya/2026-12-13/
           [ "$NE" = veri ] && KOSU=$GITHUB_RUN_ID
           gh run download $GENIS_KOSU -R $GITHUB_REPOSITORY -n genis-tum -D data/genis
           gh run download $KOSU -R $GITHUB_REPOSITORY -D indirilen
@@ -107,6 +107,8 @@ jobs:
       - run: python -m src.tarihsel_ortalama kapi 2> hata.log || (tail -15 hata.log; exit 1)
       - if: needs.adim.outputs.ne == 'sonuc'
         run: python -m src.tarihsel_ortalama sonuc 2> hata.log || (tail -15 hata.log; exit 1)
+      - if: needs.adim.outputs.ne == 'uzun'
+        run: python -m src.tarihsel_ortalama uzun 2> hata.log || (tail -15 hata.log; exit 1)
       - if: always() && needs.adim.outputs.ne == 'sonuc'
         uses: actions/upload-artifact@v4
         with: {name: sonuc, path: "cikti/*.pkl", retention-days: 14}

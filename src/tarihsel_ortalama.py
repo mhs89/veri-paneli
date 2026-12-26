@@ -491,6 +491,98 @@ def threading_local():
     return threading.local()
 
 
+# ------------------------------------------------------------------ 5. sonuç görüldükten SONRA eklenen açıklama adımı (hükmü değiştirmez)
+def _eski_tekil(k):
+    import httpx
+    from src import kap_anlasma as ka
+    p = []
+    for a, b in ((2008, 2010), (2011, 2013), (2014, 2017)):
+        def al():
+            r = httpx.get(ISY, params={"hisse": k, "startdate": f"01-01-{a}", "enddate": f"31-12-{b}"}, headers={"User-Agent": "Mozilla/5.0"}, timeout=90)
+            r.raise_for_status()
+            return r.json()["value"]
+        try:
+            p += ka._yeniden(al, deneme=3, bekle=3)
+        except Exception:
+            pass
+    d = pd.DataFrame(p)
+    if d.empty:
+        return k, pd.Series(dtype=float)
+    d["gun"] = pd.to_datetime(d["HGDG_TARIH"], format="%d-%m-%Y")
+    return k, d.drop_duplicates("gun").set_index("gun").sort_index()["PD"].astype(float)
+
+
+def is_uzun() -> None:
+    """İş Yatırım ortalaması 7 yıldan uzun mu? 2017 öncesi İş Yatırım'ın kendi tablolarıyla (sabit kopya) tamamlanır."""
+    from src import temel_test as tt, veri_kopyasi as vk
+    V = pickle.load(open(D / "haftalik.pkl", "rb"))
+    S, H, ev = V["S"], V["H"], V["ev"]
+    mali = vk.al("model_mali", lambda: sys.exit("kopya yok"))[0][0]
+    if not tms29.yuklu_mu():
+        tms29.yukle()
+    with ThreadPoolExecutor(4) as h:
+        P = dict(h.map(_eski_tekil, S))
+    U = {}
+    for k in S:
+        x = next((mali[a] for a in adlar(k) if a in mali), None)
+        s = P[k][P[k] > 0]
+        s = s[s.index < "2017-06-02"]
+        sat = []
+        if x and len(s):
+            bel = {}
+            for t, p in s.groupby(s.index.to_period("W-FRI")).tail(1).items():
+                q = tt.aciklanmis_son_ceyrek(t.date())
+                if q not in bel:
+                    n, f, a = (tt.ttm(x, z, *q) for z in ("net", "faaliyet", "amortisman"))
+                    b, c = tt._deger(x, "fin_borc", *q), tt._deger(x, "nakit", *q)
+                    bel[q] = (n, f + abs(a) if f is not None and a is not None else None, b - c if b is not None and c is not None else None)
+                n, f, nb = bel[q]
+                sat.append({"gun": t, "var": n is not None, "fk": p / n if n else np.nan, "fd": (p + nb) / f if f and nb is not None else np.nan})
+        z = H[k][["var", "fk", "fd"]]
+        U[k] = pd.concat([pd.DataFrame(sat).set_index("gun"), z[z.index >= "2017-06-02"]]) if sat else z
+    # Kontrol: iki kaynak 2017 Haziran - 2018'de aynı mı (uzatma güvenilir mi)
+    yaz("uzatma: 2009'dan verisi olan", sum(z.index[z["var"]].min() < pd.Timestamp("2009-12-31") for z in U.values()), "2013'ten", sum(z.index[z["var"]].min() < pd.Timestamp("2013-12-31") for z in U.values()))
+    sic = {a: pd.Series({k: z[a].loc["2017-06-02":"2017-07-31"].median() / z[a].loc["2017-04-01":"2017-06-01"].median() for k, z in U.items()}) for a in ("fk", "fd")}
+    yaz("birleşme yerinde sıçrama medyan", {a: (round(s.median(), 2), f"±%25 içinde {((s - 1).abs() < .25).sum()}/{s.notna().sum()}") for a, s in sic.items()})
+    N = [k for k in S if nominal.listede_mi(k)]
+    E = [k for k in S if k not in N]
+    cap = {"fk": (None, 100.0, 50.0, 40.0, 30.0, 25.0, 20.0), "fd": (None, 100.0, 50.0, 25.0, 20.0, 15.0)}
+    for a in ("fk", "fd"):
+        isy = pd.to_numeric(ev[ISY_AD[a]], errors="coerce").reindex(S)
+        isy = isy.where(isy > 0)
+        son = []
+        for y in (2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025):
+            for bit in (SON, pd.Timestamp("2025-12-31"), pd.Timestamp("2024-12-31"), pd.Timestamp("2023-12-31"), pd.Timestamp("2022-12-31")):
+                if bit < pd.Timestamp(f"{y}-12-31"):
+                    continue
+                for u in cap[a]:
+                    for i in IST:
+                        s = {}
+                        for k in E:
+                            w = U[k].loc[f"{y}-01-01":bit]
+                            if w["var"].sum() < .5 * (bit - pd.Timestamp(f"{y}-01-01")).days / 7:
+                                continue
+                            x = w[a].to_numpy(float)
+                            x = x[(x > 0) & (x <= (u or np.inf))]
+                            if len(x) >= 10:
+                                s[k] = x.mean() if i == "ortalama" else np.median(x) if i == "medyan" else 1 / (1 / x).mean()
+                        l = np.log(isy.reindex(E) / pd.Series(s).reindex(E)).dropna()
+                        t_, c_ = l.reindex(E[::2]).dropna(), l.reindex(E[1::2]).dropna()
+                        if len(t_) >= 35 and len(c_) >= 25:
+                            son.append((t_.abs().median(), y, str(bit.date()), u, i, c_.abs().median(), (np.exp(c_) - 1).abs().le(.1).mean(), len(c_), c_.median()))
+        son.sort()
+        for r in son[:6]:
+            yaz(f"{a} UZUN", [round(float(z), 3) if isinstance(z, float) else z for z in r])
+        en = {}
+        for r in son:
+            en.setdefault(r[1], r)
+        yaz(f"{a} başlangıç yılına göre en iyi (tek yarı, öteki yarı medyan |ln|):", {y: (round(float(en[y][0]), 3), round(float(en[y][5]), 3), en[y][2][:4], en[y][3], en[y][4][:3]) for y in sorted(en)})
+    b = pd.Timestamp("2009-01-01")
+    for k in ("THYAO", "PGSUS", "TTKOM", "SISE", "EREGL", "TCELL", "TUPRS"):
+        if k in U:
+            yaz(k, "İşY", [round(float(ev.at[k, ISY_AD[a]]), 2) for a in ("fk", "fd")], "yıllık ort", {a: {y: round(float(m), 1) for y, m in U[k][a].where((U[k][a] > 0) & (U[k][a] <= SINIR[a])).groupby(U[k].index.year).mean().items() if pd.notna(m)} for a in ("fk", "fd")})
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"evren": is_evren, "indir": lambda: is_indir(int(a[1]), int(a[2])), "kapi": is_kapi, "sonuc": is_sonuc}[a[0]]()
+    {"evren": is_evren, "indir": lambda: is_indir(int(a[1]), int(a[2])), "kapi": is_kapi, "sonuc": is_sonuc, "uzun": is_uzun}[a[0]]()
