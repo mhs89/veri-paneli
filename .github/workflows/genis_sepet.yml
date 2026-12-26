@@ -103,7 +103,7 @@ jobs:
 
   kos:
     needs: adim
-    if: needs.adim.outputs.ne != 'veri' && needs.adim.outputs.ne != 'paralel'
+    if: needs.adim.outputs.ne != 'veri' && needs.adim.outputs.ne != 'paralel' && needs.adim.outputs.ne != 'aktar'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -164,3 +164,23 @@ jobs:
         shell: bash
         run: head -c 60000 cikti/ozet.txt; echo; echo "uyarı sayısı $(wc -l < cikti/hata.txt)"
 
+
+  aktar:
+    needs: adim
+    if: needs.adim.outputs.ne == 'aktar'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/genis
+          key: genis-yok
+          restore-keys: genis-tum-
+      - shell: bash
+        run: ls data/genis | head -60; ls data/genis/isy | wc -l; du -sh data/genis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genis-tum
+          path: data/genis
+          retention-days: 7
