@@ -59,8 +59,27 @@ jobs:
       - run: rm cikti/evren.pkl
       - uses: actions/upload-artifact@v4
         with: {name: "parca-${{ matrix.p }}", path: cikti, retention-days: 7}
+  tamam:
+    needs: adim
+    if: needs.adim.outputs.ne == 'tamam'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: |
+          mkdir -p data/genis cikti
+          gh run download $GENIS_KOSU -R $GITHUB_REPOSITORY -n genis-tum -D data/genis
+          gh run download ${{ needs.adim.outputs.kosu }} -R $GITHUB_REPOSITORY -n evren -D cikti
+          cp cikti/liste_ek.json data/genis/ && rm cikti/liste_ek.json
+      - run: python -m src.tarihsel_ortalama indir $(sed -n 3p .github/tarihsel_adim) 20 2> hata.log || (tail -15 hata.log; exit 1)
+      - run: rm cikti/evren.pkl
+      - uses: actions/upload-artifact@v4
+        with: {name: parca-ek, path: cikti, retention-days: 7}
   hesap:
-    needs: [adim, indir]
+    needs: [adim, indir, tamam]
     if: always() && needs.adim.result == 'success' && (needs.adim.outputs.ne != 'veri' || needs.indir.result != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -79,6 +98,8 @@ jobs:
           gh run download $GENIS_KOSU -R $GITHUB_REPOSITORY -n genis-tum -D data/genis
           gh run download $KOSU -R $GITHUB_REPOSITORY -D indirilen
           cp indirilen/evren/evren.pkl cikti/; cp indirilen/evren/liste_ek.json data/genis/
+          EK=$(sed -n 4p .github/tarihsel_adim); [ "$NE" = tamam ] && EK=$GITHUB_RUN_ID
+          [ -n "$EK" ] && gh run download $EK -R $GITHUB_REPOSITORY -n parca-ek -D indirilen/parca-ek
           mv indirilen/parca-* cikti/
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}

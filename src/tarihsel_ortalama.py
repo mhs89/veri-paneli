@@ -306,6 +306,189 @@ def is_kapi() -> None:
     pickle.dump({"S": S, "H": H, "ev": o.ev, "kapi": {**oran, "sermaye": 1 - kotu / max(top, 1)}}, open(D / "haftalik.pkl", "wb"))
 
 
+# ------------------------------------------------------------------ 4. kıyas
+SURE = (1, 2, 3, 5, 7, 99)
+IST = {"ortalama": lambda x: x.mean(), "medyan": lambda x: x.median(), "harmonik": lambda x: 1 / (1 / x).mean()}
+
+
+def ortalama(z: pd.DataFrame, a: str, sure=5, bitis=SON, ust=None, ist="ortalama", ornek="haftalik", en_az=0.7) -> float:
+    """Bir hissenin ortalama oranı; pencerede oranı kurulabilen hafta payı en_az'ın altındaysa boş."""
+    bas = bitis - pd.DateOffset(years=sure) if sure < 99 else pd.Timestamp("2017-06-01")
+    w = z.loc[(z.index > bas) & (z.index <= bitis)]
+    hafta = (bitis - bas).days / 7
+    if w["var"].sum() < en_az * hafta:
+        return np.nan
+    if ornek == "yilsonu":
+        w = w.groupby(w.index.year).tail(1)
+        w = w[w.index.month == 12]
+    x = w[a].dropna()
+    x = x[(x > 0) & (x <= (ust or np.inf))]
+    return float(IST[ist](x)) if len(x) else np.nan
+
+
+def bizim(z, a, kok=None):
+    kok = kok or a[:2]
+    b = SON - pd.DateOffset(years=5)
+    x = z.loc[z.index > b, a]
+    x = x[(x > 0) & (x <= SINIR[kok])]
+    return float(x.mean()) if len(x) >= 104 else np.nan
+
+
+def izgara():
+    for s in SURE:
+        for b in (SON, pd.Timestamp("2025-12-31")):
+            for u in ("yok", 100.0, "canli"):
+                for i in IST:
+                    for o in ("haftalik", "yilsonu"):
+                        yield {"sure": s, "bitis": b, "ust": u, "ist": i, "ornek": o}
+
+
+def uygula(z, a, g):
+    u = None if g["ust"] == "yok" else SINIR[a[:2]] if g["ust"] == "canli" else g["ust"]
+    return ortalama(z, a, g["sure"], g["bitis"], u, g["ist"], g["ornek"])
+
+
+def _ln(isy, biz):
+    return np.log(isy / biz).replace([np.inf, -np.inf], np.nan).dropna()
+
+
+def is_sonuc() -> None:
+    V = pickle.load(open(D / "haftalik.pkl", "rb"))
+    K = V["kapi"]
+    if min(K["fk"], K["fd"]) < 0.95 or K["sermaye"] < 0.98:
+        sys.exit(f"KAPI KALDI, sonuç yok: {K}")
+    S, H, ev = V["S"], V["H"], V["ev"]
+    N = [k for k in S if nominal.listede_mi(k)]
+    E = [k for k in S if k not in N]
+    alt = aa.alt_sektor_haritasi()
+    KG = [k for k in S if sum(bool(ev["likit"].get(u)) or u == k for u in aa.grup_uyeleri(k, ev, alt)[1]) < aa.GRUP_MIN]
+    yaz(f"HİSSE {len(S)}: N {len(N)}, E {len(E)}, kendi geçmişi {len(KG)}")
+    rng = np.random.default_rng(7)
+    T = pd.DataFrame(index=S)
+    for a in ("fk", "fd"):
+        isy = pd.to_numeric(ev[ISY_AD[a]], errors="coerce").reindex(S)
+        isy = isy.where(isy > 0)
+        T[a + "_isy"] = isy
+        for ek in ("", "_anlik", "_geri"):
+            T[a + ek] = pd.Series({k: bizim(H[k], a + ek) for k in S})
+        T[a + "_med"] = pd.Series({k: uygula(H[k], a, {"sure": 5, "bitis": SON, "ust": "canli", "ist": "medyan", "ornek": "haftalik"}) for k in S})
+        T[a + "_gecerli"] = pd.Series({k: float(((x := H[k].loc[H[k].index > BAS5, a]) > 0).mul(x <= SINIR[a]).mean()) for k in S})
+        # A) yöntem
+        tek, cift = E[::2], E[1::2]
+        aday = []
+        for g in izgara():
+            s = pd.Series({k: uygula(H[k], a, g) for k in E})
+            x = _ln(isy.reindex(tek), s.reindex(tek))
+            if len(x) >= 0.7 * isy.reindex(tek).notna().sum():
+                aday.append((float(x.abs().median()), g, s))
+        aday.sort(key=lambda x: x[0])
+        for m, g, s in aday[:4]:
+            y = _ln(isy.reindex(cift), s.reindex(cift))
+            yaz(f"{a} YÖNTEM adayı: medyan |ln| {m:.3f} -> öteki yarı {y.abs().median():.3f}, ±%10 içinde {float(((np.exp(y) - 1).abs() <= .10).mean()):.0%} ({len(y)}), "
+                f"yön {np.exp(y.median()) - 1:+.0%}", {**g, "bitis": str(g["bitis"].date())})
+        g, s = aday[0][1], aday[0][2]
+        y = _ln(isy.reindex(cift), s.reindex(cift))
+        bulundu = ((np.exp(y) - 1).abs() <= .10).mean() >= 0.60
+        yaz(f"{a} yöntem {'BULUNDU' if bulundu else 'BİLİNMİYOR'}")
+        kars = pd.Series({k: uygula(H[k], a, g) for k in S}) if bulundu else T[a]
+        T[a + "_kars"] = kars
+        f = (isy / kars - 1).dropna()
+        T[a + "_fark"] = f
+        tut, uzak = (f.abs() <= .15), (f.abs() > .15) & (f.abs() <= .30)
+        p = tut.mean()
+        yaz(f"{a} EŞLEŞME: {len(f)} hisse, tutuyor {tut.sum()} ({p:.0%}), uzak {uzak.sum()}, tutmuyor {(f.abs() > .30).sum()}; medyan fark {f.median():+.0%}; "
+            f"İşY düşük {int((f < -.15).sum())}, yüksek {int((f > .15).sum())} -> {'TUTUYOR' if p >= .8 else 'KISMEN' if p >= .6 else 'TUTMUYOR'}; "
+            f"İşY boş {int(isy.isna().sum())}, bizde boş {int(kars.isna().sum())}")
+        yaz(f"{a} kümeler: " + "; ".join(f"{ad} {int((f.reindex(kk).dropna().abs() <= .15).sum())}/{f.reindex(kk).notna().sum()} medyan {f.reindex(kk).median():+.0%}"
+                                         for ad, kk in (("N", N), ("E", E), ("kendi geçmişi", KG))))
+        # B) büyütülmüş yıl sonu
+        n, e = _ln(isy.reindex(N), kars.reindex(N)), _ln(isy.reindex(E), kars.reindex(E))
+        bs = [np.median(rng.choice(n, len(n))) - np.median(rng.choice(e, len(e))) for _ in range(5000)]
+        ana = [T.loc[N, a + "_anlik"], T.loc[N, a + "_geri"]]
+        yakin = [int((np.log(isy.reindex(N) / q).abs() < np.log(isy.reindex(N) / T.loc[N, a]).abs()).sum()) for q in ana]
+        yaz(f"{a} BÜYÜTME: N-E medyan fark {n.median() - e.median():+.3f} [%95 {np.percentile(bs, 2.5):+.3f}; {np.percentile(bs, 97.5):+.3f}]; büyütülmüş hesap daha yakın "
+            f"anlık {yakin[0]}/{len(n)}, geriye {yakin[1]}/{len(n)}; hatanın ortalamaya etkisi medyan anlık {(ana[0] / T.loc[N, a] - 1).median():+.1%} (en çok {(ana[0] / T.loc[N, a] - 1).min():+.1%}), "
+            f"geriye {(ana[1] / T.loc[N, a] - 1).median():+.1%} (en çok {(ana[1] / T.loc[N, a] - 1).min():+.1%})")
+        # C) nedenler
+        ned = {}
+        for k in f.index[f.abs() > .15]:
+            i = isy[k]
+            ic = lambda v: pd.notna(v) and abs(i / v - 1) <= .15  # noqa: E731
+            if k in N and (ic(T.at[k, a + "_anlik"]) or ic(T.at[k, a + "_geri"])):
+                ned[k] = "büyütülmüş yıl sonu"
+            elif T.at[k, a + "_gecerli"] < .7:
+                ned[k] = "zarar / sınır üstü"
+            elif ic(T.at[k, a + "_med"]):
+                ned[k] = "uç değer"
+            else:
+                s_ = next((x for x in SURE if x != 5 and ic(uygula(H[k], a, {"sure": x, "bitis": SON, "ust": "canli", "ist": "ortalama", "ornek": "haftalik"}))), None)
+                ned[k] = f"süre {s_}" if s_ else "açıklanamadı"
+        T[a + "_neden"] = pd.Series(ned)
+        yaz(f"{a} NEDEN:", pd.Series(ned).value_counts().to_dict())
+        yaz(f"{a} açıklanamayan:", [(k, round(isy[k], 1), round(T.at[k, a], 1)) for k, v in ned.items() if v == "açıklanamadı"][:40])
+        don = pd.DataFrame({y: {k: bizim_yil(H[k], a, y) for k in E} for y in range(2018, 2027)})
+        yaz(f"{a} E'nin yıllık medyan oranı:", don.median().round(1).to_dict())
+    yaz(T.loc[sorted(set(N) | set(KG)), [c for c in T if not c.endswith(("_med", "_kars"))]].round(2).to_string())
+    T.to_pickle(D / "tablo.pkl")
+    T.to_csv(D / "tablo.csv")
+    is_etki(T, ev, S)
+
+
+def bizim_yil(z, a, y):
+    x = z.loc[str(y), a] if str(y) in z.index.year.astype(str) else pd.Series(dtype=float)
+    x = x[(x > 0) & (x <= SINIR[a])]
+    return x.mean() if len(x) >= 20 else np.nan
+
+
+def is_etki(T, ev, S) -> None:
+    """Adil aralık aynı fiyat ve oranlarla iki kez: İş Yatırım ortalamasıyla ve bizimkiyle."""
+    import types
+
+    import streamlit_app as app
+    from src import metrikler, sirket_raporu as sr
+    alt = aa.alt_sektor_haritasi()
+    b = ev.copy()
+    for a in ("fk", "fd"):
+        v = T[a].dropna()
+        b.loc[v.index, ISY_AD[a]] = v
+    asil = aa.hesapla
+    kayit = threading_local()
+
+    def yakala(*x, **y):
+        kayit.x = (x, y)
+        return asil(*x, **y)
+    aa.hesapla = yakala
+
+    def bir(k):
+        rr = sr.olustur(k, evren_df=ev) if k == "THYAO" else types.SimpleNamespace(bilanco={}, banka=k in metrikler.BANKALAR, metrik={})
+        try:
+            s, f = app.adil_aralik_hesabi(k, rr, ev)
+            x, y = kayit.x
+            return k, s, asil(x[0], b, *x[2:], **y), f
+        except Exception as e:
+            return k, None, None, type(e).__name__
+    from src import finans_adil as fa
+    kodlar = [k for k in ev.index[ev["likit"]] if not fa.finans_mi(ev["sektor"].get(k)) and ev["sektor"].get(k) not in aa.YALNIZ_PDDD]
+    with ThreadPoolExecutor(8) as h:
+        R = [r for r in h.map(bir, kodlar) if r[1] is not None]
+    v1, v2 = [k for k, s, _, _ in R if s["alt"] is not None], [k for k, _, s, _ in R if s["alt"] is not None]
+    iki = {k: (s["orta"], t["orta"], f) for k, s, t, f in R if s["alt"] is not None and t["alt"] is not None}
+    d = pd.Series({k: y / x - 1 for k, (x, y, _) in iki.items()})
+    yaz(f"ETKİ: hesaplanan {len(R)}/{len(kodlar)}; aralığı olan {len(v1)} -> {len(v2)} (giden {len(set(v1) - set(v2))}, gelen {len(set(v2) - set(v1))}); ikisinde de olan {len(d)}: "
+        f"orta değer medyan {d.median():+.1%}, mutlak medyan {d.abs().median():.1%}, >%10 {int((d.abs() > .1).sum())}, >%20 {int((d.abs() > .2).sum())}; "
+        f"fiyata göre yön değişen {sum((x > f) != (y > f) for x, y, f in iki.values())}")
+    yaz("en çok:", [(k, round(iki[k][0], 1), round(iki[k][1], 1), iki[k][2]) for k in d.abs().sort_values(ascending=False).index[:12]])
+    for k, s, t, f in R:
+        if k in ("THYAO", "PGSUS", "TTKOM", "TCELL", "SISE", "AEFES", "TAVHL", "EREGL"):
+            yaz(k, f, "|", *[(m["model"], round(m["fiyatlar"][1], 1), "hedef", round(m["hedef"], 2)) for m in s["modeller"]], s["alt"] and round(s["alt"], 1), s["ust"] and round(s["ust"], 1),
+                "->", *[(m["model"], round(m["fiyatlar"][1], 1), "hedef", round(m["hedef"], 2)) for m in t["modeller"]], t["alt"] and round(t["alt"], 1), t["ust"] and round(t["ust"], 1))
+
+
+def threading_local():
+    import threading
+    return threading.local()
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"evren": is_evren, "indir": lambda: is_indir(int(a[1]), int(a[2])), "kapi": is_kapi}[a[0]]()
+    {"evren": is_evren, "indir": lambda: is_indir(int(a[1]), int(a[2])), "kapi": is_kapi, "sonuc": is_sonuc}[a[0]]()
