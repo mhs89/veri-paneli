@@ -507,7 +507,7 @@ def _eski_tekil(k):
             pass
     d = pd.DataFrame(p)
     if d.empty:
-        return k, pd.Series(dtype=float)
+        return k, pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     d["gun"] = pd.to_datetime(d["HGDG_TARIH"], format="%d-%m-%Y")
     return k, d.drop_duplicates("gun").set_index("gun").sort_index()["PD"].astype(float)
 
@@ -570,7 +570,7 @@ def is_uzun() -> None:
                         t_, c_ = l.reindex(E[::2]).dropna(), l.reindex(E[1::2]).dropna()
                         if len(t_) >= 35 and len(c_) >= 25:
                             son.append((t_.abs().median(), y, str(bit.date()), u, i, c_.abs().median(), (np.exp(c_) - 1).abs().le(.1).mean(), len(c_), c_.median()))
-        son.sort()
+        son.sort(key=lambda r: r[0])
         for r in son[:6]:
             yaz(f"{a} UZUN", [round(float(z), 3) if isinstance(z, float) else z for z in r])
         en = {}
