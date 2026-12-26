@@ -342,8 +342,8 @@ def kisa_neden(s: dict) -> str:
     """İlk ekrandaki kısa neden (fiyatlar tabloda durur, burada yinelenmez)."""
     if s.get("durum") == UCTA:
         tek = len(s["modeller"]) == 1
-        return (("Sonuç" if tek else "Bütün sonuçlar") + " bugünkü fiyattan aşırı uzak. Kâr geçici olarak çok yüksek ya "
-                "da düşük olabilir; " + ("bu fiyatı" if tek else "bu fiyatları") + " adil değer sayma.")
+        return ("Sonuç" if tek else "Bütün sonuçlar") + (" bugünkü fiyattan aşırı uzak, adil değer sayılmaz. Kâr geçici "
+                                                         "olarak çok yüksek ya da düşük olabilir.")
     if s.get("durum") == GENIS:
         return GENIS_NEDEN
     if s.get("durum") != AYRISIK:
@@ -352,12 +352,11 @@ def kisa_neden(s: dict) -> str:
     dusuk, yuksek = m[0], m[-1]
     ad = lambda x: YONTEM_ADI.get(x["model"], (x["model"],))[0]  # noqa: E731
     if dusuk["potansiyel"] < 0 < yuksek["potansiyel"]:
-        metin = f"{ad(yuksek)} ucuz, {ad(dusuk)[0].lower() + ad(dusuk)[1:]} pahalı görünüyor; tek bir aralık yanıltıcı olur."
+        metin = f"{ad(yuksek)} ucuz, {ad(dusuk)[0].lower() + ad(dusuk)[1:]} pahalı görünüyor."
     else:
-        metin = "Yöntemlerin verdiği fiyatlar birbirinden çok uzak; tek bir aralık yanıltıcı olur."
+        metin = "Yöntemlerin verdiği fiyatlar birbirinden çok uzak."
     if any((x.get("borc_orani") or 0) > 1 for x in m):
-        metin += (" Net borcu piyasa değerinden büyük olduğu için borcu sayan yöntemin sonucu küçük değişikliklerle "
-                  "bile çok oynar.")
+        metin += " Net borcu piyasa değerinden büyük, bu yüzden borcu sayan sonuç küçük değişiklikle bile çok oynar."
     return metin
 
 

@@ -2512,7 +2512,7 @@ def adil_deger_bolumu(kod: str, r) -> None:
         st.markdown(f"**Ortak sonuç çıkmadı.** {adil_deger_nedeni(s)}")
     elif (s.get("belirsizlik") or 0) > BELIRSIZ_FARK:
         st.markdown(f"**Belirsiz.** Modeller birbirinden {s['belirsizlik'] * 100:.0f} puan ayrışıyor; "
-                    "tek bir adil fiyat vermek yanıltıcı olur. Yukarıdaki aralığa bakın.")
+                    "tek bir adil fiyat vermek yanıltıcı olur. Yukarıdaki hesaba bakın.")
     else:
         c1, c2 = st.columns(2)
         c1.metric("Modellerin ortancası", f"{s['potansiyel'] * 100:+.0f}%")
@@ -2830,7 +2830,7 @@ def yontem_tablosu(s: dict) -> None:
     genis = s["durum"] == aa.GENIS
     hucreler = []
     for x in satirlar:
-        h = ((f"{_tl_kisa(x['alt'])}–{_tl_kisa(x['ust'])}", _tl_kisa(x["orta"])) if genis
+        h = ((f"<span style='white-space:nowrap'>{_tl_kisa(x['alt'])}–{_tl_kisa(x['ust'])}</span>", _tl_kisa(x["orta"])) if genis
              else (_tl_kisa(x["orta"]), fark_metni(x["fark"], 0)))
         ad = f"{x['ad']} <span class='sonuk'>{x['oran']}</span>"
         if x["sayildi"]:
@@ -2839,8 +2839,8 @@ def yontem_tablosu(s: dict) -> None:
             notu = "" if ucta else "<br><span class='sonuk'>aşırı uçta, sayılmadı</span>"
             hucreler.append([ad + notu] + [f"<span class='sonuk'>{v}</span>" for v in h])
     bolum("Adil değer", "TL, güvenilir sonuç yok" if ucta else "TL, yöntemlere göre")
-    tablo(hucreler, ["Yöntem", *(("Aralık", "Ortası") if genis else ("Adil fiyat", "Bugünkü fiyata göre"))])
-    st.markdown(aa.kisa_neden(s))
+    tablo(hucreler, ["Yöntem", *(("Aralık", "Ortası") if genis else ("Sonuç" if ucta else "Adil fiyat", "Fiyata göre"))])
+    st.markdown(f"<div style='margin-top:8px'>{aa.kisa_neden(s)}</div>", unsafe_allow_html=True)
 
 
 def _kisa_tl(v) -> str:

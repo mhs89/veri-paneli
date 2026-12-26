@@ -189,7 +189,7 @@ def test_genis_aralikta_yontemler_uzak_denmez():
 def test_uctaki_yontem_sayilmadi_diye_ayrilir():
     s = _sonuc(100, ("F/K", (240, 250, 260)), ("FD/FAVÖK", (210, 220, 230)))
     assert s["durum"] == aa.UCTA and not any(x["sayildi"] for x in aa.yontem_fiyatlari(s))
-    assert aa.kisa_neden(s).startswith("Bütün sonuçlar") and "bu fiyatları adil değer sayma" in aa.kisa_neden(s)
+    assert aa.kisa_neden(s).startswith("Bütün sonuçlar") and "adil değer sayılmaz" in aa.kisa_neden(s)
     assert aa.kisa_neden(_sonuc(100, ("F/K", (240, 250, 260)))).startswith("Sonuç bugünkü")
     s = _sonuc(100, ("PD/DD–ROE", (290, 300, 310)), ("F/K", (55, 60, 65)), ("FD/FAVÖK", (110, 120, 130)))
     y = aa.yontem_fiyatlari(s)
