@@ -156,7 +156,7 @@ def thyao_canli():
     """THYAO'nun 25.12.2026 rakamları (KAP ile tutan): havayolunda emsal az, iki yöntem de kendi geçmişine göre."""
     ortak = dict(sektor="Havayolu", favok_marji=0.1225, net_marj=0.0943, hacim_3a_mn_usd=200)
     ev = pd.DataFrame({
-        "THYAO": dict(ortak, fk=4.0, fd_favok=7.65, pddd=0.41, roe=0.1187, fk_tarihsel_ort=5.43, fd_favok_tarihsel_ort=6.87,
+        "THYAO": dict(ortak, fk=3.965, fd_favok=7.65, pddd=0.41, roe=0.1187, fk_tarihsel_ort=5.43, fd_favok_tarihsel_ort=6.87,
                       favok_soy=152581862310.0, net_borc=697273e6, azinlik=0.0, piyasa_degeri_mn_tl=465405.0),
         "PGSUS": dict(ortak, fk=8.0, fd_favok=6.0, fk_tarihsel_ort=7.5, fd_favok_tarihsel_ort=6.0,
                       piyasa_degeri_mn_tl=1e5)}).T.infer_objects()
