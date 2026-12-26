@@ -363,6 +363,8 @@ def is_sonuc() -> None:
     alt = aa.alt_sektor_haritasi()
     KG = [k for k in S if sum(bool(ev["likit"].get(u)) or u == k for u in aa.grup_uyeleri(k, ev, alt)[1]) < aa.GRUP_MIN]
     yaz(f"HİSSE {len(S)}: N {len(N)}, E {len(E)}, kendi geçmişi {len(KG)}")
+    pc = pd.Series({k: H[k]["pd"].iloc[-1] / (sum(KRD.values()) / KRD[k] if k in KRD else 1) for k in S}) / pd.to_numeric(ev["oran_pd_tl"], errors="coerce").reindex(S)
+    yaz("son haftanın piyasa değeri / canlı: medyan", round(pc.median(), 3), "±%10 dışında", pc[(pc - 1).abs() > .1].round(2).to_dict())
     rng = np.random.default_rng(7)
     T = pd.DataFrame(index=S)
     for a in ("fk", "fd"):
