@@ -22,6 +22,8 @@ import pandas as pd
 from src import adil_aralik as aa, genis_kur as gk, genis_veri as gv, kap_bilanco as kb, kap_denetimi as kd, nominal, oranlar as orn, tms29
 
 D = Path("cikti")
+_e = Path("eski/haftalik.pkl")
+ESKI_S = set(pickle.load(open(_e, "rb"))["S"]) if _e.exists() else set()
 SON, BAS5 = pd.Timestamp("2026-12-25"), pd.Timestamp("2021-12-24")
 SINIR = {"fk": 40.0, "fd": 25.0}
 ISY_AD = {"fk": "fk_tarihsel_ort", "fd": "fd_favok_tarihsel_ort"}
@@ -85,12 +87,11 @@ def is_evren() -> None:
         if g is None or fa.finans_mi(g) or g in aa.YALNIZ_PDDD:
             continue
         cg = ceyrek_gun(yayin(ls, k))
-        eski = [g_ for q, g_ in cg.items() if g_ < "2022-02-01"]
-        if not eski:
+        if k in ESKI_S or not [g_ for q, g_ in cg.items() if g_ < "2024-12-20"]:
             continue
         aday.append(k)
         for q in cg:
-            if q >= (2016, 4) and not any(var.get(f"{a}|{AN(q)}") for a in adlar(k)):
+            if q >= (2020, 4) and not any(var.get(f"{a}|{AN(q)}") for a in adlar(k)):
                 eksik.append((k, q))
     pickle.dump({"ev": ev, "aday": aday, "eksik": sorted(eksik, key=lambda x: (x[1], x[0]), reverse=True)}, open(D / "evren.pkl", "wb"))
     yaz("evren", len(ev), "likit", int(ev["likit"].sum()), "5 yıl önce raporu olan aday", len(aday), "eksik KAP raporu", len(eksik),
@@ -264,8 +265,10 @@ def is_kapi() -> None:
         if len(z):
             H[k] = z
     son5 = {k: z.loc[z.index > BAS5] for k, z in H.items()}
-    kaps = {k: z["var"].mean() if len(z) >= 200 else 0.0 for k, z in son5.items()}
-    S = [k for k in H if kaps[k] >= 0.80]
+    kaps = {k: z["var"].mean() if len(z) else 0.0 for k, z in son5.items()}
+    gecerli = {k: {a: int(((z[a] > 0) & (z[a] <= SINIR[a])).sum()) for a in ("fk", "fd")} for k, z in son5.items()}
+    S = [k for k in H if max(gecerli[k].values()) >= 104]
+    yaz("geçerli hafta 104 altı:", {k: v for k, v in gecerli.items() if k not in S})
     yaz("aday", len(o.aday), "fiyatı gelen", len(H), "S (5 yıl kapsama >= %80)", len(S), "dışarıda", [(k, round(kaps.get(k, 0), 2)) for k in o.aday if k not in S])
     # Kapı 1: bugünkü oranlar canlı ile (aynı piyasa değeriyle, fiyat günü farkı girmesin)
     sap, bak = [], {"fk": 0, "fd": 0}
@@ -303,7 +306,7 @@ def is_kapi() -> None:
     yaz("KAPI2 sermaye ±%1:", round(1 - kotu / max(top, 1), 4), top, ser[:60])
     pdf = [(k, round(float((f["pd"] / (f["ham"] * f["sermaye"]) * 1.0).median()), 6)) for k, f in list(o.f.items())[:5]]
     yaz("PD birimi", pdf, "birim düzeltilen", sorted(set(o.duzeltilen))[:20])
-    pickle.dump({"S": S, "H": H, "ev": o.ev, "kapi": {**oran, "sermaye": 1 - kotu / max(top, 1)}}, open(D / "haftalik.pkl", "wb"))
+    pickle.dump({"S": S, "H": H, "ev": o.ev, "sap": sap, "kapi": {**oran, "sermaye": 1 - kotu / max(top, 1)}}, open(D / "haftalik.pkl", "wb"))
 
 
 # ------------------------------------------------------------------ 4. kıyas
@@ -583,6 +586,41 @@ def is_uzun() -> None:
             yaz(k, "İşY", [round(float(ev.at[k, ISY_AD[a]]), 2) for a in ("fk", "fd")], "yıllık ort", {a: {y: round(float(m), 1) for y, m in U[k][a].where((U[k][a] > 0) & (U[k][a] <= SINIR[a])).groupby(U[k].index.year).mean().items() if pd.notna(m)} for a in ("fk", "fd")})
 
 
+def is_tohum() -> None:
+    """Eski (115) + yeni hisselerin haftalık çarpanları -> tek dosya. Bugünkü oranı canlıyla ±%3 tutmayan oran dosyaya girmez."""
+    import gzip
+    A, B = pickle.load(open("eski/haftalik.pkl", "rb")), pickle.load(open(D / "haftalik.pkl", "rb"))
+    haf = [d.date().isoformat() for d in pd.date_range(BAS5 + pd.Timedelta(days=7), SON, freq="W-FRI")]
+    out, say, cik = {"fk": {}, "fd": {}}, {}, []
+    for V in (A, B):
+        ev = V["ev"]
+        for k in V["S"]:
+            z = V["H"][k]
+            x = z.attrs["soy"].get(z["q"].iloc[-1])
+            r = ev.loc[k]
+            p = pd.to_numeric(r.get("oran_pd_tl"), errors="coerce") * (sum(KRD.values()) / KRD[k] if k in KRD else 1)
+            for a, c in (("fk", "fk"), ("fd", "fd_favok")):
+                if x is None or pd.isna(p) or pd.isna(r.get(c)):
+                    b = None
+                else:
+                    b = (p / x["net"] if x["net"] else None) if a == "fk" else ((p + x["nb"] + (x["az"] or 0)) / x["favok"] if x["favok"] and x["nb"] is not None else None)
+                if r.get("oran_kaynak") != "hesap" or b is None or abs(b / float(r[c]) - 1) > .03:
+                    cik.append((k, a, None if b is None else round(b, 2), r.get(c), r.get("son_ceyrek"))); continue
+                w = z.loc[z.index > BAS5, a]
+                w = w.groupby(w.index.to_period("W-FRI")).last()
+                d = {t.end_time.date().isoformat(): v for t, v in w.items()}
+                v = [None if h not in d or not 0 < d[h] <= SINIR[a] else round(float(d[h]), 2) for h in haf]
+                if sum(y is not None for y in v) >= 104:
+                    out[a][k] = v
+    yaz("TOHUM hafta", len(haf), haf[0], haf[-1], {a: len(v) for a, v in out.items()}, "bugünkü oranı canlıyla tutmadığı için dışarıda", cik)
+    m = {"surum": 1, "haftalar": haf, **out}
+    ham = json.dumps(m, separators=(",", ":")).encode()
+    with open("carpan_gecmisi_ilk.json.gz", "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as g:
+        g.write(ham)
+    yaz("ort:", {k: (round(np.nanmean([y for y in out["fk"][k] if y]), 2) if k in out["fk"] else None, round(np.nanmean([y for y in out["fd"][k] if y]), 2) if k in out["fd"] else None)
+                for k in ("THYAO", "PGSUS", "SISE", "EREGL", "ARCLK", "KCHOL", "TUPRS")})
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"evren": is_evren, "indir": lambda: is_indir(int(a[1]), int(a[2])), "kapi": is_kapi, "sonuc": is_sonuc, "uzun": is_uzun}[a[0]]()
+    {"evren": is_evren, "indir": lambda: is_indir(int(a[1]), int(a[2])), "kapi": is_kapi, "sonuc": is_sonuc, "uzun": is_uzun, "tohum": is_tohum}[a[0]]()

@@ -1,0 +1,77 @@
+name: Carpan gecmisi tohumu (yalniz test dali)
+on:
+  push:
+    branches: [claude/carpan-gecmisi]
+    paths: [".github/tohum_adim"]
+permissions: {contents: write, actions: read}
+env: {GENIS_KOSU: "51947870821", ESKI_KOSU: "51950166909", GH_TOKEN: "${{ github.token }}"}
+jobs:
+  evren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with: {token: "${{ secrets.KISISEL_TOKEN }}"}
+      - name: Yalniz hesaplanmis oranlar kalsin
+        run: |
+          cp data/oranlar.csv /tmp/oranlar.csv
+          rm -rf _kisisel portfoy raporlar data
+          git checkout -q -- .
+          mkdir -p data/genis cikti eski && cp /tmp/oranlar.csv data/oranlar.csv
+          gh run download $GENIS_KOSU -R $GITHUB_REPOSITORY -n genis-tum -D data/genis
+          gh run download $ESKI_KOSU -R $GITHUB_REPOSITORY -n sonuc -D eski
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -m src.tarihsel_ortalama evren 2> hata.log || (tail -15 hata.log; exit 1)
+      - uses: actions/upload-artifact@v4
+        with: {name: evren, path: cikti, retention-days: 7}
+  indir:
+    needs: evren
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: {p: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: |
+          mkdir -p data/genis cikti
+          gh run download $GENIS_KOSU -R $GITHUB_REPOSITORY -n genis-tum -D data/genis
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n evren -D cikti
+          cp cikti/liste_ek.json data/genis/ && rm cikti/liste_ek.json
+      - run: python -m src.tarihsel_ortalama indir ${{ matrix.p }} 14 2> hata.log || (tail -15 hata.log; exit 1)
+      - run: rm cikti/evren.pkl
+      - uses: actions/upload-artifact@v4
+        with: {name: "parca-${{ matrix.p }}", path: cikti, retention-days: 7}
+  hesap:
+    needs: indir
+    if: always() && needs.indir.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with: {token: "${{ secrets.KISISEL_TOKEN }}"}
+      - run: |
+          cp data/oranlar.csv /tmp/oranlar.csv
+          rm -rf _kisisel portfoy raporlar data
+          git checkout -q -- .
+          mkdir -p data/genis cikti eski && cp /tmp/oranlar.csv data/oranlar.csv
+          gh run download $GENIS_KOSU -R $GITHUB_REPOSITORY -n genis-tum -D data/genis
+          gh run download $ESKI_KOSU -R $GITHUB_REPOSITORY -n sonuc -D eski
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -D indirilen
+          cp indirilen/evren/evren.pkl cikti/; cp indirilen/evren/liste_ek.json data/genis/
+          mv indirilen/parca-* cikti/
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python -m src.tarihsel_ortalama kapi 2> hata.log || (tail -15 hata.log; exit 1)
+      - run: python -m src.tarihsel_ortalama tohum 2> hata.log || (tail -15 hata.log; exit 1)
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f carpan_gecmisi_ilk.json.gz; git commit -qm "Carpan gecmisi tohumu [skip ci]"; git push -q
