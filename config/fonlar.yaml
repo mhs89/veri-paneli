@@ -148,7 +148,7 @@ kovalar:
     kiyas: {tur: endeks, kod: XU100, ad: "BIST 100 (temettü dahil)"}
     stopaj: 0.0
     ad_gruplar: [["HİSSE SENEDİ"]]
-    ad_haric: ["YABANCI", "ENDEKS", "AMERİKA", "AVRUPA", "GLOBAL", "BANKA", "TEKNOLOJİ", "SEKTÖR", "HALKA ARZ", "BLOK", "METAL", "ENERJİ", "SANAYİ", "BIST 30", "BIST-30", "BIST 100 DIŞI", "KOÇ", "HOLDİNG", "İŞTİRAK", "TOPLULUĞU"]
+    ad_haric: ["YABANCI", "ENDEKS", "AMERİKA", "AVRUPA", "BANKA", "TEKNOLOJİ", "SEKTÖR", "HALKA ARZ", "BLOK", "METAL", "ENERJİ", "SANAYİ", "BIST 30", "BIST-30", "BIST 100 DIŞI", "KOÇ", "HOLDİNG", "İŞTİRAK", "TOPLULUĞU"]
     ana_varlik: [hs, byf]
     ana_en_az: 0.80
     alt_sinir_tl: 500000000
@@ -299,5 +299,6 @@ kapsam_disi:
   - {anahtar: para, tur: ["PARA PİYASASI"], metin: "Faizli para piyasası fonu: parası repo, mevduat ve kısa vadeli borçlanmada. Puanlanmıyor; faizsiz karşılığı aşağıdaki katılım para piyasası fonları."}
   - {anahtar: borc, tur: ["BORÇLANMA"], metin: "Tahvil ve bono fonu: parası faizli borçlanma araçlarında. Puanlanmıyor; faizsiz karşılığı aşağıdaki kira sertifikası fonları."}
   - {anahtar: kucuk, ad: [" DIŞI ", "HALKA ARZ"], metin: "Endeks dışı küçük ya da yeni halka açılan hisselere bağlı fon. Küçük hisse sıkışık günde zor satılır; puanlanmıyor."}
+  - {anahtar: endeks, ad: ["MODEL PORTFÖY", "TLREF"], metin: "Borsa yatırım fonu; izlediği endeks (model portföy ya da gecelik faiz) puanlanan endeksler arasında değil."}
   - {anahtar: konu, tur: ["DEĞİŞKEN", "KARMA", "FON SEPETİ", "KATILIM", "HİSSE"], metin: "Tek konuya, sektöre ya da gruba bağlı fon. İnişleri sert olduğu ve adil karşılaştırması kurulamadığı için puanlanmıyor."}
   - {anahtar: diger, metin: "Bu fonun türü puanlanmıyor."}

@@ -222,15 +222,35 @@ def en_kotu_hafta(fon: pd.Series, yil: float = 1) -> float | None:
     return float(h.min()) if len(h) > 20 else None
 
 
+KARISIM_KATKI = 0.02      # bir parça ancak açıklanan payı en az 2 puan artırıyorsa karışımda kalır
+
+
 def karisim_bul(fon: pd.Series, parcalar: dict[str, pd.Series], yil: float = 3) -> dict:
     """Fonun haftalık hareketine en çok benzeyen sabit karışım (Sharpe tarz analizi): paylar >= 0, toplam 1, fark
-    getirisinin OYNAKLIĞI en az. Ortalama farkı bilerek kullanılmaz: geride kalmak karışımla örtülmesin.
+    getirisinin OYNAKLIĞI en az. Ortalama farkı bilerek kullanılmaz: geride kalmak karışımla örtülmesin. Açıklamaya
+    KARISIM_KATKI'dan az katan parça atılır (en azı önce): hareketi küçük olan doların payı gürültüyle şişip kıyası
+    aşağı çekmesin (27.12.2026 ilk koşusu: dövizi olmayan fonlarda %30-60 dolar çıktı).
     {pay: {ad: 0..1}, aciklama: açıklanan pay (R²), artik: yıllık artık oynaklık}. Değerleme gecikmesi 0-2 gün denenir."""
     from itertools import combinations
     f = pencere(_temiz(fon), yil)
     adlar, en_iyi = list(parcalar), None
     if len(f) < 250 or not adlar:
         return {}
+
+    def coz(S, b, v, izin):
+        """İzin verilen parçalarla en iyi karışım: (artık varyans, {sıra: pay}). 6 parçada 63 alt küme: kesin çözüm."""
+        iyi = None
+        for n in range(1, len(izin) + 1):
+            for alt in combinations(izin, n):
+                i = list(alt)
+                K = np.block([[S[np.ix_(i, i)], np.ones((n, 1))], [np.ones((1, n)), np.zeros((1, 1))]])
+                w = np.linalg.lstsq(K, np.append(b[i], 1.0), rcond=None)[0][:n]
+                if (w < -1e-9).any() or abs(w.sum() - 1) > 1e-6:
+                    continue
+                artik = v - 2 * float(w @ b[i]) + float(w @ S[np.ix_(i, i)] @ w)
+                if iyi is None or artik < iyi[0] - 1e-12:
+                    iyi = (artik, {j: float(x) for j, x in zip(i, w) if x > 0.0005})
+        return iyi
     for g in range(3):
         d = pd.concat([f] + [_kaydir(_temiz(parcalar[a]), f.index, g) for a in adlar], axis=1, keys=["_f"] + adlar).dropna()
         h = d.resample("W-FRI").last().pct_change(fill_method=None).dropna()
@@ -238,19 +258,19 @@ def karisim_bul(fon: pd.Series, parcalar: dict[str, pd.Series], yil: float = 3) 
             continue
         c = h.cov() * 52
         S, b, v = c.loc[adlar, adlar].to_numpy(), c.loc[adlar, "_f"].to_numpy(), float(c.loc["_f", "_f"])
-        for n in range(1, len(adlar) + 1):          # 6 parçada 63 alt küme: kesin çözüm, ek kütüphane gerekmez
-            for alt in combinations(range(len(adlar)), n):
-                i = list(alt)
-                K = np.block([[S[np.ix_(i, i)], np.ones((n, 1))], [np.ones((1, n)), np.zeros((1, 1))]])
-                w = np.linalg.lstsq(K, np.append(b[i], 1.0), rcond=None)[0][:n]
-                if (w < -1e-9).any() or abs(w.sum() - 1) > 1e-6:
-                    continue
-                artik = v - 2 * float(w @ b[i]) + float(w @ S[np.ix_(i, i)] @ w)
-                if en_iyi is None or artik < en_iyi[0] - 1e-12:
-                    en_iyi = (artik, {adlar[j]: float(x) for j, x in zip(i, w)}, v)
-    if en_iyi is None or en_iyi[2] <= 0:
+        if v <= 0:
+            continue
+        s = coz(S, b, v, range(len(adlar)))
+        while len(s[1]) > 1:
+            eksik = min((coz(S, b, v, [j for j in s[1] if j != at]) for at in s[1]), key=lambda x: x[0])
+            if (eksik[0] - s[0]) / v >= KARISIM_KATKI:
+                break
+            s = eksik
+        if en_iyi is None or s[0] < en_iyi[0] - 1e-12:
+            en_iyi = (s[0], {adlar[j]: x for j, x in s[1].items()}, v)
+    if en_iyi is None:
         return {}
-    return {"pay": {a: round(x, 4) for a, x in en_iyi[1].items() if x > 0.0005},
+    return {"pay": {a: round(x, 4) for a, x in en_iyi[1].items()},
             "aciklama": 1 - max(en_iyi[0], 0.0) / en_iyi[2], "artik": math.sqrt(max(en_iyi[0], 0.0))}
 
 
@@ -962,7 +982,7 @@ def main() -> None:
     if len(v["bekletilen"]) == len(ayar_oku()["kovalar"]):
         print("VERİ HATASI: hiçbir kova hesaplanamadı, sonuç kaydedilmiyor")
         sys.exit(2)
-    (CIKTI / "fonlar.json").write_text(json.dumps(v, ensure_ascii=False, indent=1), encoding="utf-8")
+    (CIKTI / "fonlar.json").write_text(json.dumps(v, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 if __name__ == "__main__":

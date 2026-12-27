@@ -278,6 +278,13 @@ def test_karisim_bulunur_ve_gecikmeye_dayanir():
         assert sum(b["pay"].values()) == pytest.approx(1, abs=.01) and b["aciklama"] > .95 and min(b["pay"].values()) > 0
 
 
+def test_katkisi_kucuk_parca_atilir():
+    """Dövizi olmayan sakin fonda dolar payı çıkmaz; gerçekten dolar tutan fonda kalır."""
+    p = _parcalar()
+    assert "dolar" not in fn.karisim_bul(_karma(p, {"hisse": .3, "kira": .7}, gurultu=.002), p)["pay"]
+    assert fn.karisim_bul(_karma(p, {"dolar": .7, "para": .3}, gurultu=.0005), p)["pay"]["dolar"] == pytest.approx(.7, abs=.05)
+
+
 def test_karisim_kiyasi_geride_kalmayi_ortmez():
     """Yılda 6 puan geride kalan fonun farkı karışıma yedirilmez (ortalama getiri karışımı seçerken kullanılmaz)."""
     p = _parcalar()
