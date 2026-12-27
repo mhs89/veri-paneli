@@ -26,7 +26,7 @@ def _kodlar(kova, *adlar):
 
 
 def test_ayar_tutarli_ve_altin_yok():
-    assert list(K) == ["kira", "katilim", "yabanci", "hisse_endeks", "hisse_aktif", "bist30"]
+    assert list(K) == ["kira", "katilim", "yabanci", "hisse_endeks", "hisse_aktif", "bist30", "coklu_katilim", "degisken", "sepet"]
     for k in K.values():
         assert sum(k["agirlik"].values()) == 100 and set(k["agirlik"]) == set(k["olcek"])
         assert k["ad"] and k["aciklama"] and k["pay_notu"]
@@ -222,7 +222,7 @@ def test_hesapla_bozuk_kovada_onceki_kalir(monkeypatch):
         monkeypatch.setattr(fn, ad, lambda *a, **k: None)
     monkeypatch.setattr("time.sleep", lambda s: None)
     v = fn.hesapla(AYAR, {"surum": 2, "kovalar": {"kira": {"lider": "KTV", "fonlar": []}}})
-    assert v["kovalar"] == {"kira": {"lider": "KTV", "fonlar": []}} and len(v["bekletilen"]) == 6
+    assert v["kovalar"] == {"kira": {"lider": "KTV", "fonlar": []}} and len(v["bekletilen"]) == 9
 
 
 def test_ozet_satirlari_kisa(monkeypatch):
@@ -237,3 +237,150 @@ def test_dene_dataframe_ve_bos(monkeypatch):
     assert fn._dene(lambda: df, "x") is df
     say = []
     assert fn._dene(lambda: say.append(1) or {}, "y") is None and len(say) == 3
+
+
+# ------------------------------------------------------------------ 27.12.2026: karışık fonlar ve kodla arama
+
+def _tur(kova, *ciftler):
+    u = [{"fund_code": f"F{i}", "name": a, "applied_fee": 1.0, "fund_category": t} for i, (a, t) in enumerate(ciftler)]
+    return [x["name"] for x in fn.adaylar(u, K[kova], AYAR)]
+
+
+def test_karisik_adaylar_tek_konu_ve_serbest_almaz():
+    d, s, k = "Değişken Şemsiye Fonu", "Fon Sepeti Şemsiye Fonu", "Katılım Şemsiye Fonu"
+    assert _tur("degisken", ("İŞ PORTFÖY TEMKİNLİ DEĞİŞKEN FON", d), ("AK PORTFÖY ROBOTİK TEKNOLOJİLER DEĞİŞKEN FON", d), ("X PORTFÖY SERBEST (DEĞİŞKEN) FON", d),
+                ("TERA PORTFÖY BİRİNCİ DEĞİŞKEN FON", d), ("YAPI KREDİ PORTFÖY KARMA FON", "Karma Şemsiye Fonu"), ("KARE PORTFÖY DEĞİŞKEN (DÖVİZ) FONU", d)) \
+        == ["İŞ PORTFÖY TEMKİNLİ DEĞİŞKEN FON", "YAPI KREDİ PORTFÖY KARMA FON"]
+    assert _tur("sepet", ("HSBC PORTFÖY BİRİNCİ FON SEPETİ FONU", s), ("İŞ PORTFÖY GÜMÜŞ FON SEPETİ FONU", s)) == ["HSBC PORTFÖY BİRİNCİ FON SEPETİ FONU"]
+    ka = "KUVEYT TÜRK PORTFÖY BİRİNCİ KATILIM (TL) FONU"
+    assert _tur("coklu_katilim", (ka, k), ("KUVEYT TÜRK PORTFÖY ALTIN KATILIM FONU", k), ("A PORTFÖY PARA PİYASASI KATILIM (TL) FONU", k),
+                ("B KATILIM HİSSE SENEDİ FONU", "Hisse Senedi Şemsiye Fonu")) == [ka]
+
+
+def _parcalar(gun=780, tohum=5):
+    r, idx = np.random.default_rng(tohum), pd.bdate_range("2023-12-01", periods=gun)
+    ey = {"hisse": (.0010, .016), "dunya": (.0012, .010), "altin": (.0014, .011), "dolar": (.0006, .003), "kira": (.0014, .0006), "para": (.0015, .0002)}
+    return {a: pd.Series(100 * np.cumprod(1 + r.normal(m, s, gun)), index=idx) for a, (m, s) in ey.items()}
+
+
+def _karma(p, pay, fark=0.0, gurultu=0.0005, tohum=9):
+    d = pd.concat({a: p[a].pct_change().fillna(0) * w for a, w in pay.items()}, axis=1).sum(axis=1)
+    g = np.random.default_rng(tohum).normal(0, gurultu, len(d))
+    return (1 + d + fark / 252 + g).cumprod() * 10
+
+
+def test_karisim_bulunur_ve_gecikmeye_dayanir():
+    p = _parcalar()
+    f = _karma(p, {"hisse": .5, "altin": .2, "para": .3})
+    for seri in (f, f.shift(1).dropna()):               # TEFAS fiyatı bir gün geriden gelir
+        b = fn.karisim_bul(seri, p)
+        assert b["pay"]["hisse"] == pytest.approx(.5, abs=.03) and b["pay"]["altin"] == pytest.approx(.2, abs=.03)
+        assert sum(b["pay"].values()) == pytest.approx(1, abs=.01) and b["aciklama"] > .95 and min(b["pay"].values()) > 0
+
+
+def test_karisim_kiyasi_geride_kalmayi_ortmez():
+    """Yılda 6 puan geride kalan fonun farkı karışıma yedirilmez (ortalama getiri karışımı seçerken kullanılmaz)."""
+    p = _parcalar()
+    pay = {"hisse": .4, "para": .6}
+    for fark in (0.0, -0.06):
+        f = _karma(p, pay, fark)
+        b = fn.karisim_bul(f, p)
+        d = fn.hizala(f, fn.karisim_serisi(b["pay"], p), 3)
+        assert (fn.yillik(d["f"]) - fn.yillik(d["k"])) / (1 + fn.yillik(d["k"])) == pytest.approx(fark, abs=.02)
+
+
+def test_aciklanamayan_fon_elenir_sakin_fon_elenmez():
+    p = _parcalar()
+    r = np.random.default_rng(3).normal(.001, .02, 780)
+    b = fn.karisim_bul(pd.Series(np.cumprod(1 + r), index=p["para"].index), p)
+    s = {"kod": "X", "ucret": 2.0, "buyukluk": 1e9, "gun": 780, "hisse_pay": .1, "faizli_pay": .5, "puan": 50}
+    assert "açıklanamıyor" in fn.eleme({**s, "aciklama": b["aciklama"], "artik": b["artik"]}, K["degisken"])
+    assert fn.eleme({**s, "aciklama": .2, "artik": .01}, K["degisken"]) == ""     # faizde duran fon: oynama zaten çok küçük
+
+
+def test_en_zayif_aylar_faiz_agirlikli_fonda_da_olculur():
+    p = _parcalar()
+    d = pd.concat([p["para"] * 1.0, p["para"]], axis=1, keys=["f", "k"])
+    assert fn.aktif_olcum(d)["kotu_donem"] is None and fn.aktif_olcum(d, en_zayif=1 / 3)["kotu_ay"] in (11, 12)
+
+
+def test_karisik_fon_guvenlik_elemeleri():
+    s = {"kod": "X", "ucret": 2.0, "buyukluk": 1e9, "gun": 780, "faizli_pay": .5, "puan": 50, "aciklama": .9, "artik": .02}
+    k = K["degisken"]
+    assert fn.eleme(s, k) == "" and fn.eleme({**s, "faizli_pay": 1.0}, k) == ""     # faizli pay yalnız bilgi
+    assert "zor satılan" in fn.eleme({**s, "zor_satilan_pay": .58}, k) and "vadeli" in fn.eleme({**s, "vadeli_pay": .64}, k)
+    assert "faizli" in fn.eleme({**s, "faizli_pay": .3}, K["coklu_katilim"]) and "gerisinde" in fn.eleme({**s, "takip_fark": -.07}, k)
+    assert fn.eleme({**s, "ucret": 2.3}, K["sepet"]) == "ücreti yüksek"
+
+
+def test_karisim_parcasi_eksikse_kiyas_kurulmaz(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    p = _parcalar(1200)
+    monkeypatch.setattr(fn, "endeks_serisi", lambda k, b: p["hisse"])
+    monkeypatch.setattr(fn, "dunya_serisi", lambda k, b: p["dunya"])
+    monkeypatch.setattr(fn, "dolar_serisi", lambda b: p["dolar"])
+    assert "para" in fn.karisim_parcalari(AYAR, {"bas": "2021-12-01", "akran": {"kira": p["kira"]}})
+    tam = fn.karisim_parcalari(AYAR, {"bas": "2021-12-01", "akran": {"kira": p["kira"], "katilim": p["para"]}})
+    assert list(tam) == list(AYAR["karisim_parcalari"])
+
+
+def test_karisik_kova_uctan_uca(monkeypatch):
+    p = _parcalar(1200)
+    fonlar = {"IYI": _karma(p, {"hisse": .3, "para": .7}, 0.02), "KOTU": _karma(p, {"hisse": .3, "para": .7}, -0.12), "TAHVIL": p["kira"]}
+    monkeypatch.setattr(fn, "fon_gecmis", lambda k: fonlar[k])
+    monkeypatch.setattr(fn, "fon_buyuklugu", lambda k: 3e9)
+    u = [{"fund_code": k, "name": f"{k} PORTFÖY BİRİNCİ DEĞİŞKEN FON", "applied_fee": 2.0, "fund_category": "Değişken Şemsiye Fonu"} for k in fonlar]
+    ortak = {"ucretler": u, "byfler": [], "gecmis": {}, "dagilim": {k: {"hs": .1, "dt": .9} for k in fonlar}, "tufe": None, "kap": None,
+             "bas": "2021-12-01", "parcalar": p, "anahtar": "degisken"}
+    r = fn.kova_hesapla({**K["degisken"], "taze_en_az": 1}, AYAR, ortak)
+    f = {x["kod"]: x for x in r["fonlar"]}
+    assert r["lider"] in ("IYI", "TAHVIL") and f["IYI"]["uygun"] and f["IYI"]["takip_fark"] > 0 and f["IYI"]["faizli_pay"] == .9
+    assert f["KOTU"]["neden"] == "aynı karışımın çok gerisinde kaldı" and f["TAHVIL"]["uygun"] and "karisim" in f["TAHVIL"]
+    assert any("[" in x for x in fn.tani_satirlari({"kovalar": {"degisken": r}}))
+
+
+def _dizin():
+    u = [{"fund_code": k, "name": a, "applied_fee": 1.5, "fund_category": t} for k, a, t in [
+        ("SER", "A PORTFÖY X SERBEST FON", "Serbest Şemsiye Fonu"), ("TRA", "TERA PORTFÖY BİRİNCİ DEĞİŞKEN FON", "Değişken Şemsiye Fonu"),
+        ("ALT", "A PORTFÖY ALTIN KATILIM FONU", "Katılım Şemsiye Fonu"), ("DOV", "KARE PORTFÖY DEĞİŞKEN (DÖVİZ) FONU", "Değişken Şemsiye Fonu"),
+        ("PRP", "İŞ PORTFÖY PARA PİYASASI (TL) FONU", "Para Piyasası Şemsiye Fonu"), ("BRC", "A PORTFÖY BORÇLANMA ARAÇLARI FONU", "Borçlanma Araçları Şemsiye Fonu"),
+        ("TEK", "AK PORTFÖY ROBOTİK TEKNOLOJİLER DEĞİŞKEN FON", "Değişken Şemsiye Fonu"), ("KCK", "İŞ PORTFÖY BIST 100 DIŞI ŞİRKETLER HİSSE SENEDİ (TL) FONU", "Hisse Senedi Şemsiye Fonu"),
+        ("KTV", "KUVEYT TÜRK KİRA SERTİFİKALARI FONU", "Katılım Şemsiye Fonu")]]
+    kova = {"kira": {"fonlar": [{"kod": "KTV", "tefas": "KTV"}]}}
+    return fn.dizin_kur(u, [], [{"fund_code": "EMK"}], {"PRP": {"r": .6, "vmtl": .395, "kkstl": .005}}, kova, AYAR)
+
+
+def test_dizin_nedenleri_ve_kapsanan_fon_tekrarlanmaz():
+    d = _dizin()
+    assert {k: x["n"] for k, x in d.items()} == {"EMK": "emeklilik", "SER": "serbest", "TRA": "kriz", "ALT": "maden", "DOV": "doviz", "PRP": "para",
+                                                 "BRC": "borc", "TEK": "konu", "KCK": "kucuk"}
+    assert d["PRP"]["v"] == [["faizli araçlar", 100]] and "ad" not in d["SER"]
+
+
+def test_kodla_arama():
+    f = {"kod": "ABC", "tefas": "ABC", "uygun": True, "puan": 60, "ucret": 2.0, "kotu_donem": 0.0, "tutarlilik": .5, "buyukluk": 2e9}
+    e = {**f, "kod": "PHL", "tefas": "PHL", "uygun": False, "ucret": 3.2, "neden": "ücreti yüksek"}
+    v = {"kovalar": {"degisken": {"tur": "karisim", "fonlar": [{**f, "kod": "UST", "tefas": "UST", "puan": 70}, f, e]}}, "dizin": {"tarih": "2026-12-27", "fonlar": _dizin()}}
+    a = fn.fon_ara(v, " abc ", AYAR)
+    assert (a["durum"], a["sira"], a["uygun"]) == ("puanli", 2, 2)
+    a = fn.fon_ara(v, "phl", AYAR)
+    assert a["durum"] == "elendi" and fn.eleme_rakami(a["fon"], K["degisken"]) == "%3,20, sınır %3,00"
+    assert "emeklilik" in fn.fon_ara(v, "emk", AYAR)["metin"] and "Serbest" in fn.fon_ara(v, "SER", AYAR)["metin"]
+    assert fn.fon_ara(v, "ZZZ", AYAR)["durum"] == "yok" and fn.fon_ara({}, "ABC", AYAR)["durum"] == "yok"
+
+
+def test_puan_dokumu_puanla_ayni_ve_zayif_yan():
+    f = {"kod": "A", "ucret": 3.0, "kotu_donem": 0.004, "tutarlilik": .7, "buyukluk": 5e9}
+    k = K["degisken"]
+    p = fn.puan_parcalari(f, k)
+    assert sum(x["alinan"] for x in p) == pytest.approx(fn.puan(f, k), abs=.3) and sum(x["en_cok"] for x in p) == 100
+    assert fn.zayif_yan(f, k)["olcut"] == "ucret"
+
+
+def test_yarim_liste_dizini_ezmez(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    for ad in ("bes_yillik_kodlar", "toplu_dagilim", "tufe_endeksi", "_bp"):
+        monkeypatch.setattr(fn, ad, lambda *a, **k: None)
+    monkeypatch.setattr(fn, "ucret_listesi", lambda tip="YAT": [{"fund_code": "A", "name": "X", "applied_fee": 1, "fund_category": ""}])
+    eski = {"tarih": "2026-12-20", "fonlar": {"B": {"n": "serbest"}}}
+    assert fn.hesapla(AYAR, {"surum": 2, "kovalar": {}, "dizin": eski})["dizin"] == eski

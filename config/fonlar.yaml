@@ -19,6 +19,7 @@
 #   kotu_donem = kıyasın düştüğü aylarda fonun kıyasa göre ortalama aylık farkı (son 5 yıl; yüksek iyi).
 #   tutarlilik = kıyası geçtiği 12 aylık dönemlerin payı (son 5 yıl, aylık kayan; yüksek iyi).
 #   buyukluk   = fon büyüklüğü (log ölçek; büyük fon kolay kapanmaz, çıkışlara dayanır).
+# (Karışık fonların ölçüt ve kıyası 27.12.2026'da eklendi: aşağıda "PARAYI KARIŞTIRAN FONLAR".)
 # Endeks ve kira/para piyasası: ücret 50, yakınlık ya da dalgalanma 30, büyüklük 20.
 # Yönetilen hisse ve yabancı hisse: ücret 40, kötü dönem 30, tutarlılık 20, büyüklük 10. Endeksi olmayan fonda
 # "yakınlık" anlamsız; aranan, zor dönemde az zarar ve şansa değil sürekliliğe dayanan sonuç.
@@ -182,3 +183,121 @@ kovalar:
     farkli_endeks: ["EŞİT AĞIRLIK"]
     agirlik: {ucret: 50, yakinlik: 30, buyukluk: 20}
     olcek: {ucret: [0.5, 2.5], yakinlik: [0.0, 0.06], buyukluk: [5.0e9, 1.0e8]}
+
+  # ---------------------------------------------------------------- 27.12.2026: PARAYI KARIŞTIRAN FONLAR (Mustafa: "Tüm fonları
+  # da değerleme şansımız var mı bist 30 haricinde", "Şimdi yap"). Bu üç türün ölçütleri HİÇBİR GETİRİSİ GÖRÜLMEDEN yazıldı;
+  # yazarken bilinen: TEFAS'taki ad, tür, ücret, varlık dağılımı ve 3/5 yıllık geçmişi olup olmadığı.
+  #
+  # KIYAS (tur: karisim). Bu fonlar hisse, faiz, altın ve dövizi karıştırır, oranı da değiştirir: tek endeksle kıyas haksız
+  # olur (çok hisse tutan borsa iyiyken, faizde duran borsa kötüyken "iyi" görünür). Kıyas her fon için ayrı kurulur: fonun
+  # son 3 yıldaki haftalık hareketine en çok benzeyen sabit karışım (Sharpe'ın tarz analizi: paylar 0 ve üstü, toplamı %100;
+  # yalnız hareketin benzerliğine bakar, getiri farkını örtmez). Soru: "aynı karışımı ucuz ve hiç dokunmadan tutsaydınız?"
+  # Zamanlaması iyi olan yönetici artı, kötü olan eksi alır. Karışımın parçaları `karisim_parcalari`.
+  # Karışım fonun hareketini açıklayamıyorsa (açıklanan pay aciklama_en_az altında VE artık oynaklık artik_en_cok üstünde)
+  # adil kıyas kurulamamıştır: fon elenir, puan verilmez.
+  # kotu_donem burada: karışımın en zayıf üçte bir ayında (36 ayın 12'si) fonun ona göre ortalama aylık farkı. "Düştüğü aylar"
+  # olmaz, çünkü faiz ağırlıklı karışım neredeyse hiç düşmez. Ölçek hisse fonlarının yarısı: bu fonlar yarısı kadar oynar.
+  # Ek güvenlik elemeleri: zor_satilan (gayrimenkul ve girişim sermayesi fonu payı; fiyatı tahmindir, sıkışınca satılamaz),
+  # vadeli (vadeli işlem teminatı; borçla büyütülmüş pozisyon işareti), parasının beşte birinden çoğu hissede olanlarda KAP
+  # hisse listesi (fon krizindeki gibi küçük hisseye yüklenmesin; sınırlar hisse seçen fonlarla aynı).
+  # FAİZLİ PAY yalnız bilgidir (faizli_bilgi), elemez; katılım kovasında ise sınırdır (faizli_en_cok).
+  coklu_katilim:
+    ad: "Karışık katılım fonu"
+    tur: karisim
+    pay_notu: "Yeri: dağılım kuralında payı yok. Parayı sizin yerinize böler; siz zaten böldüğünüz için ek fon gerekmez."
+    aciklama: "Hisse, kira sertifikası ve altını faizsiz ilkelerle bir arada tutar, oranı yöneticisi değiştirir."
+    kiyas: {tur: karisim, ad: "Aynı karışımın kendisi"}
+    stopaj: 0.175
+    kategori: ["KATILIM"]
+    ad_gruplar: [["KATILIM"]]
+    ad_haric: ["ALTIN", "KIYMETLİ", "GÜMÜŞ", "DÖVİZ", "KİRA SERTİFİKA", "PARA PİYASASI", "HİSSE SENEDİ", "YABANCI", "TEKNOLOJİ", "TARIM", "İNŞAAT", "ENERJİ", "ELEKTRİFİKASYON", "SÜRDÜRÜLEBİLİRLİK", "SEKTÖR"]
+    alt_sinir_tl: 300000000
+    en_az_gun: 725
+    ucret_en_cok: 3.0
+    faizli: [dt, hb, fb, ost, tr, r, tpp, bpp, vmtl, vmd]
+    faizli_en_cok: 0.10
+    zor_satilan_en_cok: 0.10
+    vadeli_en_cok: 0.20
+    sicrama_esik: 0.05
+    geride_en_cok: 0.05
+    dusus_fazla: 0.10
+    aciklama_en_az: 0.60
+    artik_en_cok: 0.04
+    icerik_sart: true
+    icerik_hisse_en_az: 0.20
+    bist100_en_az: 0.60
+    tek_hisse_en_cok: 0.15
+    agirlik: {ucret: 40, kotu_donem: 30, tutarlilik: 20, buyukluk: 10}
+    olcek: {ucret: [1.0, 3.5], kotu_donem: [0.01, -0.005], tutarlilik: [1.0, 0.0], buyukluk: [1.0e10, 3.0e8]}
+  degisken:
+    ad: "Değişken ve karma fon"
+    tur: karisim
+    pay_notu: "Yeri: dağılım kuralında payı yok. Çoğunda faizli varlık var; oranı tabloda."
+    aciklama: "Hisse, tahvil, mevduat ve altını karıştırır, oranı yöneticisi değiştirir. Adları benzer ama içleri çok farklıdır: biri neredeyse hep hisse, öteki hep tahvil olabilir. Yalnız tek konuya (teknoloji, sağlık, enerji gibi) bağlı olanlar alınmadı."
+    kiyas: {tur: karisim, ad: "Aynı karışımın kendisi"}
+    stopaj: 0.175
+    kategori: ["DEĞİŞKEN", "KARMA"]      # karma: 8 fonun 6'sı tek konulu; kalan 2 fon için ayrı tür açılmadı, işleyişi aynı
+    ad_gruplar: [["DEĞİŞKEN", "KARMA"]]
+    ad_haric: ["DÖVİZ", "ALTIN", "GÜMÜŞ", "EMTİA", "KIYMETLİ", "YABANCI", "TEKNOLOJİ", "SEKTÖR", "ELEKTRİKLİ", "EMLAK", "FİNTEK", "FİNTECH", "BLOCKCHAIN", "BLOKZİNCİR", "METAVERSE", "DİJİTAL", "ROBOTİK", "TARIM", "TURİZM", "SAĞLIK", "HAVACILIK", "SAVUNMA", "ENERJİ", "MADENCİLİK", "OYUN", "SPOR", "SİBER", "YARI İLETKEN", "OTOMOTİV", "ÇİP", "İKLİM", "İLAÇ", "YAPAY ZEKA", "BÜYÜK ÖLÇEKLİ", "KÜÇÜK ÖLÇEKLİ", "SÜRDÜRÜLEBİLİRLİK"]
+    faizli: [dt, hb, fb, ost, vdm, kba, osdb, kibd, ybosb, ybkb, kmkba, tr, r, tpp, bpp, vmtl, vmd]
+    alt_sinir_tl: 500000000
+    en_az_gun: 725
+    ucret_en_cok: 3.0
+    zor_satilan_en_cok: 0.10
+    vadeli_en_cok: 0.20
+    sicrama_esik: 0.05
+    geride_en_cok: 0.05
+    dusus_fazla: 0.10
+    aciklama_en_az: 0.60
+    artik_en_cok: 0.04
+    icerik_sart: true
+    icerik_hisse_en_az: 0.20
+    bist100_en_az: 0.60
+    tek_hisse_en_cok: 0.15
+    agirlik: {ucret: 40, kotu_donem: 30, tutarlilik: 20, buyukluk: 10}
+    olcek: {ucret: [1.0, 3.5], kotu_donem: [0.01, -0.005], tutarlilik: [1.0, 0.0], buyukluk: [1.0e10, 5.0e8]}
+  sepet:
+    ad: "Fon sepeti fonu"
+    tur: karisim
+    pay_notu: "Yeri: dağılım kuralında payı yok."
+    aciklama: "Başka fonları alan fondur. Ücret iki kez ödenir: bir bu fona, bir içindeki fonlara; tabloda yalnız ilki var. Bu yüzden ücret sınırı daha düşük tutuldu. İçindeki fonların ne tuttuğu TEFAS'ta görünmez. Altın, gümüş, emtia ve tek konulu olanlar alınmadı."
+    kiyas: {tur: karisim, ad: "Aynı karışımın kendisi"}
+    stopaj: 0.175
+    kategori: ["FON SEPETİ"]
+    ad_gruplar: [["FON SEPETİ"]]
+    ad_haric: ["DÖVİZ", "ALTIN", "GÜMÜŞ", "EMTİA", "KIYMETLİ", "PETROL", "METAL", "ELEMENT", "YABANCI", "TEKNOLOJİ", "TARIM", "ENERJİ", "HAVACILIK", "SAVUNMA", "SÜRDÜRÜLEBİLİRLİK"]
+    faizli: [dt, hb, fb, ost, vdm, kba, osdb, kibd, ybosb, ybkb, kmkba, tr, r, tpp, bpp, vmtl, vmd]
+    alt_sinir_tl: 500000000
+    en_az_gun: 725
+    ucret_en_cok: 2.0
+    zor_satilan_en_cok: 0.10
+    vadeli_en_cok: 0.20
+    sicrama_esik: 0.05
+    geride_en_cok: 0.05
+    dusus_fazla: 0.10
+    aciklama_en_az: 0.60
+    artik_en_cok: 0.04
+    agirlik: {ucret: 40, kotu_donem: 30, tutarlilik: 20, buyukluk: 10}
+    olcek: {ucret: [0.5, 2.5], kotu_donem: [0.01, -0.005], tutarlilik: [1.0, 0.0], buyukluk: [1.0e10, 5.0e8]}
+
+# Karışım kıyasının parçaları. akran: o kovadaki fonların günlük ortancası (ücret sonrası). Uzun vadeli tahvil için ücretsiz
+# günlük endeks yok; tahvil ağırlıklı fonda en yakın parça kira sertifikası fonlarıdır.
+karisim_parcalari:
+  hisse: {tur: endeks, kod: XU100, ad: "BIST 100"}
+  dunya: {tur: dunya, kod: ACWI, ad: "dünya hisseleri"}
+  altin: {tur: dunya, kod: GC=F, ad: "altın"}
+  dolar: {tur: dolar, ad: "dolar"}
+  kira: {tur: akran, kova: kira, ad: "kira sertifikası/tahvil"}
+  para: {tur: akran, kova: katilim, ad: "para piyasası"}
+
+# KODLA ARAMA: puanlanmayan fonların nedeni (sırayla ilk eşleşen; tur = TEFAS şemsiye türü, ad = fon adı).
+kapsam_disi:
+  - {anahtar: serbest, ad: ["SERBEST", "NİTELİKLİ", "ÖZEL FON", "ÖZEL HİSSE", "KALDIRAÇ"], metin: "Serbest, özel ya da kaldıraçlı fon. Olağan fonların risk sınırlarına uymak zorunda değil; borçla ya da tek varlığa yüklenerek çalışabilir. Bu fonlar bilerek puanlanmıyor."}
+  - {anahtar: kriz, kurucu: true, metin: "SPK'nın Eylül 2026'da fonlarını kapattığı şirketlerden birinin fonu. Alınmaz."}
+  - {anahtar: maden, tur: ["KIYMETLİ MADEN"], ad: ["ALTIN", "GÜMÜŞ", "KIYMETLİ", "EMTİA", "PETROL"], metin: "Altın, gümüş ya da emtia fonu. İsteğiniz üzerine bu tür puanlanmıyor."}
+  - {anahtar: doviz, ad: ["DÖVİZ", "EUROBOND"], metin: "Döviz fonu. Türk lirası fonlarla aynı ölçüyle karşılaştırılamadığı için puanlanmıyor."}
+  - {anahtar: para, tur: ["PARA PİYASASI"], metin: "Faizli para piyasası fonu: parası repo, mevduat ve kısa vadeli borçlanmada. Puanlanmıyor; faizsiz karşılığı aşağıdaki katılım para piyasası fonları."}
+  - {anahtar: borc, tur: ["BORÇLANMA"], metin: "Tahvil ve bono fonu: parası faizli borçlanma araçlarında. Puanlanmıyor; faizsiz karşılığı aşağıdaki kira sertifikası fonları."}
+  - {anahtar: kucuk, ad: [" DIŞI ", "HALKA ARZ"], metin: "Endeks dışı küçük ya da yeni halka açılan hisselere bağlı fon. Küçük hisse sıkışık günde zor satılır; puanlanmıyor."}
+  - {anahtar: konu, tur: ["DEĞİŞKEN", "KARMA", "FON SEPETİ", "KATILIM", "HİSSE"], metin: "Tek konuya, sektöre ya da gruba bağlı fon. İnişleri sert olduğu ve adil karşılaştırması kurulamadığı için puanlanmıyor."}
+  - {anahtar: diger, metin: "Bu fonun türü puanlanmıyor."}
