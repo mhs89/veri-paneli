@@ -2814,9 +2814,24 @@ def hisse_sonucu(kod: str, r, fiyat: float | None) -> dict | None:
     if a is not None:
         bolum("Adil değer", f"TL, belirsizlik {aralik.get('belirsizlik') or '–'}")
         st.markdown(adil_cubugu(a, u, fiyat), unsafe_allow_html=True)
+        if yazi := sayilmayan_metni(aralik):
+            st.markdown(yazi, unsafe_allow_html=True)
     elif aralik and not uyari:   # rakamı doğrulanamayan hissede yöntem fiyatı da yazılmaz
         yontem_tablosu(aralik)
     return aralik
+
+
+def sayilmayan_metni(s: dict) -> str:
+    """Aralığın dışında bırakılan aşırı uçtaki sonuç, çubuğun hemen altında; yoksa ''."""
+    from src import adil_aralik as aa
+
+    x = aa.sayilmayanlar(s)
+    if not x:
+        return ""
+    parca = [f"{y['ad'][:1].lower() + y['ad'][1:] if i else y['ad']} <b>{_tl_kisa(y['orta'])} TL</b> (fiyattan {fark_metni(y['fark'], 0)})" for i, y in enumerate(x)]
+    kalan = sum(m["kullanildi"] for m in s["modeller"])
+    return (f"<div style='margin-top:8px'><span class='uyarirenk'>Aralığa katılmayan sonuç:</span> {' ve '.join(parca)}. Fiyattan aşırı uzak olduğu için "
+            f"sayılmadı; aralık {'yalnız bir yönteme' if kalan == 1 else f'kalan {kalan} yönteme'} dayanıyor.</div>")
 
 
 def yontem_tablosu(s: dict) -> None:

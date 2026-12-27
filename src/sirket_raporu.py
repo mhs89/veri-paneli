@@ -20,6 +20,8 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from src import carpan_gecmisi
+
 KOK = Path(__file__).resolve().parent.parent
 AYARLAR_YOLU = KOK / "config" / "arayuz.yaml"
 
@@ -823,11 +825,12 @@ def benzer_buyuklukte_emsaller(kod: str, tum: pd.DataFrame, adet: int) -> tuple[
 
 
 SEKTOR_MIN_SIRKET = 5   # gruptaki şirket (kendisi dahil) bundan azsa "sektöre göre ucuz" ve sıra yazılmaz
-KENDI_GECMIS = {"fk": "fk_tarihsel_ort", "fd_favok": "fd_favok_tarihsel_ort"}   # İş Yatırım çok yıllık ortalaması
+KENDI_GECMIS = {"fk": "fk_tarihsel_ort", "fd_favok": "fd_favok_tarihsel_ort"}   # son 5 yıl, src/carpan_gecmisi.py
 
 
-def kendi_gecmisi_yorumu(ad: str, deger: float | None, kendi: float | None, esik: float, n: int) -> Madde:
-    """Grupta az şirket varken (TTKOM gibi) sektör kıyası yerine şirketin kendi çok yıllık ortalamasıyla kıyas."""
+def kendi_gecmisi_yorumu(ad: str, deger: float | None, kendi: float | None, esik: float, n: int,
+                         donem: str = "") -> Madde:
+    """Grupta az şirket varken (TTKOM gibi) sektör kıyası yerine şirketin kendi geçmiş ortalamasıyla kıyas."""
     etiket = ORAN_ADLARI[ad]
     if deger is None:
         return Madde(etiket, "bilinmiyor", "Veri alınamadı.")
@@ -840,7 +843,7 @@ def kendi_gecmisi_yorumu(ad: str, deger: float | None, kendi: float | None, esik
     durum, yon = (("iyi", f"kendi geçmişine göre {_yuzde(-fark)} daha ucuz") if fark <= -esik else
                   ("zayif", f"kendi geçmişine göre {_yuzde(fark)} daha pahalı") if fark >= esik else
                   ("orta", "kendi geçmişiyle aynı seviyede"))
-    return Madde(etiket, durum, f"{etiket} {_sayi_metni(deger)}, şirketin çok yıllık ortalaması {_sayi_metni(kendi)}: "
+    return Madde(etiket, durum, f"{etiket} {_sayi_metni(deger)}, {donem + ' ortalaması' if donem else 'şirketin geçmiş ortalaması'} {_sayi_metni(kendi)}: "
                                 f"{yon}. {az}.")
 
 
@@ -958,7 +961,7 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
         if a in ("fk", "pddd", "fd_favok") and n < SEKTOR_MIN_SIRKET:
             r.medyanlar[a] = None
             r.oran_maddeleri.append(kendi_gecmisi_yorumu(a, r.oranlar.get(a), _sayi(satir.get(KENDI_GECMIS.get(a))),
-                                                         esik, n))
+                                                         esik, n, carpan_gecmisi.donem_metni(satir.get(f"{KENDI_GECMIS.get(a)}_bas"), satir.get(f"{KENDI_GECMIS.get(a)}_son"))))
         else:
             r.oran_maddeleri.append(oran_yorumu(a, r.oranlar.get(a), r.medyanlar.get(a), esik))
         if a == "fk" and (gyo_mu(r.sektor) or gyo_mu(r.alt_sektor)):

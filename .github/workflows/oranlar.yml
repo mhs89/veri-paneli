@@ -43,6 +43,9 @@ jobs:
       - name: Oranları hesapla ve kaynaklarla karşılaştır
         run: python -m src.oranlar
         timeout-minutes: 45
+      - name: Haftalık çarpan geçmişi   # adil değerin 5 yıllık ortalamaları; yazılamazsa oranlar yine kaydedilir, eski geçmiş kalır
+        run: python -m src.carpan_gecmisi
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: env.KISISEL_REPO == ''
         with:
@@ -53,7 +56,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f data/oranlar.csv data/kap_rapor.json raporlar/oran_farklari_*.md
+          git add -f data/oranlar.csv data/carpan_gecmisi.json.gz data/kap_rapor.json raporlar/oran_farklari_*.md
           git diff --cached --quiet || git commit -m "Oranlar $(date +%F)"
           for i in 1 2 3 4 5; do
             git pull --rebase -X theirs && git push && break
@@ -63,5 +66,5 @@ jobs:
         if: env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "data/resmi_oranlar.json data/oranlar.csv data/kap_rapor.json raporlar/oran_farklari_*.md"
+          yollar: "data/resmi_oranlar.json data/oranlar.csv data/carpan_gecmisi.json.gz data/kap_rapor.json raporlar/oran_farklari_*.md"
           mesaj: "Oranlar"

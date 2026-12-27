@@ -13,8 +13,9 @@ durumu; adil değer şu aralıkta olabilir." Adil değer yayınlayanların yönt
 
 Yöntem:
   1. Benzer grup: config/alt_sektor.yaml (iş modeli, ör. havayolu ≠ havalimanı), yoksa BIST sektörü.
-  2. "Normal" çarpan bandı: grup şirketlerinin (kendisi dahil) çok yıllık ortalama F/K ve FD/FAVÖK'lerinin
-     %25–%75 aralığı (en az 3 şirket). Az ise şirketin kendi geçmiş ortalaması ±%15.
+  2. "Normal" çarpan bandı: grup şirketlerinin (kendisi dahil) son 5 yıllık ortalama F/K ve FD/FAVÖK'lerinin
+     %25–%75 aralığı (en az 3 şirket). Az ise şirketin kendi geçmiş ortalaması ±%15. Ortalamalar 27.12.2026'dan beri kendi
+     haftalık hesabımız (`src/carpan_gecmisi.py`); eskiden İş Yatırım'ın dönemi yazmayan ortalamalarıydı.
   3. Bant içindeki yer: ortadan başlar; FAVÖK marjı grubun 3 puan üstündeyse yukarı, altındaysa aşağı;
      son 3 bilançoda (yıllıklandırılmış) net marj 1 puandan fazla iyileştiyse yukarı, kötüleştiyse aşağı.
   3b. PD/DD–ROE modeli (bankalar ve holdingler için özellikle): özkaynak kârlılığı yüksek şirket daha yüksek
@@ -102,6 +103,22 @@ def _sayi(r, k):
     except (TypeError, ValueError):
         return None
     return None if np.isnan(v) or np.isinf(v) else v
+
+
+def _donem(uyeler: pd.DataFrame, sutun: str, ust_sinir: float) -> str:
+    """Ortalamaların dönemi: ' (Oca 2022 – Ara 2026)'; grupta en erken başlangıç, yeni halka açılan varsa notuyla."""
+    from src import carpan_gecmisi as cg
+
+    b, s = f"{sutun}_bas", f"{sutun}_son"
+    if b not in uyeler or s not in uyeler:
+        return ""
+    v = pd.to_numeric(uyeler[sutun], errors="coerce")
+    x = uyeler[(v > 0) & (v <= ust_sinir) & uyeler[b].notna()]
+    m = cg.donem_metni(x[b].min(), x[s].max()) if len(x) else ""
+    if not m:
+        return ""
+    kisa = (pd.to_datetime(x[b]) > pd.to_datetime(x[b]).min() + pd.DateOffset(months=12)).any()
+    return f" ({m}{', bazılarında daha kısa' if kisa else ''})"
 
 
 def marj_trendi(gelir_serileri: pd.DataFrame | None, ceyrek: int = 3) -> dict | None:
@@ -230,13 +247,13 @@ def hesapla(kod: str, evren: pd.DataFrame | None, fiyat: float | None, net_borc_
         degerler = [v for v in degerler if v and 0 < v <= ust_sinir]
         if len(degerler) >= GRUP_MIN:
             alt_c, orta_c, ust_c = (float(np.percentile(degerler, q)) for q in (25, 50, 75))
-            kaynak = f"{grup}: {len(degerler)} şirketin çok yıllık ortalamaları"
+            kaynak = f"{grup}: {len(degerler)} şirketin son 5 yıl ortalamaları" + _donem(evren.loc[likit], tarihsel, ust_sinir)
         else:
             kendi = _sayi(r, tarihsel)
             if not kendi or kendi <= 0 or kendi > ust_sinir:
                 continue
             alt_c, orta_c, ust_c = kendi * (1 - KENDI_BANT), kendi, kendi * (1 + KENDI_BANT)
-            kaynak = "şirketin kendi çok yıllık ortalaması (yeterli benzer şirket yok)"
+            kaynak = "şirketin kendi ortalaması" + _donem(evren.loc[[kod]], tarihsel, ust_sinir) + "; yeterli benzer şirket yok"
             kendi_kullanildi = True
         hedefler = [alt_c + max(yer - 0.25, 0) * (ust_c - alt_c), alt_c + yer * (ust_c - alt_c),
                     alt_c + min(yer + 0.25, 1) * (ust_c - alt_c)]
@@ -336,6 +353,16 @@ def yontem_fiyatlari(s: dict) -> list[dict]:
         satirlar.append({"ad": ad, "oran": oran, "alt": a, "orta": o, "ust": u, "fark": m["potansiyel"],
                          "sayildi": m["kullanildi"]})
     return sorted(satirlar, key=lambda x: (not x["sayildi"], x["orta"]))
+
+
+def sayilmayanlar(s: dict) -> list[dict]:
+    """Aralık verilen hissede aşırı uçta kalıp hesaba katılmayan yöntemler: [{ad, oran, orta, fark}], düşük fiyattan
+    yükseğe. Aralık olduğundan güvenli görünmesin diye ilk ekranda yazılır (27.12.2026)."""
+    if s.get("alt") is None:
+        return []
+    return sorted(({"ad": YONTEM_ADI.get(m["model"], (m["model"], ""))[0], "oran": YONTEM_ADI.get(m["model"], ("", ""))[1],
+                    "orta": m["fiyatlar"][1], "fark": m["potansiyel"]} for m in s["modeller"] if not m.get("kullanildi", True)),
+                  key=lambda x: x["orta"])
 
 
 def kisa_neden(s: dict) -> str:
@@ -438,7 +465,8 @@ def ozet_metni(s: dict, fiyat: float | None) -> str:
                             f"{_sayi_tr(a, 2)}–{_sayi_tr(u, 2)} PD/DD ile fiyatlanıyor ({s['kod']} şu an "
                             f"{_sayi_tr(m['simdi'], 2)})")
         elif "kendi" in m["kaynak"]:
-            parcalar.append(f"{s['kod']} yıllardır ortalama {_sayi_tr(m['bant'][1])} {m['model']}'dan işlem görmüş "
+            donem = m["kaynak"].partition("(")[2].partition(")")[0]
+            parcalar.append(f"{s['kod']} {f'{donem} arasında' if donem else 'geçmişte'} ortalama {_sayi_tr(m['bant'][1])} {m['model']}'dan işlem görmüş "
                             f"(şu an {_sayi_tr(m['simdi'])}); yeterli benzer şirket olmadığı için kendi geçmişi esas alındı")
         else:
             cumle = (f"{s['grup']} grubundaki şirketler genelde {_sayi_tr(a)}–{_sayi_tr(u)} {m['model']}'dan işlem görür "
