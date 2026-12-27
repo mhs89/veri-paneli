@@ -1,7 +1,7 @@
 name: Fonlar
 
-# src/fonlar.py: altı fon kovası (kira sertifikası, katılım para piyasası, yabancı hisse, temettü/katılım endeksi,
-# hisse seçen, BIST 30 endeks), sabit ölçekli puan -> raporlar/fonlar.json (uygulamada "Fonlar" sayfası).
+# src/fonlar.py: dokuz fon kovası (kira sertifikası, katılım para piyasası, yabancı hisse, temettü/katılım endeksi,
+# hisse seçen, BIST 30 endeks, karışık katılım, değişken ve karma, fon sepeti) ve kodla arama dizini; sabit ölçekli puan -> raporlar/fonlar.json (uygulamada "Fonlar" sayfası).
 # Yalnız bilgi: dağılım, puan, liste ve sepet değişmez. Veri herkese açık fon verisi; özet kayda da basılır.
 on:
   workflow_dispatch: {}   # cumartesi 07:30 zamanlayici.yml başlatır
