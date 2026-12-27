@@ -1404,11 +1404,28 @@ def test_adil_deger_uygun_emsal_yoksa_model_dusulur_fark_buyukse_belirsiz(sahte_
     metin = _sayfa_metni(at)
     assert any(m.label == "Adil aralık" and " – " in m.value for m in at.metric)
     assert any(m.label == "Belirsizlik" and m.value == "Yüksek" for m in at.metric)
-    assert "yıllardır ortalama 12,3 F/K" in metin
+    assert "geçmişte ortalama 12,3 F/K" in metin and "Aralığa katılmayan" not in metin
     assert any("Simply Wall St" in c.value for c in at.caption)
     assert "uygun benzer şirket yok, kullanılmadı" in metin
     assert "**Belirsiz.**" in metin and "Sektöre göre adil aralık" in metin
     assert not any(m.value == "-35%" for m in at.metric)
+
+
+def test_araliga_katilmayan_uc_sonuc_ilk_ekranda(sahte_veri, monkeypatch):
+    """THYAO, 27.12.2026: kendi ortalamamızla borcu sayan sonuç 98 TL, aşırı uçta; aralık 312-365 tek yöntemden. 98 gizli kalmaz."""
+    import streamlit as st
+    from src import adil_aralik as aa
+    sys.path.insert(0, str(KOK / "tests"))
+    from test_adil_aralik import _sonuc
+
+    s = {"uyeler": ["THYAO"], "yontem": "", "gerekceler": [], "grup": "Havayolu",
+         **_sonuc(337.25, ("F/K", (312, 339, 365)), ("FD/FAVÖK", (60, 98, 130)))}
+    monkeypatch.setattr(aa, "hesapla", lambda *a, **k: s)
+    st.cache_data.clear()
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    ust = metin[metin.index("class='puan'"):metin.index("Neden alınır")]
+    assert "class='bant'" in ust and "belirsizlik yüksek" in ust
+    assert "Aralığa katılmayan sonuç:</span> Faaliyet kârı ve borca göre <b>98,0 TL</b> (fiyattan −%71)" in ust and "yalnız bir yönteme dayanıyor" in ust
 
 
 def test_adil_aralik_yoksa_yontemlerin_fiyati_ilk_ekranda(sahte_veri, monkeypatch):
