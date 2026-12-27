@@ -200,7 +200,13 @@ kovalar:
   # Ek güvenlik elemeleri: zor_satilan (gayrimenkul ve girişim sermayesi fonu payı; fiyatı tahmindir, sıkışınca satılamaz),
   # vadeli (vadeli işlem teminatı; borçla büyütülmüş pozisyon işareti), parasının beşte birinden çoğu hissede olanlarda KAP
   # hisse listesi (fon krizindeki gibi küçük hisseye yüklenmesin; sınırlar hisse seçen fonlarla aynı).
-  # FAİZLİ PAY yalnız bilgidir (faizli_bilgi), elemez; katılım kovasında ise sınırdır (faizli_en_cok).
+  # SONUÇ GÖRÜLDÜKTEN SONRA değişen tek şey karışımın kurulması (27.12.2026; eşik, ağırlık ve ölçekler değişmedi):
+  #  1. İlk koşuda dövizi olmayan fonlarda %30-60 "dolar" çıktı (doların hareketi küçük, payı gürültüyle şişiyor) ve kıyası
+  #     aşağı çekti. Oynak parça artık ancak açıklanan payı en az 2 puan artırıyorsa kalır. Dolar payı kalan PDD'nin (%23)
+  #     TEFAS dağılımında gerçekten %21 dövizli kira sertifikası var.
+  #  2. İkinci koşuda bu kural parada duran kısmı da atıp ATJ'yi (%87 hisse) %100 hisseyle kıyasladı; para ve kira parçası
+  #     artık atılmaz.
+  # FAİZLİ PAY yalnız bilgidir, elemez; katılım kovasında ise sınırdır (faizli_en_cok).
   coklu_katilim:
     ad: "Karışık katılım fonu"
     tur: karisim
