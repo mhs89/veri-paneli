@@ -6639,7 +6639,8 @@ def zayif_yan_metni(o: dict, tur: str) -> str:
     d = o["deger"]
     kiyas = "benzediği karışımın" if tur == "karisim" else "kıyasının"
     return {"ucret": f"ücreti yılda {_oran(d)}, her yıl kesilir", "buyukluk": f"küçük bir fon, {_kisa_tl(d)} TL",
-            "kotu_donem": f"{kiyas} {'zayıf' if tur == 'karisim' else 'düştüğü'} aylarında ona göre ayda {fark_metni(d)}",
+            "kotu_donem": f"{kiyas} {'zayıf' if tur == 'karisim' else 'düştüğü'} aylarında " + (
+                f"ona göre ayda {fark_metni(d)}" if (d or 0) < 0 else f"onu çok az geçti, ayda {fark_metni(d)}"),
             "tutarlilik": f"12 aylık dönemlerin {_oran((d or 0) * 100, 0)}'inde {'karışımını' if tur == 'karisim' else 'kıyasını'} geçti",
             "yakinlik": f"endeksinden yılda {_oran((d or 0) * 100, 1)} sapıyor", "dalgalanma": "benzer fonlardan daha çok oynuyor"}[o["olcut"]]
 
@@ -6648,10 +6649,10 @@ def fon_arama_bolumu(v: dict, ayar: dict) -> None:
     """Kodla arama: puan ve zayıf yan, elenme nedeni ya da neden puanlanmadığı. Yalnız haftalık dosyadan, ağ istemez."""
     import html as _h
     from src import fonlar as fn
-    kod = st.text_input("Fon ara", placeholder="Fon kodunu yazın, ör. KTV", key="fon_ara", max_chars=12)
+    kod = st.text_input("Fon ara", placeholder="Fon kodunu yazın, ör. KTV", key="fon_ara")
     if not kod.strip():
         return
-    a = fn.fon_ara(v, kod, ayar)
+    a = fn.fon_ara(v, kod[:20], ayar)
     if a["durum"] == "yok":
         st.markdown(f"<span class='uyarirenk'>{_h.escape(a['kod'])}</span> listede yok. TEFAS'taki kodu yazın (çoğu üç harfli); yeni kurulan "
                     "fon cumartesi hesabından sonra görünür.", unsafe_allow_html=True)
