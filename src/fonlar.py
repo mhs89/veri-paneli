@@ -222,14 +222,15 @@ def en_kotu_hafta(fon: pd.Series, yil: float = 1) -> float | None:
     return float(h.min()) if len(h) > 20 else None
 
 
-KARISIM_KATKI = 0.02      # bir parça ancak açıklanan payı en az 2 puan artırıyorsa karışımda kalır
+KARISIM_KATKI = 0.02      # oynak bir parça ancak açıklanan payı en az 2 puan artırıyorsa karışımda kalır
+SAKIN = ("kira", "para")  # her zaman seçilebilir: hissesi %87 olan fonun kalanı parada durur, %100 hisse sayılmaz
 
 
 def karisim_bul(fon: pd.Series, parcalar: dict[str, pd.Series], yil: float = 3) -> dict:
     """Fonun haftalık hareketine en çok benzeyen sabit karışım (Sharpe tarz analizi): paylar >= 0, toplam 1, fark
     getirisinin OYNAKLIĞI en az. Ortalama farkı bilerek kullanılmaz: geride kalmak karışımla örtülmesin. Açıklamaya
-    KARISIM_KATKI'dan az katan parça atılır (en azı önce): hareketi küçük olan doların payı gürültüyle şişip kıyası
-    aşağı çekmesin (27.12.2026 ilk koşusu: dövizi olmayan fonlarda %30-60 dolar çıktı).
+    KARISIM_KATKI'dan az katan oynak parça atılır (en azı önce), yerini kalanlar alır: hareketi küçük olan doların payı
+    gürültüyle şişip kıyası aşağı çekmesin (27.12.2026 ilk koşusu: dövizi olmayan fonlarda %30-60 dolar çıktı).
     {pay: {ad: 0..1}, aciklama: açıklanan pay (R²), artik: yıllık artık oynaklık}. Değerleme gecikmesi 0-2 gün denenir."""
     from itertools import combinations
     f = pencere(_temiz(fon), yil)
@@ -260,11 +261,13 @@ def karisim_bul(fon: pd.Series, parcalar: dict[str, pd.Series], yil: float = 3) 
         S, b, v = c.loc[adlar, adlar].to_numpy(), c.loc[adlar, "_f"].to_numpy(), float(c.loc["_f", "_f"])
         if v <= 0:
             continue
-        s = coz(S, b, v, range(len(adlar)))
-        while len(s[1]) > 1:
-            eksik = min((coz(S, b, v, [j for j in s[1] if j != at]) for at in s[1]), key=lambda x: x[0])
+        izin = list(range(len(adlar)))
+        s = coz(S, b, v, izin)
+        while oynak := [j for j in s[1] if adlar[j] not in SAKIN and len(izin) > 1]:
+            at, eksik = min(((j, coz(S, b, v, [x for x in izin if x != j])) for j in oynak), key=lambda x: x[1][0])
             if (eksik[0] - s[0]) / v >= KARISIM_KATKI:
                 break
+            izin.remove(at)
             s = eksik
         if en_iyi is None or s[0] < en_iyi[0] - 1e-12:
             en_iyi = (s[0], {adlar[j]: x for j, x in s[1].items()}, v)
@@ -510,9 +513,10 @@ def kapsam_nedeni(ad: str, tur: str, ayar: dict) -> str:
     return "diger"
 
 
-GORUNUR = {"hs": "hisse", "byf": "borsa fonu", "yhs": "yabancı hisse", "ybyf": "yabancı borsa fonu", "km": "altın ve gümüş", "yyf": "başka fonlar",
+GORUNUR = {"hs": "hisse", "byf": "borsa fonu", "yhs": "yabancı hisse", "ybyf": "yabancı borsa fonu", "km": "altın ve gümüş", "yyf": "başka fonlar", "kmbyf": "altın ve gümüş", "btaa": "kira sertifikalı taahhütlü işlem",
            "gykb": "gayrimenkul fonu", "gsykb": "girişim sermayesi fonu", "vint": "vadeli işlem teminatı", "btas": "kira sertifikalı taahhütlü işlem"}
-KIRA = ("kkstl", "osks", "oksyd", "khtl", "khd", "kmkks")
+KIRA = ("kkstl", "osks", "oksyd", "khtl", "khd", "kmkks", "kksd", "kksyd")      # kksd, kksyd: dövizli kamu kira sertifikası (TEFAS'ta adı
+                                                                              # yazmıyor; dövizli kira fonlarının %74-97'si, 27.12.2026)
 
 
 def varlik_ozeti(pay: dict[str, float] | None, faizli: list[str]) -> list:

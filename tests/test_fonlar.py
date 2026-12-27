@@ -285,6 +285,15 @@ def test_katkisi_kucuk_parca_atilir():
     assert fn.karisim_bul(_karma(p, {"dolar": .7, "para": .3}, gurultu=.0005), p)["pay"]["dolar"] == pytest.approx(.7, abs=.05)
 
 
+def test_parada_duran_kisim_atilmaz():
+    """%87'si hisse olan fonun kıyası %100 hisse olmaz; olursa her zayıf ayda haksız yere iyi görünür."""
+    p = _parcalar()
+    f = _karma(p, {"hisse": .87, "para": .13}, gurultu=.004)
+    b = fn.karisim_bul(f, p)
+    assert b["pay"]["hisse"] == pytest.approx(.87, abs=.03) and sum(b["pay"].get(k, 0) for k in fn.SAKIN) > .08
+    assert abs(fn.aktif_olcum(fn.hizala(f, fn.karisim_serisi(b["pay"], p), 3), en_zayif=1 / 3)["kotu_donem"]) < .01
+
+
 def test_karisim_kiyasi_geride_kalmayi_ortmez():
     """Yılda 6 puan geride kalan fonun farkı karışıma yedirilmez (ortalama getiri karışımı seçerken kullanılmaz)."""
     p = _parcalar()
