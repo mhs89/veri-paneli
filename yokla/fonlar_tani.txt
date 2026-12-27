@@ -1,0 +1,350 @@
+kira ZPK p=65.0 OK | u=1.5 b=31120 g=1258 faiz=0.00 osks=48.07 sic=0.08 akran=0.27 dalga=0.11 hafta=0.40 n1=35.01 n3=41.32 reel=5.03
+kira KTV p=64.2 OK | u=1.5 b=41725 g=1258 faiz=0.00 osks=60.57 sic=0.10 akran=-0.82 dalga=0.17 hafta=0.29 n1=34.29 n3=40.34 reel=4.30
+kira RBT p=63.9 OK | u=1.0 b=1125 g=1258 faiz=0.00 osks=48.84 sic=0.16 akran=0.89 dalga=0.25 hafta=0.43 n1=36.90 n3=41.87 reel=5.44
+kira HPV p=61.7 OK | u=1.5 b=11922 g=1258 faiz=0.00 osks=44.40 sic=0.12 akran=0.19 dalga=0.15 hafta=0.40 n1=35.05 n3=41.25 reel=4.98
+kira RBV p=59.6 OK | u=1.5 b=11543 g=1258 faiz=0.00 osks=47.91 sic=0.31 akran=-0.08 dalga=0.27 hafta=0.40 n1=35.01 n3=40.99 reel=4.79
+kira VFK p=55.5 OK | u=1.5 b=4098 g=1258 faiz=0.00 osks=48.99 sic=0.08 akran=0.52 dalga=0.17 hafta=0.39 n1=34.93 n3=41.54 reel=5.19
+kira MPF p=52.3 OK | u=1.46 b=1528 g=1258 faiz=0.00 osks=53.45 sic=0.04 akran=0.65 dalga=0.12 hafta=0.40 n1=35.32 n3=41.65 reel=5.28
+kira ZPG p=48.7 OK | u=1.50015 b=1920 g=1258 faiz=0.00 osks=58.49 sic=0.11 akran=-1.54 dalga=0.35 hafta=0.33 n1=33.32 n3=39.69 reel=3.82
+kira DPK p=41.4 OK | u=1.5 b=865 g=1258 faiz=0.00 osks=68.62 sic=0.53 akran=-0.48 dalga=0.55 hafta=0.36 n1=33.84 n3=40.64 reel=4.53
+kira IAT p=36.7 OK | u=1.75 b=2642 g=1258 faiz=0.00 osks=53.33 sic=0.43 akran=-3.61 dalga=0.71 hafta=0.34 n1=31.50 n3=37.83 reel=2.44
+kira OTF p=34.3 OK | u=1.86 b=729 g=1258 faiz=0.00 osks=96.40 sic=0.14 akran=-0.86 dalga=0.16 hafta=0.39 n1=34.08 n3=40.30 reel=4.27
+kira EKF p=24.9 fon küçük | u=1.25195 b=339 g=1258 faiz=0.00 osks=86.38 sic=15.20 akran=-5.70 dalga=9.17 hafta=-14.66 n1=16.16 n3=35.96 reel=1.05
+kira KTN p=16.7 fon küçük | u=1.5 b=324 g=1258 faiz=0.00 osks=3.22 sic=2.50 akran=-9.56 dalga=2.97 hafta=-1.14 n1=27.19 n3=32.52 reel=-1.51
+kira MPK p=22.5 fon küçük | u=1.64 b=324 g=1258 faiz=0.00 osks=14.61 sic=1.30 akran=0.63 dalga=1.30 hafta=0.39 n1=35.07 n3=41.63 reel=5.26
+kira GLS p=None ücreti yüksek | u=2.4 b=0 g=None faiz=0.00 osks=81.90
+kira GOK p=None geçmişi 3 yıldan kısa | u=1.4 b=0 g=None faiz=0.00 osks=100.00
+kira IV8 p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=0.00 osks=16.57
+kira OHT p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None 
+kira RKS p=None geçmişi 3 yıldan kısa | u=1.2 b=0 g=None faiz=0.00 osks=86.03
+kira VKK p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=0.00 osks=45.82
+kira VKV p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=0.00 osks=30.52
+kira VTL p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=0.00 osks=30.51
+kira YFV p=None ücreti yüksek | u=2.0075 b=0 g=None faiz=0.00 osks=9.79
+katilim GPN p=93.0 OK | u=0.4 b=9520 g=306 faiz=0.00 osks=3.77 sic=0.23 akran=0.90 dalga=0.20 hafta=0.44 n1=37.23 reel=10.11
+katilim AIS p=87.8 OK | u=0.39 b=12787 g=1258 faiz=0.00 osks=0.00 sic=0.34 akran=-1.67 dalga=0.65 hafta=0.41 n1=37.68 n3=41.39 reel=5.08
+katilim NSP p=73.5 OK | u=0.7 b=833 g=466 faiz=0.00 osks=31.32 sic=0.07 akran=1.82 dalga=0.17 hafta=0.43 n1=37.64 reel=10.65
+katilim KLU p=69.4 OK | u=1.3 b=81416 g=1258 faiz=0.00 osks=0.20 sic=0.14 akran=-1.71 dalga=0.26 hafta=0.42 n1=36.06 n3=41.35 reel=5.05
+katilim EPA p=68.0 OK | u=0.9 b=838 g=303 faiz=0.00 osks=12.90 sic=0.07 akran=0.05 dalga=0.10 hafta=0.42 n1=36.80 reel=9.24
+katilim KPI p=67.7 OK | u=1.3 b=7977 g=348 faiz=0.00 osks=23.05 sic=0.02 akran=-0.12 dalga=0.04 hafta=0.42 n1=36.63 reel=8.15
+katilim PPG p=64.9 OK | u=1.25 b=4132 g=343 faiz=0.00 osks=14.81 sic=0.02 akran=-0.57 dalga=0.10 hafta=0.42 n1=36.41 reel=7.42
+katilim PPK p=63.5 OK | u=1.3 b=5832 g=587 faiz=0.00 osks=17.07 sic=0.11 akran=1.41 dalga=0.21 hafta=0.42 n1=36.91 reel=9.36
+katilim EKL p=58.1 OK | u=1.3 b=1908 g=471 faiz=0.00 osks=6.00 sic=0.05 akran=-0.02 dalga=0.17 hafta=0.42 n1=36.22 reel=9.69
+katilim ZAY p=46.8 OK | u=1.0 b=1064 g=1258 faiz=0.00 osks=0.50 sic=0.44 akran=2.22 dalga=1.37 hafta=0.37 n1=32.88 n3=44.89 reel=7.69
+katilim EP1 p=72.0 geçmişi 1 yıldan kısa | u=1.25 b=15782 g=133 faiz=0.00 osks=5.76 sic=0.01 akran=-0.23 dalga=0.11 hafta=0.66
+katilim ZPO p=54.5 geçmişi 1 yıldan kısa | u=1.0 b=10103 g=114 faiz=0.00 osks=0.00 sic=0.81 akran=2.01 dalga=1.67 hafta=-0.01
+katilim KHP p=66.5 geçmişi 1 yıldan kısa | u=1.1 b=7102 g=175 faiz=0.00 osks=0.75 sic=0.20 akran=16.67 dalga=0.53 hafta=0.55
+katilim VPA p=65.5 geçmişi 1 yıldan kısa | u=1.25 b=4781 g=154 faiz=0.00 osks=8.65 sic=0.05 akran=-0.05 dalga=0.11 hafta=0.44
+katilim KSK p=58.2 fiyatında açıklanmayan ani sıçrama var | u=1.05 b=2808 g=748 faiz=0.00 osks=50.83 sic=1.28 akran=0.27 dalga=0.85 hafta=0.43 n1=37.28 n3=43.09 reel=8.45
+katilim ZA2 p=39.9 benzer fonlardan çok farklı gidiyor | u=1.0 b=1557 g=460 faiz=0.00 osks=3.43 sic=0.25 akran=12.88 dalga=1.97 hafta=0.53 n1=46.91 reel=17.75
+katilim TLK p=54.9 fon küçük | u=1.2 b=433 g=450 faiz=0.00 osks=0.00 sic=0.04 akran=0.29 dalga=0.12 hafta=0.41 n1=36.48 reel=10.13
+katilim PKR p=42.4 fon küçük | u=1.0 b=429 g=383 faiz=0.00 osks=8.67 sic=1.46 akran=-1.92 dalga=1.40 hafta=-0.95 n1=34.35 reel=6.98
+katilim FTL p=53.6 fon küçük | u=1.25 b=317 g=370 faiz=0.00 osks=11.04 sic=0.08 akran=0.16 dalga=0.09 hafta=0.42 n1=36.89 reel=8.80
+katilim PRR p=56.8 fon küçük | u=1.155 b=200 g=283 faiz=0.00 osks=31.79 sic=0.03 akran=0.25 dalga=0.09 hafta=0.42 n1=36.98 reel=8.33
+katilim OMT p=None geçmişi 1 yıldan kısa | u=0.6 b=119 g=86 faiz=0.00 osks=4.56 sic=0.04 akran=-1.11
+katilim RRP p=61.3 fon küçük | u=0.9 b=99 g=414 faiz=0.00 osks=0.00 sic=0.13 akran=-0.74 dalga=0.36 hafta=0.42 n1=35.94 reel=9.67
+katilim PK1 p=57.4 geçmişi 1 yıldan kısa | u=1.1 b=97 g=121 faiz=0.00 osks=10.99 sic=0.03 akran=0.04 dalga=0.17 hafta=0.65
+katilim GOP p=43.3 geçmişi 1 yıldan kısa | u=0.7 b=83 g=209 faiz=0.00 osks=100.00 sic=2.31 akran=-6.29 dalga=3.15 hafta=-1.87 reel=6.33
+katilim MPE p=31.7 fon küçük | u=1.05 b=2 g=338 faiz=0.00 osks=0.00 sic=3.68 akran=-6.75 dalga=3.42 hafta=-3.19 n1=29.50 reel=2.94
+yabanci TMG p=44.7 OK | u=2.5 b=4766 g=1258 ana=92.37 osks=0.00 sic=4.16 fark=-1.38 n1=20.27 n3=33.89 reel=-0.49 kotu=0.26 tut=47.92 dd=-21.98 kdd=-13.50 ok=1.13
+yabanci AFA p=32.2 OK | u=2.9 b=4475 g=1258 ana=97.94 osks=0.00 sic=3.36 fark=-1.52 n1=21.62 n3=33.55 reel=-0.75 kotu=-0.42 tut=52.08 dd=-18.29 kdd=-13.50 ok=1.14
+yabanci YTD p=27.4 kıyasının çok gerisinde kaldı | u=2.5 b=1290 g=1258 ana=97.08 osks=0.00 sic=6.95 fark=-10.64 n1=-2.82 n3=25.46 reel=-6.76 kotu=-1.31 tut=39.58 dd=-36.56 kdd=-13.50 ok=1.36
+yabanci HOY p=47.6 kıyasının çok gerisinde kaldı | u=2.008 b=1240 g=1258 ana=92.11 osks=0.00 sic=2.49 fark=-9.20 n1=19.74 n3=26.73 reel=-5.81 kotu=0.83 tut=10.42 dd=-8.33 kdd=-13.50 ok=0.78
+yabanci AFV p=31.8 kıyasının çok gerisinde kaldı | u=2.9 b=1140 g=1258 ana=98.95 osks=0.00 sic=1.99 fark=-8.30 n1=17.08 n3=27.52 reel=-5.22 kotu=0.28 tut=31.25 dd=-14.03 kdd=-13.50 ok=1.01
+yabanci GBC p=47.7 kıyasının çok gerisinde kaldı | u=2.0 b=331 g=1258 ana=91.82 osks=0.00 sic=3.17 fark=-8.77 n1=18.41 n3=27.11 reel=-5.53 kotu=1.09 tut=12.50 dd=-16.29 kdd=-13.50 ok=1.14
+yabanci GBG p=25.2 fon küçük | u=2.5 b=151 g=1258 ana=98.36 osks=0.00 sic=3.72 fark=-5.52 n1=34.45 n3=30.20 reel=-3.23 kotu=-0.58 tut=25.00 dd=-16.28 kdd=-13.50 ok=1.05
+yabanci ZSF p=55.7 fon küçük | u=2.0 b=57 g=1258 ana=71.75 osks=0.00 sic=2.87 fark=-14.50 n1=13.68 n3=22.06 reel=-9.28 kotu=2.51 tut=8.33 dd=-13.01 kdd=-13.50 ok=0.81
+yabanci ARE p=43.2 fon küçük | u=2.5 b=45 g=1258 ana=95.71 osks=0.00 sic=4.75 fark=-13.98 n1=25.14 n3=22.74 reel=-8.78 kotu=1.47 tut=12.50 dd=-19.88 kdd=-13.50 ok=0.86
+hisse_endeks Z30KP p=82.9 OK | u=0.52 b=7654 g=1258 sic=2.25 fark=3.31 n1=14.14 n3=22.23 reel=-9.16
+hisse_endeks DZE p=45.0 OK | u=1.9 b=156 g=1258 ana=93.93 osks=0.00 sic=0.72 fark=0.46 n1=1.12 n3=16.53 reel=-13.39
+hisse_endeks DPT p=43.9 OK | u=1.9 b=254 g=1258 ana=96.29 osks=0.00 sic=0.57 fark=-1.18 n1=15.91 n3=22.57 reel=-8.90
+hisse_endeks YLE p=27.7 OK | u=2.0 b=193 g=1226 ana=89.45 osks=0.00 sic=0.64 fark=3.63 n1=13.85 n3=24.23 reel=-7.67
+hisse_endeks OPT25 p=50.6 geçmişi 3 yıldan kısa | u=0.59 b=150 g=584 sic=0.97 fark=-5.85 n1=4.84 reel=-18.69
+hisse_endeks OPK30 p=50.0 geçmişi 3 yıldan kısa | u=0.25 b=65 g=425 sic=1.23 fark=6.23 n1=14.14 reel=-1.77
+hisse_endeks ZTM25 p=78.9 fon küçük | u=0.52 b=46 g=1258 sic=1.36 fark=-0.13 n1=10.11 n3=23.62 reel=-8.12
+hisse_endeks ZSR25 p=75.5 fon küçük | u=0.56 b=27 g=935 sic=0.62 fark=-0.59 n1=13.93 n3=21.65 reel=-9.59
+hisse_endeks KHO p=None verisi alınamadı | u=None b=0 g=None 
+hisse_endeks ZKE p=None farklı endeks (eşit ağırlık) | u=None b=0 g=None 
+hisse_aktif KPC p=70.1 OK | u=2.4 b=3348 g=1258 ana=86.82 osks=0.00 sic=1.87 fark=13.92 n1=20.33 n3=30.00 reel=-3.39 kotu=1.95 tut=83.33 dd=-23.47 kdd=-29.22 b100=85.26 tek=10.23 ok=0.88
+hisse_aktif HVS p=57.9 OK | u=2.5 b=1858 g=1258 ana=94.76 osks=0.00 sic=1.46 fark=7.76 n1=9.53 n3=23.83 reel=-7.97 kotu=1.17 tut=79.17 dd=-22.18 kdd=-29.22 b100=97.09 tek=10.16 ok=1.02
+hisse_aktif FYD p=55.8 OK | u=2.74 b=2446 g=1258 ana=92.60 osks=0.00 sic=2.67 fark=7.29 n1=3.11 n3=23.36 reel=-8.32 kotu=1.30 tut=77.08 dd=-23.40 kdd=-29.22 b100=94.60 tek=10.03 ok=0.98
+hisse_aktif ALC p=52.5 OK | u=2.95 b=1197 g=1258 ana=92.68 osks=0.00 sic=1.66 fark=16.06 n1=11.22 n3=32.13 reel=-1.80 kotu=1.75 tut=66.67 dd=-20.74 kdd=-29.22 b100=90.65 tek=9.71 ok=0.90
+hisse_aktif TKF p=36.5 OK | u=2.92 b=770 g=1258 ana=90.93 osks=0.00 sic=2.21 fark=7.33 n1=9.29 n3=23.40 reel=-8.29 kotu=0.49 tut=54.17 dd=-27.36 kdd=-29.22 b100=91.91 tek=9.72 ok=0.94
+hisse_aktif MAC p=59.4 parasının çoğu BIST 100 dışı küçük hisselerde | u=2.68 b=2939 g=1258 ana=98.66 osks=0.00 sic=3.55 fark=-2.94 n1=-16.95 n3=13.13 reel=-15.92 kotu=1.58 tut=72.92 dd=-33.37 kdd=-29.22 b100=58.19 tek=8.66 ok=1.02
+hisse_aktif OHB p=59.9 içindeki hisseler KAP raporundan okunamadı | u=2.0002 b=1198 g=1258 ana=93.53 osks=0.00 sic=1.46 fark=8.53 n1=7.93 n3=24.60 reel=-7.39 kotu=0.84 tut=72.92 dd=-20.37 kdd=-29.22 ok=0.97
+hisse_aktif IIH p=58.1 içindeki hisseler KAP raporundan okunamadı | u=2.5 b=1125 g=1258 ana=88.79 osks=0.00 sic=1.45 fark=9.06 n1=5.21 n3=25.14 reel=-7.00 kotu=1.48 tut=72.92 dd=-22.42 kdd=-29.22 ok=0.96
+hisse_aktif ZPE p=49.7 içindeki hisseler KAP raporundan okunamadı | u=2.75 b=913 g=1258 ana=87.67 osks=0.00 sic=1.98 fark=2.94 n1=3.41 n3=19.01 reel=-11.55 kotu=1.36 tut=60.42 dd=-26.79 kdd=-29.22 ok=0.89
+hisse_aktif RBH p=70.0 içindeki hisseler KAP raporundan okunamadı | u=1.95 b=566 g=1258 ana=89.36 osks=4.94 sic=2.31 fark=10.34 n1=15.27 n3=26.41 reel=-6.05 kotu=1.89 tut=79.17 dd=-24.62 kdd=-29.22 ok=0.89
+hisse_aktif TZD p=42.6 içindeki hisseler KAP raporundan okunamadı | u=2.75 b=545 g=1258 ana=94.95 osks=0.00 sic=3.27 fark=0.17 n1=2.30 n3=16.24 reel=-13.61 kotu=0.90 tut=56.25 dd=-24.01 kdd=-29.22 ok=1.00
+hisse_aktif OPH p=52.6 içindeki hisseler KAP raporundan okunamadı | u=2.6 b=537 g=1258 ana=99.92 osks=0.00 sic=2.22 fark=0.98 n1=3.77 n3=17.05 reel=-13.01 kotu=1.47 tut=66.67 dd=-26.58 kdd=-29.22 ok=0.98
+hisse_aktif AYA p=44.3 içindeki hisseler KAP raporundan okunamadı | u=2.5 b=521 g=1258 ana=94.51 osks=0.00 sic=2.47 fark=-2.73 n1=-6.20 n3=13.34 reel=-15.77 kotu=1.10 tut=35.42 dd=-24.94 kdd=-29.22 ok=0.89
+hisse_aktif ST1 p=16.0 fon küçük | u=2.993 b=426 g=1258 ana=89.51 osks=0.00 sic=4.31 fark=-13.85 n1=-17.43 n3=2.22 reel=-24.03 kotu=-1.76 tut=39.58 dd=-36.88 kdd=-29.22 ok=1.24
+hisse_aktif DAH p=36.0 fon küçük | u=2.92 b=424 g=1258 ana=90.18 osks=0.00 sic=2.08 fark=0.89 n1=-3.03 n3=16.96 reel=-13.07 kotu=0.38 tut=64.58 dd=-26.06 kdd=-29.22 ok=1.04
+hisse_aktif ZLH p=45.1 fon küçük | u=2.75 b=339 g=1258 ana=90.98 osks=0.00 sic=1.93 fark=-1.34 n1=-12.99 n3=14.73 reel=-14.73 kotu=1.10 tut=60.42 dd=-28.13 kdd=-29.22 ok=0.95
+hisse_aktif AAV p=54.1 fon küçük | u=2.25 b=187 g=1258 ana=95.73 osks=0.00 sic=1.26 fark=3.91 n1=6.30 n3=19.98 reel=-10.83 kotu=1.16 tut=62.50 dd=-26.77 kdd=-29.22 ok=0.96
+hisse_aktif OPI p=46.2 fon küçük | u=2.5 b=166 g=1258 ana=95.10 osks=0.00 sic=1.84 fark=-0.38 n1=-3.21 n3=15.69 reel=-14.02 kotu=0.85 tut=58.33 dd=-26.63 kdd=-29.22 ok=0.92
+hisse_aktif HMS p=56.6 fon küçük | u=2.0 b=152 g=1258 ana=90.81 osks=0.00 sic=1.66 fark=3.83 n1=-2.69 n3=19.90 reel=-10.89 kotu=0.84 tut=70.83 dd=-26.82 kdd=-29.22 ok=1.02
+hisse_aktif GAF p=45.2 fon küçük | u=2.5 b=147 g=1258 ana=93.13 osks=0.00 sic=2.56 fark=11.08 n1=4.04 n3=27.15 reel=-5.50 kotu=0.34 tut=79.17 dd=-23.69 kdd=-29.22 ok=1.00
+hisse_aktif PPB p=29.1 fon küçük | u=2.9 b=118 g=1258 ana=94.80 osks=0.00 sic=3.86 fark=3.72 n1=-3.43 n3=19.80 reel=-10.97 kotu=-0.38 tut=66.67 dd=-28.90 kdd=-29.22 ok=1.09
+hisse_aktif ELZ p=51.8 fon küçük | u=3.0 b=107 g=1258 ana=92.50 osks=0.00 sic=2.02 fark=2.54 n1=-3.99 n3=18.61 reel=-11.84 kotu=2.03 tut=68.75 dd=-30.40 kdd=-29.22 ok=0.85
+hisse_aktif MPS p=57.4 fon küçük | u=2.37 b=90 g=1258 ana=92.79 osks=0.00 sic=1.99 fark=1.73 n1=-0.81 n3=17.80 reel=-12.45 kotu=1.51 tut=70.83 dd=-28.43 kdd=-29.22 ok=0.89
+hisse_aktif ACC p=57.4 fon küçük | u=2.56 b=86 g=1258 ana=82.66 osks=0.00 sic=2.06 fark=9.36 n1=9.48 n3=25.44 reel=-6.77 kotu=1.49 tut=87.50 dd=-23.90 kdd=-29.22 ok=0.97
+hisse_aktif UPH p=47.7 fon küçük | u=2.81 b=74 g=1258 ana=90.92 osks=0.00 sic=2.31 fark=6.28 n1=9.91 n3=22.35 reel=-9.07 kotu=1.30 tut=68.75 dd=-23.83 kdd=-29.22 ok=0.95
+hisse_aktif EID p=51.6 fon küçük | u=3.0 b=59 g=1258 ana=91.13 osks=0.00 sic=1.95 fark=2.46 n1=-2.65 n3=18.53 reel=-11.91 kotu=1.86 tut=75.00 dd=-26.07 kdd=-29.22 ok=0.93
+hisse_aktif TLH p=30.9 fon küçük | u=2.75 b=48 g=1258 ana=81.72 osks=0.00 sic=3.33 fark=-3.42 n1=-16.36 n3=12.65 reel=-16.28 kotu=-0.49 tut=68.75 dd=-37.44 kdd=-29.22 ok=1.07
+hisse_aktif EC2 p=44.5 fon küçük | u=2.74 b=39 g=1258 ana=89.67 osks=0.00 sic=2.78 fark=-4.47 n1=-15.37 n3=11.61 reel=-17.05 kotu=0.86 tut=68.75 dd=-30.51 kdd=-29.22 ok=1.02
+hisse_aktif TLZ p=55.1 fon küçük | u=2.25 b=37 g=1258 ana=95.17 osks=0.00 sic=1.75 fark=-0.40 n1=6.52 n3=15.67 reel=-14.03 kotu=1.26 tut=62.50 dd=-28.67 kdd=-29.22 ok=0.95
+hisse_aktif KYA p=35.3 fon küçük | u=2.92 b=34 g=1258 ana=84.56 osks=0.00 sic=1.81 fark=1.93 n1=-9.52 n3=18.00 reel=-12.30 kotu=0.56 tut=52.08 dd=-29.28 kdd=-29.22 ok=1.01
+hisse_aktif ICF p=68.1 fon küçük | u=2.0 b=17 g=1258 ana=88.48 osks=0.00 sic=1.66 fark=5.67 n1=8.85 n3=21.74 reel=-9.52 kotu=1.91 tut=75.00 dd=-20.05 kdd=-29.22 ok=0.95
+hisse_aktif AK3 p=None ücreti yüksek | u=3.4 b=0 g=None ana=89.71 osks=0.00
+hisse_aktif ASJ p=None geçmişi 5 yıldan kısa | u=2.75 b=0 g=None ana=89.76 osks=0.00
+hisse_aktif BIG p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=91.88 osks=0.00
+hisse_aktif BIO p=None geçmişi 5 yıldan kısa | u=2.0 b=0 g=None ana=95.95 osks=0.00
+hisse_aktif BUY p=None geçmişi 5 yıldan kısa | u=3.3 b=0 g=None ana=84.01 osks=0.00
+hisse_aktif BV1 p=None geçmişi 5 yıldan kısa | u=2.0 b=0 g=None ana=83.34 osks=0.00
+hisse_aktif DEH p=None geçmişi 5 yıldan kısa | u=2.8875 b=0 g=None ana=86.69 osks=0.00
+hisse_aktif DKH p=None geçmişi 5 yıldan kısa | u=2.75 b=0 g=None ana=93.76 osks=1.79
+hisse_aktif DLD p=None geçmişi 5 yıldan kısa | u=2.0 b=0 g=None ana=93.90 osks=0.00
+hisse_aktif DXP p=None geçmişi 5 yıldan kısa | u=2.9 b=0 g=None ana=90.92 osks=0.00
+hisse_aktif EKH p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=90.32 osks=0.00
+hisse_aktif FPH p=None ücreti yüksek | u=3.103 b=0 g=None ana=95.38 osks=0.00
+hisse_aktif FUA p=None geçmişi 5 yıldan kısa | u=2.9 b=0 g=None ana=84.32 osks=0.00
+hisse_aktif GHS p=None ücreti yüksek | u=3.2 b=0 g=None ana=90.76 osks=0.00
+hisse_aktif GKG p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=89.49 osks=0.00
+hisse_aktif GKV p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=88.99 osks=0.00
+hisse_aktif GL1 p=None ücreti yüksek | u=3.2025 b=0 g=None ana=83.87 osks=0.00
+hisse_aktif GNH p=None geçmişi 5 yıldan kısa | u=2.9 b=0 g=None ana=89.09 osks=0.00
+hisse_aktif GO9 p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=89.87 osks=0.00
+hisse_aktif GSP p=None ücreti yüksek | u=3.2025 b=0 g=None ana=91.91 osks=0.00
+hisse_aktif GTH p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=84.40 osks=0.00
+hisse_aktif GTM p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=90.05 osks=0.00
+hisse_aktif GZR p=None parasının yeterince büyük kısmı adının söylediği varlıkta değil | u=2.2 b=0 g=None ana=79.88 osks=0.00
+hisse_aktif HFO p=None geçmişi 5 yıldan kısa | u=2.6 b=0 g=None ana=90.09 osks=0.00
+hisse_aktif HVZ p=None geçmişi 5 yıldan kısa | u=2.7 b=0 g=None ana=84.64 osks=0.00
+hisse_aktif IFN p=None geçmişi 5 yıldan kısa | u=2.0 b=0 g=None ana=92.35 osks=0.00
+hisse_aktif IH1 p=None geçmişi 5 yıldan kısa | u=2.9 b=0 g=None ana=87.37 osks=0.00
+hisse_aktif IHA p=None geçmişi 5 yıldan kısa | u=2.75 b=0 g=None ana=88.88 osks=0.00
+hisse_aktif IHK p=None ücreti yüksek | u=3.2 b=0 g=None ana=97.07 osks=0.00
+hisse_aktif IHT p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=90.19 osks=0.00
+hisse_aktif IMB p=None geçmişi 5 yıldan kısa | u=2.624994225 b=0 g=None ana=82.69 osks=0.00
+hisse_aktif IML p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=96.05 osks=0.00
+hisse_aktif ITC p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=90.29 osks=0.00
+hisse_aktif IVF p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=95.74 osks=0.00
+hisse_aktif KH1 p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=82.65 osks=0.00
+hisse_aktif KPA p=None geçmişi 5 yıldan kısa | u=2.75 b=0 g=None ana=85.73 osks=0.00
+hisse_aktif KPH p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=95.18 osks=0.00
+hisse_aktif KPU p=None geçmişi 5 yıldan kısa | u=2.2 b=0 g=None ana=85.18 osks=0.00
+hisse_aktif KST p=None geçmişi 5 yıldan kısa | u=2.625 b=0 g=None ana=95.63 osks=0.00
+hisse_aktif KTI p=None geçmişi 5 yıldan kısa | u=2.625 b=0 g=None ana=83.98 osks=0.00
+hisse_aktif LTL p=None geçmişi 5 yıldan kısa | u=2.6 b=0 g=None ana=87.70 osks=0.00
+hisse_aktif MKA p=None geçmişi 5 yıldan kısa | u=2.68 b=0 g=None ana=95.18 osks=0.00
+hisse_aktif MTH p=None geçmişi 5 yıldan kısa | u=2.73 b=0 g=None ana=88.21 osks=0.00
+hisse_aktif MTK p=None geçmişi 5 yıldan kısa | u=2.41 b=0 g=None ana=91.28 osks=0.00
+hisse_aktif NHY p=None geçmişi 5 yıldan kısa | u=2.9 b=0 g=None ana=107.83 osks=0.00
+hisse_aktif NKC p=None geçmişi 5 yıldan kısa | u=2.8 b=0 g=None ana=93.61 osks=0.00
+hisse_aktif NKM p=None geçmişi 5 yıldan kısa | u=2.8 b=0 g=None ana=93.15 osks=0.00
+hisse_aktif NKT p=None geçmişi 5 yıldan kısa | u=2.75 b=0 g=None ana=89.48 osks=0.00
+hisse_aktif NPH p=None geçmişi 5 yıldan kısa | u=2.75 b=0 g=None ana=86.45 osks=0.00
+hisse_aktif NUH p=None geçmişi 5 yıldan kısa | u=2.8 b=0 g=None ana=96.05 osks=0.00
+hisse_aktif OHK p=None geçmişi 5 yıldan kısa | u=2.0002 b=0 g=None ana=84.85 osks=0.00
+hisse_aktif OMG p=None geçmişi 5 yıldan kısa | u=3.2025 b=0 g=None ana=89.47 osks=0.00
+hisse_aktif PGS p=None geçmişi 5 yıldan kısa | u=2.35 b=0 g=None ana=86.24 osks=0.00
+hisse_aktif PHI p=None geçmişi 5 yıldan kısa | u=2.3625 b=0 g=None ana=94.15 osks=0.00
+hisse_aktif PHK p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=83.63 osks=0.00
+hisse_aktif RHI p=None geçmişi 5 yıldan kısa | u=2.0 b=0 g=None ana=89.56 osks=0.00
+hisse_aktif RHS p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=87.70 osks=0.00
+hisse_aktif RPI p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=81.71 osks=0.00
+hisse_aktif SHC p=None geçmişi 5 yıldan kısa | u=3.2 b=0 g=None ana=90.55 osks=0.00
+hisse_aktif SKO p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=92.54 osks=0.00
+hisse_aktif SLG p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=98.20 osks=0.00
+hisse_aktif SRH p=None geçmişi 5 yıldan kısa | u=2.3109975 b=0 g=None 
+hisse_aktif SUR p=None geçmişi 5 yıldan kısa | u=1.9 b=0 g=None ana=87.17 osks=0.00
+hisse_aktif THD p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=100.00 osks=0.00
+hisse_aktif TI2 p=None ücreti yüksek | u=3.2 b=0 g=None ana=93.02 osks=0.00
+hisse_aktif TIL p=None geçmişi 5 yıldan kısa | u=2.7 b=0 g=None ana=94.26 osks=0.00
+hisse_aktif TYH p=None ücreti yüksek | u=3.2 b=0 g=None ana=91.62 osks=0.00
+hisse_aktif VAY p=None geçmişi 5 yıldan kısa | u=3.3 b=0 g=None ana=88.68 osks=0.00
+hisse_aktif VHK p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=97.37 osks=0.00
+hisse_aktif VHS p=None geçmişi 5 yıldan kısa | u=2.5 b=0 g=None ana=91.65 osks=0.00
+hisse_aktif VPH p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=94.79 osks=0.00
+hisse_aktif YDI p=None ücreti yüksek | u=3.44998 b=0 g=None ana=92.42 osks=0.00
+hisse_aktif YHK p=None geçmişi 5 yıldan kısa | u=3.15 b=0 g=None ana=90.30 osks=0.00
+hisse_aktif YHS p=None ücreti yüksek | u=3.44998 b=0 g=None ana=91.07 osks=0.00
+hisse_aktif YLY p=None geçmişi 5 yıldan kısa | u=3.0 b=0 g=None ana=89.54 osks=0.00
+hisse_aktif YPR p=None geçmişi 5 yıldan kısa | u=2.35 b=0 g=None ana=93.55 osks=0.00
+hisse_aktif ZHH p=None geçmişi 5 yıldan kısa | u=2.25 b=0 g=None ana=90.43 osks=0.00
+bist30 ZPX30 p=97.5 OK | u=0.52 b=43708 g=1258 sic=0.99 fark=-0.40 n1=14.74 n3=22.12 reel=-9.24
+bist30 APX30 p=88.8 OK | u=0.25 b=1158 g=830 sic=1.05 fark=-0.74 n1=13.78 n3=21.78 reel=-9.49
+bist30 HBU p=71.9 OK | u=1.0 b=509 g=1258 ana=94.24 osks=0.00 sic=0.26 fark=-0.79 n1=13.33 n3=21.73 reel=-9.53
+bist30 TIE p=51.7 OK | u=1.9 b=1611 g=1258 ana=96.19 osks=0.00 sic=0.49 fark=-1.50 n1=12.18 n3=21.02 reel=-10.06
+bist30 AKU p=50.3 OK | u=2.0 b=2260 g=1258 ana=88.34 osks=0.00 sic=1.33 fark=1.64 n1=21.66 n3=24.15 reel=-7.73
+bist30 YEF p=48.5 OK | u=2.0075 b=1490 g=1258 ana=95.49 osks=0.00 sic=0.62 fark=1.52 n1=15.42 n3=24.03 reel=-7.82
+bist30 MMH p=42.6 OK | u=1.5 b=151 g=1258 ana=94.26 osks=0.00 sic=0.85 fark=2.90 n1=17.55 n3=25.42 reel=-6.79
+bist30 ISX30 p=66.1 geçmişi 3 yıldan kısa | u=0.13 b=2315 g=80 sic=1.43 fark=7.26
+bist30 OPX30 p=76.7 fon küçük | u=0.25 b=77 g=821 sic=1.41 fark=0.66 n1=15.07 n3=23.18 reel=-8.45
+bist30 GAE p=None parasının yeterince büyük kısmı adının söylediği varlıkta değil | u=2.051 b=0 g=None ana=78.87 osks=0.00
+bist30 ZEA p=None farklı endeks (eşit ağırlık) | u=None b=0 g=None 
+coklu_katilim NJY p=64.7 OK | u=1.5 b=347 g=1258 faiz=0.00 osks=44.99 sic=0.48 fark=3.02 n1=36.48 n3=44.00 reel=7.03 kotu=0.11 tut=100.00 dd=-0.37 kdd=0.00 zor=0.00 vad=0.00 r2=71.90 artik=0.43 ok=1.31 [kira87 para13]
+coklu_katilim PDD p=47.5 OK | u=2.088 b=748 g=1258 faiz=0.00 osks=35.19 sic=1.63 fark=0.42 n1=23.51 n3=33.55 reel=-0.74 kotu=-0.13 tut=75.00 dd=-1.69 kdd=-0.60 zor=0.00 vad=0.00 r2=44.78 artik=2.51 ok=1.53 [hisse9 dolar23 kira51 para18]
+coklu_katilim KCV p=70.1 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.5 b=1472 g=1004 faiz=0.00 osks=2.54 sic=1.75 fark=14.62 n1=28.50 n3=38.91 reel=3.24 kotu=0.98 tut=100.00 dd=-4.60 kdd=-3.69 zor=3.70 vad=0.00 r2=55.09 artik=4.96 ok=1.33 [hisse23 dolar40 kira0 para36]
+coklu_katilim FFH p=40.3 içindeki hisseler KAP raporundan okunamadı | u=1.95 b=1157 g=1258 faiz=0.00 osks=5.64 sic=1.18 fark=-2.18 n1=28.38 n3=36.83 reel=1.69 kotu=-0.42 tut=50.00 dd=-2.70 kdd=-2.04 zor=0.00 vad=0.00 r2=51.22 artik=3.49 ok=1.32 [hisse14 altin4 para82]
+coklu_katilim KTM p=52.9 içindeki hisseler KAP raporundan okunamadı | u=2.1 b=497 g=1258 faiz=0.00 osks=0.00 sic=0.73 fark=0.90 n1=22.85 n3=35.26 reel=0.53 kotu=0.20 tut=75.00 dd=-8.30 kdd=-4.65 zor=0.00 vad=0.00 r2=78.68 artik=3.64 ok=1.12 [hisse28 para72]
+coklu_katilim GPF p=51.8 fon küçük | u=1.83 b=281 g=1258 faiz=0.00 osks=22.19 sic=1.48 fark=3.87 n1=17.75 n3=30.41 reel=-3.08 kotu=-0.12 tut=87.50 dd=-7.69 kdd=-2.42 zor=0.00 vad=0.00 r2=45.71 artik=4.69 ok=1.42 [hisse17 altin5 dolar43 para36]
+coklu_katilim CVK p=51.2 fon küçük | u=1.75 b=112 g=946 faiz=0.00 osks=9.99 sic=0.80 fark=0.26 n1=31.35 n3=37.67 reel=2.32 kotu=0.20 tut=45.83 dd=-1.41 kdd=-1.79 zor=0.00 vad=0.00 r2=58.82 artik=2.68 ok=1.27 [hisse13 kira87]
+coklu_katilim FBC p=19.3 fon küçük | u=2.5 b=110 g=884 faiz=0.00 osks=14.36 sic=10.13 fark=-28.28 n1=-23.83 n3=4.71 reel=-22.18 kotu=-1.37 tut=16.67 dd=-42.47 kdd=-9.30 zor=0.00 vad=0.00 r2=39.56 artik=13.11 ok=1.59 [hisse43 kira57]
+coklu_katilim RBK p=51.9 fon küçük | u=1.5 b=49 g=1258 faiz=0.00 osks=17.10 sic=0.67 fark=-0.27 n1=22.02 n3=26.93 reel=-5.67 kotu=-0.13 tut=62.50 dd=-0.84 kdd=-0.85 zor=0.00 vad=0.00 r2=66.20 artik=1.60 ok=1.24 [dunya4 dolar59 kira6 para31]
+coklu_katilim GKF p=54.9 fon küçük | u=1.9 b=43 g=1258 faiz=0.00 osks=0.00 sic=3.70 fark=-4.52 n1=-4.47 n3=17.34 reel=-12.79 kotu=0.59 tut=37.50 dd=-29.55 kdd=-18.56 zor=4.04 vad=0.00 r2=73.36 artik=10.86 ok=1.17 [hisse73 para27]
+coklu_katilim CKF p=None geçmişi 3 yıldan kısa | u=2.55 b=0 g=None faiz=0.00 osks=15.14 zor=0.00 vad=0.00
+coklu_katilim EPC p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim EVL p=None geçmişi 3 yıldan kısa | u=1.95 b=0 g=None faiz=0.00 osks=27.28 zor=0.00 vad=0.00
+coklu_katilim FCK p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=0.00 osks=8.28 zor=0.00 vad=0.00
+coklu_katilim KCL p=None geçmişi 3 yıldan kısa | u=0.25 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim KDE p=None geçmişi 3 yıldan kısa | u=1.75 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim KIK p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim KME p=None geçmişi 3 yıldan kısa | u=1.4 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim KU3 p=None geçmişi 3 yıldan kısa | u=2.2 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim KUA p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim KUD p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+coklu_katilim RCV p=None geçmişi 3 yıldan kısa | u=3.0 b=0 g=None faiz=0.00 osks=16.61 zor=0.00 vad=0.00
+coklu_katilim VRK p=None geçmişi 3 yıldan kısa | u=1.95 b=0 g=None faiz=0.00 osks=2.93 zor=0.00 vad=0.00
+coklu_katilim ZBI p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=0.00 osks=67.83 zor=0.00 vad=0.00
+coklu_katilim ZCK p=None geçmişi 3 yıldan kısa | u=2.75 b=0 g=None faiz=0.00 osks=1.50 zor=0.00 vad=0.00
+degisken ATJ p=70.0 OK | u=0.4 b=949 g=1258 faiz=14.12 osks=0.00 sic=2.70 fark=4.16 n1=9.64 n3=20.81 reel=-10.21 kotu=0.56 tut=33.33 dd=-24.92 kdd=-23.98 b100=98.71 tek=8.82 zor=0.00 vad=0.19 r2=86.30 artik=8.58 ok=1.08 [hisse87 para13]
+degisken TE3 p=64.9 OK | u=1.65 b=819 g=1258 faiz=74.60 osks=0.00 sic=2.02 fark=5.67 n1=21.70 n3=37.21 reel=1.98 kotu=0.18 tut=100.00 dd=-9.74 kdd=-5.99 zor=0.00 vad=7.67 r2=60.66 artik=6.45 ok=1.29 [hisse32 kira68]
+degisken SUA p=49.2 OK | u=2.0 b=1220 g=1258 faiz=68.75 osks=0.00 sic=2.03 fark=0.62 n1=27.83 n3=41.99 reel=5.53 kotu=-0.05 tut=66.67 dd=-2.11 kdd=-0.58 zor=0.00 vad=3.52 r2=29.15 artik=3.42 ok=1.98 [hisse5 altin7 para88]
+degisken HPO p=42.5 OK | u=1.533 b=1289 g=1258 faiz=100.00 osks=0.00 sic=1.01 fark=-0.65 n1=33.47 n3=39.28 reel=3.51 kotu=-0.28 tut=16.67 dd=-1.58 kdd=-0.67 zor=0.00 vad=0.00 r2=49.16 artik=1.81 ok=1.45 [hisse7 kira57 para36]
+degisken GPI p=38.1 OK | u=2.5 b=681 g=1258 faiz=75.72 osks=0.00 sic=1.32 fark=0.14 n1=22.00 n3=36.55 reel=1.48 kotu=-0.11 tut=66.67 dd=-2.80 kdd=-3.31 zor=0.00 vad=8.00 r2=73.34 artik=3.27 ok=1.17 [hisse22 para78]
+degisken HSA p=35.3 OK | u=2.5 b=3583 g=1258 faiz=26.47 osks=0.00 sic=1.65 fark=-4.19 n1=15.61 n3=24.35 reel=-7.58 kotu=-0.03 tut=16.67 dd=-9.48 kdd=-11.09 b100=96.85 tek=7.13 zor=0.00 vad=11.53 r2=78.37 artik=6.33 ok=1.13 [hisse49 kira20 para31]
+degisken GPB p=33.1 OK | u=2.5 b=1223 g=1258 faiz=82.09 osks=0.00 sic=1.41 fark=-0.44 n1=27.63 n3=37.84 reel=2.45 kotu=-0.46 tut=66.67 dd=-1.88 kdd=-1.28 zor=0.00 vad=6.23 r2=59.55 artik=2.15 ok=1.31 [hisse10 kira90]
+degisken SUC p=27.8 OK | u=2.25 b=540 g=1258 faiz=20.12 osks=0.00 sic=4.59 fark=-1.11 n1=20.38 n3=34.92 reel=0.28 kotu=-0.63 tut=37.50 dd=-16.75 kdd=-8.69 zor=0.00 vad=0.00 r2=61.65 artik=8.45 ok=1.25 [hisse8 dunya65 altin12 para15]
+degisken TI4 p=35.4 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.0 b=1594 g=1258 faiz=74.39 osks=0.00 sic=2.69 fark=-2.21 n1=22.84 n3=38.18 reel=2.70 kotu=-0.55 tut=37.50 dd=-3.21 kdd=-0.63 zor=0.00 vad=4.66 r2=11.66 artik=5.17 ok=3.25 [hisse7 kira44 para50]
+degisken TE4 p=41.2 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.5 b=1520 g=1258 faiz=91.07 osks=0.00 sic=1.46 fark=-0.47 n1=34.61 n3=37.79 reel=2.41 kotu=-0.05 tut=62.50 dd=-6.24 kdd=-2.23 zor=0.00 vad=1.50 r2=39.48 artik=4.78 ok=1.57 [hisse16 para84]
+degisken IBB p=50.8 fiyatında açıklanmayan ani sıçrama var | u=2.0 b=1200 g=1258 faiz=34.20 osks=0.00 sic=7.71 fark=-5.41 n1=14.00 n3=24.80 reel=-7.24 kotu=0.36 tut=33.33 dd=-19.70 kdd=-9.82 zor=2.01 vad=15.03 r2=40.26 artik=13.52 ok=1.58 [hisse45 para55]
+degisken YAK p=16.2 aynı karışımın çok gerisinde kaldı | u=2.75 b=1076 g=1258 faiz=64.23 osks=0.00 sic=3.92 fark=-5.20 n1=20.54 n3=26.55 reel=-5.95 kotu=-0.59 tut=8.33 dd=-10.22 kdd=-8.18 zor=0.00 vad=1.27 r2=81.74 artik=4.60 ok=1.11 [hisse39 para61]
+degisken TCD p=16.4 aynı karışımın çok gerisinde kaldı | u=3.0 b=1075 g=1258 faiz=8.84 osks=0.00 sic=2.67 fark=-5.47 n1=11.40 n3=16.54 reel=-13.38 kotu=-0.52 tut=29.17 dd=-20.01 kdd=-18.53 zor=0.00 vad=3.79 r2=81.39 artik=8.60 ok=1.11 [hisse73 para27]
+degisken TI7 p=32.9 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.0 b=1026 g=1258 faiz=58.95 osks=0.00 sic=3.69 fark=-12.85 n1=10.65 n3=22.28 reel=-9.12 kotu=-0.17 tut=0.00 dd=-15.48 kdd=-5.46 zor=5.06 vad=5.12 r2=31.60 artik=11.84 ok=1.73 [hisse20 dunya41 kira39]
+degisken ADE p=38.5 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.0 b=898 g=1258 faiz=27.75 osks=0.00 sic=2.17 fark=-2.52 n1=21.56 n3=37.90 reel=2.49 kotu=-0.96 tut=62.50 dd=-7.95 kdd=-0.97 zor=0.00 vad=10.43 r2=16.50 artik=6.29 ok=2.60 [hisse4 altin10 kira86]
+degisken GPG p=33.2 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.28 b=887 g=1258 faiz=0.06 osks=0.00 sic=4.02 fark=-10.69 n1=23.13 n3=27.03 reel=-5.59 kotu=-0.16 tut=25.00 dd=-16.87 kdd=-10.24 zor=0.00 vad=3.45 r2=25.60 artik=18.38 ok=2.01 [dunya78 kira22]
+degisken ZBD p=21.8 aynı karışımın çok gerisinde kaldı | u=2.25 b=864 g=1258 faiz=26.11 osks=0.00 sic=1.39 fark=-7.28 n1=8.04 n3=20.41 reel=-10.51 kotu=-0.65 tut=0.00 dd=-12.12 kdd=-12.66 zor=0.00 vad=0.82 r2=84.15 artik=5.81 ok=1.09 [hisse54 para46]
+degisken AN1 p=53.0 kötü dönemde piyasadan çok daha fazla düştü | u=3.0 b=703 g=1258 faiz=12.44 osks=0.00 sic=4.34 fark=6.40 n1=3.34 n3=28.32 reel=-4.63 kotu=0.95 tut=75.00 dd=-28.61 kdd=-17.08 zor=0.00 vad=11.70 r2=66.81 artik=11.89 ok=1.23 [hisse68 para32]
+degisken TGA p=33.3 içindeki hisseler KAP raporundan okunamadı | u=2.7 b=698 g=1258 faiz=4.85 osks=0.00 sic=1.65 fark=-1.39 n1=11.05 n3=26.26 reel=-6.16 kotu=0.18 tut=29.17 dd=-11.83 kdd=-11.98 zor=0.00 vad=13.66 r2=82.55 artik=5.89 ok=1.10 [hisse52 para48]
+degisken FID p=10.2 aynı karışımın çok gerisinde kaldı | u=2.92 b=667 g=1258 faiz=26.03 osks=0.00 sic=1.55 fark=-7.24 n1=5.48 n3=16.57 reel=-13.36 kotu=-0.86 tut=0.00 dd=-16.86 kdd=-16.86 zor=2.09 vad=1.61 r2=91.01 artik=5.24 ok=1.05 [hisse68 para32]
+degisken ZDZ p=21.5 aynı karışımın çok gerisinde kaldı | u=2.75 b=553 g=1258 faiz=1.48 osks=0.00 sic=3.83 fark=-9.76 n1=-35.53 n3=5.26 reel=-21.77 kotu=-1.04 tut=45.83 dd=-47.27 kdd=-29.22 zor=0.00 vad=3.45 r2=68.46 artik=17.56 ok=1.27 [hisse100]
+degisken TMC p=26.8 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.0 b=548 g=1258 faiz=9.90 osks=0.00 sic=3.48 fark=-10.58 n1=14.54 n3=27.58 reel=-5.18 kotu=-0.58 tut=12.50 dd=-10.76 kdd=-2.68 zor=0.00 vad=11.26 r2=26.85 artik=7.94 ok=1.92 [hisse11 dunya25 kira64]
+degisken ZDD p=43.3 fon küçük | u=2.0 b=432 g=1258 faiz=56.28 osks=0.00 sic=0.63 fark=0.18 n1=24.05 n3=37.30 reel=2.04 kotu=-0.20 tut=66.67 dd=-2.49 kdd=-2.88 zor=0.00 vad=4.46 r2=78.07 artik=2.56 ok=1.14 [hisse19 para81]
+degisken EDU p=28.2 fon küçük | u=2.0 b=366 g=889 faiz=60.06 osks=0.00 sic=7.82 fark=-1.49 n1=20.30 n3=35.42 reel=0.65 kotu=-0.92 tut=20.83 dd=-13.42 kdd=-3.11 zor=4.05 vad=5.24 r2=29.74 artik=8.10 ok=1.89 [hisse21 para79]
+degisken GAH p=32.5 fon küçük | u=2.7 b=313 g=1258 faiz=60.76 osks=0.00 sic=1.40 fark=1.72 n1=20.88 n3=37.17 reel=1.94 kotu=-0.18 tut=66.67 dd=-2.75 kdd=-3.35 zor=0.00 vad=16.19 r2=74.57 artik=3.19 ok=1.17 [hisse22 kira43 para35]
+degisken GPU p=46.6 fon küçük | u=2.5 b=307 g=1258 faiz=73.08 osks=0.00 sic=1.96 fark=5.00 n1=18.54 n3=35.81 reel=0.94 kotu=0.20 tut=83.33 dd=-6.51 kdd=-7.01 zor=0.00 vad=6.65 r2=78.70 artik=4.58 ok=1.13 [hisse36 kira58 para6]
+degisken EIB p=59.8 fon küçük | u=2.089625 b=296 g=1258 faiz=71.26 osks=0.57 sic=2.46 fark=9.03 n1=33.61 n3=40.40 reel=4.35 kotu=0.36 tut=100.00 dd=-2.16 kdd=-0.42 zor=0.00 vad=0.00 r2=18.19 artik=4.05 ok=2.56 [hisse7 dolar33 para61]
+degisken ACD p=43.1 fon küçük | u=2.1 b=295 g=1258 faiz=31.09 osks=0.00 sic=3.11 fark=3.98 n1=11.00 n3=27.76 reel=-5.05 kotu=0.03 tut=50.00 dd=-16.75 kdd=-14.83 zor=0.00 vad=7.76 r2=85.73 artik=6.13 ok=1.08 [hisse61 kira38 para1]
+degisken ECA p=45.7 fon küçük | u=1.94 b=259 g=1258 faiz=4.53 osks=0.00 sic=2.23 fark=4.76 n1=36.98 n3=32.60 reel=-1.45 kotu=0.12 tut=41.67 dd=-16.97 kdd=-11.14 zor=0.00 vad=9.72 r2=67.41 artik=8.38 ok=1.21 [hisse49 para51]
+degisken HPD p=17.7 fon küçük | u=2.5 b=251 g=1258 faiz=3.95 osks=0.00 sic=1.46 fark=-10.05 n1=10.17 n3=20.20 reel=-10.67 kotu=-0.86 tut=8.33 dd=-8.81 kdd=-9.49 zor=0.00 vad=10.97 r2=77.74 artik=5.74 ok=1.13 [hisse43 kira57]
+degisken OPF p=27.0 fon küçük | u=2.75 b=230 g=801 faiz=37.04 osks=0.00 sic=3.42 fark=-2.43 n1=27.33 n3=36.14 reel=1.18 kotu=-0.97 tut=75.00 dd=-17.44 kdd=-8.47 zor=0.00 vad=2.40 r2=44.54 artik=10.97 ok=1.48 [dunya64 altin10 para26]
+degisken YSU p=34.6 fon küçük | u=1.4965 b=195 g=1258 faiz=72.93 osks=0.00 sic=2.29 fark=-2.82 n1=20.79 n3=30.77 reel=-2.81 kotu=-0.56 tut=12.50 dd=-9.26 kdd=-5.93 zor=0.00 vad=0.35 r2=71.11 artik=5.12 ok=1.19 [hisse32 para68]
+degisken NZH p=15.3 fon küçük | u=2.75 b=160 g=1258 faiz=4.09 osks=0.00 sic=4.40 fark=-11.79 n1=9.24 n3=14.08 reel=-15.22 kotu=-0.67 tut=16.67 dd=-23.22 kdd=-15.30 zor=0.00 vad=1.73 r2=56.74 artik=13.45 ok=1.33 [hisse62 para38]
+degisken SVB p=48.9 fon küçük | u=2.0 b=152 g=1170 faiz=0.27 osks=0.00 sic=2.08 fark=4.85 n1=-3.08 n3=28.46 reel=-4.53 kotu=-0.05 tut=79.17 dd=-20.51 kdd=-15.49 zor=0.00 vad=14.68 r2=77.26 artik=8.46 ok=1.14 [hisse63 para37]
+degisken DBP p=39.4 fon küçük | u=2.0 b=151 g=1258 faiz=78.37 osks=0.00 sic=2.27 fark=-2.24 n1=25.69 n3=32.22 reel=-1.73 kotu=0.19 tut=8.33 dd=-7.90 kdd=-4.92 zor=0.84 vad=0.00 r2=63.57 artik=5.41 ok=1.24 [hisse29 para71]
+degisken IJA p=51.5 fon küçük | u=2.0 b=127 g=1258 faiz=21.59 osks=0.00 sic=3.32 fark=0.01 n1=9.86 n3=27.88 reel=-4.95 kotu=0.08 tut=79.17 dd=-15.11 kdd=-11.57 zor=4.44 vad=0.00 r2=75.22 artik=7.17 ok=1.15 [hisse51 para49]
+degisken AGC p=47.4 fon küçük | u=1.5 b=110 g=1258 faiz=97.57 osks=0.00 sic=0.68 fark=-0.44 n1=22.82 n3=26.07 reel=-6.30 kotu=-0.19 tut=45.83 dd=-1.35 kdd=-0.76 zor=0.00 vad=2.43 r2=61.38 artik=1.53 ok=1.20 [dolar61 kira39]
+degisken SUB p=24.7 fon küçük | u=2.25 b=98 g=1258 faiz=15.55 osks=0.00 sic=2.46 fark=-1.91 n1=7.22 n3=23.14 reel=-8.48 kotu=-0.35 tut=8.33 dd=-18.80 kdd=-14.80 zor=0.00 vad=8.30 r2=74.03 artik=8.90 ok=1.16 [hisse61 para39]
+degisken NRC p=12.1 fon küçük | u=2.9 b=69 g=1258 faiz=-8.70 osks=0.00 sic=6.48 fark=-13.09 n1=-21.83 n3=2.47 reel=-23.84 kotu=-1.86 tut=12.50 dd=-42.07 kdd=-29.22 zor=0.00 vad=0.00 r2=80.68 artik=12.97 ok=1.20 [hisse100]
+degisken OKD p=53.9 fon küçük | u=1.7 b=66 g=1258 faiz=25.11 osks=0.00 sic=1.42 fark=5.98 n1=16.85 n3=30.52 reel=-2.99 kotu=-0.03 tut=79.17 dd=-12.51 kdd=-14.36 zor=0.00 vad=11.09 r2=87.22 artik=5.62 ok=1.07 [hisse60 para40]
+degisken MTX p=21.2 fon küçük | u=2.75 b=63 g=1180 faiz=3.57 osks=0.00 sic=3.70 fark=-6.18 n1=5.24 n3=27.72 reel=-5.08 kotu=-1.21 tut=45.83 dd=-21.11 kdd=-12.04 zor=0.00 vad=0.00 r2=58.85 artik=11.78 ok=1.39 [hisse10 dunya90]
+degisken SHE p=20.3 fon küçük | u=2.75 b=58 g=945 faiz=4.98 osks=0.00 sic=2.30 fark=-5.67 n1=-5.95 n3=18.57 reel=-11.88 kotu=-0.82 tut=41.67 dd=-24.93 kdd=-15.62 zor=3.78 vad=2.63 r2=79.46 artik=7.96 ok=1.12 [hisse63 kira37]
+degisken AED p=53.4 fon küçük | u=1.75 b=50 g=1258 faiz=27.54 osks=0.00 sic=1.52 fark=2.59 n1=17.24 n3=25.35 reel=-6.84 kotu=0.40 tut=37.50 dd=-16.77 kdd=-16.15 zor=0.00 vad=16.69 r2=84.72 artik=6.81 ok=1.08 [hisse65 kira35]
+degisken OPB p=36.9 fon küçük | u=1.4 b=43 g=1258 faiz=38.12 osks=1.78 sic=2.06 fark=-5.40 n1=18.16 n3=27.45 reel=-5.28 kotu=-1.04 tut=16.67 dd=-11.92 kdd=-7.03 zor=0.00 vad=0.00 r2=74.75 artik=5.13 ok=1.15 [hisse36 para64]
+degisken ICD p=29.1 fon küçük | u=1.95 b=35 g=1258 faiz=83.68 osks=0.00 sic=3.15 fark=-5.28 n1=28.91 n3=38.28 reel=2.77 kotu=-0.37 tut=8.33 dd=-5.19 kdd=-1.17 zor=0.00 vad=6.18 r2=27.10 artik=4.67 ok=2.04 [altin12 para88]
+degisken OBP p=32.1 fon küçük | u=1.7 b=31 g=1258 faiz=75.92 osks=0.00 sic=2.07 fark=-0.46 n1=21.52 n3=33.40 reel=-0.85 kotu=-0.91 tut=16.67 dd=-7.88 kdd=-5.36 zor=0.00 vad=5.82 r2=63.17 artik=5.82 ok=1.27 [hisse30 para70]
+degisken MBL p=53.1 fon küçük | u=2.0 b=24 g=1258 faiz=99.69 osks=0.00 sic=0.18 fark=2.26 n1=35.72 n3=44.02 reel=7.03 kotu=0.04 tut=91.67 dd=-0.08 kdd=0.00 zor=0.00 vad=0.31 r2=76.84 artik=0.41 ok=1.39 [kira50 para50]
+degisken ICC p=44.0 fon küçük | u=2.0 b=23 g=1258 faiz=56.20 osks=0.00 sic=0.85 fark=1.30 n1=18.27 n3=31.38 reel=-2.35 kotu=0.12 tut=37.50 dd=-8.12 kdd=-8.16 zor=0.00 vad=7.33 r2=87.28 artik=3.68 ok=1.07 [hisse39 kira61]
+degisken OPL p=36.1 fon küçük | u=1.4 b=21 g=1258 faiz=30.78 osks=3.74 sic=2.56 fark=-6.42 n1=7.05 n3=31.13 reel=-2.54 kotu=-0.88 tut=12.50 dd=-11.09 kdd=-9.44 zor=0.00 vad=0.00 r2=77.34 artik=5.35 ok=1.12 [hisse17 altin39 kira44]
+degisken MAD p=34.8 fon küçük | u=2.0 b=20 g=1258 faiz=20.14 osks=0.00 sic=5.15 fark=-7.87 n1=-7.39 n3=20.51 reel=-10.43 kotu=-1.24 tut=54.17 dd=-22.65 kdd=-12.03 zor=0.00 vad=7.85 r2=55.09 artik=11.58 ok=1.34 [hisse52 para48]
+degisken HVU p=22.4 fon küçük | u=2.1 b=6 g=1090 faiz=8.66 osks=5.07 sic=2.61 fark=-13.01 n1=7.39 n3=21.81 reel=-9.47 kotu=-0.96 tut=0.00 dd=-12.77 kdd=-5.89 zor=0.00 vad=13.72 r2=64.48 artik=5.92 ok=1.25 [hisse32 para68]
+degisken KIA p=37.8 fon küçük | u=2.15 b=3 g=1057 faiz=0.00 osks=0.00 sic=3.61 fark=-0.77 n1=15.58 n3=27.24 reel=-5.43 kotu=0.06 tut=25.00 dd=-17.33 kdd=-10.72 zor=0.00 vad=0.00 r2=60.30 artik=9.53 ok=1.29 [hisse47 kira53]
+degisken BVD p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=72.74 osks=0.00 zor=0.00 vad=23.32
+degisken CKL p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=76.36 osks=0.00 zor=0.00 vad=5.52
+degisken DID p=None geçmişi 3 yıldan kısa | u=1.95 b=0 g=None faiz=25.45 osks=0.00 zor=0.00 vad=5.80
+degisken DTM p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=4.24 osks=0.00 zor=0.00 vad=0.00
+degisken EBD p=None vadeli işlem payı yüksek (borçla büyütülmüş pozisyon işareti) | u=1.94 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=23.27
+degisken EDN p=None geçmişi 3 yıldan kısa | u=2.4 b=0 g=None faiz=61.17 osks=3.56 zor=0.00 vad=0.00
+degisken EGR p=None geçmişi 3 yıldan kısa | u=2.4 b=0 g=None faiz=29.98 osks=1.47 zor=0.00 vad=0.00
+degisken ETN p=None geçmişi 3 yıldan kısa | u=2.4 b=0 g=None faiz=79.70 osks=0.88 zor=0.00 vad=0.00
+degisken FD1 p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=32.51 osks=0.00 zor=0.00 vad=15.68
+degisken FDG p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=0.05 osks=0.00 zor=99.95 vad=0.00
+degisken FDN p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None 
+degisken FNO p=None vadeli işlem payı yüksek (borçla büyütülmüş pozisyon işareti) | u=2.0075 b=0 g=None faiz=44.61 osks=0.00 zor=0.66 vad=22.80
+degisken GMA p=None ücreti yüksek | u=3.2025 b=0 g=None faiz=24.28 osks=0.00 zor=2.77 vad=1.80
+degisken HBM p=None geçmişi 3 yıldan kısa | u=3.0 b=0 g=None 
+degisken HDD p=None geçmişi 3 yıldan kısa | u=2.1 b=0 g=None faiz=51.31 osks=0.00 zor=0.00 vad=11.47
+degisken HIZ p=None geçmişi 3 yıldan kısa | u=2.35 b=0 g=None faiz=32.22 osks=0.00 zor=0.00 vad=8.42
+degisken HKG p=None geçmişi 3 yıldan kısa | u=2.25 b=0 g=None faiz=11.76 osks=0.00 zor=0.00 vad=3.50
+degisken IAE p=None geçmişi 3 yıldan kısa | u=3.150315 b=0 g=None faiz=6.84 osks=0.00 zor=0.00 vad=32.84
+degisken IDY p=None vadeli işlem payı yüksek (borçla büyütülmüş pozisyon işareti) | u=2.5 b=0 g=None faiz=58.74 osks=0.00 zor=0.44 vad=25.84
+degisken IED p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=1.98 osks=0.00 zor=0.00 vad=0.00
+degisken IPB p=None parasının önemli bir kısmı zor satılan fonlarda (gayrimenkul, girişim sermayesi) | u=2.10021 b=0 g=None faiz=37.46 osks=8.81 zor=10.42 vad=5.18
+degisken IYB p=None vadeli işlem payı yüksek (borçla büyütülmüş pozisyon işareti) | u=2.4 b=0 g=None faiz=62.73 osks=0.00 zor=0.00 vad=25.75
+degisken KRF p=None vadeli işlem payı yüksek (borçla büyütülmüş pozisyon işareti) | u=2.19 b=0 g=None faiz=10.06 osks=0.00 zor=0.00 vad=82.82
+degisken KRR p=None geçmişi 3 yıldan kısa | u=2.25 b=0 g=None faiz=30.62 osks=0.00 zor=0.00 vad=5.60
+degisken MD1 p=None geçmişi 3 yıldan kısa | u=2.36 b=0 g=None faiz=24.56 osks=0.00 zor=0.16 vad=0.00
+degisken MD2 p=None geçmişi 3 yıldan kısa | u=3.1 b=0 g=None faiz=77.09 osks=0.00 zor=0.44 vad=0.00
+degisken NKP p=None geçmişi 3 yıldan kısa | u=2.25 b=0 g=None faiz=11.50 osks=0.00 zor=0.00 vad=2.57
+degisken ODG p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=90.06 osks=0.00 zor=0.00 vad=2.30
+degisken PGD p=None geçmişi 3 yıldan kısa | u=2.1 b=0 g=None faiz=20.71 osks=3.20 zor=0.00 vad=0.00
+degisken PID p=None geçmişi 3 yıldan kısa | u=1.575 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=23.34
+degisken RD1 p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=13.54 osks=0.00 zor=0.00 vad=28.21
+degisken RGD p=None geçmişi 3 yıldan kısa | u=3.0 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=10.02
+degisken RIK p=None parasının önemli bir kısmı zor satılan fonlarda (gayrimenkul, girişim sermayesi) | u=1.5 b=0 g=None faiz=30.22 osks=1.48 zor=33.40 vad=8.20
+degisken RKC p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=39.72 osks=0.00 zor=0.00 vad=36.22
+degisken RPD p=None parasının önemli bir kısmı zor satılan fonlarda (gayrimenkul, girişim sermayesi) | u=1.19 b=0 g=None faiz=2.64 osks=18.56 zor=57.84 vad=4.36
+degisken SD1 p=None geçmişi 3 yıldan kısa | u=2.625 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=5.06
+degisken TND p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=100.00 osks=0.00 zor=0.00 vad=0.00
+degisken TPV p=None vadeli işlem payı yüksek (borçla büyütülmüş pozisyon işareti) | u=2.6 b=0 g=None faiz=2.80 osks=0.00 zor=0.00 vad=63.54
+degisken VPD p=None geçmişi 3 yıldan kısa | u=2.25 b=0 g=None faiz=87.95 osks=0.00 zor=0.00 vad=4.86
+degisken VPE p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=65.57 osks=0.00 zor=0.00 vad=3.68
+degisken YDP p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=2.62 osks=0.00 zor=0.00 vad=3.77
+sepet GZP p=38.7 OK | u=2.0 b=3359 g=1258 faiz=5.91 osks=0.00 sic=1.26 fark=-0.23 n1=21.30 n3=36.29 reel=1.29 kotu=-0.05 tut=66.67 dd=-2.70 kdd=-3.27 zor=0.00 vad=8.54 r2=73.79 artik=3.20 ok=1.17 [hisse21 para79]
+sepet FFP p=36.4 OK | u=1.0 b=1632 g=1258 faiz=2.90 osks=0.00 sic=1.92 fark=-2.96 n1=15.31 n3=34.24 reel=-0.23 kotu=-0.76 tut=12.50 dd=-4.78 kdd=-3.77 zor=0.00 vad=0.00 r2=62.76 artik=4.73 ok=1.22 [hisse17 altin19 kira64]
+sepet ODV p=34.7 OK | u=1.95 b=1486 g=1258 faiz=11.20 osks=0.00 sic=2.28 fark=2.04 n1=19.60 n3=31.73 reel=-2.10 kotu=0.25 tut=25.00 dd=-9.25 kdd=-8.51 zor=0.00 vad=4.29 r2=65.03 artik=7.29 ok=1.24 [hisse40 kira60]
+sepet GZJ p=30.9 OK | u=2.0 b=1382 g=1258 faiz=0.00 osks=0.00 sic=1.33 fark=0.10 n1=13.49 n3=31.99 reel=-1.90 kotu=-0.25 tut=62.50 dd=-7.31 kdd=-7.39 zor=0.00 vad=13.33 r2=78.75 artik=4.77 ok=1.13 [hisse37 para63]
+sepet GVI p=20.8 OK | u=2.0 b=816 g=1143 faiz=0.18 osks=0.00 sic=2.08 fark=-2.33 n1=6.60 n3=25.28 reel=-6.89 kotu=-0.59 tut=45.83 dd=-12.48 kdd=-12.20 zor=0.00 vad=12.98 r2=82.90 artik=5.90 ok=1.10 [hisse52 para48]
+sepet ARL p=34.1 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=1.95 b=4537 g=1258 faiz=11.81 osks=0.00 sic=1.21 fark=2.23 n1=31.29 n3=39.30 reel=3.53 kotu=-0.01 tut=29.17 dd=-2.68 kdd=-1.87 zor=3.11 vad=3.15 r2=40.42 artik=4.14 ok=1.58 [hisse14 kira86]
+sepet ARM p=38.4 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=1.95 b=2990 g=1258 faiz=11.45 osks=0.00 sic=1.63 fark=2.64 n1=26.78 n3=36.03 reel=1.10 kotu=0.28 tut=29.17 dd=-6.32 kdd=-4.25 zor=2.68 vad=3.31 r2=57.80 artik=5.66 ok=1.32 [hisse27 kira73]
+sepet ZPC p=23.2 aynı karışımın çok gerisinde kaldı | u=2.0 b=2790 g=1258 faiz=3.13 osks=0.00 sic=2.25 fark=-6.35 n1=1.26 n3=20.94 reel=-10.12 kotu=-0.46 tut=33.33 dd=-16.31 kdd=-12.24 zor=4.88 vad=0.96 r2=83.21 artik=5.84 ok=1.10 [hisse53 kira47]
+sepet NHP p=23.1 hareketi bilinen varlık türleriyle açıklanamıyor, adil kıyas kurulamadı | u=2.0 b=1612 g=1186 faiz=19.78 osks=0.00 sic=2.98 fark=-5.71 n1=18.63 n3=32.50 reel=-1.52 kotu=-0.73 tut=45.83 dd=-4.24 kdd=-1.88 zor=0.00 vad=0.00 r2=42.70 artik=4.02 ok=1.56 [hisse14 kira68 para18]
+sepet HBN p=21.0 fon küçük | u=2.0 b=459 g=1055 faiz=1.25 osks=0.00 sic=1.58 fark=-3.25 n1=20.80 n3=29.46 reel=-3.78 kotu=0.01 tut=4.17 dd=-6.95 kdd=-6.51 zor=0.00 vad=3.85 r2=78.36 artik=4.42 ok=1.13 [hisse34 kira24 para42]
+sepet OLE p=73.0 fon küçük | u=0.1 b=314 g=1211 faiz=0.16 osks=0.00 sic=0.42 fark=4.10 n1=38.04 n3=45.87 reel=8.41 kotu=0.15 tut=100.00 dd=-0.33 kdd=0.00 zor=0.00 vad=0.07 r2=64.89 artik=0.53 ok=1.44 [kira38 para62]
+sepet IRF p=20.0 fon küçük | u=2.0 b=282 g=1146 faiz=0.00 osks=0.00 sic=16.00 fark=-4.36 n1=20.33 n3=33.88 reel=-0.50 kotu=-0.96 tut=50.00 dd=-16.53 kdd=-2.50 zor=0.00 vad=18.66 r2=14.93 artik=10.27 ok=2.61 [hisse17 para83]
+sepet OFS p=42.5 fon küçük | u=0.5 b=187 g=1258 faiz=5.79 osks=0.00 sic=2.88 fark=-5.56 n1=16.12 n3=31.16 reel=-2.52 kotu=-0.77 tut=12.50 dd=-6.94 kdd=-5.39 zor=0.00 vad=6.06 r2=55.78 artik=6.20 ok=1.29 [hisse16 dunya21 altin16 kira47]
+sepet OFI p=25.0 fon küçük | u=1.25 b=148 g=1114 faiz=5.05 osks=0.00 sic=2.38 fark=-13.72 n1=13.93 n3=25.21 reel=-6.94 kotu=-1.27 tut=0.00 dd=-10.46 kdd=-5.31 zor=0.00 vad=5.84 r2=61.20 artik=5.94 ok=1.25 [hisse9 dunya31 altin18 kira41]
+sepet AHV p=18.3 fon küçük | u=2.0 b=119 g=1258 faiz=25.90 osks=0.00 sic=3.12 fark=-2.20 n1=25.80 n3=32.62 reel=-1.43 kotu=-0.64 tut=41.67 dd=-7.15 kdd=-3.63 zor=0.00 vad=0.00 r2=41.97 artik=6.88 ok=1.56 [hisse23 kira77]
+sepet DSP p=12.0 fon küçük | u=1.9 b=102 g=1258 faiz=1.78 osks=0.00 sic=1.50 fark=-6.57 n1=17.02 n3=30.99 reel=-2.65 kotu=-0.72 tut=0.00 dd=-4.82 kdd=-3.12 zor=5.54 vad=0.00 r2=62.95 artik=4.26 ok=1.20 [hisse14 dunya13 altin13 kira59]
+sepet APJ p=28.4 fon küçük | u=1.7 b=68 g=1258 faiz=2.94 osks=0.00 sic=1.83 fark=0.75 n1=4.69 n3=18.22 reel=-12.14 kotu=-0.09 tut=20.83 dd=-22.96 kdd=-23.39 zor=0.00 vad=5.64 r2=92.41 artik=6.08 ok=1.04 [hisse86 para14]
+sepet GJB p=50.0 fon küçük | u=0.5 b=57 g=1258 faiz=0.00 osks=0.00 sic=2.01 fark=-3.51 n1=8.30 n3=26.96 reel=-5.64 kotu=-0.66 tut=50.00 dd=-16.13 kdd=-10.24 zor=0.00 vad=0.00 r2=68.03 artik=7.13 ok=1.18 [hisse41 altin11 kira48]
+sepet MJB p=15.8 fon küçük | u=2.0 b=44 g=1258 faiz=0.00 osks=0.00 sic=3.92 fark=-8.69 n1=14.39 n3=25.97 reel=-6.37 kotu=-1.16 tut=29.17 dd=-19.77 kdd=-10.42 zor=0.00 vad=0.00 r2=65.94 artik=8.26 ok=1.19 [hisse12 dunya78 para10]
+sepet IJH p=83.9 fon küçük | u=0.75 b=24 g=1258 faiz=6.43 osks=0.00 sic=1.30 fark=10.71 n1=23.82 n3=35.15 reel=0.44 kotu=0.94 tut=100.00 dd=-3.46 kdd=-2.16 zor=0.00 vad=0.00 r2=53.53 artik=3.95 ok=1.36 [hisse17 dolar45 kira37]
+sepet EYT p=39.2 fon küçük | u=1.0 b=21 g=789 faiz=0.00 osks=0.00 sic=0.95 fark=-2.63 n1=20.36 n3=34.67 reel=0.09 kotu=-0.61 tut=45.83 dd=-6.75 kdd=-5.06 zor=0.00 vad=0.00 r2=65.25 artik=4.94 ok=1.18 [hisse18 dunya10 altin19 para54]
+sepet OIR p=60.0 fon küçük | u=0.1 b=17 g=1103 faiz=4.98 osks=0.00 sic=1.50 fark=1.12 n1=21.25 n3=38.69 reel=3.08 kotu=-0.33 tut=83.33 dd=-2.91 kdd=-1.98 zor=0.00 vad=0.08 r2=67.58 artik=3.17 ok=1.17 [hisse13 altin13 kira73]
+sepet GMD p=15.0 fon küçük | u=1.75 b=15 g=1253 faiz=0.00 osks=0.00 sic=13.42 fark=-36.54 n1=16.63 n3=6.24 reel=-21.04 kotu=-1.79 tut=0.00 dd=-40.63 kdd=-2.47 zor=7.48 vad=18.06 r2=4.69 artik=17.58 ok=4.48 [hisse16 para84]
+sepet TVN p=18.1 fon küçük | u=2.0 b=4 g=870 faiz=0.00 osks=0.00 sic=5.47 fark=-9.25 n1=16.11 n3=27.43 reel=-5.29 kotu=-0.43 tut=33.33 dd=-13.20 kdd=-9.23 zor=0.00 vad=0.00 r2=50.35 artik=9.55 ok=1.36 [hisse15 dunya42 altin20 para23]
+sepet GLC p=14.0 fon küçük | u=1.9 b=2 g=1144 faiz=0.00 osks=0.00 sic=10.79 fark=-7.83 n1=12.05 n3=29.03 reel=-4.10 kotu=-0.44 tut=4.17 dd=-8.64 kdd=-5.89 zor=0.00 vad=0.00 r2=42.12 artik=8.52 ok=1.48 [hisse23 altin19 para58]
+sepet BFE p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+sepet BRF p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=4.89 osks=0.00 zor=0.00 vad=0.00
+sepet FZJ p=None ücreti yüksek | u=2.28 b=0 g=None faiz=1.45 osks=0.00 zor=2.61 vad=3.72
+sepet GO1 p=None parasının önemli bir kısmı zor satılan fonlarda (gayrimenkul, girişim sermayesi) | u=2.0 b=0 g=None faiz=0.05 osks=0.00 zor=12.04 vad=0.00
+sepet GO4 p=None ücreti yüksek | u=2.25 b=0 g=None faiz=0.00 osks=0.00 zor=23.84 vad=0.00
+sepet IAM p=None geçmişi 3 yıldan kısa | u=2.5 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=1.47
+sepet ICO p=None geçmişi 3 yıldan kısa | u=0.51 b=0 g=None faiz=12.98 osks=0.00 zor=0.00 vad=0.00
+sepet ILZ p=None ücreti yüksek | u=2.5 b=0 g=None faiz=2.89 osks=0.00 zor=0.00 vad=2.54
+sepet IPG p=None ücreti yüksek | u=2.5 b=0 g=None faiz=0.08 osks=0.00 zor=8.05 vad=3.53
+sepet KKH p=None ücreti yüksek | u=2.5 b=0 g=None faiz=5.09 osks=0.00 zor=8.48 vad=1.97
+sepet NBO p=None geçmişi 3 yıldan kısa | u=1.5 b=0 g=None faiz=15.71 osks=0.00 zor=0.00 vad=0.00
+sepet PFO p=None geçmişi 3 yıldan kısa | u=2.6 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=4.10
+sepet SFS p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=17.16 osks=0.00 zor=0.00 vad=0.00
+sepet SPT p=None geçmişi 3 yıldan kısa | u=1.0 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+sepet TCF p=None ücreti yüksek | u=2.5 b=0 g=None faiz=15.07 osks=0.00 zor=0.00 vad=0.72
+sepet TJI p=None ücreti yüksek | u=2.19 b=0 g=None faiz=0.65 osks=0.00 zor=0.00 vad=4.10
+sepet TMU p=None geçmişi 3 yıldan kısa | u=2.0 b=0 g=None faiz=4.65 osks=0.00 zor=0.00 vad=0.00
+sepet YAC p=None ücreti yüksek | u=3.0 b=0 g=None faiz=0.08 osks=0.00 zor=0.00 vad=1.62
+sepet YAN p=None ücreti yüksek | u=3.0 b=0 g=None faiz=0.89 osks=0.00 zor=0.00 vad=1.14
+sepet YCY p=None ücreti yüksek | u=2.625263 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=0.00
+sepet YPV p=None ücreti yüksek | u=3.0 b=0 g=None faiz=0.00 osks=0.00 zor=0.00 vad=1.52
