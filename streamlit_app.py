@@ -6549,12 +6549,14 @@ def _oran(v, basamak=2) -> str:
     return "–" if v is None else f"%{v:.{basamak}f}".replace(".", ",")
 
 
-FON_SUTUN = {"akran": ["Fon", "Ücret", "1 yıl net", "Oynama", "Büyüklük"], "endeks": ["Fon", "Ücret", "Endeksine göre", "Büyüklük"],
-             "aktif": ["Fon", "Ücret", "Kötü ayda", "Büyüklük"]}
+FON_SUTUN = {"akran": ["Fon, puan", "Ücret", "1 yıl net", "Oynama", "Büyüklük"], "endeks": ["Fon, puan", "Ücret", "Endeksine göre", "Büyüklük"],
+             "aktif": ["Fon, puan", "Ücret", "Kötü ayda", "Büyüklük"], "karisim": ["Fon, puan", "Ücret", "Zayıf ayda", "Faizli", "Büyüklük"]}
 FON_NOTU = {
     "akran": "1 yıl net: %{stopaj} stopaj sonrası. Oynama: benzer fonların ortasından yıllık sapma, düşük olan daha sakin.",
     "endeks": "Endeksine göre: son 3 yılda, temettü dahil endeksinden yıllık fark. Sıfıra yakın olan iyi.",
-    "aktif": "Kötü ayda: {kiyas} düştüğünde fonun ona göre ayda ortalama farkı, son 5 yıl. Artı olan daha iyi dayandı."}
+    "aktif": "Kötü ayda: {kiyas} düştüğünde fonun ona göre ayda ortalama farkı, son 5 yıl. Artı olan daha iyi dayandı.",
+    "karisim": "Zayıf ayda: fonun son 3 yılda benzediği karışım en zayıf 12 ayındayken fonun ona göre ayda ortalama farkı. Faizli: tahvil, mevduat, repo "
+               "gibi araçların bugün görünen payı, puana girmez. Fonun içindeki başka fonların ne tuttuğu görünmez."}
 FON_ACIK = 5        # kova başına açık satır; kalanı katlı
 
 
@@ -6565,9 +6567,11 @@ def _fon_adi(ad: str | None) -> str:
 
 def fon_satiri(f: dict, tur: str, elde: str | None) -> list[str]:
     """Fonlar tablosunun bir satırı (hesap src/fonlar.py). elde: Mustafa'nın elindeki fonun kodu."""
-    ad = f"<b>{f['kod']}</b>" + (" ★" if f.get("oneri") else "") + (" <span class='simdi'>sizde</span>" if f["kod"] == elde else "")
+    ad = f"<b>{f['kod']}</b>" + (" ★" if f.get("oneri") else "") + (
+        f" <span class='sonuk'>{f['puan']:.0f}</span>" if f.get("uygun") and f.get("puan") is not None else "") + (" <span class='simdi'>sizde</span>" if f["kod"] == elde else "")
     orta = {"akran": [fark_html(f.get("net_1y")), "–" if f.get("dalgalanma") is None else _oran(f["dalgalanma"] * 100, 1)],
-            "endeks": [fark_metni(f.get("takip_fark"))], "aktif": [fark_html(f.get("kotu_donem"))]}[tur]
+            "endeks": [fark_metni(f.get("takip_fark"))], "aktif": [fark_html(f.get("kotu_donem"))],
+            "karisim": [fark_html(f.get("kotu_donem")), "–" if f.get("faizli_pay") is None else _oran(f["faizli_pay"] * 100, 0)]}[tur]
     ucret = "–" if f.get("ucret") is None else ("≈" if f.get("ucret_yaklasik") else "") + _oran(f["ucret"])
     return [ad, ucret, *orta, _kisa_tl(f.get("buyukluk"))]
 
@@ -6627,6 +6631,82 @@ def elindeki_bolumu(v: dict, notu: str | None = None) -> None:
         st.markdown(notu)
 
 
+def karisim_metni(f: dict, ayar: dict) -> str:
+    """'%55 BIST 100, %35 para piyasası, %10 altın': fonun son 3 yılda benzediği karışım (%3 altı yazılmaz)."""
+    ad = {k: x["ad"] for k, x in ayar["karisim_parcalari"].items()}
+    return ", ".join(f"%{round(100 * p)} {ad.get(k, k)}" for k, p in sorted((f.get("karisim") or {}).items(), key=lambda x: -x[1]) if p >= 0.03)
+
+
+def _varlik_metni(v: list | None) -> str:
+    return ", ".join(f"%{y} {a}" for a, y in (v or []))
+
+
+def _olcut_degeri(o: dict) -> str:
+    v = o["deger"]
+    if v is None:
+        return "–"
+    return {"ucret": lambda: _oran(v), "buyukluk": lambda: _kisa_tl(v), "kotu_donem": lambda: fark_html(v), "tutarlilik": lambda: _oran(v * 100, 0),
+            "yakinlik": lambda: _oran(v * 100, 1) + " sapma", "dalgalanma": lambda: _oran(v * 100, 1)}[o["olcut"]]()
+
+
+def zayif_yan_metni(o: dict, tur: str) -> str:
+    """En çok puan kaybettiren ölçüt tek cümlede."""
+    d = o["deger"]
+    kiyas = "benzediği karışımın" if tur == "karisim" else "kıyasının"
+    return {"ucret": f"ücreti yılda {_oran(d)}, her yıl kesilir", "buyukluk": f"küçük bir fon, {_kisa_tl(d)} TL",
+            "kotu_donem": f"{kiyas} {'zayıf' if tur == 'karisim' else 'düştüğü'} aylarında " + (
+                f"ona göre ayda {fark_metni(d)}" if (d or 0) < 0 else f"onu çok az geçti, ayda {fark_metni(d)}"),
+            "tutarlilik": f"12 aylık dönemlerin {_oran((d or 0) * 100, 0)}'inde {'karışımını' if tur == 'karisim' else 'kıyasını'} geçti",
+            "yakinlik": f"endeksinden yılda {_oran((d or 0) * 100, 1)} sapıyor", "dalgalanma": "benzer fonlardan daha çok oynuyor"}[o["olcut"]]
+
+
+def fon_arama_bolumu(v: dict, ayar: dict) -> None:
+    """Kodla arama: puan ve zayıf yan, elenme nedeni ya da neden puanlanmadığı. Yalnız haftalık dosyadan, ağ istemez."""
+    import html as _h
+    from src import fonlar as fn
+    kod = st.text_input("Fon ara", placeholder="Fon kodunu yazın, ör. KTV", key="fon_ara")
+    if not kod.strip():
+        return
+    a = fn.fon_ara(v, kod[:20], ayar)
+    if a["durum"] == "yok":
+        st.markdown(f"<span class='uyarirenk'>{_h.escape(a['kod'])}</span> listede yok. TEFAS'taki kodu yazın (çoğu üç harfli); yeni kurulan "
+                    "fon cumartesi hesabından sonra görünür.", unsafe_allow_html=True)
+        return
+    if a["durum"] == "kapsam_disi":
+        bolum(a["kod"], "puanlanmıyor")
+        ad, icinde = _h.escape(_fon_adi(a.get("ad"))), _varlik_metni(a.get("v"))
+        st.markdown((f"{ad}<br>" if ad else "") + a["metin"], unsafe_allow_html=True)
+        if a.get("u") is not None or icinde:
+            st.caption(" ".join(x for x in (f"Ücreti yılda {_oran(a['u'])}." if a.get("u") is not None else "",
+                                            f"Parasının dağılımı: {icinde}." if icinde else "") if x))
+        return
+    f, tur = a["fon"], a["kova"]["tur"]
+    ka = ayar["kovalar"][a["anahtar"]]
+    bolum(a["kod"], ka["ad"])
+    st.markdown(_h.escape(_fon_adi(f.get("ad"))))
+    if a["durum"] == "elendi":
+        rakam = fn.eleme_rakami(f, ka)
+        st.markdown(f"<span class='uyarirenk'>Elendi:</span> {_h.escape(f['neden'])}{f' ({rakam})' if rakam else ''}.", unsafe_allow_html=True)
+        satir = [[ad, d] for ad, d in (("Ücret", _oran(f["ucret"]) if f.get("ucret") is not None else None),
+                 ("Büyüklük", _kisa_tl(f["buyukluk"]) if f.get("buyukluk") else None), ("1 yıl net", fark_html(f["net_1y"]) if f.get("net_1y") is not None else None)) if d]
+        tablo(satir)
+    else:
+        zayif = fn.zayif_yan(f, ka)
+        st.markdown(f"Puanı <b>{_sayi_tr(f['puan'], 0)}</b> / 100, elemeyi geçen {a['uygun']} fon içinde {a['sira']}. sırada."
+                    + (f"<br>Zayıf yanı: {zayif_yan_metni(zayif, tur)}." if zayif else ""), unsafe_allow_html=True)
+        tablo([[o["ad"], _olcut_degeri(o), f"{_sayi_tr(o['alinan'], 0)} / {_sayi_tr(o['en_cok'], 0)}"] for o in fn.puan_parcalari(f, ka)],
+              ["Ölçüt", "Fonda", "Puan"])
+    notlar = []
+    if f.get("karisim") and not str(f.get("neden") or "").startswith("hareketi"):
+        notlar.append(f"Son 3 yılda şu karışım gibi hareket etti: {karisim_metni(f, ayar)}."
+                      + (f" Ona göre yılda {fark_metni(f['takip_fark'])}." if f.get("takip_fark") is not None else ""))
+    if f.get("varlik"):
+        notlar.append(f"Parasının bugünkü dağılımı: {_varlik_metni(f['varlik'])}.")
+    if a["durum"] == "puanli":
+        notlar.append("Puan kendi türü içindir, başka türün puanıyla karşılaştırılmaz; kazandıracağı anlamına gelmez.")
+    st.caption(" ".join(notlar))
+
+
 def _ay_metni(ay: str | None) -> str:
     adlar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
              "Aralık"]
@@ -6675,6 +6755,7 @@ def sekme_fonlar() -> None:
         st.caption("Henüz hesaplanmadı (haftalık iş cumartesi çalışır).")
         return
     st.caption(f"★ öne çıkan fon. Ücret yıllıktır ve fonun fiyatından her gün kesilir. Son hesap {_tarih(v.get('tarih'))}.")
+    fon_arama_bolumu(v, ayar)
     elindeki_bolumu(v, ayar.get("elindeki_notu"))
     for anahtar, ka in ayar["kovalar"].items():
         kova = v["kovalar"].get(anahtar)
@@ -6686,6 +6767,8 @@ def sekme_fonlar() -> None:
             reel = "" if oneri.get("reel_net") is None else (
                 f" {'Son 3 yılda' if (oneri.get('gun') or 0) >= 725 else 'Kurulduğundan beri'} vergi ve enflasyondan sonra "
                 f"yılda {fark_html(oneri['reel_net'])}.")
+            if oneri.get("karisim") and oneri.get("takip_fark") is not None:
+                reel += f" Şu karışım gibi hareket etti: {karisim_metni(oneri, ayar)}; ona göre yılda {fark_html(oneri['takip_fark'])}."
             st.markdown(f"Öne çıkan <b>{oneri['kod']}</b>, {_h.escape(_fon_adi(oneri.get('ad')))}.{reel}", unsafe_allow_html=True)
         else:
             st.markdown("<span class='uyarirenk'>Bu türde bütün ölçütleri geçen fon yok.</span>", unsafe_allow_html=True)
@@ -6707,10 +6790,13 @@ def sekme_fonlar() -> None:
         st.markdown(
             "- **Puan:** kira sertifikası, para piyasası ve endeks fonlarında %50 ücret, %30 sakinlik ya da endeksine "
             "yakınlık, %20 büyüklük. Hisse seçen ve yabancı fonlarda %40 ücret, %30 kötü aylarda dayanma, %20 "
-            "tutarlılık, %10 büyüklük. Ölçütler sonuçlara bakmadan yazıldı (`config/fonlar.yaml`).\n"
+            "tutarlılık, %10 büyüklük. Karışık fonlarda ağırlıklar aynı, kıyas her fonun kendi karışımı. Ölçütler sonuçlara bakmadan yazıldı (`config/fonlar.yaml`).\n"
             "- **Güvenlik:** serbest, özel ve kaldıraçlı fonlar yok. Eylül 2026 fon krizinde SPK'nın kapattığı yedi "
             "şirketin (Tera, Pusula, Hedef, Atlas, A1 Capital, Pardus, Bulls) fonları alınmaz. Hisse seçen fonlarda "
             "KAP raporundaki hisselerin en az %60'ı BIST 100'den olmalı, tek hisse %15'i geçmemeli.\n"
+            "- **Karışık fonlar:** hisse, faiz, altın ve dövizi değişen oranda tutan fon tek endeksle kıyaslanamaz. Her fon, son 3 yıldaki "
+            "hareketine en çok benzeyen sabit karışımla karşılaştırılır: aynı karışımı ucuza ve dokunmadan tutsaydınız ne olurdu. Karışım fonu "
+            "açıklayamıyorsa puan verilmez.\n"
             "- **Kararlılık:** öne çıkan fon ancak başka bir fon onu iki hafta üst üste 5 puandan fazla geçerse değişir. "
             "Veri eksik gelirse önceki sağlam sonuç durur.\n"
             "- **≈ işareti:** borsa yatırım fonunun ücreti TEFAS'ta yok; KAP'taki son aylık kesintiden hesaplandı. Bu "

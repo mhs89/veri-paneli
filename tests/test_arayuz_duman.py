@@ -2291,6 +2291,7 @@ def test_fonlar_sayfasi(sahte_veri):
     akran = {"tur": "akran", "kiyas": "Benzer fonların ortası", "stopaj": 0.175, "tarih": "2026-12-21"}
     v = {"surum": 2, "tarih": "2026-12-21", "yil": 3, "bekletilen": {},
          "endeks_hisseleri": {"XU030": ["AKBNK", "ASELS"], "tarih": "2026-12-21"},
+         "dizin": {"tarih": "2026-12-21", "fonlar": {"SRB": {"n": "serbest"}, "PRP": {"n": "para", "ad": "X PORTFÖY <PARA>", "u": 1.4, "v": [["faizli araçlar", 98]]}}},
          "elindeki": {"kod": "KTV", "uygun": True, "neden": "", "daha_iyi": ["UCUZ", "BENZER"]},
          "kovalar": {
              "kira": {**akran, "ad": "Kira sertifikası fonu", "fonlar": [
@@ -2300,6 +2301,10 @@ def test_fonlar_sayfasi(sahte_veri):
                          "fonlar": [_fon("UCUZ", ucret=0.4, net_1y=0.373, ozel_ks_pay=0.02, oneri=True)]},
              "hisse_aktif": {"tur": "aktif", "ad": "Hisse seçen fonlar", "kiyas": "BIST 100 (temettü dahil)", "stopaj": 0.0,
                              "tarih": "2026-12-21", "fonlar": [_fon("SECEN", uygun=False, neden="fon küçük", kotu_donem=0.01)]},
+             "degisken": {"tur": "karisim", "ad": "Değişken ve karma fon", "kiyas": "Aynı karışımın kendisi", "stopaj": 0.175, "tarih": "2026-12-21",
+                          "fonlar": [_fon("KRM", ucret=2.75, kotu_donem=-0.004, tutarlilik=0.6, takip_fark=0.012, faizli_pay=0.64, oneri=True, puan=55.0,
+                                          karisim={"hisse": 0.55, "para": 0.43, "dolar": 0.02}, varlik=[["faizli araçlar", 64], ["hisse", 36]]),
+                                     _fon("ELN", uygun=False, neden="ücreti yüksek", ucret=3.2, puan=None, varlik=[["hisse", 90]])]},
              "bist30": {"tur": "endeks", "ad": "BIST 30 endeks fonu", "kiyas": "BIST 30 (temettü dahil)", "stopaj": 0.0,
                         "tarih": "2026-12-21", "fonlar": [
                             _fon("AAA30", byf=True, ucret=0.25, ucret_yaklasik=True, takip_fark=-0.007, oneri=True,
@@ -2316,12 +2321,23 @@ def test_fonlar_sayfasi(sahte_veri):
         metin = _sayfa_metni(at)
         assert ">Altın fonu" not in metin and metin.index("Elinizdeki fon: KTV") < metin.index(">Kira sertifikası fonu")
         assert "100.000 TL'de vergi sonrası <b>3.000 TL</b>" in metin and "repo, mevduat ve tahvil yok" in metin
-        assert "Öne çıkan <b>BENZER</b>" in metin and "<b>BENZER</b> ★" in metin and "&lt;FON&gt;" in metin
-        assert "<b>KTV</b> <span class='simdi'>sizde</span>" in metin           # sırası geride olsa da açıkta
+        assert "Öne çıkan <b>BENZER</b>" in metin and "<b>BENZER</b> ★ <span class='sonuk'>70</span>" in metin and "&lt;FON&gt;" in metin
+        assert "Şu karışım gibi hareket etti: %55 BIST 100, %43 para piyasası; ona göre" in metin and "<td>%64</td>" in metin
+        assert "<b>KTV</b> <span class='sonuk'>40</span> <span class='simdi'>sizde</span>" in metin           # sırası geride olsa da açıkta
         assert "≈%0,25" in metin and "**Ücreti yüksek:** PAHALI" in metin and "**Fon küçük:** SECEN" in metin
         assert "Bu türde bütün ölçütleri geçen fon yok" in metin and "Bu tür 14.12.2026 verisiyle" in metin
         assert any("Kasım 2026 sonu, 2 hisse, fon değerinin %25" in m.value for m in at.markdown)
         assert any("okunamadı" in m.value for m in at.markdown)
+        # kodla arama: puanlı, elenen, puanlanmayan, olmayan
+        for kod, bekle in {"krm": ["Puanı <b>55</b> / 100, elemeyi geçen 1 fon içinde 1. sırada", "Zayıf yanı: ücreti yılda %2,75", "12 / 40", "dağılımı: %64 faizli araçlar, %36 hisse"],
+                           "ELN": ["Elendi:</span> ücreti yüksek (%3,20, sınır %3,00)", "%90 hisse"], "ucuz": ["Puanı <b>50</b>", "Sakinlik"],
+                           "SECEN": ["Elendi:</span> fon küçük"], "SRB": ["puanlanmıyor", "Serbest, özel ya da kaldıraçlı"],
+                           "PRP": ["Faizli para piyasası fonu", "X PORTFÖY &lt;PARA&gt;", "%98 faizli araçlar"], "<b>": ["listede yok"]}.items():
+            at.text_input(key="fon_ara").set_value(kod).run()
+            assert not at.exception, (kod, [e.message for e in at.exception])
+            m = _sayfa_metni(at)
+            assert all(b in m for b in bekle), (kod, [b for b in bekle if b not in m])
+        at.text_input(key="fon_ara").set_value("").run()
         # eski biçim (21.12.2026) ya da dosya yokken depodaki ilk sonuç gösterilir, sayfa çökmez
         yol.write_text(_json.dumps({"tarih": "2026-12-21", "kovalar": {"altin": {"ad": "Altın fonu", "fonlar": []}}}), encoding="utf-8")
         at.run()
