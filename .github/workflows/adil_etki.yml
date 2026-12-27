@@ -1,0 +1,21 @@
+name: Adil etki (yalniz test dali)
+on:
+  push:
+    branches: [claude/adil-etki]
+permissions: {contents: read}
+jobs:
+  etki:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with: {token: "${{ secrets.KISISEL_TOKEN }}"}
+      - name: Yalniz hesaplanmis oranlar kalsin
+        run: |
+          cp data/oranlar.csv /tmp/oranlar.csv
+          rm -rf _kisisel portfoy raporlar data; git checkout -q -- .; mkdir -p data && cp /tmp/oranlar.csv data/oranlar.csv
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python yokla/etki.py 2> hata.log || (tail -25 hata.log; exit 1)
