@@ -22,6 +22,7 @@ GUNLUK, HAFTALIK, AYLIK = 4, 9, 35   # gün; günlükte hafta sonu ve gece gecik
 KAYNAKLAR = [
     ("Makro ve risk kontrolü", "baslik", "raporlar/makro_son.md", GUNLUK, "hafta içi her gün"),
     ("Mali oranlar", "csv", "data/oranlar.csv", GUNLUK, "hafta içi her gün"),
+    ("Haftalık çarpan geçmişi", "carpan", "data/carpan_gecmisi.json.gz", HAFTALIK, "hafta içi her gün; tarih haftanın cuması"),
     ("KAP rakam kontrolü", "json", "data/kap_rapor.json", GUNLUK, "hafta içi her gün"),
     ("Veri denetimi", "ad", "raporlar/denetim_*.md", GUNLUK, "hafta içi her gün"),
     ("Kurum hedef fiyatları", "csv", "data/hedef_gecmisi.csv", GUNLUK, "hafta içi her gün"),
@@ -55,6 +56,9 @@ def son_tarih(tur: str, yol: str, kok: Path = KOK) -> date | None:
         if tur == "resmi":      # kaydın en son yenilendiği gün
             return max(filter(None, (_gun(v.get("alindi")) for v in json.loads(dosya.read_text(encoding="utf-8")).values()
                                      if isinstance(v, dict))), default=None)
+        if tur == "carpan":
+            from src import carpan_gecmisi
+            return _gun((carpan_gecmisi.oku(dosya) or {}).get("haftalar", [None])[-1])
         if tur == "baslik":
             return _gun(dosya.read_text(encoding="utf-8").lstrip().splitlines()[0])
         sutun = pd.read_csv(dosya, usecols=["tarih"] if tur == "csv" else [0]).iloc[:, 0]

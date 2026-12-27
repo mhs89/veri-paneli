@@ -41,7 +41,7 @@ def test_havalimani_havayolu_ile_karsilastirilmaz():
     assert s["alt"] < s["orta"] < s["ust"] and s["orta"] > 285.0 * 0.9
     assert s["belirsizlik"] == "yüksek"
     metin = aa.ozet_metni(s, 285.0)
-    assert "TAVHL yıllardır ortalama 12,3 F/K" in metin and "Adil aralık" in metin and "TL" in metin
+    assert "TAVHL geçmişte ortalama 12,3 F/K" in metin and "Adil aralık" in metin and "TL" in metin
 
 
 def test_grup_bandi_ceyreklik_ve_marj_trend_ayari():

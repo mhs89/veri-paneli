@@ -149,6 +149,8 @@ def evren_verisi(tanilama: bool = True, hesap_oranlar: bool = True) -> pd.DataFr
             df = oranlar.evrene_uygula(df, oranlar.oku())
         except Exception as e:
             print(f"[uyari] hesaplanan oranlar uygulanamadı, İş Yatırım oranları kullanılıyor: {e}", file=sys.stderr)
+        from src import carpan_gecmisi
+        df = carpan_gecmisi.evrene_uygula(df)      # çok yıllık ortalama: dönemi belli kendi 5 yılımız (yalnız adil değer ve kendi geçmişi yazısı)
     if tanilama:
         (KOK / "raporlar" / "_tanilama").mkdir(parents=True, exist_ok=True)
         dolu = df.notna().mean().map(lambda v: f"%{v*100:.0f}")
