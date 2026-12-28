@@ -185,7 +185,7 @@ def _harcama(o: dict | None, donem: str) -> float | None:
     a = ((o or {}).get("nakit_akis") or {}).get(donem)
     if not a or not _guvenilir(a):
         return None
-    return -_t(a, "yatirim", "gayrimenkul")
+    return -_t(a, "yatirim", "yatirim_satis", "gayrimenkul", "gayrimenkul_satis")      # tablodaki kalemle aynı: satılan varlık düşülür
 
 
 def _borc_satirlari(k: dict, c: float | None, t: dict | None, adi: str) -> list[dict]:
@@ -222,9 +222,10 @@ def _yatirim_satirlari(k: dict, c: float | None, sektor: str, tufe) -> list[dict
     if h is None:
         h = _harcama(son, "kum")
         return [{"ad": "Yatırım", "iyi": None, "metin": "raporlardan okunamadı" if h is None else
-                 f"{ba.kum_adi(son)} {ba.tl_kisa(h)}" if h > 0 else f"{ba.kum_adi(son)} harcama yok"}]
+                 f"{ba.kum_adi(son)} {ba.tl_kisa(h)}" if h > 0 else f"{ba.kum_adi(son)} net harcama yok"}]
     if h <= 0:
-        return [{"ad": "Son 12 ay yatırım", "iyi": None, "metin": "raporda yatırım harcaması yok"}]
+        return [{"ad": "Son 12 ay yatırım", "iyi": None, "metin": "sattığı varlık, yeni yatırımından fazla" if h < 0 else
+                 "raporda yatırım harcaması yok"}]
     m = ba.tl_kisa(h)
     ek = (son.get("ek") or {}).get("bil") or {}
     if (ek.get("kullanim") or 0.0) >= KIRALIK * (ek.get("duran") or 0.0) and ek.get("kullanim"):
