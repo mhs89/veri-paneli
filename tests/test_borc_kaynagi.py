@@ -155,3 +155,14 @@ def test_tablo_html_kacirilir_ve_isaretlenir():
     s = he.borc_tablosu(b["tablo"])
     assert len({len(x) for x in s}) == 1 and "dusus" in " ".join(s[1]) and s[-1][0] == "<b>Dönem sonu net borç</b>"
     assert "&#x27;" in he.metin_satirlari([{"ad": "Borç", "metin": "FAVÖK'ün", "iyi": None}])[0][1]
+    assert "−\u2060%31" in he.metin_satirlari([{"ad": "Yıllık FAVÖK", "metin": "−%31", "iyi": False}])[0][1]
+
+
+def test_on_iki_ay_yatirimi_bu_yilin_aylarindan_az_yazilmaz():
+    """EKGYO: 2025 tam yıl harcaması 2025 ilk 9 aydan küçük (raporlar arası sınıflama farkı); 12 ay toplamı yanıltırdı."""
+    import copy
+    k = copy.deepcopy(NETAS)
+    k["son"]["nakit_akis"]["kum"]["yatirim"], k["son"]["nakit_akis"]["kum0"]["yatirim"] = -3110.0 * MN, -1190.0 * MN
+    k["yil"]["nakit_akis"]["kum"]["yatirim"] = -560.0 * MN
+    y = bk.hesapla("NETAS", k, "Teknoloji", bugun=BUGUN)["yatirim"]
+    assert y[0]["ad"] == "Yatırım" and y[0]["metin"].startswith("yılın ilk 9 ayında 3,1 mr")

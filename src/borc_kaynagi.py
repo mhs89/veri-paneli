@@ -236,7 +236,11 @@ def _yatirim_satirlari(k: dict, c: float | None, sektor: str, tufe) -> list[dict
     if h <= 0:
         return [{"ad": "Son 12 ay yatırım", "iyi": None, "metin": "sattığı varlık, yeni yatırımından fazla" if h < 0 else
                  "raporda yatırım harcaması yok"}]
-    m = ba.tl_kisa(h)
+    ay9 = _harcama(son, "kum") or 0.0
+    if h < 0.98 * ay9:      # geçen yılın raporları birbirini tutmuyor ya da son çeyrekte satış var: 12 ay, bu yılın aylarından az çıkamaz
+        am, adi, m = None, "Yatırım", f"{ba.kum_adi(son)} {ba.tl_kisa(ay9)}"
+    else:
+        adi, m = "Son 12 ay yatırım", ba.tl_kisa(h)
     ek = (son.get("ek") or {}).get("bil") or {}
     if (ek.get("kullanim") or 0.0) >= KIRALIK * (ek.get("duran") or 0.0) and ek.get("kullanim"):
         m += " (kiralamayla gelen varlıklar hariç)"      # kiralık varlığın payı amortismanı şişirir, kıyas yanıltır
@@ -244,7 +248,7 @@ def _yatirim_satirlari(k: dict, c: float | None, sektor: str, tufe) -> list[dict
         oran = round(h / abs(am), 1)
         m += (f", amortismanın {ba.kat(oran)} katı: " if oran <= 20 else ", amortismanın 20 katından fazla: ") + ("işini büyütecek düzeyde" if oran >= BUYUME else
              "daha çok yenileme düzeyinde" if oran >= YENILEME else "büyüme yatırımı görünmüyor")
-    out.append({"ad": "Son 12 ay yatırım", "iyi": None, "metin": m})
+    out.append({"ad": adi, "iyi": None, "metin": m})
     if sektor in ("GYO", "Holding") or not yil or yil["ay"] != 12 or not c:
         return out
     f1, f0 = ba._favok_12ay({"son": son, "k": k, "carpan": c})[0], ba.favok(yil.get("kum0"))

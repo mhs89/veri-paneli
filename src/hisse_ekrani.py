@@ -52,7 +52,7 @@ def borc_tablosu(t: dict) -> list[list[str]]:
 
 
 def metin_satirlari(l: list[dict]) -> list[list[str]]:
-    return [[escape(x["ad"]), _renkli(x["metin"], x["iyi"])] for x in l]
+    return [[escape(x["ad"]), _renkli(x["metin"].replace("−%", "−\u2060%"), x["iyi"])] for x in l]      # eksi işareti satır sonunda kalmasın
 
 
 def takvim_html(l: list[dict], url: str) -> str:
