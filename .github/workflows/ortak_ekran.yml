@@ -6,7 +6,7 @@ on:
 permissions: {contents: write}
 jobs:
   ekran:
-    strategy: {fail-fast: false, matrix: {kod: [NETAS, THYAO, SASA, GSRAY, GARAN, SKBNK]}}
+    strategy: {fail-fast: false, matrix: {kod: [NETAS, THYAO, SASA, KONTR, SKBNK, TRENJ]}}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -22,16 +22,3 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f ekran; git commit -qm "ekran ${{ matrix.kod }} [skip ci]"; for i in 1 2 3 4 5 6; do git pull -q --rebase && git push -q && break; sleep $((RANDOM % 7 + 2)); done
-  gunluk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: pip install -q -r requirements.txt
-      - run: |
-          python -m src.ortak_para
-          python -c "
-          from src import ortak_para as op; a, b = op.oku(op.ILK), op.oku(op.DOSYA)
-          print('DENETIM farkli isy', sum(a['isy'].get(k) != v for k, v in b['isy'].items()), [k for k, v in b['isy'].items() if a['isy'].get(k) != v][:8], 'geri', [(k, len(set(b['geri'][k].items() if 0 else b['geri'][k]) - set(a['geri'].get(k, {})))) for k in b['geri'] if b['geri'][k] != a['geri'].get(k)][:12], 'kuyruk', len(b['kuyruk']))"
