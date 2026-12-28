@@ -1,0 +1,382 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+MGROS
+399,00 TL −%1,1
+Gıda perakendesi
+3,0 / 5 puan
+Sınırda. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik yüksek
+fiyat 399
+462
+500
+Aralığa katılmayan sonuç: Faaliyet kârı ve borca göre 1.469 TL (fiyattan +%268). Fiyattan aşırı uzak olduğu için sayılmadı; aralık yalnız bir yönteme dayanıyor.
+Neden alınır
++
+9 aylık kârı nakitle destekleniyor
++
+Borç yükü düşük
++
+Özkaynak kârlılığı yüksek
+Neden alınmaz
+−
+Düşen bıçak: fiyatı ve kârı birlikte geriliyor
+−
+Ana iş kârı düşüyor
+−
+Net kâr düşüyor
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	0,1	3,0 üstüne çıkarsa
+Ana iş kâr marjı	%3,6	%5,0 üstüne çıkarsa
+Fiyat (TL)	399	500 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+9 aylık kârı nakitle destekleniyor ve borç yükü düşük; ama ana iş kârı düşüyor ve 9 aylık kârı parasal kazanç olmasa zarardı.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	139 mr	143 mr	+%3
+Ana iş kârı	7,0 mr	5,2 mr	−%26
+Net kâr	5,1 mr	3,5 mr	−%31
+9 ay kârı	parasal kazanç olmasa zarardı
+9 ayda kasaya giren	28,5 mr, net kârın %592 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:36.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+2
+4
+6
+8
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Rahat. Ana iş kârı düşüyor ve borç yükü pek değişmiyor.
+Net borç 3,9 milyar TL (2024 sonunda 2,4 milyar TL net nakit vardı). Büyüten yalnız kur farkı ve kiralama etkisi; kasaya giren para çıkana yetti.
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+56,2 mr	+43,2 mr
+Alacak ve stoka giden	−1,4 mr	+2,4 mr
+Tedarikçi ve avanslardan	+4,8 mr	−1,7 mr
+Yatırım harcaması	−17,0 mr	−8,5 mr
+Faiz (net)	−22,4 mr	−15,0 mr
+Temettü ve sermaye	−2,6 mr	−1.000 mn
+Kasadan geçmeyen	−24,6 mr	−17,4 mr
+Dönem sonu net borç	4,8 mr	3,9 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 0,1 katı, yıl sonunda 0,1
+Bir yıl içinde ödenecek	borcun %14 kadarı, 5,5 mr; kasada 36,0 mr
+Yatırımın durumu
+Son 12 ay yatırım	14,6 mr (kiralamayla gelen varlıklar hariç)
+Yıllık FAVÖK	2024 yılında 25,7 mr, şimdi 32,8 mr: +%28 (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	7 kez, 9,5 mr	%13
+Payını geri aldı	yok	
+Bedelli istedi	yok	
+
+Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Kâr 2022'den beri küçüldü, fiyat ise büyüme istiyor. Kârın 10 yılda, enflasyon düşülünce, en az 1,2 katına çıkması gerekiyor.
+Fiyatın istediği, en az	+⁠%2 ile +⁠%10 arası
+Kârın 2022'den beri yaptığı	−⁠%30
+Satışların 2022'den beri yaptığı	+⁠%13
+
+Bugünkü TL ile net kâr: 2022'de 21,5 mr, 2023'te 20,7 mr, son 12 ayda 5,7 mr. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Şirket sözünü tuttu mu?kendi açıkladığı hedefler
+Hüküm için erken. Kıyaslanacak geçmiş yıl hedefi bulunamadı. 2026 satış büyümesi hedefini yıl içinde düşürdü.
+2026 hedefi	İlk	Şimdi
+Satış büyümesi	%5-7	%4-5
+FAVÖK marjı	%6-7	değişmedi
+İlk 9 ayda satış büyümesi: +%4,1.
+
+Enflasyon muhasebeli. Yalnız bilgi: puana girmez. Hedefini tutan şirketin hissesi daha çok kazanır denemez, ölçülmedi.
+
+keyboard_arrow_right
+
+Hedefler nereden geliyor, nasıl kıyaslanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+400
+500
+600
+700
+En yüksek 724,00
+En düşük 388,25
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	599,50	+%50
+200 günlük ortalama	563,69	+%41
+40 haftalık ortalama	559,25	+%40
+Direnç	546,75	+%37
+Direnç	485,38	+%22
+50 günlük ortalama	428,62	+%7
+Şu an	399,00	
+Destek	382,75	−%4
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 382,75 ile 398,06 TL
+Haftalık RSI	32, aşırı satıma yakın
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%3; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+2 mn
+4 mn
+
+Son gün hacmi ortalamanın 1,0 katı: normal. Son 3 ayda hacim önceki 3 ayla aynı düzeyde.
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 2,6 mn adet, ortalama 2,6 mn.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Borsada İşlem Gören Tipe Dönüşüm Duyurusu
+KAP, 28.12.2026
+Pay Alım Satım Bildirimi
+KAP, 28.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 25.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 25.12.2026
+Borsada İşlem Gören Tipe Dönüşüm Duyurusu
+KAP, 30.11.2026
+Haber başlıkları (son 14 gün)
+TUPRS, FROTO, TOASO ve MGROS dahil 18 hissede dönüşüm başvurusu
+Haber, Paratic Haber, 28.12 17:00
+***ASELS* *BRSAN* *GWIND* *MGROS* *TABGD* *TCELL* *THYAO* *TRGYO* *YKBNK*** (HİSSE DEĞERLENDİRMESİ- Phillip Capital, 2027 yılı Model Portföy
+Haber, Uzmanpara, 28.12 09:34
+BofA'dan THYAO'da Satış, MGROS'ta Alım: Yeni Seviyeler
+Haber, Finans Hattı, 28.12 09:10
+Bank of America’dan (BofA) THYAO ve MGROS duyurusu
+Haber, Rota Borsa, 28.12 09:10
+***MGROS*** MİGROS TİCARET A.Ş. (Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi)
+Haber, CNN Türk Finans, 25.12 16:21
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%1,1. Belirgin bir hareket yok (−%1,1). Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse Brent %10 düşünce ortalama +%1,5 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 28.12.2026, kapanış 399,00 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,82
+−%0,2
+Sektör
+6 benzer hissenin ortancası -%1,5
+−%1,2
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%0,3
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 1,1 katı
+keyboard_arrow_right
+
+Dönemin olayları (7, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+16 kurum: 16 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	903,40	+%126
+En yüksek	1030,00	+%158
+En düşük	700,00	+%75
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+400
+600
+800
+1,000
+1030,00
+903,40
+700,00
+Aracı kurum analizleri, son 3 ay
+Phillip Capital Endeks Üstü Get.
+28.12.2026 · rapor ↗
+Hedef 728,90 · +%83
+Tacirler Yatırım Al
+22.12.2026 · rapor ↗
+Hedef 900,00 · +%126
+İş Yatırım Al
+15.12.2026 · rapor ↗
+Hedef 957,20 · +%140
+J. P. Morgan Endeks Üstü Get.
+10.12.2026 · rapor ↗
+Hedef 1030,00 · +%158
+Garanti BBVA Endeks Üstü Get.
+30.11.2026 · rapor ↗
+Hedef 856,10 · +%115
+keyboard_arrow_right
+
+Diğer kurumlar (11 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörTicaret
+Ticaret endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+İç talep ve tüketici kredileri belirleyici
+Faiz indirimi olumlu
+Sektör haberleri (son 7 gün)
+Foreks Piyasasında Bugün: ABD Doları ABD Tüketici Güveni öncesinde rallisini sürdürüyor
+Haber, FXStreet, 28.12 23:12
+Ekonomik Güven Endeksi Aralıkta 95,9’a Geriledi
+Haber, Taka Gazete, 28.12 23:00
+Aralıkta 95,9’a inen endeks; hizmet ve inşaat yükseldi
+Haber, Alparslan Diyarı, 28.12 22:52
+28 Aralık 2026 tarihli dünya ekonomi haberlerinin öne çıkan noktaları
+Haber, Vietnam.vn, 28.12 18:00
+Perakendede Güven Düştü, Beklenti Zayıfladı
+Haber, Ticari Hayat, 28.12 15:24
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Gıda ve ihtiyaç sektöründe faaliyet gösteren Migros Ticaret A.Ş. her türlü gıda ve tüketim mallarının perakende ve perakende tüketimine yönelik toptan satışını yapmaktadır.
+
+Brüt marj: son çeyrek %24, son 12 ay %24 (bir yıl önce %24, yatay).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	MGROS	Sektör ortancası
+F/K	12,75	–
+PD/DD	0,71	–
+FD/FAVÖK	2,36	–
+Özkaynak kârlılığı (%)	6,39	-5,53
+Temettü verimi (%)	2,11	1,22
+Piyasa değeri	72,2 milyar TL
+Defter değeri (pay başı, TL)	561,08
+Hisse başı kâr (son 4 çeyrek, TL)	31,30
+Ödenmiş sermaye	181,1 milyon TL
+Fiili dolaşım	%49,1
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,2
+Kârlılık ve kalite	3,0
+Bilanço sağlamlığı	4,0
+Trend / BIST100'e göre güç	2,0
+Düşük risk	3,5
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	2,2
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,5 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 29.12.2026 00:35, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm a2900ed · son güncelleme 29.12.2026 00:34 (İstanbul)
