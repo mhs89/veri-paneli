@@ -95,16 +95,26 @@ def donemler(k: dict, c: float | None) -> tuple[list[dict], str]:
 
 # ---------------------------------------------------------------- cümle
 
+NET_EKI = ", tedarikçi ve avanslardan gelen para düşülünce"
+
+
 def _nereye(ad: str, t: dict, sektor: str) -> str:
     if ad == "sermaye":
         al, st, te = t["_alacak"], t["_stok"], t.get("tedarik") or 0.0
         if min(al, st) < 0 and al + st <= te:
-            return (("projeler ve stoklar" if sektor == "GYO" else "stoklar") if st < 1.5 * al else SATIS if al < 1.5 * st
-                    else f"{SATIS} ve stoklar")
+            ad = (("projeler ve stoklar" if sektor == "GYO" else "stoklar") if st < 1.5 * al else SATIS if al < 1.5 * st
+                  else f"{SATIS} ve stoklar")
+            return ad + (NET_EKI if te > 0.1 * -t["sermaye"] else "")
         return "tedarikçi borcunun ödenmesi" if te < 0 else "günlük işin döndürülmesi"
     return {"yatirim": "yatırım harcaması", "faiz": "faiz", "diger_yatirim": "iştirak, avans ve diğer yatırımlar",
             "ortak": "pay geri alımı" if t["_geri_alim"] < t["_temettu"] else "temettü", "is": "ana işin nakit açığı",
             "artik": "kur farkı ve kiralama gibi kasadan geçmeyen etkiler"}[ad]
+
+
+def _tutarli(ad: str, v: float) -> str:
+    """'tahsil edilmeyen satışlar (tedarikçi ve avanslardan gelen para düşülünce 711 milyon TL)'"""
+    kok, net, _ = ad.partition(NET_EKI)
+    return f"{kok} ({'tedarikçi ve avanslardan gelen para düşülünce ' if net else ''}{ba.tl(v)})"
 
 
 def _nereden(ad: str) -> str:
@@ -140,7 +150,7 @@ def cumle(d: list[dict], t: dict, sektor: str, eritme: float | None = None) -> t
         sec = sorted((x for x, v in ana.items() if v < 0 and -v >= ANA_PAY * cikan), key=lambda x: ana[x])[:2]
         if not sec:
             return yon, ""
-        p = " ile ".join(f"{_nereye(x, t, sektor)} ({ba.tl(-ana[x])})" for x in sec)
+        p = " ile ".join(_tutarli(_nereye(x, t, sektor), -ana[x]) for x in sec)
         ek = "" if t["is"] <= 0 else f"; işten kazanılan {ba.tl(t['is'])} " + ("bütün çıkışlara yetmedi" if fark >= esik else "çıkışları dengeledi")
         return yon, f"Borcu en çok {p} büyüttü{ek}."
     en = max(ana, key=ana.get)
