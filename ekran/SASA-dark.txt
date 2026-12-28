@@ -63,7 +63,7 @@ Net kâr	−798 mn	−1,9 mr	zarar büyüdü
 9 ayda kasaya giren	11,0 mr, zarara rağmen artı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 06.11.2026, son bakış 28.12.2026 19:06.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 06.11.2026, son bakış 28.12.2026 19:36.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -111,7 +111,7 @@ Borç yükü	FAVÖK'ün 8,9 katı, yıl sonunda 18,6
 Dövizli borç	borcun %92 kadarı, 123 mr
 Bir yıl içinde ödenecek	borcun %26 kadarı, 35,2 mr; kasada 2,1 mr
 Yatırımın durumu
-Yatırım	yılın ilk 9 ayında 2,4 mr
+Yatırım	yılın ilk 9 ayında 2,3 mr
 Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
 keyboard_arrow_right
 
@@ -224,7 +224,7 @@ Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saa
 Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
 −%3,2
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,6 · Dolar/TL +%0,1 · Gram altın -%1,0
+Brent petrol -%0,5 · Dolar/TL +%0,1 · Gram altın -%1,3
 Hacim
 Dönem ortalaması önceki 50 günün 0,9 katı
 keyboard_arrow_right
@@ -275,7 +275,7 @@ Diğer oranlar
 Oran	SASA	Sektör ortancası
 F/K	zararda	–
 PD/DD	0,30	–
-FD/FAVÖK	13,40	–
+FD/FAVÖK	13,30	–
 Özkaynak kârlılığı (%)	-8,84	-1,24
 Temettü verimi (%)	–	2,35
 Piyasa değeri	64,6 milyar TL
@@ -314,8 +314,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 18:59, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 19:29, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm ce0bc08 · son güncelleme 28.12.2026 18:58 (İstanbul)
+Sürüm d030450 · son güncelleme 28.12.2026 19:28 (İstanbul)
