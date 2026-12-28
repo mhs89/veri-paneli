@@ -1,0 +1,360 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+KLKIM
+17,11 TL −%0,7
+Taş, toprak (çimento)
+– / 5 puan
+Ön filtrede elendi. Adil değeri hesaplanamadı.
+Neden alınır
++
+Nakdi borcundan fazla
++
+Özkaynak kârlılığı yüksek
++
+F/K sektörüne göre düşük
+Neden alınmaz
+−
+Düşük likidite: 20 günlük ort. hacim 12 mn TL
+−
+Düşen bıçak: fiyatı ve kârı birlikte geriliyor
+−
+PD/DD sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net nakit	1,7 mr	biterse
+Ana iş kâr marjı	%16,5	%22,1 üstüne çıkarsa
+Kasaya giren / net kâr	%11	%80 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Nakdi borcundan fazla; ama ana iş kârı düşüyor ve 9 aylık kârının bir kısmı nakde dönmedi.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	3,6 mr	3,7 mr	+%2
+Ana iş kârı	801 mn	609 mn	−%24
+Net kâr	319 mn	265 mn	−%17
+9 ay kârı	ana işten
+9 ayda kasaya giren	46 mn, net kârın %11 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:31.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+1.2
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Rahat. Ana iş kârı düşüyor ama nakdi borcundan fazla.
+Net borcu yok, 1,7 milyar TL net nakdi var (2024 sonunda 2,3 milyar TL net nakit vardı).
+Borç yükü	yok, nakdi borcundan fazla
+Dövizli borç	borcun %71 kadarı, 420 mn
+Bir yıl içinde ödenecek	borcun %82 kadarı, 484 mn; kasada 2,3 mr
+Yatırımın durumu
+Daha çok eskiyeni yeniliyor, kazancı 2024 yılına göre pek değişmedi.
+Son 12 ay yatırım	503 mn, amortismanın 1,1 katı
+Yıllık FAVÖK	2024 yılında 2,8 mr, şimdi 2,8 mr: değişmedi (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	5 kez, 1,4 mr	%17
+Payını geri aldı	yok	
+Bedelli istedi	yok	
+
+Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Fiyat, kârdaki düşüşün en azından yavaşlamasını istiyor.
+Fiyatın istediği, en az	−⁠%2 ile +⁠%5 arası
+Kârın 2022'den beri yaptığı	−⁠%5
+Satışların 2022'den beri yaptığı	+⁠%7
+
+Bugünkü TL ile net kâr: 2022'de 984 mn, 2023'te 1,0 mr, son 12 ayda 809 mn. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Şirket sözünü tuttu mu?kendi açıkladığı hedefler
+Sözünü tuttu. 2024 ve 2025 için ilk açıkladığı 4 hedefin 3'ü tuttu, 1'i aşıldı. 2026 hedefini yıl içinde düşürdü.
+2026 hedefi	İlk	Şimdi
+Satış büyümesi	%10-15	orta tek haneli gerileme
+FAVÖK marjı	%20-25	%17-19
+İlk 9 ayda satış büyümesi: −%3,4.
+Geçmiş yıllar	Hedef	Gerçekleşen
+Dolar satış büyümesi
+2025	%8-15
+sonra %5-8	%9,1
+tuttu
+FAVÖK marjı
+2025	%20-25	%22,5
+tuttu
+Dolar satış büyümesi
+2024	%5-10
+sonra %10 üstü	%11
+aştı
+FAVÖK marjı
+2024	%20-25	%20,1
+tuttu
+
+2024 ve 2025 satış hedefi dolar bazında, 2026 enflasyon muhasebeli TL. Yalnız bilgi: puana girmez. Hedefini tutan şirketin hissesi daha çok kazanır denemez, ölçülmedi.
+
+keyboard_arrow_right
+
+Hedefler nereden geliyor, nasıl kıyaslanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+20
+30
+40
+En yüksek 43,44
+En düşük 16,98
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	35,92	+%110
+Direnç	29,66	+%73
+200 günlük ortalama	27,06	+%58
+40 haftalık ortalama	26,11	+%53
+Direnç	21,34	+%25
+50 günlük ortalama	18,61	+%9
+Şu an	17,11	
+Destek	16,96	−%1
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 16,96 ile 17,64 TL
+Haftalık RSI	27, aşırı satım bölgesinde
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%8; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+500 bin
+1 mn
+1.5 mn
+
+Son gün hacmi ortalamanın 1,0 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %55 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 668,1 bin adet, ortalama 656,0 bin. Ortalamanın çok üstündeki 3 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Pay Bazında Devre Kesici Bildirimi
+KAP, 17.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 11.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 01.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 01.12.2026
+Haber başlıkları (son 14 gün)
+
+Bu hisseyle ilgili haber başlığı bulunamadı.
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%0,7. Belirgin bir hareket yok (−%0,7).
+
+Son fiyat günü: 28.12.2026, kapanış 17,11 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,90
+−%0,2
+Sektör
+6 benzer hissenin ortancası -%2,0
+−%1,7
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%1,3
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 0,8 katı
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+3 kurum: 2 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	45,67	+%167
+En yüksek	55,00	+%221
+En düşük	28,00	+%64
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+20
+30
+40
+50
+55,00
+45,67
+28,00
+Aracı kurum analizleri, son 3 ay
+Gedik Yatırım End. Paralel Get.
+22.12.2026 · rapor ↗
+Hedef 28,00 · +%64
+Ak Yatırım Endeks Üstü Get.
+09.11.2026 · rapor ↗
+Hedef 55,00 · +%221
+Deniz Yatırım Al
+06.11.2026 · rapor ↗
+Hedef 54,00 · +%216
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörTaş, toprak (çimento)
+Taş, toprak (çimento) endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Taş, toprak (çimento) endeksi son 1 ayda BIST 100'ün %11 gerisinde.
+Taş, toprak (çimento) endeksi son 3 ayda BIST 100'ün %13 gerisinde.
+İnşaat ve deprem bölgesi yatırımları olumlu
+Enerji (kömür, elektrik) maliyeti olumsuz
+İhracat payı yüksek olanlar kurdan yararlanır
+Sektör haberleri (son 7 gün)
+Çimento ve klinker üretiminin 2026 yılına kadar 125 milyon tona ulaşması bekleniyor.
+Haber, Vietnam.vn, 28.12 10:45
+Fettah Tamince’nin 26 milyar dolarlık Şam projesinde faizsiz konut kredisi hazırlığı, Suriye’den yabancı sanayicilere fabrika çağrısı
+Haber, Patronlar Dünyası, 26.12 11:00
+Türk sanayicisinin enerji maliyetleri rakiplerindekinin 1,8 katı hızla artıyor
+Haber, Patronlar Dünyası, 25.12 16:13
+Doçent Doktor Luong Duc Long: 'Çimento sektörü, enerji maliyetleri ve çevresel kaygılar nedeniyle çifte baskıyla karşı karşıya.'
+Haber, Vietnam.vn, 22.12 19:07
+Şirket ne iş yapıyor
+
+Şirket esas sözleşmesi çerçevesinde ana faaliyet konusu; çeşitli inşaat malzemelerinin imalatında kullanılan kimyevi maddeler imal etmek; özellikle çeşitli yapıştırıcılar, her türlü sınai dolgu maddeleri, plastik…
+
+Brüt marj: son çeyrek %37, son 12 ay %40 (bir yıl önce %40, yatay).
+
+Endeksler: Yıldız Pazar
+
+Diğer oranlar
+Oran	KLKIM	Sektör ortancası
+F/K	9,72	30,88
+PD/DD	0,98	0,65
+FD/FAVÖK	2,40	6,71
+Özkaynak kârlılığı (%)	11,54	-0,06
+Temettü verimi (%)	1,39	3,51
+Piyasa değeri	7,9 milyar TL
+Defter değeri (pay başı, TL)	17,46
+Hisse başı kâr (son 4 çeyrek, TL)	1,76
+Ödenmiş sermaye	460,0 milyon TL
+Fiili dolaşım	%25,3
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,8
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	4,0
+Trend / BIST100'e göre güç	1,5
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,6 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 29.12.2026 00:30, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 3f41c67 · son güncelleme 29.12.2026 00:29 (İstanbul)
