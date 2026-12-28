@@ -162,7 +162,8 @@ _YABANCI = re.compile(r"(?i)\b(ing|eng|english|cmb|report)\b")
 
 def pdf_ekleri(sayfa: str) -> list[str]:
     s = sayfa.replace("\\/", "/").replace('\\"', '"').replace("\\u003e", ">").replace("\\u003c", "<")
-    return [u for u, ad in dict.fromkeys(_EK.findall(s)) if not _YABANCI.search(ad)]
+    ekler = dict.fromkeys(_EK.findall(s))       # adı İngilizce görünen en sona: Türkçe raporun adında da "report" geçebiliyor (TCELL)
+    return [u for u, _ in sorted(ekler, key=lambda e: bool(_YABANCI.search(e[1])))]
 
 
 def doviz_sayfalari(pdf: bytes) -> list[str]:
@@ -237,7 +238,7 @@ def main(sure_sn: float = 1500, en_cok: int = 90) -> int:
             sayfa = kd.dene(lambda: al(kb.URL.format(no=r["no"])).text)
             carpan = kb.ayristir(sayfa)["carpan"] or 1.0
             tl, neden = None, "ek PDF yok"
-            for u in pdf_ekleri(sayfa)[:2]:
+            for u in pdf_ekleri(sayfa)[:3]:
                 tl, neden = oku(doviz_sayfalari(kd.dene(lambda: al(u)).content), r["son"]["bitis"], carpan, borc, kur(r["son"]["bitis"]))
                 if tl is not None:
                     break

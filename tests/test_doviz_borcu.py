@@ -73,9 +73,9 @@ def test_kayit_yalniz_ekrandaki_raporla_kullanilir(tmp_path, monkeypatch):
 
 
 def test_ek_baglantilari_ingilizce_rapor_haric():
-    s = ('<a href=\\"https://www.kap.org.tr/tr/api/file/download/4028aa\\">ASELSAN SPK RAPORU 30.09.2026.pdf</a>'
-         '<a href=\\"https://www.kap.org.tr/tr/api/file/download/4028bb\\">ASELSAN CMB Report 30.09.2026.pdf</a>')
-    assert dv.pdf_ekleri(s) == ["https://www.kap.org.tr/tr/api/file/download/4028aa"]
+    s = ('<a href=\\"https://www.kap.org.tr/tr/api/file/download/4028bb\\">ASELSAN CMB Report 30.09.2026.pdf</a>'
+         '<a href=\\"https://www.kap.org.tr/tr/api/file/download/4028aa\\">ASELSAN SPK RAPORU 30.09.2026.pdf</a>')
+    assert [u[-2:] for u in dv.pdf_ekleri(s)] == ["aa", "bb"]        # İngilizce adlı sona
 
 
 def test_kur_denetimi_onceki_donemi_yakalar():
