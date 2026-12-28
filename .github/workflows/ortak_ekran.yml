@@ -6,7 +6,7 @@ on:
 permissions: {contents: write}
 jobs:
   ekran:
-    strategy: {fail-fast: false, matrix: {kod: [TAVHL, TOASO, KLKIM, MGROS, ISCTR, THYAO]}}
+    strategy: {fail-fast: false, matrix: {kod: [TAVHL, TOASO, KLKIM, MGROS]}}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
