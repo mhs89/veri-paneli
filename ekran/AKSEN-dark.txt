@@ -30,7 +30,7 @@ Ana iş kârı artıyor
 +
 Net kâr artıyor
 +
-Satışı büyüyor
+FD/FAVÖK sektörüne göre düşük
 Neden alınmaz
 −
 Borç yükü yüksek ve artıyor
@@ -68,13 +68,9 @@ Net kâr	1,2 mr	1,6 mr	+%27
 9 ayda kasaya giren	10,4 mr, net kârın %287 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 19:17.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 20:57.
 
 Çeyrek çeyrek net kâr
-2024Q1
-2024Q2
-2024Q3
-2024Q4
 2025Q1
 2025Q2
 2025Q3
@@ -96,10 +92,11 @@ keyboard_arrow_right
 Bütün çeyrekler ve kârın yolu
 
 Borcun kaynağı
+İzlenmeli. Ana iş kârı artıyor ama borç yükü artıyor.
+İyiye gider	Yatırımı kazanca dönüşürse; son 12 ayda 24,1 milyar TL harcadı.
+Riske girer	FAVÖK'ü düşerse; net borcu zaten FAVÖK'ün 4,3 katı.
 
-Net borç 73,2 milyar TL; 2024 sonunda 44,1 milyar TL idi.
-
-Borcu en çok yatırım harcaması (38,6 milyar TL) büyüttü; işten kazanılan 28,9 milyar TL bütün çıkışlara yetmedi.
+Net borç 73,2 milyar TL (2024 sonunda 44,1 milyar TL). Büyüten: yatırım harcaması.
 
 TL	2025	2026 ilk 9 ay
 İşten kazandığı	+15,0 mr	+13,9 mr
@@ -117,7 +114,8 @@ Borç yükü	FAVÖK'ün 4,3 katı, yıl sonunda 4,0
 Dövizli borç	borcun %74 kadarı, 57,0 mr
 Bir yıl içinde ödenecek	borcun %38 kadarı, 29,1 mr; kasada 3,8 mr
 Yatırımın durumu
-Son 12 ay yatırım	24,1 mr, amortismanın 4,9 katı: işini büyütecek düzeyde
+Büyüme yatırımı yapıyor, kazancı da 2024 yılına göre arttı.
+Son 12 ay yatırım	24,1 mr, amortismanın 4,9 katı
 Yıllık FAVÖK	2024 yılında 11,7 mr, şimdi 16,9 mr: +%45 (enflasyon düşülmüş)
 Ne zaman devreye girecek
 “Afyon Karahisar depolamalı rüzgar enerjisi santrali projesinin Ekim 2027'de devreye alınması planlanmaktadır.”
@@ -221,21 +219,21 @@ Piyasa
 BIST 100 -%0,3, beta 1,02
 −%0,3
 Sektör
-3 benzer hissenin ortancası -%0,9
-−%0,6
+Yalnızca 2 benzer büyüklükte hisse var; sektör payı hesaplanmadı
+%0,0
 Emtia/makro
 Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saatlerde kapanır.
 –
 Şirkete özel
 Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
-+%1,1
++%0,4
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,3 · Dolar/TL +%0,1 · Gram altın -%1,0
+Brent petrol -%0,2 · Dolar/TL +%0,1 · Gram altın -%1,2
 Hacim
 Dönem ortalaması önceki 50 günün 1,5 katı
 keyboard_arrow_right
 
-Emtia ve sektör başlıkları (6; bağlam, neden sayılmaz)
+Emtia ve sektör başlıkları (5; bağlam, neden sayılmaz)
 
 keyboard_arrow_right
 
@@ -298,14 +296,14 @@ Yenilenebilir teşvikler (YEKDEM) olumlu, dövizli borç yüksekse kur riski
 Sektör haberleri (son 7 gün)
 İhale Dergisi | İhale Haberleri | İhale Sonuçları | İhale Bülteni
 Haber, Yatırımlar Dergisi, 28.12 15:18
+Spot piyasada elektrik fiyatları
+Haber, Anadolu Ajansı, 28.12 14:23
+Petrolde katılma payı binde 1
+Haber, Enerji Günlüğü, 28.12 13:30
 Kartepe'de elektrik dağıtım bedeli yüzde 100 arttı!
 Haber, İşte Kocaeli, 28.12 13:21
 Elektrik faturasında 820 TL sınırı 1 Ocak’ta başlıyor: Kimlerin desteği kesiliyor?
 Haber, İndigo Dergisi, 28.12 12:31
-Naturel Yenilenebilir Enerji, iki bağımsız üyesinin istifasını açıkladı
-Haber, Investing.com Türkiye, 28.12 12:18
-OEPSAŞ’tan 500’ü Aşkın Öğrenciye Yenilenebilir Enerji Eğitimi
-Haber, Enerjimagazin, 28.12 12:12
 
 Tümü Diğer › Sektörler'de.
 
@@ -313,16 +311,16 @@ Tümü Diğer › Sektörler'de.
 
 Şirket elektrik enerjisi üretim tesisi kurulması, işletmeye alınması, satın alınması, kiralanması, elektrik enerjisi üretimi, üretilen elektrik enerjisinin ve/veya kapasitenin müşterilere satışı ile iştigal eder.
 
-Brüt marj: son çeyrek %32, son 12 ay %30 (bir yıl önce %25, yükseliyor).
+Brüt marj: son çeyrek %32, son 12 ay %30.
 
 Endeksler: BIST 100 · Yıldız Pazar
 
 Diğer oranlar
 Oran	AKSEN	Sektör ortancası
 F/K	17,80	–
-PD/DD	1,00	0,24
-FD/FAVÖK	8,80	5,81
-Özkaynak kârlılığı (%)	6,68	3,05
+PD/DD	1,00	0,23
+FD/FAVÖK	8,80	14,37
+Özkaynak kârlılığı (%)	6,68	-10,93
 Temettü verimi (%)	0,00	1,41
 Piyasa değeri	75,2 milyar TL
 Defter değeri (pay başı, TL)	59,72
@@ -348,7 +346,7 @@ Puan ve etiketler ne demek
 
 keyboard_arrow_right
 
-Mali tablo karnesi: 2,9 / 5
+Mali tablo karnesi: 3,1 / 5
 
 keyboard_arrow_right
 
@@ -360,8 +358,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 19:09, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 20:52, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
+Sürüm 509de89 · son güncelleme 28.12.2026 20:51 (İstanbul)
