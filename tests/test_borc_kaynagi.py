@@ -59,12 +59,11 @@ def test_kopru_toplami_net_borc_degisimine_esit():
 
 def test_netas_kaynagi_yatirim_degil_alacak_ve_kasadan_gecmeyen():
     b = bk.hesapla("NETAS", NETAS, "Teknoloji", bugun=BUGUN)
-    assert b["durum"] == "tamam" and b["yon"].startswith("Net borç 3,2 milyar TL; 2024 sonunda 1,8 milyar TL idi")
-    assert "kasadan geçmeyen etkiler" in b["sonuc"] and bk.SATIS in b["sonuc"] and "yatırım" not in b["sonuc"]
-    assert "tahsil edilmeyen satışlar (tedarikçi ve avanslardan gelen para düşülünce 711 milyon TL)" in b["sonuc"]      # tablodaki brüt 2,5 mr ile karışmasın
+    assert b["durum"] == "tamam" and b["yon"].startswith("Net borç 3,2 milyar TL (2024 sonunda 1,8 milyar TL)")
+    assert bk.KASADAN_GECMEYEN in b["sonuc"] and bk.SATIS in b["sonuc"] and "yatırım" not in b["sonuc"]
+    assert not any(c.isdigit() for c in b["sonuc"])          # tutarlar tabloda; satır kısa
     metin = {x["ad"]: x for x in b["borc"]}
-    assert metin["Bir yıl içinde ödenecek"]["iyi"] is False and "%85" in metin["Bir yıl içinde ödenecek"]["metin"]
-    assert "8,6 mr" in metin["Tahsil edilmeyen satış"]["metin"] and "%65 kadarı grup şirketlerine" in metin["Tedarikçiye borç"]["metin"]
+    assert "Bir yıl içinde ödenecek" not in metin and "%65 kadarı grup şirketlerine" in metin["Tedarikçiye borç"]["metin"]
     assert "kiralamayla gelen varlıklar hariç" in b["yatirim"][0]["metin"]     # kullanım hakkı büyük: amortisman kıyası yok
     assert "kendi döneminin parasıyla" in " ".join(b["notlar"])
 
@@ -138,7 +137,7 @@ def test_yatirim_ve_favok():
     s = rapor("2026-09-30", 9, bakiye(100), bakiye(100), n, n0=akis(yatirim=-50), g=gelir(brut=500), g0=gelir(brut=300),
               ek={"duran": 1000 * MN, "kullanim": 10 * MN})
     b = {x["ad"]: x for x in bk.hesapla("X", dosya(s, y), None, lambda a, c: 1.5, BUGUN)["yatirim"]}
-    assert b["Son 12 ay yatırım"]["metin"] == "250 mn, amortismanın 5,0 katı: işini büyütecek düzeyde"      # 150 + 150 − 50
+    assert b["Son 12 ay yatırım"]["metin"] == "250 mn, amortismanın 5,0 katı"      # 150 + 150 − 50
     assert b["Yıllık FAVÖK"]["metin"].startswith("2024 yılında 375 mn, şimdi 550 mn: +%47") and b["Yıllık FAVÖK"]["iyi"] is True
     assert "Yıllık FAVÖK" not in {x["ad"] for x in bk.hesapla("X", dosya(s, y), "GYO", lambda a, c: 1.5, BUGUN)["yatirim"]}
 
@@ -179,17 +178,15 @@ def _cumle(bas, son, **kalem):
 def test_nakit_fazlasi_varken_yetmedi_denmez():
     """THYAO: kasaya giren para çıkandan fazla, net borcu yalnız kasadan geçmeyen etkiler büyütmüş (28.12.2026)."""
     m = _cumle(276, 697, **{"is": 317, "sermaye": 6.6, "yatirim": -158.8, "faiz": 92.4, "ortak": -9.7, "diger_yatirim": -79.9})
-    assert m == ("Artışın nedeni kur farkı ve kiralama gibi kasadan geçmeyen etkiler (589 milyar TL); "
-                 "borçlanma hariç kasaya giren para çıkandan 168 milyar TL fazlaydı.")
+    assert m.startswith("Büyüten yalnız kur farkı") and m.endswith("kasaya giren para çıkana yetti.")
 
 
-@pytest.mark.parametrize("son, kalem, var, yok", [
-    (150, {"is": 40, "yatirim": -80}, "yatırım harcaması (80,0 milyar TL) büyüttü; işten kazanılan 40,0 milyar TL bütün çıkışlara yetmedi", "Artışın"),
-    (150, {"is": 80, "yatirim": -80}, "başa baştı", "yetmedi"),                                  # nakit sıfır, artış kasadan geçmeyen
-    (100, {"is": 90, "yatirim": -60}, "çıkandan 30,0 milyar TL fazlaydı, net borç pek değişmedi", "yetmedi"),
-    (100, {"is": 60, "yatirim": -90}, "bütün çıkışlara yetmedi", "dengeledi"),                   # borç aynı kaldı ama kasadan değil
-    (150, {"is": -20, "yatirim": -30}, "büyüttü.", "kazanılan"),
+@pytest.mark.parametrize("son, kalem, beklenen", [
+    (150, {"is": 40, "yatirim": -80}, "Büyüten: yatırım harcaması."),
+    (150, {"is": 80, "yatirim": -80}, "Büyüten yalnız kur farkı ve kiralama etkisi; kasaya giren para çıkana yetti."),
+    (100, {"is": 90, "yatirim": -60}, "Pek değişmedi."), (100, {"is": 60, "yatirim": -90}, "Pek değişmedi."),
+    (150, {"is": -20, "yatirim": -30}, "Büyüten: yatırım harcaması, sonra ana işin nakit açığı."),
+    (50, {"is": 60, "yatirim": -10}, "Küçülten: işten kazanılan para."),
 ])
-def test_cumle_nakit_toplaminin_isaretine_uyar(son, kalem, var, yok):
-    m = _cumle(100, son, **kalem)
-    assert var in m and yok not in m
+def test_cumle_nakit_toplaminin_isaretine_uyar(son, kalem, beklenen):
+    assert _cumle(100, son, **kalem) == beklenen
