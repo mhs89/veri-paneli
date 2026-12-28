@@ -178,7 +178,8 @@ def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, pi
     piyasa(kod, gün) -> piyasa_fiyati() çıktısı: yeni geri alım satırları onunla sınanmadan yazılmaz.
     Okunamayan hissede ve bildirimde eski kayıt kalır; bildirim ertesi koşuda yeniden denenir."""
     d = {"isy": {}, "surec": {}, "geri": {}, "kuyruk": []} | json.loads(json.dumps(d))
-    bas = date.fromisoformat(d["tarih"]) - timedelta(days=2) if d.get("tarih") else bugun - timedelta(days=10)
+    kap = d.get("kap_tarih") or d.get("tarih")
+    bas = date.fromisoformat(kap) - timedelta(days=2) if kap else bugun - timedelta(days=10)
     kuyruk = {x["no"]: x for x in d["kuyruk"]}
     gorulen = set(d.get("okunan") or [])
     son_geri: dict[str, dict] = {}
@@ -223,36 +224,56 @@ def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, pi
                 d["kuyruk"].append(x)      # numarası "okunan"da olsa da kuyruktan okunur
             if i < SAYFA and kesik < 5:
                 print(f"[uyari] KAP {x['no']}: {type(e).__name__}: {e}", file=sys.stderr)
-    hata = 0
+    hata = tamam = 0
     for k in kodlar:
         try:
             d["isy"][k] = isy_sadelestir(isy(k)) or d["isy"].get(k, [])
-            hata = 0
+            hata, tamam = 0, tamam + 1
         except Exception as e:
             hata += 1
             print(f"[uyari] temettü kaydı {k}: {type(e).__name__}", file=sys.stderr)
             if hata >= 8:
                 break
     d["okunan"] = sorted(gorulen, key=int)[-1500:]
-    return d | {"tarih": bugun.isoformat()}
+    # tarih: bütün kaydın yaşı. İş Yatırım okunamadıysa ilerlemez, veri sağlığı eskidiğini söyler; KAP kaldığı yerden sürer
+    return d | {"kap_tarih": bugun.isoformat(), "tarih": bugun.isoformat() if tamam >= 0.9 * len(kodlar) else d.get("tarih")}
 
 
-def _isy() -> object:
-    """İş Yatırım'ın temettü/sermaye kaydını okuyan fonksiyon. Şirket sayfası (~25 sn) yalnız oturum için bir kez açılır."""
-    from borsapy._providers.isyatirim import get_isyatirim_provider
-    p = get_isyatirim_provider()
-    p._get_session_for_stock("THYAO")
-    p._get_session_for_stock = lambda _: None
+def _isy(bekle: float = 20.0):
+    """İş Yatırım'ın temettü/sermaye kaydını okuyan fonksiyon. Şirket sayfası (~25 sn) yalnız oturum için açılır; oturum
+    kurulamadıysa ya da koptuysa yeniden açılır."""
+    from borsapy._providers.isyatirim import IsYatirimProvider
+    durum: dict = {"p": None, "deneme": 0}
+
+    def oturum() -> None:
+        while durum["deneme"] < 6:
+            durum["deneme"] += 1
+            p = IsYatirimProvider()
+            try:
+                p._client.get("https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/sirket-karti.aspx?hisse=THYAO", timeout=60)
+                p._get_session_for_stock = lambda _: None
+                if p._parse_sermaye_response(p._fetch_sermaye_data("THYAO")):
+                    durum["p"] = p
+                    return
+            except Exception as e:
+                print(f"[uyari] İş Yatırım oturumu {durum['deneme']}: {type(e).__name__}: {str(e)[:150]}", file=sys.stderr)
+            time.sleep(bekle)
+        raise RuntimeError("İş Yatırım oturumu kurulamadı")
 
     def al(kod: str) -> list[dict]:
         time.sleep(0.3)
         for i in range(3):
+            if durum["p"] is None:
+                oturum()
             try:
-                return p._parse_sermaye_response(p._fetch_sermaye_data(kod))
+                return durum["p"]._parse_sermaye_response(durum["p"]._fetch_sermaye_data(kod))
             except Exception:
+                if i == 1:
+                    durum["p"] = None
                 if i == 2:
                     raise
                 time.sleep(2 * (i + 1))
+        return []
     return al
 
 
@@ -295,10 +316,10 @@ def main() -> int:
     d = guncelle(eski, datetime.now(TR).date(), kodlar, _isy(), _kap_liste, _kap_form, geri_alim._indir, piyasa_fiyati)
     DOSYA.parent.mkdir(parents=True, exist_ok=True)
     DOSYA.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    bugun = date.fromisoformat(d["tarih"])
+    bugun = date.fromisoformat(d["kap_tarih"])
     print(f"[ortak para] hisse {len(d['isy'])}, süren bedelli {sum(bool(bekleyen(d['isy'].get(k, []), s, bugun)) for k, s in d['surec'].items())}, "
-          f"geri alım yapan {len(d['geri'])}, kuyrukta {len(d['kuyruk'])}")
-    return 0
+          f"geri alım yapan {len(d['geri'])}, kuyrukta {len(d['kuyruk'])}, kayıt günü {d['tarih']}")
+    return 0 if d["tarih"] == d["kap_tarih"] else 1
 
 
 # ---------------------------------------------------------------- hesap
