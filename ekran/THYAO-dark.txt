@@ -15,8 +15,8 @@ Diğer
 THYAO
 333,50 TL −%1,1
 Havayolu
-3,8 / 5 puan
-Kriterlere uyuyor. Tek bir adil değer verilemiyor.
+3,0 / 5 puan
+Sınırda. Tek bir adil değer verilemiyor.
 
 Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme: günlük KAP kontrolü yapılmamış. Düzelene kadar takip listesine ve sepete girmez.
 
@@ -27,11 +27,11 @@ Neden alınır
 Özkaynak kârlılığı yüksek
 Neden alınmaz
 −
+Değer tuzağı riski: ucuz görünüyor ama kalite veya trend zayıf
+−
 Ana iş kârı düşüyor
 −
 Net kâr artışı enflasyonun altında
-−
-9 aylık kârının çoğu yatırım gelirlerinden
 Fikrimi ne değiştirir
 Ölçü	Şimdi	Şu olursa
 Net borç/FAVÖK	4,6	3,0 altına inerse
@@ -62,7 +62,7 @@ Net kâr	56,1 mr	61,5 mr	−%15
 9 ayda kasaya giren	138 mr, net kârın %172 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 19:21.
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 19:45.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -93,7 +93,7 @@ Borcun kaynağı
 
 Net borç 697 milyar TL; 2024 sonunda 276 milyar TL idi.
 
-Borcu en çok kur farkı ve kiralama gibi kasadan geçmeyen etkiler (590 milyar TL) büyüttü; işten kazanılan 317 milyar TL bütün çıkışlara yetmedi.
+Artışın nedeni kur farkı ve kiralama gibi kasadan geçmeyen etkiler (590 milyar TL); borçlanma hariç kasaya giren para çıkandan 168 milyar TL fazlaydı.
 
 TL	2025	2026 ilk 9 ay
 İşten kazandığı	+193 mr	+124 mr
@@ -111,7 +111,7 @@ Borç yükü	FAVÖK'ün 4,6 katı, yıl sonunda 3,1
 Bir yıl içinde ödenecek	borcun %20 kadarı, 198 mr; kasada 315 mr
 Yatırımın durumu
 Son 12 ay yatırım	107 mr (kiralamayla gelen varlıklar hariç)
-Yıllık FAVÖK	2024 yılında 222 mr, şimdi 153 mr: −%31 (enflasyon düşülmüş)
+Yıllık FAVÖK	2024 yılında 222 mr, şimdi 153 mr: −⁠%31 (enflasyon düşülmüş)
 Ne zaman devreye girecek
 “Hedef Şirket'in sürdürülebilir havacılık yakıtı üretimi tesisinin, 2029 yılı itibarıyla faaliyete geçmesi ve yıllık 100.000 ton sürdürülebilir havacılık yakıtı üretim kapasitesine sahip olması öngörülmektedir.”
 Şirketin KAP açıklaması, 01.04.2026 ›
@@ -229,7 +229,7 @@ Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saa
 Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
 −%0,2
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,4 · Dolar/TL +%0,1 · Gram altın -%1,1
+Brent petrol -%0,4 · Dolar/TL +%0,1 · Gram altın -%1,3
 Hacim
 Dönem ortalaması önceki 50 günün 0,6 katı
 keyboard_arrow_right
@@ -319,7 +319,7 @@ Diğer oranlar
 Oran	THYAO	Sektör ortancası
 F/K	3,18	–
 PD/DD	0,41	–
-FD/FAVÖK	6,09	–
+FD/FAVÖK	–	–
 Özkaynak kârlılığı (%)	14,78	2,04
 Temettü verimi (%)	2,33	0,00
 Piyasa değeri	–
@@ -332,12 +332,12 @@ F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için
 
 Puan nereden geliyor
 Grup	1 ile 5 arası
-Değerleme (ucuzluk)	4,5
-Kârlılık ve kalite	3,0
-Bilanço sağlamlığı	veri yok
+Değerleme (ucuzluk)	4,3
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	1,0
 Trend / BIST100'e göre güç	5,0
 Düşük risk	3,0
-Fon / yabancı akışı	4,0
+Fon / yabancı akışı	veri yok
 Kurum hedef revizyonu	veri yok
 Sektör trendi	4,5
 keyboard_arrow_right
@@ -358,8 +358,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 19:21, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 19:37, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
+Sürüm 4ac73bc · son güncelleme 28.12.2026 19:36 (İstanbul)
