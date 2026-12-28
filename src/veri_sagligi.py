@@ -35,6 +35,7 @@ KAYNAKLAR = [
     ("Yeni anlaşmalar (KAP)", "json", "data/kap_anlasma_durum.json", GUNLUK, "hafta içi her gün"),
     ("Dövizli borç (KAP dipnotu)", "json", "data/doviz_borcu.json", GUNLUK, "hafta içi her gün"),
     ("Yatırım takvimi (KAP)", "json", "data/kap_yatirim.json", GUNLUK, "hafta içi her gün"),
+    ("Temettü, geri alım ve bedelli kaydı", "json", "data/ortak_para.json", GUNLUK, "hafta içi her gün"),
     ("Fonlar", "json", "raporlar/fonlar.json", HAFTALIK, "her cumartesi"),
     ("İleri kayıt", "json", "raporlar/izleme.json", AYLIK, "her ayın 4'ü"),
 ]

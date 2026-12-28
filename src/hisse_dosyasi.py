@@ -70,9 +70,9 @@ def _tl(v: float) -> str:
 
 def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None = None, elendi: str | None = None,
             uyarilar: list[str] = (), tedbir: str | None = None, dusen_bicak: bool = False,
-            geri_alim: str | None = None) -> tuple[list[dict], list[dict]]:
+            geri_alim: str | None = None, bedelli: str | None = None) -> tuple[list[dict], list[dict]]:
     """(alma, almama) gerekçeleri, önem sırasıyla, konu başına bir tane. Yeni hesap ya da puan yok.
-    tedbir: VBTS tedbirinin başlığı ('' başlıksız tedbir, None tedbir yok)."""
+    tedbir: VBTS tedbirinin başlığı ('' başlıksız tedbir, None tedbir yok). bedelli: şirketin süren bedelli kararı."""
     var = bool(analiz) and analiz.get("durum") == "tamam"
     maddeler = [*bilanco_maddeleri, *oran_maddeleri]
     # Analistin iki yandan birinde söz ettiği ya da ölçtüğü konu, eski maddeden ters yönde yeniden gelmesin
@@ -100,6 +100,8 @@ def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None =
         almama.append(_g(f"uyari{i}", kisa[:1].lower() + kisa[1:], u))
     almama += (list(analiz["eksi"]) if var else []) + eski("zayif")
     almama.sort(key=lambda g: not g["kisa"].startswith("özkaynağı eksi"))      # borcu varlığını aşan şirkette önce bu yazar
+    if bedelli:
+        almama.insert(0, _g("bedelli", bedelli))      # alandan yakında para istenecek: en başta
     return _tekil(alma), _tekil(almama)
 
 

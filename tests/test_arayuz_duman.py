@@ -356,10 +356,33 @@ def test_hisse_sayfasinda_borcun_kaynagi(sahte_veri, monkeypatch):
         o["ek"] = NETAS["son"]["ek"]
     monkeypatch.setattr(kb, "topla", lambda *a, **kw: k)
     metin = _sayfa_metni(_hisse_uygulamasi())
-    for parca in ("Borcun kaynağı<", "Yatırımın durumu<", "Kasadan geçmeyen<", "class='borcdurum'><b class='", "<td>Borç yükü<", bk.TABLO_NOTU):
-        assert metin.count(parca) == 1 + (parca.startswith("class") and "Büyüme yatırımı" in metin), (parca, metin.count(parca))
+    for parca in ("Borcun kaynağı<", "Yatırımın durumu<", "Kasadan geçmeyen<", "<td>Borç yükü<", bk.TABLO_NOTU):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
     assert metin.count("Bir yıl içinde ödenecek") + metin.count("Bir yılda ödeyeceği") == 1        # aynı rakam iki yerde yazmaz
     assert "Net borç (yıl sonuna göre)" not in metin
+    st.cache_data.clear()
+
+
+def test_hisse_sayfasinda_ortaga_verdigi_ve_istedigi(sahte_veri, monkeypatch):
+    """Borçtan sonra tek bölüm; süren bedelli hem burada hem "Neden alınmaz"ın ilk satırında. Bilanço okunamasa da çizilir."""
+    import streamlit as st
+    from src import ortak_para as op
+    from test_ortak_para import BUGUN, TARIHSIZ, _sonuc, _surec
+
+    _sahte_bilanco(monkeypatch)
+    s = _sonuc(bekleyen=op.bekleyen(TARIHSIZ, [_surec()], BUGUN), isaret=None, verdi=2e9, temettu={"tl": 2e9, "kez": 3})
+    monkeypatch.setattr(op, "hesapla", lambda *a, **k: s)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    y = op.yazi(s)
+    for parca in ("Ortağına ne verdi, ne istedi<", f"<b class='dusus'>{y['yargi']}</b>", y["ek"], "3&nbsp;kez,&nbsp;2,0&nbsp;mr"):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    alinmaz = metin[metin.index("Neden alınmaz<"):]
+    assert "bedelli sermaye artırımına hazırlanıyor" in alinmaz.split("</div>")[1].lower() + alinmaz.split("</div>")[0].lower() + alinmaz[:600].lower()
+    st.cache_data.clear()
+    s2 = _sonuc(isaret=["vade", "gecmis"], istedi=1e9, bedelli={"tl": 1e9, "kez": 1, "son": "2025-01-01"})
+    monkeypatch.setattr(op, "hesapla", lambda *a, **k: s2)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert metin.count("Bedelli ihtimali ortalamadan yüksek:") == 1 and "hazırlanıyor" not in metin
     st.cache_data.clear()
 
 

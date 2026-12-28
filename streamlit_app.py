@@ -2731,7 +2731,10 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
 
     analiz = (dosya or {}).get("analiz")
     kalan = ""
-    for baslik, liste, sinif, bos in zip(("Neden alınır", "Neden alınmaz"), dosya_gerekceleri(kod, r, analiz, ((dosya or {}).get("borc") or {}).get("ozet")),
+    from src import ortak_para
+    bedelli = ortak_para.bekleyen_gerekcesi(((dosya or {}).get("ortak") or {}).get("bekleyen"))
+    for baslik, liste, sinif, bos in zip(("Neden alınır", "Neden alınmaz"),
+                                         dosya_gerekceleri(kod, r, analiz, ((dosya or {}).get("borc") or {}).get("ozet"), bedelli),
                                          ("iyi", "zayif"), (hd.YOK_ALMA, hd.YOK_ALMAMA)):
         bolum(baslik)
         ilk = hd.sec(liste)
@@ -3029,6 +3032,40 @@ def borc_bolumu(dosya: dict | None) -> None:
     _aciklama("Borç ve yatırım nasıl hesaplanıyor", *bk.ACIKLAMA)
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def ortak_kaydi() -> dict:
+    """Temettü, geri alım ve bedelli kaydı (data/ortak_para.json, gizli depodan; yoksa depodaki ilk kayıt)."""
+    from src import ortak_para as op
+    return op.oku()
+
+
+def ortak_bolumu(kod: str, dosya: dict | None) -> None:
+    """Hisse > Ortağına ne verdi, ne istedi (src/ortak_para.py): 5 yıllık temettü ve geri alım, yanında bedelli; süren bedelli
+    başa yazılır. Puana girmez."""
+    from src import ortak_para as op
+
+    s = (dosya or {}).get("ortak") or op.hesapla(kod, ortak_kaydi(), tufe=_tufe_endeksi())
+    if s["durum"] != "tamam":
+        return
+    ev = evren()
+    pd_mn = pd.to_numeric(ev.loc[kod].get("piyasa_degeri_mn_tl"), errors="coerce") if ev is not None and kod in ev.index and kod not in op.GRUPLU else None
+    y = op.yazi(s, float(pd_mn) * 1e6 if pd_mn is not None and pd_mn > 0 else None)
+    bolum("Ortağına ne verdi, ne istedi", "son 5 yıl")
+    st.markdown(f"<div class='borcdurum'><b class='{y['renk']}'>{y['yargi']}</b> {y['ek']}</div>", unsafe_allow_html=True)
+    tablo([[ad, f"<b class='{renk}'>{tutar.replace(' ', '&nbsp;')}</b>", pay] for ad, tutar, pay, renk in y["tablo"]],
+          ["", "TL", "Piyasa değerinin"])
+    if y["isaret"]:
+        st.markdown(f"<div class='borckaynak'><b class='uyarirenk'>{y['isaret'][0]}</b> {y['isaret'][1]}</div>", unsafe_allow_html=True)
+    st.caption(" ".join([*y["notlar"], "Yalnız bilgi, puana girmez."]))
+    _aciklama("Verdiği ve istediği nasıl hesaplanıyor", *op.ACIKLAMA)
+
+
+def _tufe_endeksi() -> dict[str, float]:
+    from src import tms29
+    tms29_hazirla()
+    return dict(tms29._ENDEKS or {})
+
+
 def buyume_bolumu(kod: str, fiyat: float | None, dosya: dict | None) -> None:
     """Hisse > Fiyatın beklediği büyüme (src/fiyat_buyume.py): bugünkü fiyatın istediği kâr büyümesi, 2022'den beri gerçekleşen
     ve tek cümle. Uygun olmayan hissede yalnız nedeni. Puana girmez."""
@@ -3265,7 +3302,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     neden_yeri = st.empty()
     hisse_dugmeleri(kod, hazir_zaman)
 
-    yerler = {ad: st.container() for ad in ("bilanco", "borc", "buyume", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
+    yerler = {ad: st.container() for ad in ("bilanco", "borc", "ortak", "buyume", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
                                             "adil", "son")}
     isler = {"fiyat": lambda: fiyat_bolumu(kod, r, aralik),
              "oran": lambda: oranlar_bolumu(kod, r), "adil": lambda: _adil_aciklamasi(kod, r),
@@ -3278,8 +3315,9 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     isler["neden"] = lambda: neden_bolumu(kod, r, aralik, fiyat, dosya["d"])
     isler["bilanco"] = lambda: bilanco_bolumu(kod, r, dosya["d"])
     isler["borc"] = lambda: borc_bolumu(dosya["d"])
+    isler["ortak"] = lambda: ortak_bolumu(kod, dosya["d"])
     isler["buyume"] = lambda: buyume_bolumu(kod, fiyat, dosya["d"])
-    once = ["neden", "bilanco", "borc", "buyume"]
+    once = ["neden", "bilanco", "borc", "ortak", "buyume"]
     sira = [*once, *(a for a in isler if a not in once)]
     if dosya["d"] is None:
         neden_yeri.caption("Son bilanço KAP'tan okunuyor…")
@@ -5587,7 +5625,7 @@ def kap_bilanco_oku(no: str) -> dict | None:
 def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     """{analiz, zaman}: KAP listesi yarım saatte bir okunur, yeni bilanço böyle kendiliğinden girer.
     Bilanço hazır veri paketinde varsa ve yenisi çıkmadıysa yeniden indirilmez; KAP kapalıysa son okunan gösterilir."""
-    from src import bilanco_analisti as ba, borc_kaynagi as bk, doviz_borcu, fiyat_buyume, hisse_dosyasi as hd, kap_yatirim, tms29
+    from src import bilanco_analisti as ba, borc_kaynagi as bk, doviz_borcu, fiyat_buyume, hisse_dosyasi as hd, kap_yatirim, ortak_para, tms29
 
     ad = f"dosya_{kod}"
     kayit = hazir_kayit(ad)
@@ -5601,7 +5639,13 @@ def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     except Exception as e:      # bu bölümdeki hata bilançoyu ve borcu düşürmesin
         print(f"[uyari] büyüme {kod}: {type(e).__name__}: {e}", file=sys.stderr)
         buyume = None
-    return {"analiz": analiz, "zaman": d["zaman"], "buyume": buyume,
+    try:
+        ortak = ortak_para.hesapla(kod, ortak_kaydi(), d["k"], ba.endeksleme(d["k"], kod)[1] if (d["k"] or {}).get("son") else None, _tufe_endeksi(),
+                                   datetime.now(TR_SAAT).date())
+    except Exception as e:
+        print(f"[uyari] ortak {kod}: {type(e).__name__}: {e}", file=sys.stderr)
+        ortak = None
+    return {"analiz": analiz, "zaman": d["zaman"], "buyume": buyume, "ortak": ortak,
             "borc": bk.hesapla(kod, d["k"], sektor, tms29.carpan, doviz=doviz_borcu.hisse(doviz_borcu.kayit_oku(), kod, (d["k"] or {}).get("no")),
                                takvim=kap_yatirim.hisse(y, kod, datetime.now(TR_SAAT).date()) if (y := kap_yatirim.oku()) else None, analiz=analiz)}
 
@@ -5618,7 +5662,7 @@ def dosya_al(kod: str, sektor: str | None, bekle: float = DOSYA_BEKLE) -> dict |
         return None
 
 
-def dosya_gerekceleri(kod: str, r, analiz: dict | None = None, borc_ozet: dict | None = None) -> tuple[list[dict], list[dict]]:
+def dosya_gerekceleri(kod: str, r, analiz: dict | None = None, borc_ozet: dict | None = None, bedelli: str | None = None) -> tuple[list[dict], list[dict]]:
     """(alma, almama) gerekçeleri, önem sırasıyla. borc_ozet: borç bölümünün durumu; "Neden alınır" onunla çelişmez. Fiyatın adil değere göre yeri burada yazmaz: üstteki çubukta."""
     from src import bilanco_analisti as ba, borc_ozeti, hisse_dosyasi as hd
 
@@ -5642,7 +5686,7 @@ def dosya_gerekceleri(kod: str, r, analiz: dict | None = None, borc_ozet: dict |
         oranlar = [m for m in oranlar if m.baslik not in ("F/K", "FD/FAVÖK")]
     alma, almama = hd.adaylar([] if eski else r.bilanco_maddeleri, oranlar, analiz, elendi,
                               sr.skor_uyarilari(r.skor) if r.skor else [],
-                              (k.get("tedbir_baslik") or "") if k.get("tedbir") else None, bicak, geri_alim)
+                              (k.get("tedbir_baslik") or "") if k.get("tedbir") else None, bicak, geri_alim, bedelli)
     return [g for g in alma if not borc_ozeti.celisir(g, borc_ozet)], almama
 
 
