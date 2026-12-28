@@ -61,7 +61,7 @@ Net kâr	319 mn	265 mn	−%17
 9 ayda kasaya giren	46 mn, net kârın %11 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:31.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:36.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -214,9 +214,8 @@ KAP, 01.12.2026
 Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
 KAP, 01.12.2026
 Haber başlıkları (son 14 gün)
-
-Bu hisseyle ilgili haber başlığı bulunamadı.
-
+KLKIM Current Price, KLKIM Historical Price Analysis, KLKIM Charts
+Haber, Borsatek, 24.12 18:00
 Neden düştü / yükseldi
 
 Günlük
@@ -353,8 +352,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 29.12.2026 00:30, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 29.12.2026 00:35, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 3f41c67 · son güncelleme 29.12.2026 00:29 (İstanbul)
+Sürüm a2900ed · son güncelleme 29.12.2026 00:34 (İstanbul)
