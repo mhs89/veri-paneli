@@ -126,6 +126,12 @@ def test_yil_ici_degisim_cumlesi():
     assert d(("A", b)) == ""
 
 
+def test_yil_donumunde_iki_yilin_hedefi_karismaz():
+    s = sh.hesapla("AAA", _kayit(_s(2026, "FAVÖK marjı", [{"alt": 6}, {"alt": 4}]), _s(2027, "FAVÖK marjı", [{"alt": 5}])), bugun=date(2027, 2, 20))
+    y = sh.yazi(s)
+    assert y["yil"] == 2027 and [x[0] for x in y["simdi"]] == ["FAVÖK marjı", "FAVÖK marjı, 2026"] and "düşürdü" not in y["ek"]
+
+
 def _rapor(bitis, ay, a, b):
     return {"nitelik": "Konsolide", "bitis": bitis, "ay": ay, "kum": {"satis": a}, "kum0": {"satis": b}}
 

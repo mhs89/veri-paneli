@@ -178,6 +178,7 @@ def _ek(n: int) -> str:
 
 def _degisim(simdi: list[dict]) -> str:
     """Bu yılın hedefi yıl içinde değiştiyse tek cümle; düşen varsa yalnız düşen söylenir."""
+    simdi = [x for x in simdi if x["yil"] == simdi[0]["yil"]]
     for yon_, fiil in ((-1, "düşürdü"), (1, "yükseltti")):
         o = [x for x in simdi if x["yon"] == yon_]
         if o:
@@ -222,7 +223,8 @@ def yazi(s: dict) -> dict:
     simdi, gidis = [], []
     for o in s["simdi"]:
         son = "değişmedi" if len(o["adim"]) == 1 or o["son"]["yazi"] == o["ilk"]["yazi"] else o["son"]["yazi"]
-        simdi.append([o["kalem"], o["ilk"]["yazi"], son, {1: "artis", -1: "dusus"}.get(o["yon"], "sonuk" if son == "değişmedi" else "")])
+        ad_ = o["kalem"] if o["yil"] == s["simdi"][0]["yil"] else f"{o['kalem']}, {o['yil']}"     # yıl dönümü: iki yılın hedefi karışmasın
+        simdi.append([ad_, o["ilk"]["yazi"], son, {1: "artis", -1: "dusus"}.get(o["yon"], "sonuk" if son == "değişmedi" else "")])
         if o["gidis"]:
             v, ay = o["gidis"]
             gidis.append(f"İlk {ay} ayda {_kucuk(o['kalem'])}: {'−' if v < 0 else '+'}%{tr(abs(v), 1)}.")
