@@ -1,0 +1,333 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+TRENJ
+67,85 TL +%0,4
+Elektrik
+2,8 / 5 puan
+Kriterlere uymuyor. Tek bir adil değer verilemiyor.
+Adil değerTL, yöntemlere göre
+Yöntem	Adil fiyat	Fiyata göre
+Özkaynak kârlılığına göre PD/DD	43,9	−%35
+Net kâra göre F/K	94,2	+%39
+Faaliyet kârı ve borca göre FD/FAVÖK
+aşırı uçta, sayılmadı	372	+%448
+Net kâra göre ucuz, özkaynak kârlılığına göre pahalı görünüyor.
+Neden alınır
++
+Satışı büyüyor
++
+9 aylık kârı nakitle destekleniyor
++
+Nakdi borcundan fazla
+Neden alınmaz
+−
+Brüt marj kırılması
+−
+Ana iş kârı düşüyor
+−
+F/K sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net nakit	18,7 mr	biterse
+Ana iş kâr marjı	%23,5	%31,5 üstüne çıkarsa
+Kasaya giren / net kâr	%227	%80 altına inerse
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+9 aylık kârı nakitle destekleniyor ve nakdi borcundan fazla; ama ana iş kârı düşüyor ve 9 aylık kârının çoğu yatırım gelirlerinden.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	7,3 mr	8,7 mr	+%19
+Ana iş kârı	2,3 mr	2,0 mr	−%12
+Net kâr	1,7 mr	853 mn	−%49
+9 ay kârı	%70 kadarı yatırım gelirinden
+9 ayda kasaya giren	12,2 mr, net kârın %227 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 23:23.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+−1
+0
+1
+2
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Rahat. Ana iş kârı düşüyor ama nakdi borcundan fazla.
+Net borcu yok, 18,7 milyar TL net nakdi var (2024 sonunda 17,4 milyar TL net nakit vardı).
+Borç yükü	yok, nakdi borcundan fazla
+Bir yıl içinde ödenecek	borcun %32 kadarı, 124 mn; kasada 19,0 mr
+Yatırımın durumu
+Büyüme yatırımı yapıyor, kazancı da 2024 yılına göre arttı.
+Son 12 ay yatırım	11,0 mr, amortismanın 4,4 katı
+Yıllık FAVÖK	2024 yılında 3,2 mr, şimdi 11,1 mr: 3,5 katı (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Ortağına ne verdi, ne istedison 5 yıl
+Verdiği tam okunamadı, istediğiyle kıyaslanmadı.
+	TL	Piyasa değerinin
+Temettü verdi	yok	
+Payını geri aldı	okunamadı	
+Bedelli istedi	yok	
+
+Geri alım: nakit akış tablosu, KAP bildirimlerindeki işlemlerden daha büyük bir tutar gösteriyor. Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: yatırım gelirleri çıkınca son 12 ayda kâr kalmıyor.
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+80
+100
+120
+En yüksek 122,00
+En düşük 64,05
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+200 günlük ortalama	89,94	+%33
+40 haftalık ortalama	88,78	+%31
+Direnç	80,80	+%19
+50 günlük ortalama	72,84	+%7
+Direnç	72,55	+%7
+Direnç	69,05	+%2
+Şu an	67,85	
+Destek	66,50	−%2
+Destek	63,90	−%6
+Destek	58,35	−%14
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 66,50 ile 69,16 TL
+Haftalık RSI	38, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%4; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+500 bin
+1 mn
+1.5 mn
+2 mn
+
+Son gün hacmi ortalamanın 0,8 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %45 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 628,8 bin adet, ortalama 786,6 bin. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Özel Durum Açıklaması
+KAP, 25.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 14.12.2026
+Özel Durum Açıklaması
+KAP, 08.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 04.12.2026
+Pay Alım Satım Bildirimi
+KAP, 04.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (2 tane daha)
+
+Haber başlıkları (son 14 gün)
+
+Bu hisseyle ilgili haber başlığı bulunamadı.
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%0,4. Belirgin bir hareket yok (+%0,4). Sert düşüşten toparlanma: 6 ayın zirvesinden (110,50) dibe −%42,0 indi, dipten +%5,9 döndü; zirveye göre hâlâ −%38,6.
+
+Son fiyat günü: 28.12.2026, kapanış 67,85 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,20
+−%0,3
+Sektör
+6 benzer hissenin ortancası +%0,0
++%0,3
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%0,4
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,4 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 0,6 katı
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+1 kurum: 1 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	218,70	+%222
+En yüksek	218,70	+%222
+En düşük	218,70	+%222
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+50
+100
+150
+200
+218,70
+218,70
+218,70
+Aracı kurum analizleri, tüm kayıtlar (son 3 ayda yok)
+Ünlü &amp; Co Al
+23.07.2026 · rapor ↗
+Hedef 218,70 · +%222
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörElektrik
+Elektrik endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Elektrik endeksi son 3 ayda BIST 100'ün %6 gerisinde.
+Regüle tarifeler ve elektrik fiyatlarına (PTF) duyarlı
+Yenilenebilir teşvikler (YEKDEM) olumlu, dövizli borç yüksekse kur riski
+Sektör haberleri (son 7 gün)
+İhale Dergisi | İhale Haberleri | İhale Sonuçları | İhale Bülteni
+Haber, Yatırımlar Dergisi, 28.12 15:17
+Spot piyasada elektrik fiyatları
+Haber, Anadolu Ajansı, 28.12 14:23
+Petrolde katılma payı binde 1
+Haber, Enerji Günlüğü, 28.12 13:30
+Kartepe'de elektrik dağıtım bedeli yüzde 100 arttı!
+Haber, İşte Kocaeli, 28.12 13:21
+Elektrik faturasında 820 TL sınırı 1 Ocak’ta başlıyor: Kimlerin desteği kesiliyor?
+Haber, İndigo Dergisi, 28.12 12:31
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+YURT İÇİNDE VE YURT DIŞINDA HAM PETROL ,ENERJİ ,PETROL ,DOĞALGAZ VE FOSİL YAKITLAR ARAMA VE İŞLETME ,SONDAJ ,ÜRETİM ,TAŞIMA ,DEPOLAMA VE RAFİNAJ GİBİ TÜM PETROL AMELİYELERİNİ YAPMAK BUNLARDAN HER ÇEŞİT PETROL ÜRÜNÜ ARA…
+
+Brüt marj: son çeyrek %41, son 12 ay %51 (bir yıl önce %39, yükseliyor).
+
+Endeksler: BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	TRENJ	Sektör ortancası
+F/K	10,51	8,58
+PD/DD	1,06	0,46
+FD/FAVÖK	3,63	8,30
+Özkaynak kârlılığı (%)	11,60	2,35
+Temettü verimi (%)	–	0,23
+Piyasa değeri	17,6 milyar TL
+Defter değeri (pay başı, TL)	64,28
+Hisse başı kâr (son 4 çeyrek, TL)	6,46
+Ödenmiş sermaye	259,8 milyon TL
+Fiili dolaşım	%32,9
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	2,5
+Kârlılık ve kalite	4,0
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	2,5
+Düşük risk	2,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,5
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,9 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 23:20, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm e0b8f2b · son güncelleme 28.12.2026 23:18 (İstanbul)
