@@ -7,7 +7,8 @@ Puana, listelere, sepete girmez.
 Eşikler hisselerin dağılımına bakılmadan önce yazıldı. Üç ölçü, her biri 0 iyi, 1 orta, 2 kötü:
   yük    Bilanço'daki borç yükü düzeyi aynen (net borç/FAVÖK 1,5 ve 3; holding ve GYO'da net borç/özkaynak); FAVÖK eksiyse kötü
   vade   (kasa + son 12 ayda işten kazandığı) / bir yılda ödeyeceği borç: 1 ve üstü iyi, 0,5 altı kötü
-  faiz   son 12 ay FAVÖK / kasadan çıkan net faiz: 3 ve üstü iyi, 1,5 altı kötü; rapor ödenen faizi yazmıyorsa ölçü yok
+  faiz   son 12 ay FAVÖK / kasadan çıkan net faiz: 3 ve üstü iyi, 1,5 altı kötü; rapor ödenen faizi yazmıyorsa ve FAVÖK'ün
+         uygun ölçü olmadığı holding ve GYO'da ölçü yok
 Riskli: özkaynak eksi, ya da üç ölçüden en az ikisi kötü. Rahat: net nakitte, ya da yük ve vade iyi, faiz kötü değil.
 Kalanı İzlenmeli. Yük ya da vade hesaplanamıyorsa ve öteki veriler Riskli demeye yetmiyorsa düzey yazılmaz.
 """
@@ -75,7 +76,7 @@ def _iyi(g: dict) -> str | None:
             return f"ana işi nakit kazanmaya başlarsa; {g['ilk']} beri {ba.tl(cikis[x])} nakit kaybetti"
         if x == "sermaye":
             if g["satis_mi"] and g["alacak"] > 0:
-                return f"{ba.tl(g['alacak'])} alacağını tahsil ederse" + (f" (yaklaşık {g['gun']:.0f} günlük satış)" if g["gun"] else "")
+                return f"{ba.tl(g['alacak'])} alacağını tahsil ederse"
             if "stok" in g["sermaye_adi"] and g["stok"] > 0:
                 return f"{ba.tl(g['stok'])} stokunu satıp paraya çevirirse"
         if x == "yatirim" and g["yatirim"]:
@@ -87,14 +88,13 @@ def _iyi(g: dict) -> str | None:
 
 def _risk(g: dict, yuk: int | None, vade: int | None, faiz: int | None) -> str | None:
     o = g["olculer"]
-    vadeli = (f"bir yılda ödeyeceği {ba.tl(g['kisa'])} borcu (borcun {ba.yuzde(g['kisa'] / g['brut'])} kadarı) yenileyemezse; "
-              f"kasada {ba.tl(g['kasa'])} var") if g["brut"] > 0 and g["kisa"] > 0 else None
+    vadeli = f"bir yılda ödeyeceği {ba.tl(g['kisa'])} borcu yenileyemezse; kasada {ba.tl(g['kasa'])} var" if g["brut"] > 0 and g["kisa"] > 0 else None
     if vade == 2 and vadeli:
         return vadeli
     if g["favok"] is not None and g["favok"] <= 0:
         return "ana işi kazanca geçmeden borçlanmayı sürdürürse"
     if faiz == 2:
-        return f"kazancı düşerse; FAVÖK'ü ödediği net faizin yalnız {ba.kat(g['faiz_kat'])} katı"
+        return f"kazancı {'artmazsa' if g['faiz_kat'] < 1 else 'düşerse'}; FAVÖK'ü ödediği net faizin yalnız {ba.kat(g['faiz_kat'])} katı"
     if yuk == 2:
         return (f"FAVÖK'ü düşerse; net borcu zaten FAVÖK'ün {ba.kat(o['borc_favok'])} katı" if o.get("borc_favok") is not None else
                 f"varlıkları değer kaybederse; net borcu özkaynağının {ba.yuzde(o['borc_ozkaynak'])} kadarı"
@@ -105,7 +105,9 @@ def _risk(g: dict, yuk: int | None, vade: int | None, faiz: int | None) -> str |
         return f"TL hızla değer kaybederse; borcunun {ba.yuzde(g['doviz_pay'])} kadarı döviz"
     if faiz == 1:
         return f"kazancı düşerse; FAVÖK'ü ödediği net faizin {ba.kat(g['faiz_kat'])} katı"
-    return "zarar ederse; özkaynağı zaten eksi" if g["eksi"] else None
+    if g["eksi"]:
+        return "zarar ederse; özkaynağı zaten eksi"
+    return f"kazancı düşerse; net borcu FAVÖK'ün {ba.kat(o['borc_favok'])} katı" if yuk == 1 and o.get("borc_favok") is not None else None
 
 
 def ozet(g: dict) -> dict:
@@ -115,6 +117,8 @@ def ozet(g: dict) -> dict:
     yuk = 0 if net_nakit else {"iyi": 0, "orta": 1, "zayif": 2}.get(g["yuk_durum"])
     kaynak = None if g["is12"] is None else g["kasa"] + g["is12"]
     vade = (0 if g["kisa"] <= 0 or g["kasa"] >= g["kisa"] else _kademe(None if kaynak is None else kaynak / g["kisa"], VADE_IYI, VADE_KOTU))
+    if o.get("borc_ozkaynak") is not None or g["favoksuz"]:
+        g = g | {"favok": None}
     faiz = (None if g["net_faiz"] is None or g["favok"] is None else 0 if g["net_faiz"] <= 0 else
             _kademe(g["favok"] / g["net_faiz"], FAIZ_IYI, FAIZ_KOTU))
     g = g | {"faiz_kat": g["favok"] / g["net_faiz"] if faiz is not None and g["net_faiz"] > 0 else None}
@@ -125,11 +129,13 @@ def ozet(g: dict) -> dict:
     parca += [ANA_IS[ana]] if ana in ANA_IS else []
     if net_nakit:
         parca.append("nakdi borcundan fazla")
-    elif g["favok"] is not None and g["favok"] <= 0 and o.get("borc_ozkaynak") is None:
+    elif g["favok"] is not None and g["favok"] <= 0:
         parca.append("FAVÖK'ü eksi")
     elif yon is not None:
         parca.append(("borç yükü" if o.get("borc_favok") is not None else "net borcu") + {1: " artıyor", -1: " azalıyor", 0: " pek değişmiyor"}[yon])
-    out = {"duzey": d, "gidis": ba._bas(ba._birlestir(parca)) + "." if parca else "", "iyi": None, "risk": None,
+    zit = (ana in IYI_YON and yon == 1) or (ana in KOTU_YON and (yon == -1 or net_nakit))      # biri iyiye biri kötüye: "ama"
+    gidis = ", ".join(parca[:-1]) + (" ama " if zit else " ve ") + parca[-1] if len(parca) > 1 else "".join(parca)
+    out = {"duzey": d, "gidis": ba._bas(gidis) + "." if parca else "", "iyi": None, "risk": None,
            "olcu": {"yuk": yuk, "vade": vade, "faiz": faiz}}
     if d is None:
         eksik = "borç yükü" if yuk is None else "bir yılda ödeyeceğini karşılama gücü"
@@ -138,3 +144,12 @@ def ozet(g: dict) -> dict:
         out["iyi"] = _iyi(g)
         out["risk"] = _risk(g, yuk, vade, faiz)
     return out | {"bas": _bas_cumle(d, yon, ana)}
+
+
+def celisir(g: dict, o: dict | None) -> bool:
+    """"Neden alınır" maddesi borç bölümünün söylediğinin tersini mi diyor? (daha eski kaynaktan gelen maddeler olabiliyor)"""
+    if not o:
+        return False
+    kotu = {x for x, v in o["olcu"].items() if v == 2}
+    return (g["konu"] == "borc" and o["duzey"] == RISKLI and "azalıyor" not in g["kisa"]
+            or g["konu"] == "likidite" and "vade" in kotu or g["konu"] == "finansman" and "faiz" in kotu)

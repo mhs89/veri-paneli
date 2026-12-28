@@ -55,6 +55,19 @@ def metin_satirlari(l: list[dict]) -> list[list[str]]:
     return [[escape(x["ad"]), _renkli(x["metin"].replace("−%", "−\u2060%"), x["iyi"])] for x in l]      # eksi işareti satır sonunda kalmasın
 
 
+DUZEY_RENK = {"Rahat": "artis", "İzlenmeli": "uyarirenk", "Riskli": "dusus"}
+
+
+def durum_html(o: dict) -> str:
+    """Borç bölümünün ilk satırı: renkli düzey, yanında gidiş."""
+    return f"<div class='borcdurum'><b class='{DUZEY_RENK.get(o['duzey'], 'sonuk')}'>{escape(o['bas'])}.</b> {escape(o['gidis'])}</div>"
+
+
+def kosul_satirlari(o: dict) -> list[list[str]]:
+    return [[f"<b class='{renk}'>{ad}</b>", escape(ba._bas(o[a]) + ".")] for ad, a, renk in
+            (("İyiye gider", "iyi", "artis"), ("Riske girer", "risk", "dusus")) if o[a]]
+
+
 def takvim_html(l: list[dict], url: str) -> str:
     """Şirketin kendi cümlesi, altında KAP tarihi; dokununca bildirim açılır."""
     def gun(t: str) -> str:
