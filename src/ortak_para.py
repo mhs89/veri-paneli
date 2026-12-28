@@ -32,6 +32,7 @@ AYNI = 0.02             # KAP ve İş Yatırım bedelli tutarı bu kadar yakıns
 YENI = 45               # gün: kararı bu kadar yeni olan bedelliyi İş Yatırım henüz yazmamış olabilir
 ACIK = 450              # gün: bu süredir bildirimi olmayan artırım bekleyen sayılmaz
 YAKIN = 1.25            # verdiği ile istediği arasında bu kattan az fark: "birbirine yakın"
+KUCULME = 0.05          # tahsisli satışlar ortağın payını en az bu kadar küçülttüyse hükme girer
 GRUPLU = ("KRDMA", "KRDMB", "KRDMD")                    # tek şirketin üç pay grubu: temettü kaydı grup başına, toplanır
 FIYAT_KAT = 2.5
 SAYFA = 70              # KAP bir adrese ~100 sayfa verip kesiyor; kalan bildirim ertesi güne
@@ -482,6 +483,8 @@ def yazi(s: dict, piyasa_tl: float | None = None) -> dict:
                        ("Ortağına verdiği ile istediği birbirine yakın.", ""))
         if s["geri"]["belirsiz"] and v <= i * YAKIN:
             yargi, renk = "Verdiği tam okunamadı, istediğiyle kıyaslanmadı.", ""
+        elif s["tahsisli"]["pay"] >= KUCULME and not i:      # para senden istenmedi ama yeni ortak geldi: yeşil hüküm yanıltır
+            yargi, renk = ("Ortağına para verdi" if v else "Ortağından para istemedi") + " ama yeni pay çıkarıp payını küçülttü.", "uyarirenk"
 
     def satir(ad: str, tl: float, kez: int | None, renk: str) -> list:
         tutar = "yok" if tl <= 0 else (f"{kez} kez, " if kez else "") + ba.tl_kisa(tl)
@@ -495,7 +498,7 @@ def yazi(s: dict, piyasa_tl: float | None = None) -> dict:
         notlar.append("Geri alım: nakit akış tablosu, KAP bildirimlerindeki işlemlerden daha büyük bir tutar gösteriyor.")
     t = s["tahsisli"]
     if t["pay"] >= 0.01:
-        tablo.append(["Tahsisli pay sattı", f"{t['kez']} kez", f"payın {ba.yuzde(t['pay'])} küçüldü", ""])
+        tablo.append(["Tahsisli pay sattı", f"{t['kez']} kez", f"payın {ba.yuzde(t['pay'])} küçüldü", "uyarirenk" if t["pay"] >= KUCULME else ""])
     if not s["verdi"] and not s["istedi"] and len(tablo) == 3 and not s["geri"]["belirsiz"]:
         tablo = []      # üç "yok" satırı yerine tek cümle
         ek += " 5 yılda temettü, geri alım ve bedelli yok." if b else ""

@@ -155,6 +155,9 @@ def test_yazi():
     y = op.yazi(_sonuc(isaret=["vade", "gecmis"]))
     assert "100 şirketin 18'i" in y["isaret"][1] and "5'i" in y["isaret"][1] and not any("belirgin işaret yok" in n for n in y["notlar"])
     assert op.yazi(_sonuc(isaret=["vade"]))["isaret"] is None
+    y = op.yazi(_sonuc(verdi=2e9, geri={"tl": 2e9, "belirsiz": False}, tahsisli={"kez": 10, "pay": 0.21}))       # SASA: geri alım var ama pay %21 küçülmüş
+    assert y["yargi"] == "Ortağına para verdi ama yeni pay çıkarıp payını küçülttü." and y["renk"] == "uyarirenk" and y["tablo"][3][2:] == ["payın %21 küçüldü", "uyarirenk"]
+    assert op.yazi(_sonuc(verdi=2e9, tahsisli={"kez": 1, "pay": 0.02}))["yargi"] == "Ortağına para verdi, hiç istemedi."
 
 
 def test_gunluk_yenileme_eskiyi_korur():
