@@ -1,0 +1,352 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+ASTOR
+140,30 TL +%10,0
+Elektrik ekipmanı
+2,2 / 5 puan
+Kriterlere uymuyor. Fiyatı adil değer aralığının üstünde.
+
+Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme: günlük KAP kontrolü yapılmamış. Düzelene kadar takip listesine ve sepete girmez.
+
+Adil değerTL, belirsizlik yüksek
+fiyat 140
+88,9
+106
+Neden alınır
++
+Ana iş kârı artıyor
++
+Satışı büyüyor
++
+FD/FAVÖK sektörüne göre düşük
+Neden alınmaz
+−
+Düşen bıçak: fiyatı ve kârı birlikte geriliyor
+−
+Net zarara döndü
+−
+PD/DD sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	0,0	3,0 üstüne çıkarsa
+Ana iş kâr marjı	%30,3	%28,7 altına inerse
+Fiyat (TL)	140	106 altına inerse
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana iş kârı artıyor ve 9 aylık kârı nakitle destekleniyor; ama net zarara döndü.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	10,0 mr	13,3 mr	+%33
+Ana iş kârı	2,9 mr	4,0 mr	+%41
+Net kâr	3,6 mr	−3,2 mr	zarara döndü
+9 ay kârı	ana işten
+9 ayda kasaya giren	4,5 mr, net kârın %269 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 19:19.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+
+Net borç 96 milyon TL; 2024 sonunda yoktu, 9,7 milyar TL net nakit vardı.
+
+Borcu en çok stoklar (11,5 milyar TL) ile yatırım harcaması (9,9 milyar TL) büyüttü; işten kazanılan 19,4 milyar TL bütün çıkışlara yetmedi.
+
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+12,0 mr	+7,4 mr
+Alacak ve stoka giden	−11,4 mr	−5,1 mr
+Tedarikçi ve avanslardan	+2,8 mr	+2,2 mr
+Yatırım harcaması	−3,0 mr	−6,9 mr
+Faiz (net)	−1,2 mr	−538 mn
+Temettü ve sermaye	−2,0 mr	–
+Kasadan geçmeyen	+2,9 mr	−7,1 mr
+Dönem sonu net borç	yok (9,9 mr nakit)	96 mn
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 0,0 katı, yıl sonunda 0,0
+Bir yıl içinde ödenecek	borcun %66 kadarı, 5,3 mr; kasada 7,9 mr
+Yatırımın durumu
+Son 12 ay yatırım	9,0 mr, amortismanın 5,4 katı: işini büyütecek düzeyde
+Yıllık FAVÖK	2024 yılında 13,0 mr, şimdi 16,0 mr: +%24 (enflasyon düşülmüş)
+Ne zaman devreye girecek
+“Anılan yeni yatırımın inşaat ve teknik altyapı çalışmalarının 2026 yıl sonu itibariyle tamamlanması hedeflenmekte olup güçlü ve sürdürülebilir büyüme stratejisi kapsamında yurtiçi ve yurtdışında ana faaliyet konumuza ilişkin yatırımlarımız devam edecektir.”
+Şirketin KAP açıklaması, 22.01.2026 ›
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+100
+200
+300
+En yüksek 363,50
+En düşük 115,10
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	385,75	+%175
+Direnç	357,75	+%155
+Direnç	336,50	+%140
+40 haftalık ortalama	245,39	+%75
+200 günlük ortalama	243,21	+%73
+50 günlük ortalama	154,78	+%10
+Şu an	140,30	
+Destek	138,00	−%2
+Destek	92,53	−%34
+Destek	88,97	−%37
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 138,00 ile 143,52 TL
+Haftalık RSI	37, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Aralığa yaklaşıyor Son 1 ayda −%13; fiyat 1 ay önce aralığın üstünde, şimdi aralığın üstünde: son 1 ayda yukarıdan inerek adil aralığa yaklaştı. Bu geçmiş hareketi anlatır, yönün süreceğini söylemez.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+20 mn
+40 mn
+60 mn
+
+Son gün hacmi ortalamanın 0,8 katı: normal. Son 3 ayda hacim artıyor (önceki 3 aya göre %31 fazla).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 30,2 mn adet, ortalama 36,9 mn. Ortalamanın çok üstündeki 3 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Pay Bazında Devre Kesici Bildirimi
+KAP, 28.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 28.12.2026
+VİOP Diğer Duyurular
+KAP, 25.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 24.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 23.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (14 tane daha)
+
+KAP anlaşmaları (son 1 yıl, 1)
+Bildirimdeki tutar 63,5 mn EUR: şirketin alacağı değil, ödeyeceği para
+Yeni iş ilişkisi, 21.12.2026
+
+Tutar bildirimdeki ilk tutardır; döviz o günün kuruyla TL'ye çevrilir.
+
+Son 10 yılda tutarı piyasa değerinin %5'ini geçen 365 anlaşma ölçüldü: 3 ay sonra hisse, anlaşmaların %42'sinde BIST 100'ü geçti; aynı günlerde sıradan hisselerde de oran %42. Büyük anlaşma tek başına alım nedeni değil.
+
+Haber başlıkları (son 14 gün)
+Astor Yüzde 21 Düşerken Yabancı Payı Yükseldi
+Haber, Paranın Yönü, 28.12 14:35
+Geçen hafta en çok açığa satış İş Bankası, Astor Enerji ve Akbank'ta yapıldı
+Haber, Borsa Gundem, 28.12 14:15
+BofA bugün ASTOR ve ASELS aldı, ISCTR ve THYAO sattı
+Haber, YatırımX, 28.12 13:54
+Astor %8 yükseldi: 1,89 milyar dolarlık sipariş, gözler ocakta
+Haber, Investing.com Türkiye, 28.12 13:12
+BofA'dan ASTOR, ASELS'e Alım; ISCTR, THYAO'da Satış
+Haber, Finans Hattı, 28.12 12:40
+keyboard_arrow_right
+
+Önceki haberler (10 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%10,0. Yükselişin (+%10,0) çoğu şirkete özel. Dönemdeki önemli olaylar: 28.12 Astor Yüzde 21 Düşerken Yabancı Payı Yükseldi; 28.12 Geçen hafta en çok açığa satış İş Bankası, Astor Enerji ve Akbank'ta yapıldı; 28.12 BofA bugün ASTOR ve ASELS aldı, ISCTR ve THYAO sattı (kısa vadeli işlem olabilir). Sert düşüşten toparlanma: 6 ayın zirvesinden (349,25) dibe −%64,0 indi, dipten +%11,4 döndü; zirveye göre hâlâ −%59,8. İşlemler 2 kez devre kesiciyle durdu (sert fiyat hareketinin sonucu, nedeni değil).
+
+Son fiyat günü: 28.12.2026, kapanış 140,30 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,62
+−%0,4
+Sektör
+6 benzer hissenin ortancası -%1,3
+−%1,0
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%11,4
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol -%0,3 · Dolar/TL +%0,1 · Gram altın -%1,0
+Hacim
+Dönem ortalaması önceki 50 günün 0,8 katı
+keyboard_arrow_right
+
+Dönemin olayları (18, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+6 kurum: 5 al, 1 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	298,94	+%113
+En yüksek	388,00	+%177
+En düşük	202,38	+%44
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+100
+150
+200
+250
+300
+350
+400
+388,00
+298,94
+202,38
+Aracı kurum analizleri, son 3 ay
+Tacirler Yatırım Al
+22.12.2026 · rapor ↗
+Hedef 320,00 · +%128
+Gedik Yatırım Endeks Üstü Get.
+22.12.2026 · rapor ↗
+Hedef 314,00 · +%124
+HSBC Yatırım Al
+19.11.2026 · rapor ↗
+Hedef 272,00 · +%94
+Global Menkul Değerler Al
+10.11.2026 · rapor ↗
+Hedef 388,00 · +%177
+İş Yatırım Al
+10.11.2026 · rapor ↗
+Hedef 297,24 · +%112
+keyboard_arrow_right
+
+Diğer kurumlar (1 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörMetal eşya, makine
+Metal eşya, makine endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Metal eşya, makine endeksi son 1 ayda BIST 100'ün %7 gerisinde.
+Metal eşya, makine endeksi son 3 ayda BIST 100'ün %19 gerisinde.
+Avrupa otomotiv ve sanayi talebi belirleyici
+Kredi faizleri iç talebi (otomotiv, beyaz eşya) etkiler
+Savunma siparişleri (ilgili şirketler) olumlu
+Sektör haberleri (son 7 gün)
+Beyaz eşya satışı 3 milyon azaldı, ithalat yüzde 19 arttı: TÜRKBESD 2026 raporu
+Haber, Yeniçağ Gazetesi, 28.12 16:53
+Mobilya ve Beyaz Eşya Satıcılarının Yeni Derdi: Ürün Kapıya Geliyor, Daireye Giremiyor
+Haber, Gerçek Taraf, 28.12 16:43
+Dev beyaz eşya markasına siber saldırı: 18 bin müşterinin kredi kartı bilgileri çalınmış olabilir
+Haber, GZT, 28.12 12:27
+Beyaz Eşya Sektöründe Üretim Düşerken İthalat Arttı
+Haber, Ticari Hayat, 28.12 11:28
+Beyaz eşya üretiminde düşüş sürüyor: 11 ayda yüzde 10 geriledi
+Haber, Ekonomim, 28.12 09:59
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Şirket, endüstri tesislerinin ve elektrik üretim, iletim ve dağıtım enerji ve sektörlerinin ihtiyacı olan transformatörler ile orta ve yüksek gerilim anahtarlama ürünleri üretimi gerçekleştirmektedir.
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	ASTOR	Sektör ortancası
+F/K	25,28	22,22
+PD/DD	3,12	1,53
+FD/FAVÖK	7,96	11,85
+Özkaynak kârlılığı (%)	14,35	16,69
+Temettü verimi (%)	1,35	–
+Piyasa değeri	–
+Defter değeri (pay başı, TL)	40,96
+Hisse başı kâr (son 4 çeyrek, TL)	–
+Ödenmiş sermaye	998,0 milyon TL
+Fiili dolaşım	–
+
+F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için yok).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	2,0
+Kârlılık ve kalite	3,0
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	1,5
+Düşük risk	1,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: veri yetersiz
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 19:10, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
