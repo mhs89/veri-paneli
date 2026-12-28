@@ -1,0 +1,362 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+BIMAS
+389,00 TL −%1,0
+Gıda perakendesi
+3,2 / 5 puan
+Sınırda. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik düşük
+fiyat 389
+401
+470
+Neden alınır
++
+Ana iş kârı artıyor
++
+Net kâr artıyor
++
+9 aylık kârı nakitle destekleniyor
+Neden alınmaz
+
+Belirgin zayıf yan yok.
+
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	0,4	3,0 üstüne çıkarsa
+Ana iş kâr marjı	%4,0	%3,6 altına inerse
+Fiyat (TL)	389	470 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana iş kârı artıyor ve 9 aylık kârı nakitle destekleniyor.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	233 mr	246 mr	+%5
+Ana iş kârı	8,5 mr	9,9 mr	+%17
+Net kâr	6,8 mr	10,4 mr	+%52
+9 ay kârı	%33 kadarı nakit getirmeyen parasal kazançtan
+9 ayda kasaya giren	64,9 mr, net kârın %246 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 21:47.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+10
+20
+30
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Rahat. Ana iş kârı artıyor ve borç yükü azalıyor.
+Net borç 26,2 milyar TL (2024 sonunda 46,8 milyar TL). Küçülten: işten kazanılan para.
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+53,8 mr	+51,0 mr
+Alacak ve stoka giden	−12,0 mr	−9,2 mr
+Tedarikçi ve avanslardan	+9,1 mr	+23,1 mr
+Yatırım harcaması	−25,8 mr	−17,9 mr
+Temettü ve sermaye	−10,8 mr	−6,9 mr
+Kasadan geçmeyen	−15,4 mr	−17,4 mr
+Dönem sonu net borç	48,0 mr	26,2 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Rapor ödenen faizi ayrı yazmıyor; işten kazandığının içinde. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 0,4 katı, yıl sonunda 0,9
+Bir yıl içinde ödenecek	borcun %25 kadarı, 17,3 mr; kasada 42,7 mr
+Yatırımın durumu
+Son 12 ay yatırım	23,2 mr (kiralamayla gelen varlıklar hariç)
+Yıllık FAVÖK	2024 yılında 36,7 mr, şimdi 59,4 mr: +%62 (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Kâr 2022'den beri küçüldü, fiyat ise büyüme istiyor. Kârın 10 yılda, enflasyon düşülünce, en az 1,3 katına çıkması gerekiyor.
+Fiyatın istediği, en az	+⁠%3 ile +⁠%11 arası
+Kârın 2022'den beri yaptığı	−⁠%3
+Satışların 2022'den beri yaptığı	+⁠%10
+
+Bugünkü TL ile net kâr: 2022'de 39,0 mr, 2023'te 36,3 mr, son 12 ayda 34,7 mr. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+300
+400
+250
+350
+En yüksek 434,75
+En düşük 265,00
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	443,25	+%14
+Direnç	425,00	+%9
+Direnç	403,75	+%4
+Şu an	389,00	
+40 haftalık ortalama	386,51	−%1
+200 günlük ortalama	383,92	−%1
+50 günlük ortalama	377,49	−%3
+Destek	370,25	−%5
+Destek	349,25	−%10
+Destek	303,75	−%22
+Alım bölgesi mi?	Net değil: fiyat ortalamaların arasında, belirgin trend yok.
+Giriş zamanı	Giriş koşulları sağlanıyor. Bölge 370,25 ile 385,06 TL
+Haftalık RSI	52, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%5; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+5 mn
+10 mn
+15 mn
+
+Son gün hacmi ortalamanın 0,7 katı: düşük. Son 3 ayda hacim önceki 3 ayla aynı düzeyde.
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 6,6 mn adet, ortalama 9,4 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+BIST Pay Endeksleri
+KAP, 19.12.2026
+Pay Mali Hak Kullanım İşlemi - Nakit Ödeme
+KAP, 18.12.2026
+BISTECH Pay Piyasası Alım Satım Sistemi Duyurusu
+KAP, 16.12.2026
+Hak Kullanımı
+KAP, 15.12.2026
+Şirket Genel Bilgi Formu
+KAP, 01.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (1 tane daha)
+
+Haber başlıkları (son 14 gün)
+***AGESA* *ASELS* *BIMAS* *BRSAN* *CCOLA* *ENJSA* *GARAN* *HTTBT* *MPARK* *TABGD* *TAVHL* *THYAO* *TUPRS* *YKBNK*** (HİSSE DEĞERLENDİRMESİ- Deniz
+Haber, Uzmanpara, 28.12 13:20
+BofA'dan Hisselerde Yüklü Satış: ASTOR, TUPRS, BIMAS Listede
+Haber, Finans Hattı, 26.12 21:40
+BIMAS Mali Tablolar - BIM MAGAZALAR Bilanço
+Haber, Uzmanpara, 24.12 00:55
+İş Yatırım'dan TUPRS, BIMAS'a Yönelik Yoğun İlgi - 23 Aralık 2026
+Haber, Finans Hattı, 23.12 22:10
+Bim (BIMAS) için Aralık’ta açıklanan hedef fiyatlar
+Haber, Paratic Haber, 23.12 21:03
+keyboard_arrow_right
+
+Önceki haberler (6 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%1,0. Belirgin bir hareket yok (−%1,0).
+
+Son fiyat günü: 28.12.2026, kapanış 389,00 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,84
+−%0,2
+Sektör
+Yalnızca 1 benzer büyüklükte hisse var; sektör payı hesaplanmadı
+%0,0
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
+−%0,8
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol -%0,0 · Dolar/TL +%0,1 · Gram altın -%1,3
+Hacim
+Dönem ortalaması önceki 50 günün 0,6 katı
+keyboard_arrow_right
+
+Dönemin olayları (2, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+17 kurum: 17 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	564,29	+%45
+En yüksek	694,00	+%78
+En düşük	495,45	+%27
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+300
+400
+500
+600
+700
+694,00
+564,29
+495,45
+Aracı kurum analizleri, son 3 ay
+Tacirler Yatırım Al
+22.12.2026 · rapor ↗
+Hedef 543,00 · +%40
+İnfo Yatırım Endeks Üstü Get.
+22.12.2026 · rapor ↗
+Hedef 600,00 · +%54
+Vakıf Yatırım Endeks Üstü Get.
+17.12.2026 · rapor ↗
+Hedef 540,00 · +%39
+İş Yatırım Al
+15.12.2026 · rapor ↗
+Hedef 594,60 · +%53
+J. P. Morgan Endeks Üstü Get.
+10.12.2026 · rapor ↗
+Hedef 694,00 · +%78
+keyboard_arrow_right
+
+Diğer kurumlar (12 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörTicaret
+Ticaret endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+İç talep ve tüketici kredileri belirleyici
+Faiz indirimi olumlu
+Sektör haberleri (son 7 gün)
+28 Aralık 2026 tarihli dünya ekonomi haberlerinin öne çıkan noktaları
+Haber, Vietnam.vn, 28.12 18:00
+Perakendede Güven Düştü, Beklenti Zayıfladı
+Haber, Ticari Hayat, 28.12 15:24
+TÜİK’in verileri: Vatandaşın ekonomiye güveni yok
+Haber, Bold Medya, 28.12 15:00
+AVVA Denizli’de yeni mağazasını açtı
+Haber, Gazetesehir, 28.12 13:40
+TİM İhracat Talep Endeksi kasım ayında 100 puanda yatay seyretti
+Haber, Dosya Haber, 28.12 11:50
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Gıda ürünleri, içecek veya tütün ürünlerinin ağırlıklı olmadığı çok çeşitli malların perakende ticaretiu0026nbsp;
+
+Brüt marj: son çeyrek %20, son 12 ay %19 (bir yıl önce %19, yatay).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	BIMAS	Sektör ortancası
+F/K	13,45	–
+PD/DD	2,11	–
+FD/FAVÖK	8,33	–
+Özkaynak kârlılığı (%)	18,58	-5,53
+Temettü verimi (%)	2,44	1,05
+Piyasa değeri	466,8 milyar TL
+Defter değeri (pay başı, TL)	184,74
+Hisse başı kâr (son 4 çeyrek, TL)	28,93
+Ödenmiş sermaye	1,2 milyar TL
+Fiili dolaşım	%67,5
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	2,0
+Kârlılık ve kalite	3,5
+Bilanço sağlamlığı	4,0
+Trend / BIST100'e göre güç	4,5
+Düşük risk	3,5
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	2,2
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 4,2 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 21:41, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm a2a2dfe · son güncelleme 28.12.2026 21:39 (İstanbul)
