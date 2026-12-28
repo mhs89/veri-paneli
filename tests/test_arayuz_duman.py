@@ -363,6 +363,27 @@ def test_hisse_sayfasinda_borcun_kaynagi(sahte_veri, monkeypatch):
     st.cache_data.clear()
 
 
+def test_hisse_sayfasinda_fiyatin_bekledigi_buyume(sahte_veri, monkeypatch):
+    """Borçtan sonra, fiyattan önce: cümle, aralık ve gerçekleşen birer kez; sayı verilmeyen hissede yalnız neden."""
+    import streamlit as st
+    from src import fiyat_buyume as fb
+
+    _sahte_bilanco(monkeypatch)
+    s = {"neden": "", "alt": .082, "ust": .167, "sinif": fb.HIZLI, "yan": .4,
+         "ger": {"net": 5e9, "neden": "", "kar": .02, "kar2": .01, "satis": .03, "net22": 4e9, "net23": 6e9}}
+    monkeypatch.setattr(fb, "hesapla", lambda *a: s)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    y = fb.yazi(s)
+    for parca in ("Fiyatın beklediği büyüme<", y["yargi"], y["ek"], y["satirlar"][0][1], *y["notlar"], fb.UYARI):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    assert "<b class='uyarirenk'>" + y["yargi"] in metin
+    st.cache_data.clear()
+    monkeypatch.setattr(fb, "hesapla", lambda *a: {"neden": "şirket zararda"})
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert metin.count("Hesaplanmadı: şirket zararda.") == 1 and "Fiyatın istediği, en az" not in metin and fb.UYARI not in metin
+    st.cache_data.clear()
+
+
 def test_sektor_tablosunda_ozkaynagi_eksi_hisse(sahte_veri):
     """PD/DD −20,17 ve ROE %31 yerine "özkaynak eksi" (NETAS, 28.12.2026)."""
     app = _uygulama_modulu() if "_uygulama_modulu" in globals() else __import__("streamlit_app")
