@@ -3052,7 +3052,8 @@ def ortak_bolumu(kod: str, dosya: dict | None) -> None:
     y = op.yazi(s, float(pd_mn) * 1e6 if pd_mn is not None and pd_mn > 0 else None)
     bolum("Ortağına ne verdi, ne istedi", "son 5 yıl")
     st.markdown(f"<div class='borcdurum'><b class='{y['renk']}'>{y['yargi']}</b> {y['ek']}</div>", unsafe_allow_html=True)
-    tablo([[ad, f"<b class='{renk}'>{tutar.replace(' ', '&nbsp;')}</b>", pay] for ad, tutar, pay, renk in y["tablo"]], ["", "TL", "Piyasa değerine göre"])
+    tablo([[ad, f"<b class='{renk}'>{tutar.replace(' ', '&nbsp;')}</b>", pay] for ad, tutar, pay, renk in y["tablo"]],
+          ["", "TL", "Piyasa değerinin"])
     if y["isaret"]:
         st.markdown(f"<div class='borckaynak'><b class='uyarirenk'>{y['isaret'][0]}</b> {y['isaret'][1]}</div>", unsafe_allow_html=True)
     st.caption(" ".join([*y["notlar"], "Yalnız bilgi, puana girmez."]))

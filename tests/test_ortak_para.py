@@ -145,7 +145,7 @@ def _sonuc(**k):
 
 def test_yazi():
     y = op.yazi(_sonuc(bekleyen=op.bekleyen(TARIHSIZ, [_surec()], BUGUN), isaret=None))
-    assert y["renk"] == "dusus" and "%300 bedelli artırma kararı aldı (25.08.2026)" in y["ek"] and "her 100 pay için 300 TL" in y["ek"] and y["isaret"] is None
+    assert y["renk"] == "dusus" and "%300 bedelli artırma kararı aldı (25.08.2026)" in y["ek"] and "her 100 pay için 300 TL" in y["ek"] and y["isaret"] is None and y["tablo"] == [] and "bedelli yok" in y["ek"]
     assert op.bekleyen_gerekcesi(None) is None and "her 100 pay için 300 TL" in op.bekleyen_gerekcesi(op.bekleyen(TARIHSIZ, [_surec()], BUGUN))
     y = op.yazi(_sonuc(verdi=3e9, temettu={"tl": 3e9, "kez": 5}, istedi=1e9, bedelli={"tl": 1e9, "kez": 1, "son": "2024-01-01"}), 30e9)
     assert y["yargi"] == "Ortağına verdiği, istediğinden fazla." and y["tablo"][0] == ["Temettü verdi", "5 kez, 3,0 mr", "%10", "artis"]
