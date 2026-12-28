@@ -1,0 +1,421 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+TOASO
+287,00 TL +%0,2
+Otomotiv üreticileri
+2,2 / 5 puan
+Kriterlere uymuyor. Tek bir adil değer verilemiyor.
+Adil değerTL, yöntemlere göre
+Yöntem	Adil fiyat	Fiyata göre
+Faaliyet kârı ve borca göre FD/FAVÖK	191	−%33
+Net kâra göre F/K	371	+%29
+Net kâra göre ucuz, faaliyet kârı ve borca göre pahalı görünüyor.
+Neden alınır
++
+Ana işi zarardan kâra geçti
++
+Net kâr artıyor
++
+Özkaynak kârlılığı yüksek
+Neden alınmaz
+−
+Satışı küçülüyor
+−
+9 aylık kârının bir kısmı nakde dönmedi
+−
+FD/FAVÖK sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	3,9	3,0 altına inerse
+Ana iş kâr marjı	%1,9	eksiye dönerse
+Kasaya giren / net kâr	%42	%80 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana işi zarardan kâra geçti; ama 9 aylık kârının bir kısmı nakde dönmedi ve borç yükü yüksek ve artıyor.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	113 mr	80,5 mr	−%29
+Ana iş kârı	−215 mn	1,6 mr	kâra geçti
+Net kâr	1,6 mr	4,3 mr	+%176
+9 ay kârı	ana işten
+9 ayda kasaya giren	4,6 mr, net kârın %42 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:31.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+5
+10
+15
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Düzey yazılmadı. Raporlardan bir yılda ödeyeceğini karşılama gücü hesaplanamıyor. Ana işi zarardan kâra geçti ama borç yükü artıyor.
+Net borç 51,4 milyar TL (2025 sonunda 41,7 milyar TL). Büyüten: temettü, sonra yatırım harcaması.
+TL	2026 ilk 9 ay
+İşten kazandığı	+11,9 mr
+Alacak ve stoka giden	−12,4 mr
+Tedarikçi ve avanslardan	+5,1 mr
+Yatırım harcaması	−8,5 mr
+Faiz (net)	+2,9 mr
+Temettü ve sermaye	−11,3 mr
+İştirak ve diğer yatırım	−3,5 mr
+Kasadan geçmeyen	+6,1 mr
+Dönem sonu net borç	51,4 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 3,9 katı, yıl sonunda 3,4
+Bir yıl içinde ödenecek	borcun %47 kadarı, 32,4 mr; kasada 18,3 mr
+Yatırımın durumu
+Yatırım	yılın ilk 9 ayında 8,5 mr
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	5 kez, 67,9 mr	%47
+Payını geri aldı	yok	
+Bedelli istedi	yok	
+
+Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Fiyat, kârdaki düşüşün en azından yavaşlamasını istiyor.
+Fiyatın istediği, en az	−⁠%4 ile +⁠%3 arası
+Kârın 2022'den beri yaptığı	−⁠%6
+Satışların 2022'den beri yaptığı	+⁠%12
+
+Bugünkü TL ile net kâr: 2022'de 22,0 mr, 2023'te 35,4 mr, son 12 ayda 17,6 mr. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Şirket sözünü tuttu mu?kendi açıkladığı hedefler
+Sık sık geride kaldı. 2024 ve 2025 için ilk açıkladığı 6 hedefin hepsinde geride kaldı. 2026 hedefini yıl içinde düşürdü.
+2026 hedefi	İlk	Şimdi
+Yurt içi satış (bin adet)	350-370	270-290
+İhracat (bin adet)	65-75	70-80
+Vergi öncesi kâr marjı	%3-4	yaklaşık %4
+Geçmiş yıllar	Hedef	Gerçekleşen
+İhracat (bin adet)
+2025	70-90	47
+geride
+Üretim (bin adet)
+2025	150-170	132
+geride
+Vergi öncesi kâr marjı
+2025	%5 üstü	%2,8
+geride
+Yurt içi satış (bin adet)
+2024	160-180	143,7
+geride
+İhracat (bin adet)
+2024	60-70	33,6
+geride
+Vergi öncesi kâr marjı
+2024	%10 üstü	%4,1
+geride
+
+Kâr marjı vergi öncesi kârdır, FAVÖK değildir. 2025 yurt içi satışı alınmadı: gerçekleşen, hedefte olmayan markaları da kapsıyor. Yalnız bilgi: puana girmez. Hedefini tutan şirketin hissesi daha çok kazanır denemez, ölçülmedi.
+
+keyboard_arrow_right
+
+Hedefler nereden geliyor, nasıl kıyaslanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+300
+250
+350
+En yüksek 348,25
+En düşük 211,20
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	353,88	+%23
+Direnç	323,75	+%13
+Direnç	299,75	+%4
+Şu an	287,00	
+40 haftalık ortalama	279,25	−%3
+200 günlük ortalama	278,47	−%3
+Destek	275,00	−%4
+Destek	255,33	−%11
+50 günlük ortalama	250,44	−%13
+Destek	222,15	−%23
+Alım bölgesi mi?	Net değil: fiyat ortalamaların arasında, belirgin trend yok.
+Giriş zamanı	Giriş koşulları sağlanıyor. Bölge 275,00 ile 286,00 TL
+Haftalık RSI	56, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%12; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+2 mn
+4 mn
+6 mn
+
+Son gün hacmi ortalamanın 0,6 katı: düşük. Son 3 ayda hacim önceki 3 ayla aynı düzeyde.
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 2,3 mn adet, ortalama 4,1 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Faaliyetlerin Kısmen veya Tamamen Durdurulması ya da İmkansız Hale Gelmesi
+KAP, 28.12.2026
+Borsada İşlem Gören Tipe Dönüşüm Duyurusu
+KAP, 28.12.2026
+Kredi Derecelendirmesi
+KAP, 23.12.2026, Kredi notu
+Kredi Derecelendirmesi
+KAP, 23.12.2026, Kredi notu
+Pay Bazında Devre Kesici Bildirimi
+KAP, 15.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (7 tane daha)
+
+Haber başlıkları (son 14 gün)
+Tofaş (TOASO) Üretime Ara Veriyor: Tarihler Belli Oldu
+Haber, Finans Hattı, 28.12 20:45
+Tofaş, Bursa fabrikasında yıl sonu envanteri için üretime ara verecek (TOASO)
+Haber, Borsatek, 28.12 18:33
+TUPRS, FROTO, TOASO ve MGROS dahil 18 hissede dönüşüm başvurusu
+Haber, Paratic Haber, 28.12 17:00
+***ASELS* *BRSAN* *CCOLA* *ENJSA* *GARAN* *MPARK* *THYAO* *TOASO* *TUPRS* *YKBNK*** (HİSSE DEĞERLENDİRMESİ- İş Yatırım model portföyüne Yapı
+Haber, Uzmanpara, 24.12 09:29
+TOASO ve TATGD listede! 5 şirketin kredi notu verildi
+Haber, Hisse.net, 23.12 18:35
+keyboard_arrow_right
+
+Önceki haberler (1 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%0,2. Belirgin bir hareket yok (+%0,2).
+
+Son fiyat günü: 28.12.2026, kapanış 287,00 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,04
+−%0,3
+Sektör
+6 benzer hissenin ortancası -%0,5
+−%0,2
+Emtia/makro
+Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saatlerde kapanır.
+–
+Şirkete özel
+Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
++%0,7
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 0,5 katı
+keyboard_arrow_right
+
+Emtia ve sektör başlıkları (20; bağlam, neden sayılmaz)
+
+keyboard_arrow_right
+
+Dönemin olayları (5, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+12 kurum: 11 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	443,67	+%55
+En yüksek	530,00	+%85
+En düşük	375,00	+%31
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+200
+300
+400
+500
+530,00
+443,67
+375,00
+Aracı kurum analizleri, son 3 ay
+Gedik Yatırım End. Paralel Get.
+22.12.2026 · rapor ↗
+Hedef 461,00 · +%61
+İş Yatırım Al
+17.12.2026 · rapor ↗
+Hedef 450,00 · +%57
+HSBC Yatırım Al
+16.12.2026 · rapor ↗
+Hedef 450,00 · +%57
+Deniz Yatırım Al
+15.12.2026 · rapor ↗
+Hedef 400,00 · +%39
+J. P. Morgan Endeks Üstü Get.
+10.12.2026 · rapor ↗
+Hedef 494,00 · +%72
+keyboard_arrow_right
+
+Diğer kurumlar (7 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörMetal eşya, makine
+Metal eşya, makine endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Metal eşya, makine endeksi son 1 ayda BIST 100'ün %7 gerisinde.
+Metal eşya, makine endeksi son 3 ayda BIST 100'ün %19 gerisinde.
+Avrupa otomotiv ve sanayi talebi belirleyici
+Kredi faizleri iç talebi (otomotiv, beyaz eşya) etkiler
+Savunma siparişleri (ilgili şirketler) olumlu
+Faiz düşüşünden olumlu etkilenme eğiliminde: satışların büyük kısmı krediyle; taşıt kredisi ucuzlayınca talep artar. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Beyaz eşyada 11 ayda ihracat yüzde 15 düştü, ithalat yüzde 19 arttı
+Haber, Kocaeli Denge, 28.12 21:04
+Beyaz eşya satışı 3 milyon azaldı, ithalat yüzde 19 arttı: TÜRKBESD 2026 raporu
+Haber, Yeniçağ Gazetesi, 28.12 16:53
+Mobilya ve Beyaz Eşya Satıcılarının Yeni Derdi: Ürün Kapıya Geliyor, Daireye Giremiyor
+Haber, Gerçek Taraf, 28.12 16:43
+Dev beyaz eşya markasına siber saldırı: 18 bin müşterinin kredi kartı bilgileri çalınmış olabilir
+Haber, GZT, 28.12 12:27
+Nail Çiler’den otomotiv ihracatı uyarısı! Kocaeli’de nitelikli eleman ihtiyacını gündeme getirdi
+Haber, Bağımsız Kocaeli Gazetesi, 28.12 12:11
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Otomotiv Sektörü
+
+Brüt marj: son çeyrek %8, son 12 ay %7 (bir yıl önce %5, yatay).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	TOASO	Sektör ortancası
+F/K	8,17	–
+PD/DD	1,97	1,70
+FD/FAVÖK	14,72	11,99
+Özkaynak kârlılığı (%)	27,96	-7,75
+Temettü verimi (%)	6,71	5,94
+Piyasa değeri	143,5 milyar TL
+Defter değeri (pay başı, TL)	145,56
+Hisse başı kâr (son 4 çeyrek, TL)	35,11
+Ödenmiş sermaye	500,0 milyon TL
+Fiili dolaşım	%24,0
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	2,5
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	1,0
+Trend / BIST100'e göre güç	4,5
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,2 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 29.12.2026 00:30, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 3f41c67 · son güncelleme 29.12.2026 00:29 (İstanbul)
