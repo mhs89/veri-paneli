@@ -29,6 +29,9 @@ Mustafa 28.12.2026 19:57 "Evet, sıraya al". Yalnız bilgi: puanı, listeleri, s
 - **Kural sonradan bir kez değişti:** "yarısı ya da çoğu geride" yerine "yarıdan çoğu geride" (iki hedefin biri kaçınca "sık sık" demek yanlış olurdu); sonucu bulunamayan düşürülmüş hedef varsa "Sözünü tuttu" denmez.
 - **Düzeltme:** sohbette Tofaş için söylenen 2024 hedefi (%10 üstü) ve sonucu (%4,1) FAVÖK değil vergi öncesi kâr marjıdır (KAP 1249344, 1392362).
 - **Bakım:** Şubat-Mart 2027'de 2026 sonuçları ve 2027 hedefleri elle eklenecek. Günlük iş (`borc_yatirim.yml`) yeni bildirimi bulup şirketin cümlesini aynen gösterir.
+- **Günlük işin denemesi (GitHub, 2-6 Kasım 2026):** 15 hissenin bildirimini buldu, hepsinin metnini okudu; rakam yalnız ekteyse sayfada "Rakamlar bildirimin ekinde" yazar.
+- **Telefon ekranı:** TAVHL, TOASO, KLKIM, MGROS, ISCTR açık ve koyu temada; hedef açıklamayan THYAO'da bölüm hiç çıkmıyor.
+- **Canlıya alınınca:** `borc_yatirim.yml` bir kez elle başlatılmalı (`data/sirket_hedefi.json` ilk kez oluşsun, "Veri sağlığı" satırı dolsun).
 - Test dalları (BİRLEŞTİRİLMEZ): `claude/sirket-hedefi-tani`, `claude/sirket-hedefi-ekran`.
 
 ## 28.12.2026 Hisse sayfası: ortağına ne verdi, ondan ne istedi (canlıda: PR #109, c952a39, Mustafa "Evet, canlıya al" 28.12.2026 23:41)
