@@ -176,16 +176,21 @@ def _ek(n: int) -> str:
     return f"{n}'" + {0: "u", 1: "i", 2: "si", 3: "ü", 4: "ü", 5: "i", 6: "sı", 7: "si", 8: "i", 9: "u"}[n % 10]
 
 
+def _degisim(simdi: list[dict]) -> str:
+    """Bu yılın hedefi yıl içinde değiştiyse tek cümle; düşen varsa yalnız düşen söylenir."""
+    for yon_, fiil in ((-1, "düşürdü"), (1, "yükseltti")):
+        o = [x for x in simdi if x["yon"] == yon_]
+        if o:
+            ne = "hedefini" if len(o) == len(simdi) else f"{_kucuk(o[0]['kalem'])} hedefini" if len(o) == 1 else f"için {len(simdi)} hedefinden {len(o)}'sini"      # yılda en çok 3 kalem: 2'sini
+            return f" {simdi[0]['yil']} {ne} yıl içinde {fiil}."
+    return ""
+
+
 def yargi(s: dict) -> tuple[str, str, str]:
     """(kısa hüküm, renk, tek cümle)."""
     g = [o for o in s["gecmis"] if o["hukum"] in (TUTTU, ASTI, GERIDE)]
     say = {h: sum(o["hukum"] == h for o in g) for h in (TUTTU, ASTI, GERIDE)}
-    dusen = [o for o in s["simdi"] if o["yon"] < 0]
-    ek = ""
-    if dusen:
-        ek = f" {dusen[0]['yil']} hedefini yıl içinde düşürdü."
-    elif any(o["yon"] > 0 for o in s["simdi"]):
-        ek = f" {s['simdi'][0]['yil']} hedefini yıl içinde yükseltti."
+    ek = _degisim(s["simdi"])
     if len(g) < 2:
         if not s["simdi"] and not g:
             return ("", "", "")
@@ -259,6 +264,7 @@ def cumleler(metin: str) -> list[str]:
 
     out = []
     for c in ky.cumleler(ka.aciklama(metin)):
+        c = re.sub(r"\s+", " ", c.replace("\\t", " "))      # KAP metninde yazıyla duran "\\t"
         w, d = c.split(), ky.duz(c)
         if len(w) > 5 and len(_INGILIZCE.findall(c)) / len(w) > .16:
             continue

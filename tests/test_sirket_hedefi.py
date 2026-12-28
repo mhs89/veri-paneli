@@ -117,6 +117,15 @@ def test_yargi():
     assert y(tam, _s(2026, "FAVÖK marjı", [{"alt": 6}, {"alt": 4}]))[2].endswith("2026 hedefini yıl içinde düşürdü.")
 
 
+def test_yil_ici_degisim_cumlesi():
+    a, b = [{"alt": 6}, {"alt": 4}], [{"alt": 6}]
+    d = lambda *l: sh._degisim(sh.hesapla("AAA", _kayit(*(_s(2026, k, h) for k, h in l)), bugun=BUGUN)["simdi"])
+    assert d(("FAVÖK marjı", a), ("Satış büyümesi", a)) == " 2026 hedefini yıl içinde düşürdü."
+    assert d(("İhracat (bin adet)", a), ("Üretim (bin adet)", b)) == " 2026 ihracat hedefini yıl içinde düşürdü."
+    assert d(("A", a), ("B", a), ("C", b)) == " 2026 için 3 hedefinden 2'sini yıl içinde düşürdü."
+    assert d(("A", b)) == ""
+
+
 def _rapor(bitis, ay, a, b):
     return {"nitelik": "Konsolide", "bitis": bitis, "ay": ay, "kum": {"satis": a}, "kum0": {"satis": b}}
 
@@ -165,3 +174,8 @@ def test_okunamayan_bildirim_yeniden_denenir():
     assert d["kayit"]["AAA"][0]["okunamadi"]
     d = sh.guncelle(d, date(2027, 1, 1), date(2027, 1, 6), lambda a, b: x, lambda no: "FAVÖK marjımızın %12 olmasını hedefliyoruz.")
     assert d["kayit"]["AAA"][0]["cumleler"] and "okunamadi" not in d["kayit"]["AAA"][0]
+
+
+def test_cumle_kap_artigi_temizlenir():
+    assert sh.cumleler(r"Net rafineri marjı beklentimiz • \t 20-22 dolar, üretim %95 seviyesindedir.") == [
+        "Net rafineri marjı beklentimiz • 20-22 dolar, üretim %95 seviyesindedir."]
