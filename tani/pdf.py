@@ -26,9 +26,10 @@ def bir(x):
         out = {"no": no, "ekler": [a for _, a in ekler], "doviz": [], "yatirim": [], "cumle": []}
         for u, ad in tr[:2]:
             y = kd.dene(lambda: al(u, 90))
-            if y.content[:5].find(b"%PDF") < 0:
+            bas = y.content.find(b"%PDF", 0, 4096)
+            if bas < 0:
                 out.setdefault("degil", []).append([ad, y.content[:4].hex()]); continue
-            r = PdfReader(io.BytesIO(y.content)); out["sayfa"] = len(r.pages); toplam = 0
+            r = PdfReader(io.BytesIO(y.content[bas:])); out["sayfa"] = len(r.pages); toplam = 0
             for j, p in enumerate(r.pages):
                 if time.time() - t0 > 100: out["sure"] = j; break
                 m = p.extract_text() or ""; toplam += len(m); d = re.sub(r"\s+", " ", k_(m))
