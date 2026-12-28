@@ -1,0 +1,362 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+EKGYO
+14,73 TL +%1,3
+GYO
+2,2 / 5 puan
+Kriterlere uymuyor. Fiyatı adil değer aralığının altında.
+
+Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme: günlük KAP kontrolü yapılmamış. Düzelene kadar takip listesine ve sepete girmez.
+
+Adil değerTL, belirsizlik yüksek
+fiyat 14,7
+18,1
+26,8
+Neden alınır
++
+Ana iş kârı artıyor
++
+Net kâr artıyor
++
+Kendi payını geri alıyor (son 90 günde 2 bildirim)
+Neden alınmaz
+−
+Düşen bıçak: fiyatı ve kârı birlikte geriliyor
+−
+9 aylık kârı nakde dönmedi
+−
+Özkaynak kârlılığı düşük
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Ana iş kâr marjı	%34,2	%20,0 altına inerse
+Kasaya giren / net kâr	eksi	%80 üstüne çıkarsa
+Fiyat (TL)	14,7	26,8 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana iş kârı artıyor; ama 9 aylık kârı nakde dönmedi.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	18,4 mr	17,3 mr	−%6
+Ana iş kârı	3,7 mr	5,9 mr	+%61
+Net kâr	252 mn	380 mn	+%51
+9 ay kârı	ana işten
+9 ayda kasaya giren	7,9 mr nakit çıktı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 07.11.2026, son bakış 28.12.2026 19:19.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+10
+20
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+
+Net borç 50,5 milyar TL; 2024 sonunda 7,5 milyar TL idi.
+
+Borcu en çok tahsil edilmeyen satışlar (89,3 milyar TL) büyüttü; işten kazanılan 30,7 milyar TL bütün çıkışlara yetmedi.
+
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+14,5 mr	+16,2 mr
+Alacak ve stoka giden	−66,7 mr	−39,1 mr
+Tedarikçi ve avanslardan	+3,9 mr	+12,6 mr
+Yatırım harcaması	−620 mn	−3,1 mr
+Faiz (net)	−6,3 mr	−9,3 mr
+Temettü ve sermaye	−2,1 mr	−2,4 mr
+Kasadan geçmeyen	+27,1 mr	+13,0 mr
+Dönem sonu net borç	37,8 mr	50,5 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	özkaynağın %31 kadarı (borç/FAVÖK burada uygun ölçü değil)
+Bir yıl içinde ödenecek	borcun %41 kadarı, 44,1 mr; kasada 56,4 mr
+Tahsil edilmeyen satış	55,7 mr, yaklaşık 181 günlük satış
+Tedarikçiye borç	42,7 mr (net borca girmez)
+Yatırımın durumu
+Son 12 ay yatırım	2,5 mr
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+20
+15
+25
+En yüksek 26,22
+En düşük 14,37
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	20,86	+%42
+200 günlük ortalama	19,13	+%30
+40 haftalık ortalama	18,93	+%29
+50 günlük ortalama	16,55	+%12
+Direnç	16,41	+%11
+Direnç	15,37	+%4
+Şu an	14,73	
+Destek	10,98	−%25
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 10,98 ile 11,42 TL
+Haftalık RSI	36, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%11; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+50 mn
+100 mn
+150 mn
+
+Son gün hacmi ortalamanın 1,3 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %42 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 101,4 mn adet, ortalama 77,4 mn.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 28.12.2026
+Özel Durum Açıklaması
+KAP, 25.12.2026
+Özel Durum Açıklaması
+KAP, 25.12.2026
+Özel Durum Açıklaması
+KAP, 25.12.2026
+Özel Durum Açıklaması
+KAP, 25.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (15 tane daha)
+
+Haber başlıkları (son 14 gün)
+Birleşik İpotek Finansmanı, EKGYO VDMK son kupon oranını %10,41885 açıkladı
+Haber, Investing.com Türkiye, 28.12 18:12
+EMLAK KONUT GMYO Hisse Senedi Fiyatı: EKGYO (EMLAK KONUT GMYO) Borsa Canlı Grafik
+Haber, Bigpara, 25.12 18:10
+(EKGYO) Emlak Konut GYO, KAP üzerinden art arda duyurdu
+Haber, Emlak Pencerem, 25.12 17:12
+***EKGYO*** EMLAK KONUT GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş. (Özel Durum Açıklaması)
+Haber, CNN Türk Finans, 25.12 16:07
+Analistlerin radarındaki 19 hisse: SAHOL, AEFES ve EKGYO...
+Haber, Hisse.net, 24.12 15:10
+keyboard_arrow_right
+
+Önceki haberler (5 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%1,3. Belirgin bir hareket yok (+%1,3). Sert düşüşten toparlanma: 6 ayın zirvesinden (22,48) dibe −%36,1 indi, dipten +%2,5 döndü; zirveye göre hâlâ −%34,5. Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse Brent %10 düşünce ortalama +%1,2 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 28.12.2026, kapanış 14,73 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,26
+−%0,3
+Sektör
+6 benzer hissenin ortancası -%0,4
+−%0,1
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%1,8
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol -%0,4 · Dolar/TL +%0,1 · Gram altın -%1,0
+Hacim
+Dönem ortalaması önceki 50 günün 1,2 katı
+keyboard_arrow_right
+
+Dönemin olayları (3, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+10 kurum: 9 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	31,90	+%117
+En yüksek	42,00	+%185
+En düşük	27,83	+%89
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+15
+20
+25
+30
+35
+40
+42,00
+31,90
+27,83
+Aracı kurum analizleri, son 3 ay
+KuveytTürk Yatırım Al
+21.12.2026 · rapor ↗
+Hedef 28,50 · +%93
+Garanti BBVA Endeks Üstü Get.
+17.12.2026 · rapor ↗
+Hedef 42,00 · +%185
+İş Yatırım Al
+17.12.2026 · rapor ↗
+Hedef 27,83 · +%89
+Ahlatcı Yatırım Al
+10.11.2026 · rapor ↗
+Hedef 29,94 · +%103
+Ziraat Yatırım Al
+09.11.2026 · rapor ↗
+Hedef 29,50 · +%100
+keyboard_arrow_right
+
+Diğer kurumlar (5 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörGYO
+GYO endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+GYO endeksi son 1 ayda BIST 100'ün %6 gerisinde.
+GYO endeksi son 3 ayda BIST 100'ün %12 gerisinde.
+Yüksek faiz ve zayıf konut satışları olumsuz
+Faiz indirimi ve konut kredisi canlanması olumlu
+Konut satış istatistikleri (TÜİK, ayın ortası) izlenmeli
+Faiz düşüşünden olumlu etkilenme eğiliminde: konut kredisi ucuzlar, satışlar ve gayrimenkul değerleri desteklenir; borç maliyeti düşer. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Reysaş GYO’dan Arnavutköy’de 45 bin metrekarelik depo yatırımı
+Haber, hibya.com, 28.12 17:50
+Reysaş Gayrimenkul'den (RYGYO) 31,5 bin metrekare arsa tevhidi
+Haber, Borsatek, 28.12 17:44
+DGGYO KAP'a bildirdi: Nexent Bank kredisi uzatıldı
+Haber, YatırımX, 28.12 17:27
+Doğuş GYO’da kredi vadesi 2027’ye uzatıldı
+Haber, Hisse.net, 28.12 17:25
+Borsa İstanbul'da temettü takvimi: 10 şirketin ödeme tarihi belli oldu
+Haber, CNBC-e, 27.12 22:57
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+GAYRİMENKUL YATIRIM ORTAKLIĞI
+
+Brüt marj: son çeyrek %52, son 12 ay %34 (bir yıl önce %25, yükseliyor).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	EKGYO	Sektör ortancası
+F/K	zararda	6,97
+PD/DD	0,30	0,39
+FD/FAVÖK	geçerli değil	2,69
+Özkaynak kârlılığı (%)	-1,05	5,75
+Temettü verimi (%)	2,64	5,28
+Piyasa değeri	56,0 milyar TL
+Defter değeri (pay başı, TL)	43,16
+Hisse başı kâr (son 4 çeyrek, TL)	-0,41
+Ödenmiş sermaye	3,8 milyar TL
+Fiili dolaşım	%48,1
+
+F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için yok). GYO'da kâr büyük ölçüde gayrimenkul değer artışıdır; FD/FAVÖK yorumlanmaz, PD/DD esastır.
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,0
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	2,0
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 2,9 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 19:09, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
