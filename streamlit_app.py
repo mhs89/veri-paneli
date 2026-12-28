@@ -302,7 +302,8 @@ st.markdown(
     .neden {padding: 7px 0 7px 22px; position: relative; border-bottom: 1px solid var(--cizgi); font-size: .95rem;
         line-height: 1.4;}
     .neden i {position: absolute; left: 2px; font-style: normal; font-weight: 800;}
-    .borcdurum {font-size: 1.05rem; line-height: 1.5; margin: 2px 0 10px;}
+    .borcdurum {font-size: 1.05rem; line-height: 1.5; margin: 2px 0 10px;} .borcdurum b {white-space: normal;}
+    .borckaynak {margin: 12px 0 10px;}
     .neden.iyi i {color: var(--yesil);} .neden.zayif i {color: var(--kirmizi);}
     .neden small {color: var(--gri); font-size: .8rem;}
     </style>
@@ -3010,7 +3011,7 @@ def borc_bolumu(dosya: dict | None) -> None:
     st.markdown(he.durum_html(b["ozet"]), unsafe_allow_html=True)
     if kosul := he.kosul_satirlari(b["ozet"]):
         tablo(kosul)
-    st.markdown(f"{b['yon']} {b['sonuc']}".strip())
+    st.markdown(f"<div class='borckaynak'>{b['yon']} {b['sonuc']}</div>", unsafe_allow_html=True)
     if b["tablo"]:
         tablo(he.borc_tablosu(b["tablo"]), ["TL", *b["tablo"]["basliklar"]])
         st.caption(" ".join([bk.TABLO_NOTU, *b["notlar"]]))
