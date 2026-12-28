@@ -155,3 +155,4 @@ def test_tablo_html_kacirilir_ve_isaretlenir():
     s = he.borc_tablosu(b["tablo"])
     assert len({len(x) for x in s}) == 1 and "dusus" in " ".join(s[1]) and s[-1][0] == "<b>Dönem sonu net borç</b>"
     assert "&#x27;" in he.metin_satirlari([{"ad": "Borç", "metin": "FAVÖK'ün", "iyi": None}])[0][1]
+    assert "−\u2060%31" in he.metin_satirlari([{"ad": "Yıllık FAVÖK", "metin": "−%31", "iyi": False}])[0][1]
