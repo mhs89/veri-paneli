@@ -16,14 +16,10 @@ ASTOR
 140,30 TL +%10,0
 Elektrik ekipmanı
 2,2 / 5 puan
-Kriterlere uymuyor. Fiyatı adil değer aralığının üstünde.
+Kriterlere uymuyor. Tek bir adil değer verilemiyor.
 
 Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme: günlük KAP kontrolü yapılmamış. Düzelene kadar takip listesine ve sepete girmez.
 
-Adil değerTL, belirsizlik yüksek
-fiyat 140
-88,9
-106
 Neden alınır
 +
 Ana iş kârı artıyor
@@ -37,12 +33,12 @@ Düşen bıçak: fiyatı ve kârı birlikte geriliyor
 −
 Net zarara döndü
 −
-PD/DD sektörüne göre yüksek
+F/K sektörüne göre yüksek
 Fikrimi ne değiştirir
 Ölçü	Şimdi	Şu olursa
 Net borç/FAVÖK	0,0	3,0 üstüne çıkarsa
 Ana iş kâr marjı	%30,3	%28,7 altına inerse
-Fiyat (TL)	140	106 altına inerse
+Kasaya giren / net kâr	%269	%80 altına inerse
 
 Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
 
@@ -68,17 +64,16 @@ Net kâr	3,6 mr	−3,2 mr	zarara döndü
 9 ayda kasaya giren	4,5 mr, net kârın %269 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 19:19.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 20:57.
 
 keyboard_arrow_right
 
 Bütün çeyrekler ve kârın yolu
 
 Borcun kaynağı
+Rahat. Ana iş kârı artıyor ama borç yükü artıyor.
 
-Net borç 96 milyon TL; 2024 sonunda yoktu, 9,7 milyar TL net nakit vardı.
-
-Borcu en çok stoklar (11,5 milyar TL) ile yatırım harcaması (9,9 milyar TL) büyüttü; işten kazanılan 19,4 milyar TL bütün çıkışlara yetmedi.
+Net borç 96 milyon TL (2024 sonunda 9,7 milyar TL net nakit vardı). Büyüten: stoklar, sonra yatırım harcaması.
 
 TL	2025	2026 ilk 9 ay
 İşten kazandığı	+12,0 mr	+7,4 mr
@@ -95,7 +90,8 @@ Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar s
 Borç yükü	FAVÖK'ün 0,0 katı, yıl sonunda 0,0
 Bir yıl içinde ödenecek	borcun %66 kadarı, 5,3 mr; kasada 7,9 mr
 Yatırımın durumu
-Son 12 ay yatırım	9,0 mr, amortismanın 5,4 katı: işini büyütecek düzeyde
+Büyüme yatırımı yapıyor, kazancı da 2024 yılına göre arttı.
+Son 12 ay yatırım	9,0 mr, amortismanın 5,4 katı
 Yıllık FAVÖK	2024 yılında 13,0 mr, şimdi 16,0 mr: +%24 (enflasyon düşülmüş)
 Ne zaman devreye girecek
 “Anılan yeni yatırımın inşaat ve teknik altyapı çalışmalarının 2026 yıl sonu itibariyle tamamlanması hedeflenmekte olup güçlü ve sürdürülebilir büyüme stratejisi kapsamında yurtiçi ve yurtdışında ana faaliyet konumuza ilişkin yatırımlarımız devam edecektir.”
@@ -134,7 +130,7 @@ keyboard_arrow_right
 
 Seviyeler nasıl hesaplanıyor
 
-Aralığa yaklaşıyor Son 1 ayda −%13; fiyat 1 ay önce aralığın üstünde, şimdi aralığın üstünde: son 1 ayda yukarıdan inerek adil aralığa yaklaştı. Bu geçmiş hareketi anlatır, yönün süreceğini söylemez.
+Belirsiz Son 1 ayda −%13; adil aralık hesaplanamadığı için yorum yapılamıyor.
 Hacim, son 3 ay
 01.10
 01.11
@@ -176,16 +172,16 @@ Tutar bildirimdeki ilk tutardır; döviz o günün kuruyla TL'ye çevrilir.
 Son 10 yılda tutarı piyasa değerinin %5'ini geçen 365 anlaşma ölçüldü: 3 ay sonra hisse, anlaşmaların %42'sinde BIST 100'ü geçti; aynı günlerde sıradan hisselerde de oran %42. Büyük anlaşma tek başına alım nedeni değil.
 
 Haber başlıkları (son 14 gün)
+BofA'dan Yüklü Alım: ASTOR, ASELS Ve TCELL Öne Çıktı
+Haber, Finans Hattı, 28.12 20:25
+BofA ASTOR’da alımları artırdı: ISCTR paylarını sattı
+Haber, Hisse.net, 28.12 18:52
+Borsa İstanbul düşüşle kapandı: TUPRS ve ASTOR’da nakit...
+Haber, Hisse.net, 28.12 18:24
 Astor Yüzde 21 Düşerken Yabancı Payı Yükseldi
 Haber, Paranın Yönü, 28.12 14:35
 Geçen hafta en çok açığa satış İş Bankası, Astor Enerji ve Akbank'ta yapıldı
 Haber, Borsa Gundem, 28.12 14:15
-BofA bugün ASTOR ve ASELS aldı, ISCTR ve THYAO sattı
-Haber, YatırımX, 28.12 13:54
-Astor %8 yükseldi: 1,89 milyar dolarlık sipariş, gözler ocakta
-Haber, Investing.com Türkiye, 28.12 13:12
-BofA'dan ASTOR, ASELS'e Alım; ISCTR, THYAO'da Satış
-Haber, Finans Hattı, 28.12 12:40
 keyboard_arrow_right
 
 Önceki haberler (10 tane daha)
@@ -204,7 +200,7 @@ Aylık
 
 1 Yıllık
 
-Günlük: +%10,0. Yükselişin (+%10,0) çoğu şirkete özel. Dönemdeki önemli olaylar: 28.12 Astor Yüzde 21 Düşerken Yabancı Payı Yükseldi; 28.12 Geçen hafta en çok açığa satış İş Bankası, Astor Enerji ve Akbank'ta yapıldı; 28.12 BofA bugün ASTOR ve ASELS aldı, ISCTR ve THYAO sattı (kısa vadeli işlem olabilir). Sert düşüşten toparlanma: 6 ayın zirvesinden (349,25) dibe −%64,0 indi, dipten +%11,4 döndü; zirveye göre hâlâ −%59,8. İşlemler 2 kez devre kesiciyle durdu (sert fiyat hareketinin sonucu, nedeni değil).
+Günlük: +%10,0. Yükselişin (+%10,0) çoğu şirkete özel. Dönemdeki önemli olaylar: 28.12 BofA'dan Yüklü Alım: ASTOR, ASELS Ve TCELL Öne Çıktı (kısa vadeli işlem olabilir); 28.12 BofA ASTOR’da alımları artırdı: ISCTR paylarını sattı (kısa vadeli işlem olabilir); 28.12 Borsa İstanbul düşüşle kapandı: TUPRS ve ASTOR’da nakit. Sert düşüşten toparlanma: 6 ayın zirvesinden (349,25) dibe −%64,0 indi, dipten +%11,4 döndü; zirveye göre hâlâ −%59,8. İşlemler 2 kez devre kesiciyle durdu (sert fiyat hareketinin sonucu, nedeni değil).
 
 Son fiyat günü: 28.12.2026, kapanış 140,30 TL
 
@@ -212,13 +208,13 @@ Piyasa
 BIST 100 -%0,3, beta 1,62
 −%0,4
 Sektör
-6 benzer hissenin ortancası -%1,3
-−%1,0
+6 benzer hissenin ortancası -%0,6
+−%0,3
 Şirkete özel
 Piyasa ve sektörle açıklanamayan kısım
-+%11,4
++%10,7
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,3 · Dolar/TL +%0,1 · Gram altın -%1,0
+Brent petrol -%0,2 · Dolar/TL +%0,1 · Gram altın -%1,2
 Hacim
 Dönem ortalaması önceki 50 günün 0,8 katı
 keyboard_arrow_right
@@ -289,10 +285,10 @@ Mobilya ve Beyaz Eşya Satıcılarının Yeni Derdi: Ürün Kapıya Geliyor, Dai
 Haber, Gerçek Taraf, 28.12 16:43
 Dev beyaz eşya markasına siber saldırı: 18 bin müşterinin kredi kartı bilgileri çalınmış olabilir
 Haber, GZT, 28.12 12:27
+Pendik'te beyaz eşya ve kombi servisi nasıl bulunur?
+Haber, Uşak Haber Merkezi, 28.12 12:14
 Beyaz Eşya Sektöründe Üretim Düşerken İthalat Arttı
 Haber, Ticari Hayat, 28.12 11:28
-Beyaz eşya üretiminde düşüş sürüyor: 11 ayda yüzde 10 geriledi
-Haber, Ekonomim, 28.12 09:59
 
 Tümü Diğer › Sektörler'de.
 
@@ -304,24 +300,24 @@ Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
 
 Diğer oranlar
 Oran	ASTOR	Sektör ortancası
-F/K	25,28	22,22
-PD/DD	3,12	1,53
-FD/FAVÖK	7,96	11,85
+F/K	27,80	22,21
+PD/DD	3,40	1,47
+FD/FAVÖK	8,80	11,53
 Özkaynak kârlılığı (%)	14,35	16,69
 Temettü verimi (%)	1,35	–
-Piyasa değeri	–
+Piyasa değeri	140,0 milyar TL
 Defter değeri (pay başı, TL)	40,96
 Hisse başı kâr (son 4 çeyrek, TL)	–
 Ödenmiş sermaye	998,0 milyon TL
-Fiili dolaşım	–
+Fiili dolaşım	%42,6
 
 F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için yok).
 
 Puan nereden geliyor
 Grup	1 ile 5 arası
-Değerleme (ucuzluk)	2,0
+Değerleme (ucuzluk)	1,5
 Kârlılık ve kalite	3,0
-Bilanço sağlamlığı	veri yok
+Bilanço sağlamlığı	4,0
 Trend / BIST100'e göre güç	1,5
 Düşük risk	1,0
 Fon / yabancı akışı	veri yok
@@ -345,8 +341,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 19:10, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 20:52, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
+Sürüm 509de89 · son güncelleme 28.12.2026 20:51 (İstanbul)
