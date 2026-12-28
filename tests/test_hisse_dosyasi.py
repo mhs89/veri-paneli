@@ -111,3 +111,11 @@ def test_kap_oku_yeni_rapor_yoksa_indirmez_kap_kapaliysa_son_kayit(monkeypatch):
     assert hd.kap_oku("AAA", d) is d
     with pytest.raises(RuntimeError):
         hd.kap_oku("AAA")
+
+
+def test_ozkaynagi_eksi_sirket_almamada_once_gelir():
+    bil = [sr.Madde("Borç durumu", "zayif", "Net borç FAVÖK'ün 3,7 katı."), sr.Madde("Özkaynak", "zayif", "Özkaynak varlıkların -%2'si.")]
+    pddd = sr.Madde("PD/DD", "zayif", "Özkaynağı eksi. PD/DD anlamsız.")
+    alma, almama = hd.adaylar(bil, [pddd], elendi="Düşük likidite")
+    assert almama[0]["kisa"].startswith("özkaynağı eksi")
+    assert [g["konu"] for g in almama].count("ozkaynak") == 1 and not alma

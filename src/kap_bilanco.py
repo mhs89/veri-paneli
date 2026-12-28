@@ -160,6 +160,34 @@ BAKIYE = {
     "sermaye": ["ifrs-full_IssuedCapital"], "?azinlik": ["ifrs-full_NoncontrollingInterests"],
 }
 
+# Borcun kaynağı ve yatırım bölümü (src/borc_kaynagi.py, 28.12.2026): yalnız sanayi biçiminde, eksik satır None kalır.
+_I, _F, _O = "ClassifiedAsInvestingActivities", "ClassifiedAsFinancingActivities", "ClassifiedAsOperatingActivities"
+NAKIT = {   # kalem: XBRL alan adı (ön ek kap-fr_ ya da ifrs-full_ fark etmez)
+    "cfo": "CashFlowsFromUsedInOperatingActivities", "cfi": "CashFlowsFromUsedInInvestingActivities",
+    "cff": "CashFlowsFromUsedInFinancingActivities", "sermaye_ihtiyaci": "IncreaseDecreaseInWorkingCapital",
+    "alacak": "AdjustmentsForDecreaseIncreaseInTradeAccountReceivable", "sozlesme": "AdjustmentsForDecreaseIncreaseInContractAssets",
+    "stok": "AdjustmentsForDecreaseIncreaseInInventories", "satici": "AdjustmentsForIncreaseDecreaseInTradeAccountPayable",
+    "yatirim": "PurchaseOfPropertyPlantEquipmentAndIntangibleAssets" + _I,
+    "yatirim_satis": "ProceedsFromSalesOfPropertyPlantEquipmentAndIntangibleAssets" + _I,
+    "gayrimenkul": "CashOutflowsFromAcquitionOfInvestmentsProperty" + _I,
+    "gayrimenkul_satis": "CashInflowsFromSaleOfInvestmentProperty" + _I,
+    "faiz_f": "InterestPaid" + _F, "faiz_o": "InterestPaid" + _O,
+    "faiz_gelir_f": "InterestReceived" + _F, "faiz_gelir_i": "InterestReceived" + _I, "faiz_gelir_o": "InterestReceived" + _O,
+    "temettu": "DividendsPaid" + _F, "temettu_gelir": "DividendsReceived" + _I,
+    "sermaye": "ProceedsFromIssuingSharesOtherEquityInstruments", "avans": "ProceedsFromCapitalAdvances",
+    "geri_alim": "PaymentsToAcquireEntitysSharesOrOtherEqutiyInstruments",
+    "geri_satis": "CashInflowsFromSaleOfAcquiredEntitysSharesOrOtherEqutiyInstruments",
+}
+EK_BAKIYE = {"alacak": "CurrentTradeReceivables", "sozlesme": "CurrentContractAssets", "stok": "Inventories",
+             "satici": "CurrentTradePayables", "satici_grup": "CurrentTradePayablesToRelatedParties",
+             "duran": "PropertyPlantAndEquipment", "kullanim": "RightOfUseAssets"}
+
+
+def _adla(tablolar: list[dict], ad: str, i: int | None, carpan: float) -> float | None:
+    if i is None:
+        return None
+    return _al(tablolar, [f"kap-fr_{ad}", f"ifrs-full_{ad}"], i, carpan)
+
 
 def _ay_farki(a: date, b: date) -> int:
     return round((b - a).days / 30.4)
@@ -192,6 +220,12 @@ def _al(tablolar: list[dict], adaylar: list[str], i: int | None, carpan: float):
             if v is not None and i < len(v) and v[i] is not None:
                 return v[i] * carpan
     return None
+
+
+def tam_mi(k: dict | None) -> bool:
+    """Saklanan topla() çıktısında nakit akış satırları (28.12.2026'da eklendi) var mı? Yoksa rapor yeniden okunur."""
+    s = (k or {}).get("son")
+    return bool(s) and (s["bicim"] != GENEL or all("nakit_akis" in o for o in (s, k.get("yil")) if o))
 
 
 def ozetle(r: dict) -> dict | None:
@@ -229,6 +263,11 @@ def ozetle(r: dict) -> dict | None:
             d[k.lstrip("?")] = 0.0 if v is None and k.startswith("?") else v
         o[ad] = d if d.get("ozkaynak") is not None else None
     o["bil0_tarih"] = tarihler[1].isoformat() if len(tarihler) > 1 else None
+    if bicim == GENEL:
+        o["nakit_akis"] = {d: {k: _adla(nakit, a, yer_n.get(d), c) for k, a in NAKIT.items()} if yer_n.get(d) is not None else None
+                           for d in ("kum", "kum0")}
+        o["ek"] = {ad: {k: _adla(bil, a, i if i < len(tarihler) else None, c) for k, a in EK_BAKIYE.items()}
+                   for ad, i in (("bil", 0), ("bil0", 1))}
     return o
 
 

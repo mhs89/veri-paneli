@@ -2929,6 +2929,8 @@ def bilanco_bolumu(kod: str, r, dosya: dict | None = None) -> None:
     from src import bilanco_analisti as ba, hisse_ekrani as he, temel_ozet as to
 
     analiz = (dosya or {}).get("analiz")
+    if analiz and ((dosya or {}).get("borc") or {}).get("durum") == "tamam":
+        analiz = he.borcsuz(analiz)
     if analiz and analiz["durum"] == "tamam":
         bolum("Bilanço", analiz["donem"])
         st.markdown(f"**{analiz['sonuc']}**")
@@ -2983,6 +2985,33 @@ def bilanco_bolumu(kod: str, r, dosya: dict | None = None) -> None:
             akis_grafigi(adimlar)
         alt_baslik("Rapordaki bilanço kalemleri")
         bilanco_rakamlari(r.bilanco)
+
+
+def borc_bolumu(dosya: dict | None) -> None:
+    """Hisse > Borcun kaynağı ve Yatırımın durumu (src/borc_kaynagi.py). Borç rakamlarının tek yeri; puana girmez."""
+    from src import borc_kaynagi as bk, hisse_ekrani as he
+
+    b = (dosya or {}).get("borc")
+    if not b or b["durum"] == "gizli" or dosya["analiz"]["durum"] != "tamam":   # okunamayan bilançoyu üstteki bölüm söyler
+        return
+    bolum("Borcun kaynağı")
+    if b["durum"] != "tamam":
+        st.caption(b["neden"])
+        return
+    st.markdown(f"**{b['yon']}**" + (f"\n\n{b['sonuc']}" if b["sonuc"] else ""))
+    if b["tablo"]:
+        tablo(he.borc_tablosu(b["tablo"]), ["TL", *b["tablo"]["basliklar"]])
+        st.caption(" ".join([bk.TABLO_NOTU, *b["notlar"]]))
+    satirlar = he.borc_yuku(dosya["analiz"]) + b["borc"]
+    if satirlar:
+        tablo(he.metin_satirlari(satirlar))
+    bolum("Yatırımın durumu")
+    tablo(he.metin_satirlari(b["yatirim"]))
+    if b["takvim"]:
+        from src.kap_bilanco import URL
+        alt_baslik("Ne zaman devreye girecek")
+        st.markdown(he.takvim_html(b["takvim"], URL), unsafe_allow_html=True)
+    _aciklama("Borç ve yatırım nasıl hesaplanıyor", *bk.ACIKLAMA)
 
 
 def fiyat_bolumu(kod: str, r, aralik: dict | None = None) -> None:
@@ -3201,7 +3230,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     neden_yeri = st.empty()
     hisse_dugmeleri(kod, hazir_zaman)
 
-    yerler = {ad: st.container() for ad in ("bilanco", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
+    yerler = {ad: st.container() for ad in ("bilanco", "borc", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
                                             "adil", "son")}
     isler = {"fiyat": lambda: fiyat_bolumu(kod, r, aralik),
              "oran": lambda: oranlar_bolumu(kod, r), "adil": lambda: _adil_aciklamasi(kod, r),
@@ -3213,7 +3242,8 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     dosya = {"d": dosya_al(kod, hisse_sektoru(kod), DOSYA_ILK)}
     isler["neden"] = lambda: neden_bolumu(kod, r, aralik, fiyat, dosya["d"])
     isler["bilanco"] = lambda: bilanco_bolumu(kod, r, dosya["d"])
-    once = ["neden", "bilanco"]
+    isler["borc"] = lambda: borc_bolumu(dosya["d"])
+    once = ["neden", "bilanco", "borc"]
     sira = [*once, *(a for a in isler if a not in once)]
     if dosya["d"] is None:
         neden_yeri.caption("Son bilanço KAP'tan okunuyor…")
@@ -5511,7 +5541,8 @@ def karne_grafigi(maddeler: list[dict]) -> None:
 
 @st.cache_data(ttl=7 * 86400, max_entries=300, show_spinner=False)
 def kap_bilanco_oku(no: str) -> dict | None:
-    """KAP'taki tek finansal raporun özeti. Yayımlanmış bildirim değişmez, bu yüzden uzun saklanır."""
+    """KAP'taki tek finansal raporun özeti. Yayımlanmış bildirim değişmez, bu yüzden uzun saklanır.
+    Özete alan eklenince bu metni değiştirin (önbellek anahtarıdır): nakit akış satırları 28.12.2026."""
     from src import kap_bilanco as kb
     return kb.indir(no)
 
@@ -5520,7 +5551,7 @@ def kap_bilanco_oku(no: str) -> dict | None:
 def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     """{analiz, zaman}: KAP listesi yarım saatte bir okunur, yeni bilanço böyle kendiliğinden girer.
     Bilanço hazır veri paketinde varsa ve yenisi çıkmadıysa yeniden indirilmez; KAP kapalıysa son okunan gösterilir."""
-    from src import bilanco_analisti as ba, hisse_dosyasi as hd, tms29
+    from src import bilanco_analisti as ba, borc_kaynagi as bk, doviz_borcu, hisse_dosyasi as hd, kap_yatirim, tms29
 
     ad = f"dosya_{kod}"
     kayit = hazir_kayit(ad)
@@ -5528,7 +5559,9 @@ def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     if not kayit or d is not kayit[0]:
         yerel_kaydet(ad, d)
     tms29_hazirla()
-    return {"analiz": ba.analiz(kod, d["k"], sektor, tms29.carpan), "zaman": d["zaman"]}
+    return {"analiz": ba.analiz(kod, d["k"], sektor, tms29.carpan), "zaman": d["zaman"],
+            "borc": bk.hesapla(kod, d["k"], sektor, tms29.carpan, doviz=doviz_borcu.hisse(doviz_borcu.kayit_oku(), kod, (d["k"] or {}).get("no")),
+                               takvim=kap_yatirim.hisse(y, kod, datetime.now(TR_SAAT).date()) if (y := kap_yatirim.oku()) else None)}
 
 
 DOSYA_ILK, DOSYA_BEKLE = 3, 20   # sn; ikinci bekleme sırasında sayfanın geri kalanı görünür

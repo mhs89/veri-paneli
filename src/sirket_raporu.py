@@ -490,6 +490,9 @@ def _sayi_metni(v: float | None, basamak: int = 1) -> str:
     return "–" if v is None else f"{v:.{basamak}f}".replace(".", ",")
 
 
+EKSI_OZKAYNAK = "Özkaynağı eksi"
+
+
 def oran_yorumu(ad: str, deger: float | None, medyan: float | None, esik: float) -> Madde:
     etiket = ORAN_ADLARI[ad]
     if deger is None:
@@ -498,6 +501,8 @@ def oran_yorumu(ad: str, deger: float | None, medyan: float | None, esik: float)
         return Madde(etiket, "zayif", f"{etiket}: Zararda. Şirket son 12 ayda zarar etmiş, bu oran anlamlı değil.")
     if ad == "fd_favok" and deger <= 0:
         return Madde(etiket, "zayif", f"{etiket} {_sayi_metni(deger)}: FAVÖK'ü negatif, bu oran anlamlı değil.")
+    if ad == "pddd" and deger <= 0:     # eksi oran "sektöre göre ucuz" sayılıyordu (NETAS, 28.12.2026)
+        return Madde(etiket, "zayif", f"{etiket}: {EKSI_OZKAYNAK}. Borçları varlıklarından fazla, bu oran anlamlı değil.")
     if medyan is None:
         return Madde(etiket, "bilinmiyor", f"{etiket} {_sayi_metni(deger)}; sektör ortalaması hesaplanamadı.")
     fark = deger / medyan - 1
@@ -834,7 +839,7 @@ def kendi_gecmisi_yorumu(ad: str, deger: float | None, kendi: float | None, esik
     etiket = ORAN_ADLARI[ad]
     if deger is None:
         return Madde(etiket, "bilinmiyor", "Veri alınamadı.")
-    if ad in ("fk", "fd_favok") and deger <= 0:
+    if ad in ("fk", "fd_favok", "pddd") and deger <= 0:
         return oran_yorumu(ad, deger, None, esik)
     az = f"Grupta yalnızca {n} şirket var, sektör kıyası yapılmadı"
     if not kendi or kendi <= 0:

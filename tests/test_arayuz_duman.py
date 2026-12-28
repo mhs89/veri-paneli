@@ -343,6 +343,25 @@ def test_hisse_sayfasinda_bilanco_analisti(sahte_veri, monkeypatch):
     st.cache_data.clear()
 
 
+def test_hisse_sayfasinda_borcun_kaynagi(sahte_veri, monkeypatch):
+    """Borcun kaynağı ve yatırım açıkta; borç rakamı Bilanço'da ikinci kez yazmaz."""
+    import streamlit as st
+    from src import borc_kaynagi as bk, kap_bilanco as kb
+    from test_borc_kaynagi import NETAS
+
+    _sahte_bilanco(monkeypatch)
+    k = kb.topla()
+    for o in (k["son"], k["yil"]):
+        o["nakit_akis"] = NETAS["son"]["nakit_akis"]
+        o["ek"] = NETAS["son"]["ek"]
+    monkeypatch.setattr(kb, "topla", lambda *a, **kw: k)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    for parca in ("Borcun kaynağı<", "Yatırımın durumu<", "Kasadan geçmeyen<", "Bir yıl içinde ödenecek", "<td>Borç yükü<", bk.TABLO_NOTU):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    assert "Net borç (yıl sonuna göre)" not in metin
+    st.cache_data.clear()
+
+
 def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):
     import streamlit as st
     from src import kap_anlasma, kap_sinyalleri
