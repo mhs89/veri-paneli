@@ -7,7 +7,7 @@ from src import kap_akisi, kap_anlasma as ka, doviz_borcu as db
 yil, i, n = map(int, sys.argv[1:4])
 KOD = set(Path("tani/kodlar.txt").read_text().split())
 T = str.maketrans({"İ": "i", "I": "ı"})
-a, son, bul = date(yil + 1, 1, 20), date(yil + 1, 5, 20), {}
+a, son, bul = (date(2026, 10, 15), date(2026, 11, 25), {}) if yil == 2026 else (date(yil + 1, 1, 20), date(yil + 1, 5, 20), {})
 hata = []
 while a <= son:
     b = min(a + timedelta(days=6), son)
