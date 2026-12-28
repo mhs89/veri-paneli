@@ -385,6 +385,18 @@ def test_kodla_arama():
     assert fn.fon_ara(v, "ZZZ", AYAR)["durum"] == "yok" and fn.fon_ara({}, "ABC", AYAR)["durum"] == "yok"
 
 
+def test_harfle_baslayanlar():
+    k = [{"kod": x, "tefas": t, "uygun": u} for x, t, u in (("AIS", "AIS", True), ("AFA", "AFA", True), ("APX30", "APX", False), ("KAI", "KAI", True))]
+    v = {"kovalar": {"katilim": {"fonlar": k}, "eski_tur": {"fonlar": [{"kod": "AZZ", "uygun": True}]}}, "dizin": {"fonlar": {"AVJ": {"n": "emeklilik"}, "BAA": {"n": "para"}}}}
+    a = fn.fon_listele(v, "a", AYAR)
+    assert a == {"gecen": {"AFA": "Katılım para piyasası", "AIS": "Katılım para piyasası"}, "elenen": {"APX30": "Katılım para piyasası"}, "puansiz": {"AVJ": ""}}
+    for yazi in ("aı", "Aİ", " ai "):                                            # Türkçe klavyede ı ve İ de I sayılır
+        assert list(fn.fon_listele(v, yazi, AYAR)["gecen"]) == ["AIS"]
+    assert not any(fn.fon_listele(v, "", AYAR).values()) and not any(fn.fon_listele({}, "A", AYAR).values())
+    adlar = {a: fn.fon_listele({"kovalar": {a: {"fonlar": [{"kod": "X"}]}}}, "X", AYAR)["elenen"]["X"] for a in K}
+    assert adlar["hisse_endeks"] == "Diğer endeks" and adlar["hisse_aktif"] == "Hisse seçen" and adlar["degisken"] == "Değişken ve karma" and adlar["sepet"] == "Fon sepeti"
+
+
 def test_puan_dokumu_puanla_ayni_ve_zayif_yan():
     f = {"kod": "A", "ucret": 3.0, "kotu_donem": 0.004, "tutarlilik": .7, "buyukluk": 5e9}
     k = K["degisken"]

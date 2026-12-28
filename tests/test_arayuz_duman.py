@@ -2337,6 +2337,13 @@ def test_fonlar_sayfasi(sahte_veri):
             assert not at.exception, (kod, [e.message for e in at.exception])
             m = _sayfa_metni(at)
             assert all(b in m for b in bekle), (kod, [b for b in bekle if b not in m])
+        # harfle arama: o harfle başlayanlar grup grup, dokununca fon açılır
+        at.text_input(key="fon_ara").set_value("s").run()
+        assert not at.exception and "listede yok" not in _sayfa_metni(at)
+        gruplar = {b.key: list(b.options) for b in at.get("button_group") if (b.key or "").startswith("fon_liste_")}
+        assert "SECEN" in gruplar["fon_liste_elenen"] and gruplar["fon_liste_puansiz"] == ["SRB"], gruplar
+        at.button_group(key="fon_liste_puansiz").set_value("SRB").run()
+        assert not at.exception and at.text_input(key="fon_ara").value == "SRB" and "Serbest, özel ya da kaldıraçlı" in _sayfa_metni(at)
         at.text_input(key="fon_ara").set_value("").run()
         # eski biçim (21.12.2026) ya da dosya yokken depodaki ilk sonuç gösterilir, sayfa çökmez
         yol.write_text(_json.dumps({"tarih": "2026-12-21", "kovalar": {"altin": {"ad": "Altın fonu", "fonlar": []}}}), encoding="utf-8")

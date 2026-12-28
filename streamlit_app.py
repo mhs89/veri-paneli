@@ -6660,15 +6660,40 @@ def zayif_yan_metni(o: dict, tur: str) -> str:
             "yakinlik": f"endeksinden yılda {_oran((d or 0) * 100, 1)} sapıyor", "dalgalanma": "benzer fonlardan daha çok oynuyor"}[o["olcut"]]
 
 
+def _fon_secildi(anahtar: str) -> None:
+    kod = st.session_state.get(anahtar)
+    if kod:
+        st.session_state["fon_ara"] = kod
+
+
+def fon_listesi(v: dict, bas: str, ayar: dict) -> bool:
+    """Yazılan harflerle başlayan fonlar, dokununca açılır. Hiç yoksa False."""
+    from src import fonlar as fn
+    liste = fn.fon_listele(v, bas, ayar)
+    for grup, ad in (("gecen", "Elemeyi geçenler"), ("elenen", "Elenenler"), ("puansiz", "Bu sayfada puanlanmayanlar")):
+        kodlar = liste[grup]
+        if kodlar:
+            # uzun liste sayfayı aşağı itmesin: kendi kutusunda kayar
+            with st.container(height=230 if len(kodlar) > 30 else "content", border=False):
+                anahtar = f"fon_liste_{grup}"
+                st.pills(f"{ad} ({len(kodlar)})", list(kodlar), key=anahtar, on_change=_fon_secildi, args=(anahtar,),
+                         format_func=lambda k, t=kodlar, g=grup: f"{k} · {t[k]}" if g == "gecen" else k)
+    return any(liste.values())
+
+
+@st.fragment
 def fon_arama_bolumu(v: dict, ayar: dict) -> None:
-    """Kodla arama: puan ve zayıf yan, elenme nedeni ya da neden puanlanmadığı. Yalnız haftalık dosyadan, ağ istemez."""
+    """Kodla arama: yazdıkça o harflerle başlayanlar; tam kodda puan ve zayıf yan, elenme nedeni ya da neden puanlanmadığı.
+    Yalnız haftalık dosyadan, ağ istemez."""
     import html as _h
     from src import fonlar as fn
-    kod = st.text_input("Fon ara", placeholder="Fon kodunu yazın, ör. KTV", key="fon_ara")
+    kod = st.text_input("Fon ara", placeholder="Fon kodunu yazın, ör. KTV", key="fon_ara", type="search", live=True)
     if not kod.strip():
         return
     a = fn.fon_ara(v, kod[:20], ayar)
     if a["durum"] == "yok":
+        if fon_listesi(v, kod[:20], ayar):
+            return
         st.markdown(f"<span class='uyarirenk'>{_h.escape(a['kod'])}</span> listede yok. TEFAS'taki kodu yazın (çoğu üç harfli); yeni kurulan "
                     "fon cumartesi hesabından sonra görünür.", unsafe_allow_html=True)
         return

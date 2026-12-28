@@ -562,6 +562,22 @@ def fon_ara(v: dict, kod: str, ayar: dict) -> dict:
     return {"durum": "yok", "kod": kod}
 
 
+def fon_listele(v: dict, bas: str, ayar: dict) -> dict[str, dict]:
+    """Kodu yazılan harflerle başlayanlar, alfabe sırasıyla: {gecen | elenen | puansiz: {kod: tür adı}}. Puan yazılmaz:
+    türler arası karşılaştırılmaz."""
+    bas = _duz(bas).replace(" ", "")
+    out: dict[str, dict] = {"gecen": {}, "elenen": {}, "puansiz": {}}
+    if not bas:
+        return out
+    for anahtar, kova in v.get("kovalar", {}).items():
+        for f in kova.get("fonlar", []) if anahtar in ayar["kovalar"] else []:
+            if any((x or "").startswith(bas) for x in (f["kod"], f.get("tefas"))):
+                tur = ayar["kovalar"][anahtar]["ad"].removesuffix("ları").removesuffix("lar").removesuffix("u").removesuffix(" fon")
+                out["gecen" if f.get("uygun") else "elenen"][f["kod"]] = tur
+    out["puansiz"] = {k: "" for k in (v.get("dizin") or {}).get("fonlar", {}) if k.startswith(bas)}
+    return {g: dict(sorted(x.items())) for g, x in out.items()}
+
+
 def elindeki_kiyas(kovalar: dict[str, dict], kod: str) -> dict | None:
     """Elindeki fonla karşılaştırma, bütün 'akran' kovalarında (kira sertifikası + katılım para piyasası).
     'Daha iyi' = ücreti düşük ya da eşit, son 1 yıl (varsa son 3 yıl) net getirisi yüksek, son yılın en kötü haftası en
