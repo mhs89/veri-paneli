@@ -64,7 +64,7 @@ Net kâr	56,1 mr	61,5 mr	−%15
 9 ayda kasaya giren	138 mr, net kârın %172 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 23:16.
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 23:35.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -122,10 +122,10 @@ Borç ve yatırım nasıl hesaplanıyor
 
 Ortağına ne verdi, ne istedison 5 yıl
 Ortağına para verdi, hiç istemedi.
-	TL	Piyasa değerine göre
+	TL	Piyasa değerinin
 Temettü verdi	2 kez, 13,0 mr	%3
-Kendi payını geri aldı	3,1 mr	%1'den az
-Bedelliyle para istedi	yok	
+Payını geri aldı	3,1 mr	%1'den az
+Bedelli istedi	yok	
 
 Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
 
@@ -255,7 +255,7 @@ Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saa
 Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
 −%0,2
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol +%0,3 · Dolar/TL +%0,1 · Gram altın -%1,2
+Brent petrol +%0,4 · Dolar/TL +%0,1 · Gram altın -%1,2
 Hacim
 Dönem ortalaması önceki 50 günün 0,6 katı
 keyboard_arrow_right
@@ -384,8 +384,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 23:11, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 23:33, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm d2ce09f · son güncelleme 28.12.2026 23:10 (İstanbul)
+Sürüm f9de5f2 · son güncelleme 28.12.2026 23:31 (İstanbul)
