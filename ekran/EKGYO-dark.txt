@@ -68,23 +68,16 @@ Net kâr	252 mn	380 mn	+%51
 9 ayda kasaya giren	7,9 mr nakit çıktı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 07.11.2026, son bakış 28.12.2026 19:19.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 07.11.2026, son bakış 28.12.2026 19:36.
 
 Çeyrek çeyrek net kâr
-2024Q1
-2024Q2
-2024Q3
-2024Q4
-2025Q1
-2025Q2
-2025Q3
-2025Q4
 2026Q1
 2026Q2
 2026Q3
-0
-10
-20
+0.0
+1.0
+0.5
+1.5
 milyar TL
 
 Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
@@ -97,7 +90,7 @@ Borcun kaynağı
 
 Net borç 50,5 milyar TL; 2024 sonunda 7,5 milyar TL idi.
 
-Borcu en çok tahsil edilmeyen satışlar (89,3 milyar TL) büyüttü; işten kazanılan 30,7 milyar TL bütün çıkışlara yetmedi.
+Borcu en çok tahsil edilmeyen satışlar (tedarikçi ve avanslardan gelen para düşülünce 89,3 milyar TL) büyüttü; işten kazanılan 30,7 milyar TL bütün çıkışlara yetmedi.
 
 TL	2025	2026 ilk 9 ay
 İşten kazandığı	+14,5 mr	+16,2 mr
@@ -116,7 +109,7 @@ Bir yıl içinde ödenecek	borcun %41 kadarı, 44,1 mr; kasada 56,4 mr
 Tahsil edilmeyen satış	55,7 mr, yaklaşık 181 günlük satış
 Tedarikçiye borç	42,7 mr (net borca girmez)
 Yatırımın durumu
-Son 12 ay yatırım	2,5 mr
+Yatırım	yılın ilk 9 ayında 3,1 mr
 Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
 keyboard_arrow_right
 
@@ -184,8 +177,6 @@ keyboard_arrow_right
 Önceki KAP bildirimleri (15 tane daha)
 
 Haber başlıkları (son 14 gün)
-Birleşik İpotek Finansmanı, EKGYO VDMK son kupon oranını %10,41885 açıkladı
-Haber, Investing.com Türkiye, 28.12 18:12
 EMLAK KONUT GMYO Hisse Senedi Fiyatı: EKGYO (EMLAK KONUT GMYO) Borsa Canlı Grafik
 Haber, Bigpara, 25.12 18:10
 (EKGYO) Emlak Konut GYO, KAP üzerinden art arda duyurdu
@@ -194,9 +185,11 @@ Haber, Emlak Pencerem, 25.12 17:12
 Haber, CNN Türk Finans, 25.12 16:07
 Analistlerin radarındaki 19 hisse: SAHOL, AEFES ve EKGYO...
 Haber, Hisse.net, 24.12 15:10
+(EKGYO) Emlak Konut'tan 3 proje için ihale duyurusu
+Haber, Emlak Pencerem, 24.12 14:28
 keyboard_arrow_right
 
-Önceki haberler (5 tane daha)
+Önceki haberler (4 tane daha)
 
 Neden düştü / yükseldi
 
@@ -226,7 +219,7 @@ Sektör
 Piyasa ve sektörle açıklanamayan kısım
 +%1,8
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,4 · Dolar/TL +%0,1 · Gram altın -%1,0
+Brent petrol -%0,5 · Dolar/TL +%0,1 · Gram altın -%1,3
 Hacim
 Dönem ortalaması önceki 50 günün 1,2 katı
 keyboard_arrow_right
@@ -297,8 +290,8 @@ Reysaş Gayrimenkul'den (RYGYO) 31,5 bin metrekare arsa tevhidi
 Haber, Borsatek, 28.12 17:44
 DGGYO KAP'a bildirdi: Nexent Bank kredisi uzatıldı
 Haber, YatırımX, 28.12 17:27
-Doğuş GYO’da kredi vadesi 2027’ye uzatıldı
-Haber, Hisse.net, 28.12 17:25
+Fuzul GYO yeni projesinden en az 11 milyar lira satış hasılatı öngörüyor
+Haber, Anadolu Ajansı, 28.12 16:26
 Borsa İstanbul'da temettü takvimi: 10 şirketin ödeme tarihi belli oldu
 Haber, CNBC-e, 27.12 22:57
 
@@ -308,20 +301,20 @@ Tümü Diğer › Sektörler'de.
 
 GAYRİMENKUL YATIRIM ORTAKLIĞI
 
-Brüt marj: son çeyrek %52, son 12 ay %34 (bir yıl önce %25, yükseliyor).
+Brüt marj: son çeyrek %52.
 
 Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
 
 Diğer oranlar
 Oran	EKGYO	Sektör ortancası
-F/K	zararda	6,97
+F/K	-35,73	6,97
 PD/DD	0,30	0,39
 FD/FAVÖK	geçerli değil	2,69
 Özkaynak kârlılığı (%)	-1,05	5,75
 Temettü verimi (%)	2,64	5,28
 Piyasa değeri	56,0 milyar TL
 Defter değeri (pay başı, TL)	43,16
-Hisse başı kâr (son 4 çeyrek, TL)	-0,41
+Hisse başı kâr (son 4 çeyrek, TL)	–
 Ödenmiş sermaye	3,8 milyar TL
 Fiili dolaşım	%48,1
 
@@ -343,7 +336,7 @@ Puan ve etiketler ne demek
 
 keyboard_arrow_right
 
-Mali tablo karnesi: 2,9 / 5
+Mali tablo karnesi: 3,7 / 5
 
 keyboard_arrow_right
 
@@ -355,8 +348,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 19:09, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 19:29, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
+Sürüm d030450 · son güncelleme 28.12.2026 19:28 (İstanbul)
