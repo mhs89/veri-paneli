@@ -29,7 +29,7 @@ Mustafa 28.12.2026 19:56 "Tamam, yap". Yalnız bilgi: puanı, listeleri, sepeti 
 - **Hesapta:** tahsisli satış ayrı satırdır, tutarı kaynakta yazmadığı için yalnız kaç kez ve payın ne kadar küçüldüğü yazar. Halka arzda toplanan para sayılmaz. KRDMA/B/D üç grubun toplamıdır. Tahsisli satışlar payı %5 ve üstü küçülttüyse ve bedelli yoksa hüküm yeşil kalmaz, "yeni pay çıkarıp payını küçülttü" der: 27 hisse (HALKB %66, VAKBN %61, SASA %21...).
 - **Günlük iş:** `ortak_para.yml`, hafta içi 18:30 (zamanlayıcı listesinde). `geri_belirsiz` listesi elle yenilenmez; yeni yıl sonu raporlarından sonra yeniden hesaplanmalı.
 - **Günlük işin denemesi (GitHub):** ilk denemede İş Yatırım oturumu hata verdi, eski kayıt korundu; oturum yeniden kurulacak hale getirildi. İkinci denemede 618 hisse yeniden okundu, sonuç ilk kayıtla aynı çıktı. 14 günlük bildirimin 36'sı KAP'ın sayfa sınırı yüzünden kuyrukta kaldı, sonraki koşuda okunur.
-- **Testler:** 1355 test ve duman testi geçti (52378249717, 3a98f91); hüküm düzeltmesinden sonraki koşu ayrıca bekleniyor.
+- **Testler:** 1355 test ve duman testi geçti (52379687528, c33df6f). Telefon ekranına açık ve koyu temada bakıldı: NETAS, KONTR, SASA, VAKBN, SKBNK, THYAO, TRENJ.
 - Test dalları (BİRLEŞTİRİLMEZ): `claude/ortak-para-tani`, `claude/ortak-para-ekran`.
 
 ## 28.12.2026 Hisse sayfası: fiyatın beklediği büyüme (canlıda: PR #108, 95d94e0, Mustafa "Evet, canlıya al" 28.12.2026 21:57)
