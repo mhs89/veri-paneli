@@ -81,6 +81,12 @@ def test_suren_bedelli_iki_kaynakla():
     assert op.bekleyen(TARIHSIZ, [_surec(geri="2026-11-30"), yeni], BUGUN)["oran"] == 100.0      # yalnız son karar geçerli
 
 
+def test_primli_artirimda_fiyat_kaptan():
+    d = {"isy": {"F": [{"g": "2024-12-17", "x": "01", "b": 151020000.0, "f": 1.0}]}, "geri": {},
+         "surec": {"F": [_surec(karar="2024-11-25", son="2025-02-01", tutar=[151020000.0], fiyat=6.0)]}}
+    assert op.hesapla("F", d, bugun=BUGUN)["istedi"] == 151020000.0 * 6 and op.hesapla("F", d | {"surec": {}}, bugun=BUGUN)["istedi"] == 151020000.0
+
+
 def test_vazgecme_bildirimleri():
     assert op.bildirim_turu("Hak Kullanım Süreç İptal Bildirimi", "Bedelli Sermaye Artırımı Sürecinin Sona Erdirilmesi Hk.") == "i"
     assert op.bildirim_turu("Hak Kullanım Süreç İptal Bildirimi", "Tahsisli Sermaye Artırımı Başvurusu Süreç İptali Hk.") is None

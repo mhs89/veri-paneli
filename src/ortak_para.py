@@ -342,6 +342,14 @@ def bekleyen(isy: list[dict], sureler: list[dict], bugun: date) -> dict | None:
     return {a: s[a] for a in ("karar", "oran", "fiyat", "no", "bitis")} | {"bas": bas}
 
 
+def _fiyat(r: dict, sureler: list[dict]) -> float:
+    """Kullandırma fiyatı KAP formundan; form yoksa İş Yatırım'dan. İş Yatırım bazı primli artırımlarda 1 TL yazıyor (FENER 6 TL, GEDIK 2 TL)."""
+    for s in sureler:
+        if s["fiyat"] and s["karar"] <= r["g"] <= (date.fromisoformat(s["karar"]) + timedelta(days=700)).isoformat() and (_ayni(r["b"], s["tutar"]) or r["b"] < 0):
+            return s["fiyat"]
+    return r.get("f") or 1.0
+
+
 def isaretler(k: dict | None, c: float | None, isy: list[dict], bugun: date) -> list[str] | None:
     """Bedelli işaretleri (ön kayıtlı tanım, son 12 ay ve son bilanço): vade | nakit | ozkaynak | gecmis. Ölçülemeyen ikiden çoksa None."""
     from src import borc_kaynagi as bk, borc_ozeti as bo
@@ -386,6 +394,7 @@ def hesapla(kod: str, d: dict, k: dict | None = None, c: float | None = None, tu
         basla = halka
     else:
         halka = None
+    sureler = [x for g in gruplar for x in d["surec"].get(g, [])]
     tufe = tufe or {}
     son = tufe[max(tufe)] if tufe else None
 
@@ -399,12 +408,12 @@ def hesapla(kod: str, d: dict, k: dict | None = None, c: float | None = None, tu
     tah = [r["h"] for r in pencere if r.get("h")]
     out = {"durum": "tamam", "temettu": {"tl": sum(bugunku(r["g"], r["t"]) for r in tem), "kez": len({r["g"] for r in tem})},
            "geri": {"tl": sum(bugunku(g, v) for g, v in geri.items()), "belirsiz": kod in (d.get("geri_belirsiz") or ())},
-           "bedelli": {"tl": sum(bugunku(r["g"], r["b"] * (r.get("f") or 1.0)) for r in bed), "kez": len({r["g"] for r in bed if r["b"] > 0}),
+           "bedelli": {"tl": sum(bugunku(r["g"], r["b"] * _fiyat(r, sureler)) for r in bed), "kez": len({r["g"] for r in bed if r["b"] > 0}),
                        "son": max((r["g"] for r in bed if r["b"] > 0), default=None)},
            "tahsisli": {"kez": len(tah), "pay": 1 - 1 / math.prod(1 + h / 100 for h in tah)},
            "halka": halka, "reel": son is not None, "basla": basla}
     out["verdi"], out["istedi"] = out["temettu"]["tl"] + out["geri"]["tl"], out["bedelli"]["tl"]
-    out["bekleyen"] = bekleyen(d["isy"][gruplar[0]], [s for g in gruplar[:1] for s in d["surec"].get(g, [])], bugun)
+    out["bekleyen"] = bekleyen(d["isy"][gruplar[0]], sureler, bugun)
     out["isaret"] = None if out["bekleyen"] else isaretler(k, c, hepsi, bugun)
     return out
 
