@@ -6,9 +6,9 @@ on:
 permissions: {contents: write}
 jobs:
   ekran:
-    strategy: {fail-fast: false, matrix: {kod: [NETAS, THYAO, ASTOR, SASA, EKGYO, AKSEN, KCHOL, AKBNK]}}
+    strategy: {fail-fast: false, matrix: {kod: [NETAS, THYAO, ASTOR, EKGYO, AKSEN, KCHOL]}}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,7 +17,7 @@ jobs:
       - run: |
           timeout 420 python -c "from src import tms29, hazir_veri as hv, sirket_raporu as sr, hisse_dosyasi as hd; from datetime import datetime; tms29.yukle(); z=datetime.now(hv.TR); K='${{ matrix.kod }}'; k={'rapor_'+K:(sr.olustur(K),z),'dosya_'+K:(hd.kap_oku(K),z)}; y=hv.yerel_yol(); y.parent.mkdir(exist_ok=True); y.write_bytes(hv.paket_yaz(k)); print('PAKET', y.stat().st_size)" 2>&1 | tail -2
           nohup streamlit run streamlit_app.py --server.headless true --client.toolbarMode minimal --server.port 8501 > st.log 2>&1 &
-          sleep 10; timeout 500 python -u scripts/borc_ekran.py ${{ matrix.kod }}; grep -i "uyari.*\(bilanço\|borc\|neden\)" st.log | tail -5
+          sleep 10; timeout 900 python -u scripts/borc_ekran.py ${{ matrix.kod }}; grep -i "uyari.*\(bilanço\|borc\|neden\)" st.log | tail -5
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f ekran; git commit -qm "ekran ${{ matrix.kod }} [skip ci]"; for i in 1 2 3 4 5 6; do git pull -q --rebase && git push -q && break; sleep $((RANDOM % 7 + 2)); done

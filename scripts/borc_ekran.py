@@ -5,13 +5,19 @@ kod = sys.argv[1]
 Path("ekran").mkdir(exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome")
+    s = b.new_page()        # ilk açılış yavaş: bölüm görünene dek ısıt
+    s.goto(f"http://localhost:8501/?s=hisse&h={kod}")
+    for _ in range(30):
+        time.sleep(15)
+        if s.locator(".bolum", has_text="Fiyat ve seviyeler").count(): break
+    s.close()
     for tema in ("light", "dark"):
         c = b.new_context(viewport={"width": 390, "height": 5200}, device_scale_factor=2, color_scheme=tema, locale="tr-TR", timezone_id="Europe/Istanbul")
         s = c.new_page()
         try:
             s.goto(f"http://localhost:8501/?s=hisse&h={kod}")
             s.get_by_text("Bilanço", exact=False).first.wait_for(timeout=200000)
-            time.sleep(45 if tema == "light" else 20)
+            time.sleep(30 if tema == "light" else 20)
             metin = s.locator("section.stMain, [data-testid=stMain]").first.inner_text()
             Path(f"ekran/{kod}-{tema}.txt").write_text(metin)
             def y(ad):
