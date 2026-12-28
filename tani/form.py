@@ -9,9 +9,22 @@ L = {}
 for f in Path("tani/cikti").glob("b_*.json.gz"):
     for x in json.loads(gzip.decompress(f.read_bytes()))["l"]: L[x[0]] = x
 nolar = sorted((no for no, x in L.items() if x[3] == KONU), key=int)[i::n]
+def metin(h):
+    d = ka._temizle(h)
+    i = d.find("Yapılan Açıklama Güncelleme mi")
+    if i < 0: return None
+    son = d.find('"sendData"', i)
+    return d[max(0, i - 200): son if 0 < son - i < 20000 else i + 9000]
 def bir(no):
-    try: return no, ka.bildirim_metni(ka._getir(no))
-    except Exception as e: return no, None
+    import httpx
+    for a in range(4):
+        try:
+            r = httpx.get(ka.KAP_URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True); r.raise_for_status()
+            m = metin(r.text)
+            if m: return no, m
+        except Exception: pass
+        time.sleep(1.5 * (a + 1))
+    return no, None
 t = time.time()
 with ThreadPoolExecutor(2) as h: d = dict(h.map(bir, nolar))
 for no in [k for k, v in d.items() if not v]:
