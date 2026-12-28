@@ -1,0 +1,300 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+NETAS
+50,75 TL +%10,0
+Bilişim
+– / 5 puan
+Ön filtrede elendi. Tek bir adil değer verilemiyor.
+
+Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme: günlük KAP kontrolü yapılmamış. Düzelene kadar takip listesine ve sepete girmez.
+
+Neden alınır
++
+Ana işi zarardan kâra geçti
++
+Zarardan kâra geçti
++
+Satışı büyüyor
+Neden alınmaz
+−
+Düşük likidite: 20 günlük ort. hacim 38 mn TL
+−
+9 aylık kârının bir kısmı nakde dönmedi
+−
+Borç yükü yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	3,7	3,0 altına inerse
+Ana iş kâr marjı	%3,3	eksiye dönerse
+Kasaya giren / net kâr	%31	%80 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana işi zarardan kâra geçti ve satışı büyüyor; ama 9 aylık kârının bir kısmı nakde dönmedi ve borç yükü yüksek.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	2,8 mr	4,8 mr	+%31
+Ana iş kârı	−4,9 mn	157 mn	kâra geçti
+Net kâr	−152 mn	9,0 mn	kâra geçti
+9 ay kârı	ana işten
+9 ayda kasaya giren	39 mn, net kârın %31 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 09.11.2026, son bakış 28.12.2026 19:16.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+−0.3
+−0.2
+−0.1
+0.0
+0.1
+0.2
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+Bu şirket enflasyon muhasebesi uygulamıyor, ama grafiğin kaynağı 2024 ve 2025 yıl sonu rakamlarını yine de enflasyonla büyütüyor: o yılların 4. çeyreği olduğundan yüksek görünür.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+
+Net borç 3,2 milyar TL; 2024 sonunda 1,8 milyar TL idi.
+
+Borcu en çok kur farkı ve kiralama gibi kasadan geçmeyen etkiler (936 milyon TL) ile tahsil edilmeyen satışlar (711 milyon TL) büyüttü; işten kazanılan 667 milyon TL bütün çıkışlara yetmedi.
+
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+138 mn	+528 mn
+Alacak ve stoka giden	−332 mn	−2,5 mr
+Tedarikçi ve avanslardan	+110 mn	+2,1 mr
+Faiz (net)	−191 mn	−201 mn
+Kasadan geçmeyen	−525 mn	−411 mn
+Dönem sonu net borç	2,6 mr	3,2 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Şirket enflasyon düzeltmesi yapmıyor, tutarlar kendi döneminin parasıyla.
+
+Borç yükü	FAVÖK'ün 3,7 katı, yıl sonunda 8,8
+Bir yıl içinde ödenecek	borcun %85 kadarı, 3,1 mr; kasada 487 mn
+Tahsil edilmeyen satış	8,6 mr, yaklaşık 184 günlük satış
+Tedarikçiye borç	7,8 mr, %65 kadarı grup şirketlerine (net borca girmez)
+Yatırımın durumu
+Son 12 ay yatırım	15 mn (kiralamayla gelen varlıklar hariç)
+Yıllık FAVÖK	2024 yılında 194 mn, şimdi 858 mn: 4,4 katı (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+40
+60
+80
+100
+En yüksek 107,30
+En düşük 41,40
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	73,67	+%45
+40 haftalık ortalama	66,48	+%31
+200 günlük ortalama	66,20	+%30
+Direnç	63,10	+%24
+Direnç	58,75	+%16
+50 günlük ortalama	53,39	+%5
+Şu an	50,75	
+Destek	48,50	−%4
+Destek	43,18	−%15
+Destek	40,54	−%20
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 48,50 ile 50,44 TL
+Haftalık RSI	43, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%12; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+1 mn
+2 mn
+
+Son gün hacmi ortalamanın 1,4 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %31 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 1,1 mn adet, ortalama 819,1 bin. Ortalamanın çok üstündeki 3 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Pay Bazında Devre Kesici Bildirimi
+KAP, 28.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 24.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 18.12.2026
+Özel Durum Açıklaması
+KAP, 17.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 16.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (4 tane daha)
+
+Haber başlıkları (son 14 gün)
+NETAS NETAS TELEKOM. Haberleri ve KAP Açıklamaları
+Haber, Uzmanpara, 23.12 18:10
+Netaş'a 39,5 milyon dolarlık sipariş! Teslimatlar bu yıl...
+Haber, Hisse.net, 17.12 10:30
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%10,0. Yükselişin (+%10,0) çoğu şirkete özel; bu dönemde hareketi açıklayan KAP bildirimi veya haber bulunamadı. Sert düşüşten toparlanma: 6 ayın zirvesinden (107,30) dibe −%61,4 indi, dipten +%22,6 döndü; zirveye göre hâlâ −%52,7. İşlemler 1 kez devre kesiciyle durdu (sert fiyat hareketinin sonucu, nedeni değil).
+
+Son fiyat günü: 28.12.2026, kapanış 50,75 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,91
+−%0,2
+Sektör
+6 benzer hissenin ortancası -%1,5
+−%1,3
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%11,5
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol -%0,3 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 1,2 katı
+keyboard_arrow_right
+
+Dönemin olayları (1, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+
+Bu hisse için kurum hedef fiyatı bulunamadı. Takip eden aracı kurum bulunamadı (hedef fiyat ve tavsiye yok).
+
+Tüm kurum raporlarını aç
+
+SektörBilişim
+Bilişim endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Bilişim endeksi son 3 ayda BIST 100'ün %22 gerisinde.
+Kamu ve banka BT yatırımları olumlu
+Yazılım ihracatında kur avantajı
+Sektör haberleri (son 7 gün)
+
+Son 7 günde bu sektörle ilgili haber başlığı bulunamadı.
+
+Şirket ne iş yapıyor
+
+Servis sağlayıcılara ve kurumsal müşterilerine, katma değerli IP servislerini, çoğul ortam ve ses hizmetlerini destekleyebilmeleri için Kablosuz ve Kablolu Ağlar, Kurumsal Ağlar ve Optik Ağlarla donatılmış iletişim…
+
+Brüt marj: son çeyrek %8, son 12 ay %9 (bir yıl önce %7, yatay).
+
+Diğer oranlar
+Oran	NETAS	Sektör ortancası
+F/K	-51,47	10,42
+PD/DD	-20,17	1,69
+FD/FAVÖK	7,00	4,06
+Özkaynak kârlılığı (%)	31,03	9,28
+Temettü verimi (%)	–	0,51
+Piyasa değeri	3,3 milyar TL
+Defter değeri (pay başı, TL)	-2,29
+Hisse başı kâr (son 4 çeyrek, TL)	0,41
+Ödenmiş sermaye	64,9 milyon TL
+Fiili dolaşım	%32,7
+
+F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için yok).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,0
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	1,0
+Trend / BIST100'e göre güç	2,5
+Düşük risk	2,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,5
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,1 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 19:09, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 37a0280 · son güncelleme 28.12.2026 19:09 (İstanbul)
