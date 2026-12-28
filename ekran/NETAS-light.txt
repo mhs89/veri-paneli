@@ -64,9 +64,13 @@ Net kâr	−152 mn	9,0 mn	kâra geçti
 9 ayda kasaya giren	39 mn, net kârın %31 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 09.11.2026, son bakış 28.12.2026 19:28.
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 09.11.2026, son bakış 28.12.2026 21:09.
 
 Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
 2025Q1
 2025Q2
 2025Q3
@@ -91,11 +95,10 @@ keyboard_arrow_right
 Bütün çeyrekler ve kârın yolu
 
 Borcun kaynağı
-
-Net borç 3,2 milyar TL; 2024 sonunda 1,8 milyar TL idi.
-
-Borcu en çok kur farkı ve kiralama gibi kasadan geçmeyen etkiler (936 milyon TL) ile tahsil edilmeyen satışlar (tedarikçi ve avanslardan gelen para düşülünce 711 milyon TL) büyüttü; işten kazanılan 667 milyon TL bütün çıkışlara yetmedi.
-
+Riskli ama toparlıyor. Özkaynağı eksi, ana işi zarardan kâra geçti ve borç yükü azalıyor.
+İyiye gider	8,6 milyar TL alacağını tahsil ederse.
+Riske girer	Bir yılda ödeyeceği 3,1 milyar TL borcu yenileyemezse; kasada 487 milyon TL var.
+Net borç 3,2 milyar TL (2024 sonunda 1,8 milyar TL). Büyüten: kur farkı ve kiralama etkisi, sonra tahsil edilmeyen satışlar.
 TL	2025	2026 ilk 9 ay
 İşten kazandığı	+138 mn	+528 mn
 Alacak ve stoka giden	−332 mn	−2,5 mr
@@ -107,8 +110,6 @@ Dönem sonu net borç	2,6 mr	3,2 mr
 Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Şirket enflasyon düzeltmesi yapmıyor, tutarlar kendi döneminin parasıyla.
 
 Borç yükü	FAVÖK'ün 3,7 katı, yıl sonunda 8,8
-Bir yıl içinde ödenecek	borcun %85 kadarı, 3,1 mr; kasada 487 mn
-Tahsil edilmeyen satış	8,6 mr, yaklaşık 184 günlük satış
 Tedarikçiye borç	7,8 mr, %65 kadarı grup şirketlerine (net borca girmez)
 Yatırımın durumu
 Son 12 ay yatırım	15 mn (kiralamayla gelen varlıklar hariç)
@@ -214,7 +215,7 @@ Sektör
 Piyasa ve sektörle açıklanamayan kısım
 +%11,5
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,6 · Dolar/TL +%0,1 · Gram altın -%1,2
+Brent petrol -%0,0 · Dolar/TL +%0,1 · Gram altın -%1,3
 Hacim
 Dönem ortalaması önceki 50 günün 1,2 katı
 keyboard_arrow_right
@@ -237,21 +238,28 @@ Bilişim endeksi son 3 ayda BIST 100'ün %22 gerisinde.
 Kamu ve banka BT yatırımları olumlu
 Yazılım ihracatında kur avantajı
 Sektör haberleri (son 7 gün)
-
-Son 7 günde bu sektörle ilgili haber başlığı bulunamadı.
-
+Borsa İstanbul'da Noel tatili etkisi! BIST 100 günü düşüşle kapattı
+Haber, Bursada Bugün, 25.12 18:30
+Aras Kargo'dan Altyapıya 3 Yılda 100 Milyon Avroluk Yatırım Planı
+Haber, Dosya Haber, 25.12 12:00
+ManpowerGroup 2027 İlk Çeyrek İstihdam Beklentilerini Açıkladı
+Haber, ITNetwork, 25.12 10:29
+Teknoloji neden istihdama dönüşmüyor?
+Haber, Bursada Bugün, 23.12 20:59
+Türkiye’nin 2035 Vizyonu Lansmanı Global Branding Conference Öncülüğünde Gerçekleşti
+Haber, Branding Türkiye, 22.12 12:27
 Şirket ne iş yapıyor
 
 Servis sağlayıcılara ve kurumsal müşterilerine, katma değerli IP servislerini, çoğul ortam ve ses hizmetlerini destekleyebilmeleri için Kablosuz ve Kablolu Ağlar, Kurumsal Ağlar ve Optik Ağlarla donatılmış iletişim…
 
-Brüt marj: son çeyrek %8, son 12 ay %9.
+Brüt marj: son çeyrek %8, son 12 ay %9 (bir yıl önce %7, yatay).
 
 Diğer oranlar
 Oran	NETAS	Sektör ortancası
-F/K	-51,47	10,42
-PD/DD	-20,17	1,69
-FD/FAVÖK	7,00	4,06
-Özkaynak kârlılığı (%)	31,03	9,28
+F/K	-56,62	10,00
+PD/DD	özkaynak eksi	1,67
+FD/FAVÖK	7,00	3,93
+Özkaynak kârlılığı (%)	özkaynak eksi	9,28
 Temettü verimi (%)	–	0,51
 Piyasa değeri	3,3 milyar TL
 Defter değeri (pay başı, TL)	-2,29
@@ -277,7 +285,7 @@ Puan ve etiketler ne demek
 
 keyboard_arrow_right
 
-Mali tablo karnesi: 3,2 / 5
+Mali tablo karnesi: 3,1 / 5
 
 keyboard_arrow_right
 
@@ -289,8 +297,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 19:21, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 21:03, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm e2401f8 · son güncelleme 28.12.2026 19:21 (İstanbul)
+Sürüm ad3e2f8 · son güncelleme 28.12.2026 21:02 (İstanbul)
