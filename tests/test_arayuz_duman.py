@@ -407,6 +407,30 @@ def test_hisse_sayfasinda_fiyatin_bekledigi_buyume(sahte_veri, monkeypatch):
     st.cache_data.clear()
 
 
+def test_hisse_sayfasinda_sirket_hedefi(sahte_veri, monkeypatch):
+    """Beklenen büyümeden sonra, fiyattan önce: hüküm, iki tablo; hedef açıklamayan hissede hiç yer tutmaz."""
+    import streamlit as st
+    from datetime import date
+
+    from src import sirket_hedefi as sh
+
+    _sahte_bilanco(monkeypatch)
+    st.cache_data.clear()
+    kayit = sh.oku()
+    yeni = {"kayit": {"TTRAK": [{"no": "9", "tarih": "2027-02-01", "cumleler": ["İhracatın %5 <artmasını> bekliyoruz."]}]}}
+    s = sh.hesapla("TTRAK", kayit, yeni, bugun=date(2026, 12, 28))
+    monkeypatch.setattr(sh, "hesapla", lambda *a: s)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    y = sh.yazi(s)
+    for parca in ("Şirket sözünü tuttu mu?<", y["yargi"], y["ek"], sh.UYARI, "Yeni hedef açıklaması, 01.02.2027:", "%5 &lt;artmasını&gt; bekliyoruz."):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    assert "23-28<br><small>sonra 15,5-17,0</small>" in metin and "2026 hedefi" in metin and "https://www.kap.org.tr/tr/Bildirim/1508527" in metin
+    st.cache_data.clear()
+    monkeypatch.setattr(sh, "hesapla", lambda *a: None)
+    assert "Şirket sözünü tuttu mu?" not in _sayfa_metni(_hisse_uygulamasi())
+    st.cache_data.clear()
+
+
 def test_sektor_tablosunda_ozkaynagi_eksi_hisse(sahte_veri):
     """PD/DD −20,17 ve ROE %31 yerine "özkaynak eksi" (NETAS, 28.12.2026)."""
     app = _uygulama_modulu() if "_uygulama_modulu" in globals() else __import__("streamlit_app")

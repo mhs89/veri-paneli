@@ -6,14 +6,14 @@ otomatik okunursa yanlış eşleşir. Bu yüzden rakamlar elle okunup `config/si
 gerçekleşen yalnız AYNI tabanda bulunursa yazılır. Günlük iş (`python -m src.sirket_hedefi`) yalnız yeni bildirimi bulur;
 sayfada şirketin kendi cümlesi aynen görünür, hüküm verilmez.
 
-Hüküm kuralı (gerçekleşenler toplanmadan yazıldı, 28.12.2026):
+Hüküm kuralı (28.12.2026; tablo doldurulmadan yazıldı, ama birkaç şirketin gerçekleşeni o sırada okunmuştu, kör sınav değildir):
 - Kıyas şirketin o yıl için İLK açıkladığı hedefle yapılır; yıl içinde düşürülen hedefi tutturmak "tuttu" sayılmaz.
 - Rakamlı aralıkta alt ucun altı "geride kaldı", üst ucun üstü "aştı", arası "tuttu". Pay: gerçekleşenin yazıldığı hanenin yarısı.
 - "Yaklaşık X" = X'in %5 altı ve üstü; %5-10 arası sapmada hüküm yok ("sınırda").
 - Sözle verilen aralıklar (KELIME) dar ve geniş okunur: darın içindeyse tuttu, genişin dışındaysa geride/aştı, arası sınırda.
 - Yalnız yönü belli kalemler alınır (satış, hacim, kâr, marj, özkaynak kârlılığı); yatırım harcaması ve gider alınmaz.
-- Şirket hükmü en az iki sonuçla verilir: hiçbiri geride değilse "Sözünü tuttu", yarısı ya da çoğu gerideyse "Sık sık geride
-  kaldı", arası "Karışık".
+- Şirket hükmü en az iki sonuçla verilir: hiçbiri geride değilse "Sözünü tuttu", yarıdan çoğu gerideyse "Sık sık geride kaldı",
+  arası "Karışık". Sonucu bulunamayan ama yıl içinde düşürülmüş bir hedef varsa "Sözünü tuttu" denmez, "Karışık" denir.
 """
 from __future__ import annotations
 
@@ -58,9 +58,8 @@ def sinir(h: dict) -> tuple[float | None, float | None, float | None, float | No
 
 
 def _pay(v) -> float:
-    """Yazıldığı hanenin yarısı: 7.4 -> 0,05; 604 -> 0,5."""
-    s = str(v)
-    return 0.5 * 10 ** -(len(s.split(".")[1]) if "." in s and s.split(".")[1] != "0" else 0)
+    """Yazıldığı hanenin yarısı: 7.4 ve 6.0 -> 0,05; 604 -> 0,5 (kayıtta 6.0 bir basamaklı, 6 tam sayı demek)."""
+    return 0.5 if isinstance(v, int) else 0.5 * 10 ** -len(str(float(v)).split(".")[1])
 
 
 def hukum(h: dict, v: float) -> str:
@@ -111,13 +110,14 @@ def yeniler(yol: Path = DOSYA) -> dict:
 def satis_buyumesi(rapor: dict | None, bitis: str) -> tuple[float, int] | None:
     """KAP raporundan konsolide satışın geçen yılın aynı dönemine göre değişimi (%): (değer, ay). Rapor iki dönemi aynı satın alma
     gücüyle verir. Yalnız bitis ile biten yılın raporuysa."""
-    if not rapor or rapor.get("nitelik") != "Konsolide" and rapor.get("nitelik") is not None and not rapor.get("tek"):
+    if not rapor:
         return None
     k, k0 = rapor.get("kum") or {}, rapor.get("kum0") or {}
     if not k.get("satis") or not k0.get("satis") or k0["satis"] <= 0:
         return None
     b, son = date.fromisoformat(bitis), date.fromisoformat(rapor["bitis"])
-    if not 0 <= (b.year - son.year) * 12 + b.month - son.month < 12 or rapor["ay"] != 12 - ((b.year - son.year) * 12 + b.month - son.month):
+    kalan = (b.year - son.year) * 12 + b.month - son.month
+    if not 0 <= kalan < 12 or rapor["ay"] != 12 - kalan:
         return None
     return round((k["satis"] / k0["satis"] - 1) * 100, 1), rapor["ay"]
 
@@ -140,7 +140,7 @@ def hesapla(kod: str, kayit: dict, yeni: dict | None = None, dosya: dict | None 
             for r in ((dosya or {}).get("son"), (dosya or {}).get("yil")):
                 if s := satis_buyumesi(r, bitis):
                     if s[1] == 12:
-                        o["sonuc"] = {"deger": s[0], "no": None, "yer": "KAP mali tablosundan"}
+                        o["sonuc"] = {"deger": s[0], "kap": None}
                     else:
                         o["gidis"] = s
                     break
@@ -158,6 +158,12 @@ def tr(v: float, basamak: int | None = None) -> str:
     s = f"{v:,.{basamak}f}" if basamak is not None else f"{v:,}"
     s = s.replace(",", "_").replace(".", ",").replace("_", ".")
     return "−" + s[1:] if s.startswith("-") else s
+
+
+def _kucuk(s: str) -> str:
+    """Cümle içinde kalem adı: baş harfi küçülür, FAVÖK olduğu gibi kalır."""
+    s = s.split(" (")[0]
+    return s if s[:2].isupper() else {"İ": "i", "I": "ı"}.get(s[0], s[0].lower()) + s[1:]
 
 
 def _yillar(o: list[dict]) -> str:
@@ -183,17 +189,22 @@ def yargi(s: dict) -> tuple[str, str, str]:
     if len(g) < 2:
         if not s["simdi"] and not g:
             return ("", "", "")
-        tek = f"{g[0]['yil']} için kıyaslanabilen tek hedefi var." if g else "Geçmiş hedefleri aynı ölçüyle kıyaslanamadı."
+        tek = (f"{g[0]['yil']} için kıyaslanabilen tek hedefi var." if g else "Geçmiş hedefleri aynı ölçüyle kıyaslanamadı."
+               if s["gecmis"] else "Kıyaslanacak geçmiş yıl hedefi bulunamadı.")
         return "Hüküm için erken.", "sonuk", (tek + ek).strip()
     parca = [f"{_ek(say[h])} {fiil}" for h, fiil in ((TUTTU, "tuttu"), (ASTI, "aşıldı"), (GERIDE, "geride kaldı")) if say[h]]
+    kac = f"{_yillar(g)} için ilk açıkladığı {len(g)} hedefin"
     if len(parca) == 1:
-        cumle = {TUTTU: "hepsi tuttu", ASTI: "hepsi aşıldı", GERIDE: "hepsi geride kaldı"}[next(h for h in say if say[h])]
+        tek_h = next(h for h in say if say[h])
+        cumle = f"{kac} " + {TUTTU: "hepsi tuttu", ASTI: "hepsi aşıldı", GERIDE: "hepsinde geride kaldı"}[tek_h] + "."
     else:
-        cumle = ", ".join(parca)
-    cumle = f"{_yillar(g)} için ilk açıkladığı {len(g)} hedefte {cumle}." if len(parca) == 1 else f"{_yillar(g)} için ilk açıkladığı {len(g)} hedefin {cumle}."
-    if not say[GERIDE]:
+        cumle = f"{kac} " + ", ".join(parca) + "."
+    inen = [o for o in s["gecmis"] if o["hukum"] is None and o["yon"] < 0 and o["sonuc"].get("deger") is None]
+    if inen:
+        cumle += f" {inen[0]['yil']} {_kucuk(inen[0]['kalem'])} hedefini yıl içinde düşürdü, sonucu bulunamadı."
+    if not say[GERIDE] and not inen:
         ad, renk = "Sözünü tuttu.", "artis"
-    elif say[GERIDE] * 2 >= len(g):
+    elif say[GERIDE] * 2 > len(g):
         ad, renk = "Sık sık geride kaldı.", "dusus"
     else:
         ad, renk = "Karışık.", "uyarirenk"
@@ -209,15 +220,15 @@ def yazi(s: dict) -> dict:
         simdi.append([o["kalem"], o["ilk"]["yazi"], son, {1: "artis", -1: "dusus"}.get(o["yon"], "sonuk" if son == "değişmedi" else "")])
         if o["gidis"]:
             v, ay = o["gidis"]
-            gidis.append(f"İlk {ay} ayda {o['kalem'][0].lower() + o['kalem'][1:]}: {'−' if v < 0 else '+'}%{tr(abs(v), 1)}.")
+            gidis.append(f"İlk {ay} ayda {_kucuk(o['kalem'])}: {'−' if v < 0 else '+'}%{tr(abs(v), 1)}.")
     gecmis = []
     for o in s["gecmis"]:
         r = o["sonuc"]
-        yaz = r.get("yazi") or ("−" if r["deger"] < 0 else "") + f"%{tr(abs(r['deger']), 1)}"
+        yaz = r.get("yazi") or ("−" if r["deger"] < 0 else "") + f"%{tr(abs(r['deger']))}"
         hedef = o["ilk"]["yazi"] + (f"<br><small>sonra {o['son']['yazi']}</small>" if o["yon"] else "")
         gecmis.append([str(o["yil"]), o["kalem"], hedef, yaz, RENK.get(o["hukum"], ""), o["hukum"] or ""])
-    taban = list(dict.fromkeys(f"{o['kalem']}: {o['taban']}" for o in [*s["simdi"], *s["gecmis"]] if o["taban"]))
-    nolar = [h["no"] for o in [*s["simdi"], *s["gecmis"]] for h in o["adim"]] + [o["sonuc"]["no"] for o in s["gecmis"] if o["sonuc"].get("no")]
+    taban = list(dict.fromkeys(o["taban"] for o in [*s["simdi"], *s["gecmis"]] if o["taban"]))
+    nolar = [h["kap"] for o in [*s["simdi"], *s["gecmis"]] for h in o["adim"]] + [o["sonuc"]["kap"] for o in s["gecmis"] if o["sonuc"].get("kap")]
     return {"yargi": ad, "renk": renk, "ek": ek, "simdi": simdi, "gidis": gidis, "gecmis": gecmis, "taban": taban,
             "kaynak": sorted({int(n) for n in nolar}, reverse=True), "yil": s["simdi"][0]["yil"] if s["simdi"] else None}
 

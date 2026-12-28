@@ -2,7 +2,8 @@ name: Dövizli borç ve yatırım takvimi (KAP)
 
 # src/doviz_borcu.py: yeni finansal raporların PDF dipnotundan dövizli borç -> data/doviz_borcu.json
 # src/kap_yatirim.py: şirketin açıkladığı devreye girme tarihleri -> data/kap_yatirim.json
-# İkisi de gizli repoda durur, yalnız yeni bildirimleri okur. Yalnız bilgi, puana girmez. Saat: zamanlayici.yml (hafta içi 18:30).
+# src/sirket_hedefi.py: config/sirket_hedefi.yaml'dan sonra çıkan hedef bildirimleri -> data/sirket_hedefi.json
+# Üçü de gizli repoda durur, yalnız yeni bildirimleri okur. Yalnız bilgi, puana girmez. Saat: zamanlayici.yml (hafta içi 18:30).
 on:
   workflow_dispatch: {}
 
@@ -31,9 +32,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: pytest -q tests/test_doviz_borcu.py tests/test_kap_yatirim.py
+      - run: pytest -q tests/test_doviz_borcu.py tests/test_kap_yatirim.py tests/test_sirket_hedefi.py
       - name: Yatırım takvimi
         run: python -m src.kap_yatirim
+      - name: Şirket hedefleri
+        if: always()
+        run: python -m src.sirket_hedefi
       - name: Dövizli borç
         if: always()
         run: python -m src.doviz_borcu
@@ -41,5 +45,5 @@ jobs:
         if: always() && env.KISISEL_REPO != ''
         uses: ./.github/actions/kisisel-kaydet
         with:
-          yollar: "data/doviz_borcu.json data/kap_yatirim.json"
+          yollar: "data/doviz_borcu.json data/kap_yatirim.json data/sirket_hedefi.json"
           mesaj: "Dövizli borç ve yatırım takvimi"

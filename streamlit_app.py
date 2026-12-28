@@ -3084,6 +3084,46 @@ def buyume_bolumu(kod: str, fiyat: float | None, dosya: dict | None) -> None:
     _aciklama("Beklenen büyüme nasıl hesaplanıyor", *fb.ACIKLAMA)
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def hedef_kaydi() -> tuple[dict, dict]:
+    """(elle doğrulanmış şirket hedefleri, sonradan çıkan bildirimler)."""
+    from src import sirket_hedefi as sh
+    return sh.oku(), sh.yeniler()
+
+
+def hedef_bolumu(kod: str, dosya: dict | None) -> None:
+    """Hisse > Şirket sözünü tuttu mu (src/sirket_hedefi.py): şirketin KAP'ta açıkladığı hedef, değişikliği, gerçekleşen.
+    Hedef açıklamayan şirkette hiç yer tutmaz. Puana girmez."""
+    from html import escape
+
+    from src import sirket_hedefi as sh
+
+    s = sh.hesapla(kod, *hedef_kaydi(), (dosya or {}).get("satis"), datetime.now(TR_SAAT).date())
+    if s is None:
+        return
+    y = sh.yazi(s)
+    if not (y["simdi"] or y["gecmis"] or s["yeni"]):
+        return
+    bolum("Şirket sözünü tuttu mu?", "kendi açıkladığı hedefler")
+    if y["yargi"]:
+        st.markdown(f"<div class='borcdurum'><b class='{y['renk']}'>{y['yargi']}</b> {y['ek']}</div>", unsafe_allow_html=True)
+    for x in s["yeni"]:
+        c = " ".join(f"“{escape(c)}”" for c in x["cumleler"]) or "Rakamlar bildirimin ekinde ya da şirketin sitesinde."
+        st.markdown(f"<div class='borckaynak'><b class='uyarirenk'>Yeni hedef açıklaması, {_tarih_tr(x['tarih'])}:</b> {c} "
+                    f"<a href='{sh.URL.format(no=x['no'])}' target='_blank'>KAP</a></div>", unsafe_allow_html=True)
+    if y["simdi"]:
+        tablo([[escape(k), escape(ilk), f"<b class='{renk}'>{escape(son)}</b>"] for k, ilk, son, renk in y["simdi"]],
+              [f"{y['yil']} hedefi", "İlk", "Şimdi"])
+        if y["gidis"]:
+            st.markdown(f"<div class='borckaynak'>{' '.join(y['gidis'])}</div>", unsafe_allow_html=True)
+    if y["gecmis"]:
+        tablo([[f"{escape(k)}<br><small>{yil}</small>", hedef, f"<b class='{renk}'>{escape(v)}</b>" + (f"<br><small class='{renk}'>{h}</small>" if h else "")]
+               for yil, k, hedef, v, renk, h in y["gecmis"]], ["Geçmiş yıllar", "Hedef", "Gerçekleşen"])
+    st.caption(" ".join([*y["taban"], sh.UYARI]))
+    _aciklama("Hedefler nereden geliyor, nasıl kıyaslanıyor", *sh.ACIKLAMA,
+              "**KAP bildirimleri:** " + ", ".join(f"[{n}]({sh.URL.format(no=n)})" for n in y["kaynak"]) if y["kaynak"] else "")
+
+
 def fiyat_bolumu(kod: str, r, aralik: dict | None = None) -> None:
     """Hisse > Fiyat ve seviyeler: son 1 yıl grafiği, seviye tablosu, hacim."""
     oyn = pd.to_numeric((r.metrik or {}).get("yillik_oynaklik"), errors="coerce")
@@ -3302,7 +3342,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     neden_yeri = st.empty()
     hisse_dugmeleri(kod, hazir_zaman)
 
-    yerler = {ad: st.container() for ad in ("bilanco", "borc", "ortak", "buyume", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
+    yerler = {ad: st.container() for ad in ("bilanco", "borc", "ortak", "buyume", "hedef", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
                                             "adil", "son")}
     isler = {"fiyat": lambda: fiyat_bolumu(kod, r, aralik),
              "oran": lambda: oranlar_bolumu(kod, r), "adil": lambda: _adil_aciklamasi(kod, r),
@@ -3317,7 +3357,8 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     isler["borc"] = lambda: borc_bolumu(dosya["d"])
     isler["ortak"] = lambda: ortak_bolumu(kod, dosya["d"])
     isler["buyume"] = lambda: buyume_bolumu(kod, fiyat, dosya["d"])
-    once = ["neden", "bilanco", "borc", "ortak", "buyume"]
+    isler["hedef"] = lambda: hedef_bolumu(kod, dosya["d"])
+    once = ["neden", "bilanco", "borc", "ortak", "buyume", "hedef"]
     sira = [*once, *(a for a in isler if a not in once)]
     if dosya["d"] is None:
         neden_yeri.caption("Son bilanço KAP'tan okunuyor…")
@@ -5645,7 +5686,9 @@ def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     except Exception as e:
         print(f"[uyari] ortak {kod}: {type(e).__name__}: {e}", file=sys.stderr)
         ortak = None
-    return {"analiz": analiz, "zaman": d["zaman"], "buyume": buyume, "ortak": ortak,
+    satis = {a: {k: r.get(k) for k in ("nitelik", "bitis", "ay")} | {t: {"satis": (r.get(t) or {}).get("satis")} for t in ("kum", "kum0")}
+             for a in ("son", "yil") if (r := (d["k"] or {}).get(a))}      # şirket hedefi bölümü: bu yılın satış büyümesi
+    return {"analiz": analiz, "zaman": d["zaman"], "buyume": buyume, "ortak": ortak, "satis": satis,
             "borc": bk.hesapla(kod, d["k"], sektor, tms29.carpan, doviz=doviz_borcu.hisse(doviz_borcu.kayit_oku(), kod, (d["k"] or {}).get("no")),
                                takvim=kap_yatirim.hisse(y, kod, datetime.now(TR_SAAT).date()) if (y := kap_yatirim.oku()) else None, analiz=analiz)}
 

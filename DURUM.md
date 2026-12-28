@@ -19,6 +19,18 @@ Biten işler ve ayrıntılı bulgular `DURUM_ARSIV.md`'de (gerekmedikçe açma).
 - Hisse sayfasında son 1 yıl fiyat grafiği ve 200 günlük ortalama (#47); veri yoksa kısa not.
 - Dokununca tarih+değer yazısı (parmak kalkınca kapanır) tüm grafiklerde ortak `dokun_katmanlari` ile: hisse fiyatı, Özet piyasa göstergeleri (gram altın, döviz, endeks...), kurum hedefi grafiği, gelir çubukları. Grafik yazısı koyu/açık temaya göre renk alır (#54, 78ed354).
 
+## 28.12.2026 Hisse sayfası: şirket sözünü tuttu mu? (dal `claude/sirket-hedefi`, CANLIDA DEĞİL, Mustafa'nın onayını bekliyor)
+Mustafa 28.12.2026 19:57 "Evet, sıraya al". Yalnız bilgi: puanı, listeleri, sepeti etkilemez; hedefini tutanın hissesi daha çok kazanır denmez, ölçülmedi. Yatırım tavsiyesi değildir.
+- **Ne:** şirketin KAP'ta kendi açıkladığı yıllık hedef, yıl içindeki değişiklikleri, gerçekleşen; üstte tek cümle hüküm. Beklenen büyümeden sonra, fiyattan önce. Hedef açıklamayan hissede hiç yer tutmaz.
+- **Kaynak denemesi:** 2023'ten 28.12.2026'ya "Geleceğe Dönük Değerlendirmeler" konulu 424 bildirim (102 hisse kodu), metni ve ekleri okundu; gerçekleşenler 81 şirketin 2024 ve 2025 faaliyet raporundan. Otomatik okuma güvenilmez bulundu: tablo, resim, İngilizce sunum, enflasyon muhasebeli/muhasebesiz iki taban, birimler farklı. Bu yüzden kayıt elle dolduruldu.
+- **Kapsam:** 40 hisse, 141 hedef, 274 hedef adımı (2024-2026). Hüküm: 9 "Sözünü tuttu", 9 "Karışık", 7 "Sık sık geride kaldı", 15 "Hüküm için erken" (iki kıyaslanabilir sonucu yok).
+- **Denetim:** her hedef ve sonuç, yanındaki KAP numarasının metninde programla arandı; bulunamayanlar (resimli sayfa, birim çevirisi) tek tek gözle bakıldı. Bu arama bildirim tarihlerindeki yazım hatalarını ve bir yuvarlama hatasını yakaladı.
+- **Alınmayanlar:** hedefi yalnız sitesindeki sunumda duran şirketler (AYGAZ, DOAS, KOTON, PETKM, AVPGY; ULKER ve ARCLK'nin 2026'sı), parça parça iş kolu hedefi verenler (GLYHO, DOHOL, ASUZU), yatırım harcaması ve gider hedefleri. Sonucu aynı ölçüyle bulunamayan hedefte "bulunamadı" yazar.
+- **Kural sonradan bir kez değişti:** "yarısı ya da çoğu geride" yerine "yarıdan çoğu geride" (iki hedefin biri kaçınca "sık sık" demek yanlış olurdu); sonucu bulunamayan düşürülmüş hedef varsa "Sözünü tuttu" denmez.
+- **Düzeltme:** sohbette Tofaş için söylenen 2024 hedefi (%10 üstü) ve sonucu (%4,1) FAVÖK değil vergi öncesi kâr marjıdır (KAP 1249344, 1392362).
+- **Bakım:** Şubat-Mart 2027'de 2026 sonuçları ve 2027 hedefleri elle eklenecek. Günlük iş (`borc_yatirim.yml`) yeni bildirimi bulup şirketin cümlesini aynen gösterir.
+- Test dalları (BİRLEŞTİRİLMEZ): `claude/sirket-hedefi-tani`, `claude/sirket-hedefi-ekran`.
+
 ## 28.12.2026 Hisse sayfası: ortağına ne verdi, ondan ne istedi (canlıda: PR #109, c952a39, Mustafa "Evet, canlıya al" 28.12.2026 23:41)
 Mustafa 28.12.2026 19:56 "Tamam, yap". Yalnız bilgi: puanı, listeleri, sepeti etkilemez. Yatırım tavsiyesi değildir.
 - **Ne:** son 5 yılda temettü ve geri alım karşısında bedelliyle istenen para (bugünkü parayla ve piyasa değerine göre), süren bedelli kararı ve sınanmış bedelli işareti. Borç bölümlerinden sonra, fiyatın beklediği büyümeden önce. Süren bedelli "Neden alınmaz"ın ilk satırına da yazılır. Kod `src/ortak_para.py`, `src/bedelli.py`.

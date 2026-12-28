@@ -1,0 +1,231 @@
+# Şirketlerin KAP'ta kendi açıkladığı yıllık hedefler, yıl içindeki değişiklikler ve gerçekleşen (src/sirket_hedefi.py).
+# Elle okunup yazıldı; her rakamın yanındaki `kap` KAP bildirim numarasıdır (https://www.kap.org.tr/tr/Bildirim/<numara>).
+# KURAL: gerçekleşen yalnız hedefle AYNI tabanda (enflasyon muhasebesi, para birimi, kapsam, tanım) bulunduysa `deger` yazılır.
+#   Bulunamadıysa sonuc: {yazi: bulunamadı}. Rakam var ama aynı taban olduğu kesin değilse kiyassiz: evet (hüküm verilmez).
+# hedef adımı: {tarih, kap, yazi, alt, ust | yaklasik | kelime}; ilk adım yılın ilk hedefi, sonrakiler değişiklikler. Tek rakam = yaklasik.
+# oto: satis -> gidişi ve yıl sonu gerçekleşeni KAP mali tablosundan günlük okunur (yalnız enflasyon muhasebeli satış büyümesi hedefi).
+# Yıl sonu bilançoları çıkınca (Şubat-Mart) gerçekleşenler ve yeni yılın hedefleri elle eklenir, `tarih` ilerletilir.
+tarih: "2026-12-28"
+hisse:
+  BIMAS:
+    - {yil: 2024, kalem: Satış büyümesi, taban: "2024 hedefi enflasyon muhasebesiz, 2025 ve 2026 enflasyon muhasebeli.", hedef: [{tarih: 2024-05-13, kap: 1285897, yazi: "%75 (±5)", alt: 70, ust: 80}], sonuc: {deger: 72, kap: 1405398}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-05-13, kap: 1285897, yazi: "%7,5-8,0", alt: 7.5, ust: 8.0}], sonuc: {deger: 7.5, kap: 1405398}}
+    - {yil: 2025, kalem: Satış büyümesi, hedef: [{tarih: 2025-03-12, kap: 1405388, yazi: "%8 (±2)", alt: 6, ust: 10}], sonuc: {deger: 6, kap: 1570151}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-03-12, kap: 1405388, yazi: "%5 (±0,5)", alt: 4.5, ust: 5.5}], sonuc: {deger: 6.0, kap: 1570151}}
+    - {yil: 2026, kalem: Satış büyümesi, oto: satis, hedef: [{tarih: 2026-03-11, kap: 1570153, yazi: "%6 (±2)", alt: 4, ust: 8}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-11, kap: 1570153, yazi: "%6,5 (±0,5)", alt: 6.0, ust: 7.0}]}
+  SOKM:
+    - {yil: 2024, kalem: Satış büyümesi, taban: "Enflasyon muhasebeli hedefler. 2024 başında enflasyon muhasebesiz bir hedef de vardı.", hedef: [{tarih: 2024-05-29, kap: 1292408, yazi: "%5 (±2,5)", alt: 2.5, ust: 7.5}], sonuc: {deger: 4.7, kap: 1404856}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-05-29, kap: 1292408, yazi: "%2,5 (±1,0)", alt: 1.5, ust: 3.5}, {tarih: 2024-09-10, kap: 1332692, yazi: "%0,5 (±0,5)", alt: 0, ust: 1.0}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2025, kalem: Satış büyümesi, hedef: [{tarih: 2025-03-11, kap: 1404888, yazi: "%6 (±2)", alt: 4, ust: 8}], sonuc: {deger: 5.4, kap: 1569258}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-03-11, kap: 1404888, yazi: "%2,0 (±0,5)", alt: 1.5, ust: 2.5}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2026, kalem: Satış büyümesi, oto: satis, hedef: [{tarih: 2026-03-10, kap: 1569270, yazi: "%5 (±1)", alt: 4, ust: 6}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-10, kap: 1569270, yazi: "%3,0 (±0,5)", alt: 2.5, ust: 3.5}]}
+  MGROS:
+    - {yil: 2026, kalem: Satış büyümesi, taban: "Enflasyon muhasebeli.", oto: satis, hedef: [{tarih: 2026-03-25, kap: 1575510, yazi: "%5-7", alt: 5, ust: 7}, {tarih: 2026-11-05, kap: 1693492, yazi: "%4-5", alt: 4, ust: 5}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-25, kap: 1575510, yazi: "%6-7", alt: 6, ust: 7}]}
+  MAVI:
+    - {yil: 2024, bitis: 2025-01-31, kalem: Satış büyümesi, taban: "Mali yıl ocak sonunda biter. 2024 hedefi enflasyon muhasebesiz, sonrakiler enflasyon muhasebeli.", hedef: [{tarih: 2024-03-15, kap: 1258961, yazi: "%70 (±5)", alt: 65, ust: 75}, {tarih: 2024-12-09, kap: 1364294, yazi: "%60 üstü", alt: 60}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2024, bitis: 2025-01-31, kalem: FAVÖK marjı, hedef: [{tarih: 2024-03-15, kap: 1258961, yazi: "%23,5 (±0,5)", alt: 23, ust: 24}, {tarih: 2024-12-09, kap: 1364294, yazi: "%22 üstü", alt: 22}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2025, bitis: 2026-01-31, kalem: Satış büyümesi, hedef: [{tarih: 2025-03-18, kap: 1408003, yazi: düşük-orta tek haneli artış, kelime: düşük-orta tek haneli}, {tarih: 2025-09-17, kap: 1490662, yazi: düşük tek haneli daralma, kelime: düşük tek haneli daralma}], sonuc: {deger: -5.2, kap: 1573605}}
+    - {yil: 2025, bitis: 2026-01-31, kalem: FAVÖK marjı, hedef: [{tarih: 2025-03-18, kap: 1408003, yazi: "%17,5 üstü", alt: 17.5}, {tarih: 2025-09-17, kap: 1490662, yazi: "%18 üstü", alt: 18}], sonuc: {deger: 18.9, kap: 1589386}}
+    - {yil: 2026, bitis: 2027-01-31, kalem: Satış büyümesi, oto: satis, hedef: [{tarih: 2026-03-17, kap: 1573607, yazi: "%5 (±1)", alt: 4, ust: 6}, {tarih: 2026-09-16, kap: 1664202, yazi: yatay ya da düşük tek haneli daralma, kelime: [düşük tek haneli daralma, yatay]}, {tarih: 2026-12-09, kap: 1709501, yazi: düşük tek haneli daralma, kelime: düşük tek haneli daralma}]}
+    - {yil: 2026, bitis: 2027-01-31, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-17, kap: 1573607, yazi: "%18 (±0,5)", alt: 17.5, ust: 18.5}, {tarih: 2026-12-09, kap: 1709501, yazi: "%17 (±0,5)", alt: 16.5, ust: 17.5}]}
+  ULKER:
+    - {yil: 2024, kalem: FAVÖK marjı, taban: "Enflasyon muhasebeli.", hedef: [{tarih: 2024-05-30, alinti: true, kap: 1355503, yazi: "%18,5", yaklasik: 18.5}, {tarih: 2024-11-08, kap: 1355503, yazi: "%18,2", yaklasik: 18.2}], sonuc: {deger: 18.5, kap: 1403474}}
+    - {yil: 2025, kalem: Satış büyümesi, hedef: [{tarih: 2025-05-12, kap: 1437228, yazi: "%3 (±1)", alt: 2, ust: 4}], sonuc: {deger: 1.7, kap: 1569763}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-05-12, kap: 1437228, yazi: "%17,5 (±0,5)", alt: 17, ust: 18}], sonuc: {deger: 16.5, kap: 1569757}}
+  TTKOM:
+    - {yil: 2024, kalem: Gelir büyümesi, taban: "Enflasyon muhasebeli; gelir UFRYK 12 (altyapı inşaat geliri) hariç.", hedef: [{tarih: 2024-04-17, kap: 1274115, yazi: "%11-13", alt: 11, ust: 13}], sonuc: {deger: 12.4, kap: 1403502}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-04-17, kap: 1274115, yazi: "%36-38", alt: 36, ust: 38}, {tarih: 2024-11-06, alinti: true, kap: 1403502, yazi: "%38", yaklasik: 38}], sonuc: {deger: 39.1, kap: 1403502}}
+    - {yil: 2025, kalem: Gelir büyümesi, hedef: [{tarih: 2025-03-10, kap: 1403513, yazi: "%8-9", alt: 8, ust: 9}, {tarih: 2025-08-13, kap: 1477895, yazi: "yaklaşık %10", yaklasik: 10}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-03-10, kap: 1403513, yazi: "%38-40", alt: 38, ust: 40}, {tarih: 2025-08-13, kap: 1477895, yazi: "yaklaşık %41", yaklasik: 41}, {tarih: 2025-11-04, kap: 1511355, yazi: "%41,5", yaklasik: 41.5}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2026, kalem: Gelir büyümesi, hedef: [{tarih: 2026-03-04, kap: 1565986, yazi: "%8-9", alt: 8, ust: 9}, {tarih: 2026-08-05, kap: 1643967, yazi: "%8", yaklasik: 8}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-04, kap: 1565986, yazi: "%41-42", alt: 41, ust: 42}]}
+  ASELS:
+    - {yil: 2024, kalem: Gelir büyümesi, taban: "Enflasyon muhasebeli; FAVÖK marjı kur farkı hariç.", hedef: [{tarih: 2024-03-26, kap: 1262846, yazi: "%10 üstü", alt: 10}], sonuc: {deger: 13.1, kap: 1395801}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-03-26, kap: 1262846, yazi: "%22 üstü", alt: 22}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2025, kalem: Gelir büyümesi, hedef: [{tarih: 2025-02-25, kap: 1395804, yazi: "%10 üstü", alt: 10}], sonuc: {deger: 14.7, kap: 1561039}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-02-25, kap: 1395804, yazi: "%23 üstü", alt: 23}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2026, kalem: Gelir büyümesi, oto: satis, hedef: [{tarih: 2026-02-24, kap: 1561055, yazi: "%10 üstü", alt: 10}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-02-24, kap: 1561055, yazi: "%24 üstü", alt: 24}]}
+  AEFES:
+    - {yil: 2024, kalem: Toplam hacim büyümesi, taban: "Hacim meşrubat dahil toplam satış miktarı.", hedef: [{tarih: 2024-01-08, kap: 1234867, yazi: düşük-orta tek haneli artış, kelime: düşük-orta tek haneli}, {tarih: 2024-08-20, kap: 1326516, yazi: düşük tek haneli artış, kelime: düşük tek haneli}, {tarih: 2024-11-05, kap: 1353871, yazi: yatay, kelime: yatay}], sonuc: {deger: 0.9, kap: 1403926}}
+    - {yil: 2026, kalem: Toplam hacim büyümesi, hedef: [{tarih: 2026-01-12, kap: 1540531, yazi: orta tek haneli artış, kelime: orta tek haneli}]}
+    - {yil: 2026, kalem: Bira hacmi büyümesi, hedef: [{tarih: 2026-01-12, kap: 1540531, yazi: düşük tek haneli artış, kelime: düşük tek haneli}, {tarih: 2026-08-11, kap: 1648265, yazi: düşük tek haneli daralma, kelime: düşük tek haneli daralma}, {tarih: 2026-11-04, kap: 1692847, yazi: orta tek haneli daralma, kelime: orta tek haneli daralma}]}
+  CCOLA:
+    - {yil: 2024, kalem: Hacim büyümesi, hedef: [{tarih: 2024-01-08, kap: 1233671, yazi: orta tek haneli artış, kelime: orta tek haneli}, {tarih: 2024-08-19, kap: 1326114, yazi: yatay ya da düşük tek haneli artış, kelime: [yatay, düşük tek haneli]}, {tarih: 2024-11-04, kap: 1353374, yazi: düşük-orta tek haneli daralma, kelime: düşük-orta tek haneli daralma}], sonuc: {deger: -2.2, kap: 1400485}}
+    - {yil: 2025, kalem: Hacim büyümesi, hedef: [{tarih: 2025-01-13, kap: 1379824, yazi: orta tek haneli artış, kelime: orta tek haneli}], sonuc: {deger: 8.0, kap: 1570140}}
+    - {yil: 2026, kalem: Hacim büyümesi, hedef: [{tarih: 2026-01-12, kap: 1540512, yazi: orta tek haneli artış, kelime: orta tek haneli}, {tarih: 2026-11-03, kap: 1691892, yazi: yüksek tek haneli artış, kelime: yüksek tek haneli}]}
+  ARCLK:
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-03-01, kap: 1254057, yazi: "yaklaşık %8", yaklasik: 8}, {tarih: 2024-07-30, kap: 1317397, yazi: "yaklaşık %6,5", yaklasik: 6.5}, {tarih: 2024-10-25, kap: 1351022, yazi: "%5,8-6,0", alt: 5.8, ust: 6.0}], sonuc: {deger: 5.3, kap: 1399069}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-01-31, kap: 1388263, yazi: "%6,5 üstü", alt: 6.5}, {tarih: 2025-10-28, kap: 1508570, yazi: "%6,0-6,5", alt: 6.0, ust: 6.5}], sonuc: {deger: 5.9, kap: 1558676}}
+  FROTO:
+    - {yil: 2024, kalem: Toplam satış (bin adet), taban: "Gelir büyümesi enflasyon muhasebeli.", hedef: [{tarih: 2024-03-05, kap: 1255140, yazi: "660-720", alt: 660, ust: 720}], sonuc: {deger: 661, yazi: "661", kap: 1393509}}
+    - {yil: 2024, kalem: Üretim (bin adet), hedef: [{tarih: 2024-03-05, kap: 1255140, yazi: "650-700", alt: 650, ust: 700}], sonuc: {deger: 633, yazi: "633", kap: 1393509}}
+    - {yil: 2025, kalem: Toplam satış (bin adet), hedef: [{tarih: 2025-02-17, kap: 1393509, yazi: "700-760", alt: 700, ust: 760}], sonuc: {deger: 725, yazi: "725", kap: 1555147}}
+    - {yil: 2025, kalem: Gelir büyümesi, hedef: [{tarih: 2025-02-17, kap: 1393509, yazi: yüksek tek haneli, kelime: yüksek tek haneli}], sonuc: {deger: 7, kap: 1555147}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-02-17, kap: 1393509, yazi: "%7-8", alt: 7, ust: 8}], sonuc: {deger: 8.0, kap: 1555147}}
+    - {yil: 2026, kalem: Toplam satış (bin adet), hedef: [{tarih: 2026-02-10, kap: 1555147, yazi: "670-730", alt: 670, ust: 730}, {tarih: 2026-08-04, kap: 1643220, yazi: "655-715", alt: 655, ust: 715}, {tarih: 2026-11-05, kap: 1693373, yazi: "645-705", alt: 645, ust: 705}]}
+    - {yil: 2026, kalem: Gelir büyümesi, oto: satis, hedef: [{tarih: 2026-02-10, kap: 1555147, yazi: yüksek tek haneli artış, kelime: yüksek tek haneli}, {tarih: 2026-05-05, kap: 1601425, yazi: yatay, kelime: yatay}, {tarih: 2026-08-04, kap: 1643220, yazi: orta-yüksek tek haneli daralma, kelime: orta-yüksek tek haneli daralma}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-02-10, kap: 1555147, yazi: "%7-8", alt: 7, ust: 8}, {tarih: 2026-08-04, kap: 1643220, yazi: "%6-7", alt: 6, ust: 7}]}
+  TOASO:
+    - {yil: 2024, kalem: Yurt içi satış (bin adet), taban: "Kâr marjı vergi öncesi kârdır, FAVÖK değildir. 2025 yurt içi satışı alınmadı: gerçekleşen, hedefte olmayan markaları da kapsıyor.", hedef: [{tarih: 2024-02-13, kap: 1249344, yazi: "160-180", alt: 160, ust: 180}], sonuc: {deger: 143.7, yazi: "143,7", kap: 1392362}}
+    - {yil: 2024, kalem: İhracat (bin adet), hedef: [{tarih: 2024-02-13, kap: 1249344, yazi: "60-70", alt: 60, ust: 70}], sonuc: {deger: 33.6, yazi: "33,6", kap: 1392362}}
+    - {yil: 2024, kalem: Vergi öncesi kâr marjı, hedef: [{tarih: 2024-02-13, kap: 1249344, yazi: "%10 üstü", alt: 10}], sonuc: {deger: 4.1, kap: 1392362}}
+    - {yil: 2025, kalem: İhracat (bin adet), hedef: [{tarih: 2025-02-12, kap: 1392362, yazi: "70-90", alt: 70, ust: 90}], sonuc: {deger: 47, yazi: "47", kap: 1555142}}
+    - {yil: 2025, kalem: Üretim (bin adet), hedef: [{tarih: 2025-02-12, kap: 1392362, yazi: "150-170", alt: 150, ust: 170}], sonuc: {deger: 132, yazi: "132", kap: 1555142}}
+    - {yil: 2025, kalem: Vergi öncesi kâr marjı, hedef: [{tarih: 2025-02-12, kap: 1392362, yazi: "%5 üstü", alt: 5}], sonuc: {deger: 2.8, kap: 1555142}}
+    - {yil: 2026, kalem: Yurt içi satış (bin adet), hedef: [{tarih: 2026-02-09, kap: 1555142, yazi: "350-370", alt: 350, ust: 370}, {tarih: 2026-07-30, kap: 1639134, yazi: "300-320", alt: 300, ust: 320}, {tarih: 2026-11-05, kap: 1693479, yazi: "270-290", alt: 270, ust: 290}]}
+    - {yil: 2026, kalem: İhracat (bin adet), hedef: [{tarih: 2026-02-09, kap: 1555142, yazi: "65-75", alt: 65, ust: 75}, {tarih: 2026-07-30, kap: 1639134, yazi: "75-85", alt: 75, ust: 85}, {tarih: 2026-11-05, kap: 1693479, yazi: "70-80", alt: 70, ust: 80}]}
+    - {yil: 2026, kalem: Vergi öncesi kâr marjı, hedef: [{tarih: 2026-02-09, kap: 1555142, yazi: "%3-4", alt: 3, ust: 4}, {tarih: 2026-11-05, kap: 1693479, yazi: "yaklaşık %4", yaklasik: 4}]}
+  TTRAK:
+    - {yil: 2024, kalem: Yurt içi satış (bin traktör), hedef: [{tarih: 2024-02-22, kap: 1251454, yazi: "31-35", alt: 31, ust: 35}, {tarih: 2024-08-01, kap: 1319618, yazi: "30-33", alt: 30, ust: 33}], sonuc: {deger: 31.974, yazi: "32,0", kap: 1396867}}
+    - {yil: 2024, kalem: İhracat (bin traktör), hedef: [{tarih: 2024-02-22, kap: 1251454, yazi: "14,0-15,5", alt: 14, ust: 15.5}, {tarih: 2024-05-21, kap: 1288832, yazi: "13,5-15,0", alt: 13.5, ust: 15}, {tarih: 2024-10-25, kap: 1350690, yazi: "12,0-13,5", alt: 12, ust: 13.5}], sonuc: {deger: 12.516, yazi: "12,5", kap: 1396867}}
+    - {yil: 2025, kalem: Yurt içi satış (bin traktör), hedef: [{tarih: 2025-02-14, kap: 1392729, yazi: "23-28", alt: 23, ust: 28}, {tarih: 2025-04-25, kap: 1429271, yazi: "20-24", alt: 20, ust: 24}, {tarih: 2025-07-29, kap: 1467982, yazi: "18-22", alt: 18, ust: 22}, {tarih: 2025-10-27, kap: 1508527, yazi: "15,5-17,0", alt: 15.5, ust: 17}], sonuc: {deger: 16.0, yazi: "16,0", kap: 1556671}}
+    - {yil: 2025, kalem: İhracat (bin traktör), hedef: [{tarih: 2025-02-14, kap: 1392729, yazi: "11-13", alt: 11, ust: 13}, {tarih: 2025-07-29, kap: 1467982, yazi: "10-12", alt: 10, ust: 12}], sonuc: {deger: 11.023, yazi: "11,0", kap: 1556671}}
+    - {yil: 2026, kalem: Yurt içi satış (bin traktör), hedef: [{tarih: 2026-02-10, kap: 1555156, yazi: "11,5-14,5", alt: 11.5, ust: 14.5}]}
+    - {yil: 2026, kalem: İhracat (bin traktör), hedef: [{tarih: 2026-02-10, kap: 1555156, yazi: "11,0-13,5", alt: 11, ust: 13.5}, {tarih: 2026-04-30, kap: 1599094, yazi: "8-10", alt: 8, ust: 10}, {tarih: 2026-08-03, kap: 1642535, yazi: "8,5-10,0", alt: 8.5, ust: 10}]}
+  BRSAN:
+    - {yil: 2024, kalem: Satış hacmi (milyon ton), hedef: [{tarih: 2024-03-01, kap: 1254107, yazi: "1,05-1,20", alt: 1.05, ust: 1.2}, {tarih: 2024-11-11, kap: 1356692, yazi: "1,00-1,12", alt: 1.0, ust: 1.12}], sonuc: {deger: 1.17, yazi: "1,17", kap: 1394898}}
+    - {yil: 2024, kalem: Gelir (milyar dolar), hedef: [{tarih: 2024-03-01, kap: 1254107, yazi: "1,7-2,0", alt: 1.7, ust: 2.0}, {tarih: 2024-11-11, kap: 1356692, yazi: "1,6-1,8", alt: 1.6, ust: 1.8}], sonuc: {deger: 1.7, yazi: "1,7", kap: 1394898}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-03-01, kap: 1254107, yazi: "%8-10", alt: 8, ust: 10}, {tarih: 2024-11-11, kap: 1356692, yazi: "%5-7", alt: 5, ust: 7}], sonuc: {deger: 6.0, kap: 1394898}}
+    - {yil: 2025, kalem: Satış hacmi (milyon ton), hedef: [{tarih: 2025-02-21, kap: 1394898, yazi: "1,05-1,20", alt: 1.05, ust: 1.2}], sonuc: {deger: 1.31, yazi: "1,31", kap: 1562315}}
+    - {yil: 2025, kalem: Gelir (milyar dolar), hedef: [{tarih: 2025-02-21, kap: 1394898, yazi: "1,6-1,8", alt: 1.6, ust: 1.8}], sonuc: {deger: 1.8, yazi: "1,8", kap: 1562315}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-02-21, kap: 1394898, yazi: "%5-7", alt: 5, ust: 7}], sonuc: {deger: 7.4, kap: 1562315}}
+    - {yil: 2026, kalem: Satış hacmi (milyon ton), hedef: [{tarih: 2026-02-26, kap: 1562315, yazi: "1,15-1,25", alt: 1.15, ust: 1.25}]}
+    - {yil: 2026, kalem: Gelir (milyar dolar), hedef: [{tarih: 2026-02-26, kap: 1562315, yazi: "2,1-2,3", alt: 2.1, ust: 2.3}, {tarih: 2026-08-07, kap: 1645865, yazi: "2,2-2,4", alt: 2.2, ust: 2.4}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-02-26, kap: 1562315, yazi: "%8-10", alt: 8, ust: 10}, {tarih: 2026-08-07, kap: 1645865, yazi: "%9-11", alt: 9, ust: 11}, {tarih: 2026-11-06, kap: 1694468, yazi: "%10-11", alt: 10, ust: 11}]}
+  TAVHL:
+    - {yil: 2024, kalem: Ciro (milyon euro), hedef: [{tarih: 2024-02-14, kap: 1249367, yazi: "1.500-1.570", alt: 1500, ust: 1570}], sonuc: {deger: 1660, yazi: "1.660", kap: 1393808}}
+    - {yil: 2024, kalem: FAVÖK (milyon euro), hedef: [{tarih: 2024-02-14, kap: 1249367, yazi: "430-490", alt: 430, ust: 490}], sonuc: {deger: 489.4, yazi: "489", kap: 1393808}}
+    - {yil: 2024, kalem: Yolcu (milyon), hedef: [{tarih: 2024-02-14, kap: 1249367, yazi: "100-110", alt: 100, ust: 110}], sonuc: {deger: 106.5, yazi: "106,5", kap: 1393808}}
+    - {yil: 2025, kalem: Ciro (milyon euro), hedef: [{tarih: 2025-02-18, kap: 1393808, yazi: "1.750-1.850", alt: 1750, ust: 1850}], sonuc: {deger: 1823, yazi: "1.823", kap: 1558045}}
+    - {yil: 2025, kalem: FAVÖK (milyon euro), hedef: [{tarih: 2025-02-18, kap: 1393808, yazi: "520-590", alt: 520, ust: 590}], sonuc: {deger: 560, yazi: "560", kap: 1558045}}
+    - {yil: 2025, kalem: Yolcu (milyon), hedef: [{tarih: 2025-02-18, kap: 1393808, yazi: "110-120", alt: 110, ust: 120}], sonuc: {deger: 113, yazi: "113", kap: 1558045}}
+    - {yil: 2026, kalem: Ciro (milyon euro), hedef: [{tarih: 2026-02-18, kap: 1558045, yazi: "1.880-1.980", alt: 1880, ust: 1980}]}
+    - {yil: 2026, kalem: FAVÖK (milyon euro), hedef: [{tarih: 2026-02-18, kap: 1558045, yazi: "590-650", alt: 590, ust: 650}, {tarih: 2026-07-28, kap: 1637982, yazi: "580-630", alt: 580, ust: 630}]}
+    - {yil: 2026, kalem: Yolcu (milyon), hedef: [{tarih: 2026-02-18, kap: 1558045, yazi: "116-123", alt: 116, ust: 123}, {tarih: 2026-07-28, kap: 1637982, yazi: "112-118", alt: 112, ust: 118}]}
+  HTTBT:
+    - {yil: 2024, kalem: Dolar gelir büyümesi, hedef: [{tarih: 2024-03-05, kap: 1254674, yazi: "%33-38", alt: 33, ust: 38}], sonuc: {deger: 34, kap: 1399085}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-03-05, kap: 1254674, yazi: "%43-48", alt: 43, ust: 48}], sonuc: {deger: 40, kap: 1399085}}
+    - {yil: 2025, kalem: Dolar gelir büyümesi, hedef: [{tarih: 2025-03-03, kap: 1399085, yazi: "%33-38", alt: 33, ust: 38}], sonuc: {deger: 22, kap: 1565281}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-03-03, kap: 1399085, yazi: "%43-48", alt: 43, ust: 48}], sonuc: {deger: 43, kap: 1565281}}
+    - {yil: 2026, kalem: Dolar gelir büyümesi, hedef: [{tarih: 2026-03-03, kap: 1565281, yazi: "%25-30", alt: 25, ust: 30}, {tarih: 2026-08-11, kap: 1648171, yazi: "%15-20", alt: 15, ust: 20}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-03, kap: 1565281, yazi: "%43-48", alt: 43, ust: 48}, {tarih: 2026-08-11, kap: 1648171, yazi: "%40-45", alt: 40, ust: 45}]}
+  KLKIM:
+    - {yil: 2024, kalem: Dolar satış büyümesi, taban: "2024 ve 2025 satış hedefi dolar bazında, 2026 enflasyon muhasebeli TL.", hedef: [{tarih: 2024-02-15, kap: 1249678, yazi: "%5-10", alt: 5, ust: 10}, {tarih: 2024-06-14, kap: 1299253, yazi: "%10 üstü", alt: 10}], sonuc: {deger: 11, kap: 1401922}}
+    - {yil: 2024, kalem: FAVÖK marjı, hedef: [{tarih: 2024-02-15, kap: 1249678, yazi: "%20-25", alt: 20, ust: 25}], sonuc: {deger: 20.1, kap: 1401922}}
+    - {yil: 2025, kalem: Dolar satış büyümesi, hedef: [{tarih: 2025-03-07, kap: 1401922, yazi: "%8-15", alt: 8, ust: 15}, {tarih: 2025-05-07, kap: 1434444, yazi: "%6-12", alt: 6, ust: 12}, {tarih: 2025-11-05, kap: 1511897, yazi: "%5-8", alt: 5, ust: 8}], sonuc: {deger: 9.1, kap: 1570205}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-03-07, kap: 1401922, yazi: "%20-25", alt: 20, ust: 25}], sonuc: {deger: 22.5, kap: 1570205}}
+    - {yil: 2026, kalem: Satış büyümesi, oto: satis, hedef: [{tarih: 2026-03-11, kap: 1570205, yazi: "%10-15", alt: 10, ust: 15}, {tarih: 2026-08-19, kap: 1652431, yazi: düşük tek haneli artış, kelime: düşük tek haneli}, {tarih: 2026-11-06, kap: 1693542, yazi: orta tek haneli gerileme, kelime: orta tek haneli daralma}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-03-11, kap: 1570205, yazi: "%20-25", alt: 20, ust: 25}, {tarih: 2026-11-06, kap: 1693542, yazi: "%17-19", alt: 17, ust: 19}]}
+  KLSER:
+    - {yil: 2026, kalem: Satış (milyon dolar), taban: "Enflasyon muhasebesiz.", hedef: [{tarih: 2025-12-03, kap: 1522453, yazi: "310-330", alt: 310, ust: 330}, {tarih: 2026-03-10, kap: 1569316, yazi: "320-340", alt: 320, ust: 340}, {tarih: 2026-08-14, kap: 1650536, yazi: "340-360", alt: 340, ust: 360}]}
+    - {yil: 2026, kalem: FAVÖK (milyon dolar), hedef: [{tarih: 2025-12-03, kap: 1522453, yazi: "30-35", alt: 30, ust: 35}, {tarih: 2026-03-10, kap: 1569316, yazi: "32-37", alt: 32, ust: 37}, {tarih: 2026-08-14, kap: 1650536, yazi: "35-40", alt: 35, ust: 40}]}
+  TATGD:
+    - {yil: 2025, kalem: Satış hacmi (bin ton), hedef: [{tarih: 2025-09-29, kap: 1493892, yazi: "141,0", yaklasik: 141.0}], sonuc: {deger: 131.1, yazi: "131,1", kap: 1557715}}
+    - {yil: 2025, kalem: Hasılat (milyar TL), hedef: [{tarih: 2025-09-29, kap: 1493892, yazi: "8,4", yaklasik: 8.4}], sonuc: {deger: 8.2, yazi: "8,2", kap: 1557715}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-09-29, kap: 1493892, yazi: "%5-8", alt: 5, ust: 8}], sonuc: {deger: 12, kap: 1557715}}
+    - {yil: 2026, kalem: Satış hacmi (bin ton), hedef: [{tarih: 2026-02-17, kap: 1557715, yazi: "150,9", yaklasik: 150.9}]}
+    - {yil: 2026, kalem: Hasılat (milyar TL), hedef: [{tarih: 2026-02-17, kap: 1557715, yazi: "10,1", yaklasik: 10.1}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-02-17, kap: 1557715, yazi: "%11-14", alt: 11, ust: 14}]}
+  EBEBK:
+    - {yil: 2024, kalem: Satış (milyon adet), hedef: [{tarih: 2024-08-22, kap: 1326850, yazi: "88,8", yaklasik: 88.8}], sonuc: {deger: 90.6, yazi: "90,6", kap: 1398970}}
+    - {yil: 2026, kalem: Satış (milyon adet), hedef: [{tarih: 2026-02-26, kap: 1561840, yazi: "117", yaklasik: 117}, {tarih: 2026-08-19, kap: 1652557, yazi: "122", yaklasik: 122}, {tarih: 2026-10-26, kap: 1687414, yazi: "125", yaklasik: 125}]}
+    - {yil: 2026, kalem: Hasılat (milyar TL), hedef: [{tarih: 2026-02-26, kap: 1561840, yazi: "37", yaklasik: 37}, {tarih: 2026-08-19, kap: 1652557, yazi: "41", yaklasik: 41}, {tarih: 2026-10-26, kap: 1687414, yazi: "42", yaklasik: 42}]}
+  TUPRS:
+    - {yil: 2024, kalem: Ürün marjı (dolar/varil), hedef: [{tarih: 2024-03-04, kap: 1254618, yazi: "yaklaşık 14", yaklasik: 14}, {tarih: 2024-08-05, kap: 1321139, yazi: "yaklaşık 12", yaklasik: 12}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2024, kalem: Satış (milyon ton), hedef: [{tarih: 2024-03-04, kap: 1254618, yazi: "yaklaşık 30", yaklasik: 30}], sonuc: {deger: 30.4, yazi: "30,4", kap: 1401146}}
+    - {yil: 2024, kalem: Üretim (milyon ton), hedef: [{tarih: 2024-03-04, kap: 1254618, yazi: "yaklaşık 26", yaklasik: 26}], sonuc: {deger: 26.7, yazi: "26,7", kap: 1401146}}
+    - {yil: 2025, kalem: Net rafineri marjı (dolar/varil), hedef: [{tarih: 2025-02-17, kap: 1393449, yazi: "5-6", alt: 5, ust: 6}, {tarih: 2025-10-31, kap: 1510167, yazi: "6,0-6,5", alt: 6, ust: 6.5}], sonuc: {deger: 7.0, yazi: "7,0", kap: 1557178}}
+    - {yil: 2025, kalem: Satış (milyon ton), hedef: [{tarih: 2025-02-17, kap: 1393449, yazi: "yaklaşık 30", yaklasik: 30}], sonuc: {deger: 29.4, yazi: "29,4", kap: 1557178}}
+    - {yil: 2025, kalem: Üretim (milyon ton), hedef: [{tarih: 2025-02-17, kap: 1393449, yazi: "yaklaşık 26", yaklasik: 26}], sonuc: {deger: 26.8, yazi: "26,8", kap: 1557178}}
+    - {yil: 2026, kalem: Net rafineri marjı (dolar/varil), hedef: [{tarih: 2026-02-06, kap: 1554109, yazi: "6-7", alt: 6, ust: 7}, {tarih: 2026-08-04, kap: 1643118, yazi: "13-15", alt: 13, ust: 15}, {tarih: 2026-11-06, kap: 1694203, yazi: "20-22", alt: 20, ust: 22}]}
+  ENJSA:
+    - {yil: 2024, kalem: Faaliyet geliri (milyar TL), taban: "Faaliyet geliri FAVÖK ve yatırım geri ödemeleridir; net kâr olağan dışı kalemler hariçtir.", hedef: [{tarih: 2024-05-28, kap: 1291848, yazi: "40-45", alt: 40, ust: 45}], sonuc: {deger: 41.2, yazi: "41,2", kap: 1396352}}
+    - {yil: 2024, kalem: Net kâr (milyar TL), hedef: [{tarih: 2024-05-28, kap: 1291848, yazi: "3,5-4,5", alt: 3.5, ust: 4.5}], sonuc: {deger: 4.2, yazi: "4,2", kap: 1396352}}
+    - {yil: 2025, kalem: Faaliyet geliri (milyar TL), hedef: [{tarih: 2025-02-26, kap: 1396371, yazi: "52-57", alt: 52, ust: 57}], sonuc: {deger: 58, yazi: "58", kap: 1564384}}
+    - {yil: 2025, kalem: Net kâr (milyar TL), hedef: [{tarih: 2025-02-26, kap: 1396371, yazi: "5-6", alt: 5, ust: 6}, {tarih: 2025-10-30, kap: 1509237, yazi: "yaklaşık 7,5", yaklasik: 7.5}, {tarih: 2026-02-05, kap: 1552892, yazi: "yaklaşık 9,5", yaklasik: 9.5}], sonuc: {deger: 9.5, yazi: "9,5", kap: 1564384}}
+    - {yil: 2026, kalem: Faaliyet geliri (milyar TL), hedef: [{tarih: 2026-03-02, kap: 1564387, yazi: "75-80", alt: 75, ust: 80}, {tarih: 2026-08-10, kap: 1647166, yazi: "80-85", alt: 80, ust: 85}]}
+    - {yil: 2026, kalem: Net kâr (milyar TL), hedef: [{tarih: 2026-03-02, kap: 1564387, yazi: "11-13", alt: 11, ust: 13}, {tarih: 2026-08-10, kap: 1647166, yazi: "13-15", alt: 13, ust: 15}]}
+  AKSEN:
+    - {yil: 2025, kalem: Hasılat (milyar TL), kiyassiz: true, taban: "Hedefin hangi ayın parasıyla verildiği yazmıyor; 2025 sonucu yıl sonu parasıyla, bu yüzden tuttu ya da geride denmedi.", hedef: [{tarih: 2025-03-03, kap: 1399092, yazi: "36,9", yaklasik: 36.85}, {tarih: 2025-11-17, kap: 1517262, yazi: "38,0", yaklasik: 38}], sonuc: {deger: 42.4, yazi: "42,4", kap: 1566680}}
+    - {yil: 2026, kalem: Hasılat (milyar TL), hedef: [{tarih: 2026-05-11, kap: 1605525, yazi: "50,8", yaklasik: 50.825}]}
+    - {yil: 2026, kalem: FAVÖK (milyar TL), hedef: [{tarih: 2026-05-11, kap: 1605525, yazi: "17,9", yaklasik: 17.942}]}
+  ZOREN:
+    - {yil: 2024, kalem: Satış (milyar TL), kiyassiz: true, taban: "Hedefin hangi ayın parasıyla verildiği yazmıyor; sonuçlar yıl sonu parasıyla, bu yüzden tuttu ya da geride denmedi.", hedef: [{tarih: 2024-05-28, kap: 1291584, yazi: "28-32", alt: 28, ust: 32}], sonuc: {deger: 29.7, yazi: "29,7", kap: 1405255}}
+    - {yil: 2024, kalem: FAVÖK (milyar TL), kiyassiz: true, hedef: [{tarih: 2024-05-28, kap: 1291584, yazi: "10-12", alt: 10, ust: 12}], sonuc: {deger: 12.1, yazi: "12,1", kap: 1405255}}
+    - {yil: 2025, kalem: Satış (milyar TL), kiyassiz: true, hedef: [{tarih: 2025-05-26, kap: 1441868, yazi: "34-38", alt: 34, ust: 38}], sonuc: {deger: 36.2, yazi: "36,2", kap: 1571432}}
+    - {yil: 2025, kalem: FAVÖK (milyar TL), kiyassiz: true, hedef: [{tarih: 2025-05-26, kap: 1441868, yazi: "11-13", alt: 11, ust: 13}], sonuc: {deger: 13.1, yazi: "13,1", kap: 1571432}}
+    - {yil: 2026, kalem: Satış (milyar TL), hedef: [{tarih: 2026-05-11, kap: 1604432, yazi: "40-43", alt: 40, ust: 43}]}
+    - {yil: 2026, kalem: FAVÖK (milyar TL), hedef: [{tarih: 2026-05-11, kap: 1604432, yazi: "13,5-15,0", alt: 13.5, ust: 15}]}
+  AKBNK:
+    - {yil: 2024, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2024-02-01, kap: 1246261, yazi: "%30 üstü", alt: 30}, {tarih: 2024-07-29, kap: 1316539, yazi: orta-yüksek yirmili, kelime: orta-yüksek yirmili}], sonuc: {deger: 19, kap: 1397654}}
+    - {yil: 2024, kalem: Net faiz marjı, hedef: [{tarih: 2024-02-01, kap: 1246261, yazi: "yaklaşık %4", yaklasik: 4}, {tarih: 2024-07-29, kap: 1316539, yazi: "yaklaşık %3", yaklasik: 3}], sonuc: {deger: 2.2, kap: 1397654}}
+    - {yil: 2025, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2025-01-30, kap: 1386749, yazi: "%30 üstü", alt: 30}, {tarih: 2025-07-29, kap: 1467859, yazi: "%25 üstü", alt: 25}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2025, kalem: Net faiz marjı, hedef: [{tarih: 2025-01-30, kap: 1386749, yazi: "yaklaşık %5", yaklasik: 5}, {tarih: 2025-07-29, kap: 1467859, yazi: "%3,0-3,5", alt: 3, ust: 3.5}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2026, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2026-02-02, kap: 1551618, yazi: yüksek yirmili, kelime: yüksek yirmili}, {tarih: 2026-07-28, kap: 1637890, yazi: "%23-25", alt: 23, ust: 25}]}
+    - {yil: 2026, kalem: Net faiz marjı, hedef: [{tarih: 2026-02-02, kap: 1551618, yazi: "yaklaşık %4", yaklasik: 4}, {tarih: 2026-07-28, kap: 1637890, yazi: "%3,2-3,5", alt: 3.2, ust: 3.5}]}
+  ISCTR:
+    - {yil: 2024, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2024-02-13, kap: 1249319, yazi: "%35 üstü", alt: 35}, {tarih: 2024-08-07, kap: 1322370, yazi: "yaklaşık %30", yaklasik: 30}], sonuc: {deger: 15.8, kap: 1401873}}
+    - {yil: 2024, kalem: Net faiz marjı, hedef: [{tarih: 2024-02-13, kap: 1249319, yazi: "yaklaşık %4", yaklasik: 4}, {tarih: 2024-08-07, kap: 1322370, yazi: "yaklaşık %2", yaklasik: 2}], sonuc: {deger: -0.6, kap: 1401873}}
+    - {yil: 2025, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2025-02-12, kap: 1392291, yazi: "yaklaşık %30", yaklasik: 30}, {tarih: 2025-08-05, kap: 1472564, yazi: "yaklaşık %25", yaklasik: 25}], sonuc: {deger: 18.6, kap: 1569176}}
+    - {yil: 2025, kalem: Net faiz marjı artışı (puan), hedef: [{tarih: 2025-02-12, kap: 1392291, yazi: "4,5", yaklasik: 4.5}, {tarih: 2025-08-05, kap: 1472564, yazi: "yaklaşık 3,5", yaklasik: 3.5}], sonuc: {deger: 2.85, yazi: "2,85", kap: 1569176}}
+    - {yil: 2026, kalem: Net faiz marjı, hedef: [{tarih: 2026-02-06, kap: 1553979, yazi: "yaklaşık %5", yaklasik: 5}, {tarih: 2026-08-03, kap: 1642290, yazi: "%3,2-3,4", alt: 3.2, ust: 3.4}]}
+    - {yil: 2026, kalem: Maddi özkaynak kârlılığı, hedef: [{tarih: 2026-02-06, kap: 1553979, yazi: "yaklaşık %30", yaklasik: 30}, {tarih: 2026-08-03, kap: 1642290, yazi: "yaklaşık %25", yaklasik: 25}]}
+  GARAN:
+    - {yil: 2024, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2024-01-29, kap: 1243392, yazi: "%34-36", alt: 34, ust: 36}], sonuc: {deger: 33, kap: 1396937}}
+    - {yil: 2025, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2025-01-29, kap: 1385936, yazi: "%30-32", alt: 30, ust: 32}], sonuc: {deger: 29, kap: 1566046}}
+    - {yil: 2025, kalem: Net faiz marjı artışı (puan), hedef: [{tarih: 2025-01-29, kap: 1385936, yazi: "3", yaklasik: 3}, {tarih: 2025-10-30, kap: 1508779, yazi: "1,5-2,0", alt: 1.5, ust: 2}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2026, kalem: Özkaynak kârlılığı, kiyassiz: true, hedef: [{tarih: 2026-02-04, kap: 1552592, yazi: enflasyonun orta tek haneli üstü}]}
+  YKBNK:
+    - {yil: 2024, kalem: Net faiz marjı, hedef: [{tarih: 2024-02-02, kap: 1246309, yazi: "%4,5 üstü", alt: 4.5}, {tarih: 2024-07-31, kap: 1317941, yazi: "yaklaşık %2", yaklasik: 2}], sonuc: {deger: 0.73, yazi: "%0,73", kap: 1400361}}
+    - {yil: 2025, kalem: Maddi özkaynak kârlılığı, hedef: [{tarih: 2025-01-31, kap: 1386922, yazi: orta yirmili, kelime: orta yirmili}], sonuc: {deger: 21.4, kap: 1558607}}
+    - {yil: 2025, kalem: Net faiz marjı artışı (puan), hedef: [{tarih: 2025-01-31, kap: 1386922, yazi: "yaklaşık 3", yaklasik: 3}, {tarih: 2025-07-31, kap: 1469244, yazi: "2,00-2,25", alt: 2, ust: 2.25}], sonuc: {deger: 1.51, yazi: "1,51", kap: 1558607}}
+    - {yil: 2026, kalem: Maddi özkaynak kârlılığı, hedef: [{tarih: 2026-02-05, kap: 1552726, yazi: orta-yüksek yirmili, kelime: orta-yüksek yirmili}]}
+    - {yil: 2026, kalem: Net faiz marjı artışı (puan), hedef: [{tarih: 2026-02-05, kap: 1552726, yazi: "en az 1", alt: 1}]}
+  ALBRK:
+    - {yil: 2025, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2025-02-26, kap: 1395979, yazi: "%25-30", alt: 25, ust: 30}], sonuc: {deger: 63.9, kap: 1567741}}
+    - {yil: 2026, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2026-02-16, kap: 1556866, yazi: "%25-30", alt: 25, ust: 30}]}
+    - {yil: 2026, kalem: Net kâr payı marjı, hedef: [{tarih: 2026-02-16, kap: 1556866, yazi: "yaklaşık %3,5", yaklasik: 3.5}]}
+  TSKB:
+    - {yil: 2026, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2026-02-04, kap: 1552433, yazi: "yaklaşık %25", yaklasik: 25}]}
+    - {yil: 2026, kalem: Net faiz marjı, hedef: [{tarih: 2026-02-04, kap: 1552433, yazi: "yaklaşık %4,5", yaklasik: 4.5}]}
+  BESLR:
+    - {yil: 2026, kalem: Satış büyümesi, taban: "Enflasyon muhasebeli.", oto: satis, hedef: [{tarih: 2026-05-11, kap: 1605488, yazi: "%3 (±1)", alt: 2, ust: 4}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-05-11, kap: 1605488, yazi: "%13,5 (±1)", alt: 12.5, ust: 14.5}]}
+  DARDL:
+    - {yil: 2024, kalem: Satış büyümesi, taban: "2024 hedefi enflasyon muhasebesiz, 2026 enflasyon muhasebeli.", hedef: [{tarih: 2024-01-05, kap: 1233369, yazi: "%173 (±10)", alt: 163, ust: 183}, {tarih: 2024-12-30, kap: 1369995, yazi: "%118 (±10)", alt: 108, ust: 128}], sonuc: {yazi: bulunamadı}}
+    - {yil: 2026, kalem: Satış büyümesi, oto: satis, hedef: [{tarih: 2026-05-15, kap: 1608139, yazi: "%9,5", yaklasik: 9.5}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-05-15, kap: 1608139, yazi: "%11", yaklasik: 11}]}
+  AKFGY:
+    - {yil: 2024, kalem: Hasılat (milyon euro), hedef: [{tarih: 2024-05-21, alinti: true, kap: 1356303, yazi: "29", yaklasik: 29}], sonuc: {deger: 33, yazi: "33", kap: 1401857}}
+    - {yil: 2024, kalem: FAVÖK (milyon euro), hedef: [{tarih: 2024-05-21, alinti: true, kap: 1356303, yazi: "27", yaklasik: 27}], sonuc: {deger: 29, yazi: "29", kap: 1401857}}
+  EKGYO:
+    - {yil: 2024, kalem: Satış (milyar TL), taban: "Net kâr hedefinin enflasyon muhasebesine göre verilip verilmediği yazmıyor, bu yüzden tuttu ya da geride denmedi.", hedef: [{tarih: 2024-01-31, kap: 1244877, yazi: "52,0", yaklasik: 52.04}], sonuc: {deger: 50.6, yazi: "50,6", kap: 1403546}}
+    - {yil: 2025, kalem: Satış (milyar TL), hedef: [{tarih: 2025-01-28, kap: 1384916, yazi: "77,2", yaklasik: 77.18}], sonuc: {deger: 104, yazi: "104", kap: 1567860}}
+    - {yil: 2025, kalem: Net kâr (milyar TL), kiyassiz: true, hedef: [{tarih: 2025-01-28, kap: 1384916, yazi: "12,0", yaklasik: 11.985}], sonuc: {deger: 6, yazi: "6", kap: 1567860}}
+    - {yil: 2026, kalem: Satış (milyar TL), hedef: [{tarih: 2026-01-13, kap: 1541723, yazi: "135,2", yaklasik: 135.2}]}
+    - {yil: 2026, kalem: Net kâr (milyar TL), hedef: [{tarih: 2026-01-13, kap: 1541723, yazi: "13,1", yaklasik: 13.1}]}
+  GEDIK:
+    - {yil: 2024, kalem: Brüt kâr büyümesi, taban: "Enflasyon muhasebesiz.", hedef: [{tarih: 2024-09-06, kap: 1331646, yazi: "%25 üstü", alt: 25}, {tarih: 2024-11-11, kap: 1356870, yazi: "%10 üstü", alt: 10}], sonuc: {deger: 26, kap: 1396834}}
+    - {yil: 2024, kalem: Diğer net gelir büyümesi, hedef: [{tarih: 2024-09-06, kap: 1331646, yazi: "%10 üstü", alt: 10}], sonuc: {deger: -12, kap: 1396834}}
+    - {yil: 2026, kalem: Brüt kâr büyümesi, hedef: [{tarih: 2026-02-17, kap: 1558021, yazi: "%30 üstü", alt: 30}]}
+    - {yil: 2026, kalem: Özkaynak kârlılığı, hedef: [{tarih: 2026-02-17, kap: 1558021, yazi: "%35", yaklasik: 35}]}
+  LKMNH:
+    - {yil: 2025, kalem: Reel hasılat büyümesi, hedef: [{tarih: 2025-08-18, kap: 1480061, yazi: "%9-11", alt: 9, ust: 11}], sonuc: {deger: 10, kap: 1557166}}
+    - {yil: 2025, kalem: FAVÖK marjı, hedef: [{tarih: 2025-08-18, kap: 1480061, yazi: "%21-24", alt: 21, ust: 24}], sonuc: {deger: 22.5, kap: 1557166}}
+  ASTOR:
+    - {yil: 2024, kalem: Ciro (milyon dolar), hedef: [{tarih: 2024-02-27, alinti: true, kap: 1398792, yazi: "826", yaklasik: 826}], sonuc: {deger: 755, yazi: "755", kap: 1398792}}
+    - {yil: 2025, kalem: Ciro (milyon dolar), hedef: [{tarih: 2025-03-03, kap: 1398792, yazi: "940", yaklasik: 940}], sonuc: {deger: 824, yazi: "824", kap: 1557971}}
+    - {yil: 2026, kalem: Ciro (milyon dolar), hedef: [{tarih: 2025-03-03, kap: 1398792, yazi: "1.223", yaklasik: 1223}, {tarih: 2026-02-17, kap: 1557971, yazi: "1.100", yaklasik: 1100}]}
+  ATATP:
+    - {yil: 2026, kalem: Gelir büyümesi, taban: "Enflasyon muhasebesine göre olup olmadığı yazmıyor.", hedef: [{tarih: 2026-03-05, kap: 1566723, yazi: "yaklaşık %20", yaklasik: 20}]}
+    - {yil: 2026, kalem: FAVÖK büyümesi, hedef: [{tarih: 2026-03-05, kap: 1566723, yazi: "yaklaşık %24", yaklasik: 24}]}
+  BIGCH:
+    - {yil: 2026, kalem: Hasılat büyümesi, hedef: [{tarih: 2026-08-03, kap: 1641930, yazi: "%40", yaklasik: 40}]}
+    - {yil: 2026, kalem: FAVÖK marjı, hedef: [{tarih: 2026-08-03, kap: 1641930, yazi: "%23,5", yaklasik: 23.5}]}
+  TCKRC:
+    - {yil: 2026, kalem: Ciro (milyar TL), hedef: [{tarih: 2026-04-21, kap: 1595815, yazi: "8", yaklasik: 8}]}
+    - {yil: 2026, kalem: FAVÖK (milyar TL), hedef: [{tarih: 2026-04-21, kap: 1595815, yazi: "2,5-3,0", alt: 2.5, ust: 3}]}
