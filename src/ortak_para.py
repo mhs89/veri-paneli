@@ -33,10 +33,13 @@ YENI = 45               # gün: kararı bu kadar yeni olan bedelliyi İş Yatır
 ACIK = 450              # gün: bu süredir bildirimi olmayan artırım bekleyen sayılmaz
 YAKIN = 1.25            # verdiği ile istediği arasında bu kattan az fark: "birbirine yakın"
 GRUPLU = ("KRDMA", "KRDMB", "KRDMD")                    # tek şirketin üç pay grubu: temettü kaydı grup başına, toplanır
+FIYAT_KAT = 2.5
 SAYFA = 70              # KAP bir adrese ~100 sayfa verip kesiyor; kalan bildirim ertesi güne
 GERI_CEKME = re.compile(r"geri çek|vazgeç|yürürlükten kald|iptal(?:i\b| edil| etme| kararı)|olumsuz|reddedil|işlemden kald|sonlandır", re.I)
 IPTAL_KONU = "Hak Kullanım Süreç İptal"      # KAP'ın ayrı bildirimi; İş Yatırım kaydı aylarca silinmeyebiliyor (HUBVC, HUNER)
 
+# d["geri_belirsiz"]: nakit akış tablosundaki geri alımı KAP işlem satırlarının 1,4 katından ve 50 mn TL'den çok aşan hisseler
+# (birleşmede ayrılan ortağın payı, bağlı ortaklığın alımı...); 28.12.2026'da elle değil hesapla çıkarıldı, 2023-2026/9.
 # Sınama (28.12.2026): 2021-2024 yıllık raporları, sonraki 12 ay
 ISARETLI, ISARETSIZ = 0.18, 0.05
 
@@ -126,29 +129,35 @@ def geri_ekle(gunler: dict[str, list[float]], yeni: dict[str, list[float]]) -> N
             gunler[g] = [round(n), round(tl)]
 
 
-def fiyat_ayikla(gunler: dict[str, list[float]], piyasa: dict[str, float]) -> list[str]:
-    """Pay başına bedeli o haftanın piyasa fiyatının yarısından az ya da iki katından çok olan günü siler (12,50 yerine 12.500
-    yazılmış satır), silinen günler döner. piyasa: {gün: o günkü gerçek kapanış}. Fiyatı bulunamayan gün de silinir."""
-    sil = []
-    for g, (n, tl) in gunler.items():
-        yakin = min((abs((date.fromisoformat(g) - date.fromisoformat(p)).days), p) for p in piyasa) if piyasa else (99, "")
-        if yakin[0] > 10 or not 0.5 < tl / n / piyasa[yakin[1]] < 2:
+def fiyat_ayikla(gunler: dict[str, list[float]], piyasa: dict[str, float], bolunme: dict[str, float]) -> list[str]:
+    """Pay başına bedeli o haftanın piyasa fiyatından FIYAT_KAT kattan çok ayrılan günü siler (12,50 yerine 12.500 yazılmış satır);
+    silinen günler döner. piyasa: {gün: kapanış}; bolunme: {gün: kat}. Yahoo eski fiyatı bazı bölünmelerde düzeltmiyor, şirket de
+    bölünmeden sonra eski alımını yeni paya göre yazabiliyor: sonraki bölünmelerin her birleşimi denenir. O tarihin fiyatı yoksa
+    aynı şirketin yakın günlerdeki alımlarıyla (en az üç gün) kıyaslanır; o da yoksa gün silinir."""
+    fiyat, sil = {g: tl / n for g, (n, tl) in gunler.items()}, []
+    for g, f in fiyat.items():
+        gun = date.fromisoformat(g)
+        fark, p = min(((abs((gun - date.fromisoformat(p)).days), p) for p in piyasa), default=(999, ""))
+        if fark <= 10:
+            aday = [piyasa[p]]
+            for t, kat in bolunme.items():
+                aday += [x * kat for x in aday] if t > g and kat else []
+        else:
+            yakin = sorted(v for t, v in fiyat.items() if t != g and abs((gun - date.fromisoformat(t)).days) <= 90)
+            aday = [yakin[len(yakin) // 2]] if len(yakin) >= 3 else []
+        if not any(1 / FIYAT_KAT < f / x < FIYAT_KAT for x in aday if x):
             sil.append(g)
     for g in sil:
         del gunler[g]
     return sil
 
 
-def piyasa_fiyati(kod: str, bas: str) -> dict[str, float]:
-    """Yahoo haftalık kapanışı, sonraki bölünmeler geri alınarak: {gün: o gün ekranda görünen fiyat}."""
+def piyasa_fiyati(kod: str, bas: str) -> tuple[dict[str, float], dict[str, float]]:
+    """Yahoo kapanışı ve bölünmeleri: ({gün: fiyat}, {gün: kat})."""
     import yfinance as yf
     h = yf.Ticker(f"{kod}.IS").history(start=(date.fromisoformat(bas) - timedelta(days=12)).isoformat(), auto_adjust=False, actions=True)
-    out, kat = {}, 1.0
-    for i, (t, r) in enumerate(reversed(list(h[["Close", "Stock Splits"]].iterrows()))):
-        if r["Close"] == r["Close"]:
-            out[t.date().isoformat()] = round(float(r["Close"]) * kat, 4)
-        kat *= r["Stock Splits"] or 1.0      # bölünme gününden önceki günler için geçerli
-    return out
+    return ({t.date().isoformat(): float(v) for t, v in h["Close"].items() if v == v},
+            {t.date().isoformat(): float(v) for t, v in h["Stock Splits"].items() if v})
 
 
 def oku(yol: Path | None = None) -> dict:
@@ -166,7 +175,7 @@ def oku(yol: Path | None = None) -> dict:
 
 def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, piyasa) -> dict:
     """isy(kod) -> ham kayıtlar; liste(bas, bit) -> KAP bildirimleri [{no, kodlar, gun, tur: s|i|g, ozet}]; form/geri(no) -> metin;
-    piyasa(kod, gün) -> {gün: fiyat}: yeni geri alım satırları onunla sınanmadan yazılmaz.
+    piyasa(kod, gün) -> piyasa_fiyati() çıktısı: yeni geri alım satırları onunla sınanmadan yazılmaz.
     Okunamayan hissede ve bildirimde eski kayıt kalır; bildirim ertesi koşuda yeniden denenir."""
     d = {"isy": {}, "surec": {}, "geri": {}, "kuyruk": []} | json.loads(json.dumps(d))
     bas = date.fromisoformat(d["tarih"]) - timedelta(days=2) if d.get("tarih") else bugun - timedelta(days=10)
@@ -182,9 +191,10 @@ def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, pi
             gorulen.add(x["no"])
         elif x["tur"] == "g":        # programın son bildirimi öncekileri de içerir
             son_geri[",".join(x["kodlar"])] = x
+            gorulen.add(x["no"])
         else:
             kuyruk[x["no"]] = x
-    kuyruk |= {x["no"]: x for x in son_geri.values()}
+    kuyruk = {no: x for no, x in kuyruk.items() if ",".join(x["kodlar"]) not in son_geri or x["tur"] != "g"} | {x["no"]: x for x in son_geri.values()}
     d["kuyruk"], kesik = [], 0
     for i, x in enumerate(sorted(kuyruk.values(), key=lambda x: (x["tur"] != "s", int(x["no"])))):
         try:
@@ -203,14 +213,14 @@ def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, pi
                     geri_ekle(yeni, g)
                     yeni = {t: v for t, v in yeni.items() if v != eski.get(t)}
                     if yeni:
-                        fiyat_ayikla(yeni, piyasa(k, min(yeni)))
+                        fiyat_ayikla(yeni, *piyasa(k, min(yeni)))
                         d["geri"][k] = eski | yeni
             gorulen.add(x["no"])
             kesik = 0
         except Exception as e:
             kesik += 1
             if (bugun - date.fromisoformat(x["gun"])).days <= 60:
-                d["kuyruk"].append(x)
+                d["kuyruk"].append(x)      # numarası "okunan"da olsa da kuyruktan okunur
             if i < SAYFA and kesik < 5:
                 print(f"[uyari] KAP {x['no']}: {type(e).__name__}: {e}", file=sys.stderr)
     hata = 0
@@ -225,6 +235,70 @@ def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, pi
                 break
     d["okunan"] = sorted(gorulen, key=int)[-1500:]
     return d | {"tarih": bugun.isoformat()}
+
+
+def _isy() -> object:
+    """İş Yatırım'ın temettü/sermaye kaydını okuyan fonksiyon. Şirket sayfası (~25 sn) yalnız oturum için bir kez açılır."""
+    from borsapy._providers.isyatirim import get_isyatirim_provider
+    p = get_isyatirim_provider()
+    p._get_session_for_stock("THYAO")
+    p._get_session_for_stock = lambda _: None
+
+    def al(kod: str) -> list[dict]:
+        time.sleep(0.3)
+        for i in range(3):
+            try:
+                return p._parse_sermaye_response(p._fetch_sermaye_data(kod))
+            except Exception:
+                if i == 2:
+                    raise
+                time.sleep(2 * (i + 1))
+    return al
+
+
+def _kap_liste(bas: date, bit: date) -> list[dict]:
+    from src import kap_akisi
+    out = []
+    while bas <= bit:
+        son = min(bas + timedelta(days=6), bit)
+        for x in kap_akisi._sor(bas, son, "ODA", 5):
+            t, kodlar = bildirim_turu(str(x.get("subject") or ""), str(x.get("summary") or "")), [
+                k.strip() for k in str(x.get("stockCodes") or "").split(",") if k.strip()]
+            if t and kodlar:
+                out.append({"no": str(x["disclosureIndex"]), "kodlar": kodlar, "gun": bd.gun(str(x["publishDate"])[:10]), "tur": t,
+                            "ozet": str(x.get("summary") or "").strip()[:200]})
+        bas = son + timedelta(days=1)
+        time.sleep(1)
+    return out
+
+
+def _kap_form(no: str) -> str:
+    from src import kap_anlasma as ka
+    import httpx
+
+    def al() -> str:
+        r = httpx.get(ka.KAP_URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True)
+        r.raise_for_status()
+        m = bd.form_metni(r.text)
+        if not m:
+            raise RuntimeError("form metni yok")
+        return m
+    time.sleep(0.5)
+    return ka._yeniden(al, deneme=3, bekle=2)
+
+
+def main() -> int:
+    from src import geri_alim, kap_denetimi
+
+    eski = oku()
+    kodlar = sorted(set(kap_denetimi.depo_oku().get("rapor") or {}) | set(eski.get("isy") or {}))
+    d = guncelle(eski, datetime.now(TR).date(), kodlar, _isy(), _kap_liste, _kap_form, geri_alim._indir, piyasa_fiyati)
+    DOSYA.parent.mkdir(parents=True, exist_ok=True)
+    DOSYA.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    bugun = date.fromisoformat(d["tarih"])
+    print(f"[ortak para] hisse {len(d['isy'])}, süren bedelli {sum(bool(bekleyen(d['isy'].get(k, []), s, bugun)) for k, s in d['surec'].items())}, "
+          f"geri alım yapan {len(d['geri'])}, kuyrukta {len(d['kuyruk'])}")
+    return 0
 
 
 # ---------------------------------------------------------------- hesap
@@ -299,7 +373,7 @@ ISARET_ADI = {"vade": "bir yılda ödeyeceği borcu kasası ve kazancı karşıl
 
 
 def hesapla(kod: str, d: dict, k: dict | None = None, c: float | None = None, tufe: dict[str, float] | None = None, bugun: date | None = None) -> dict:
-    """{durum: tamam|yok, verdi, istedi, temettu: {tl, kez}, geri: {tl}, bedelli: {tl, kez, son}, tahsisli: {kez, pay}, halka, bekleyen,
+    """{durum: tamam|yok, verdi, istedi, temettu: {tl, kez}, geri: {tl, belirsiz}, bedelli: {tl, kez, son}, tahsisli: {kez, pay}, halka, bekleyen,
     isaret: [ad]|None, reel: bool}. Tutarlar son çeyreğin parasıyla; endeks yoksa kendi gününün parasıyla (reel False)."""
     bugun = bugun or date.today()
     gruplar = GRUPLU if kod in GRUPLU else (kod,)
@@ -324,7 +398,7 @@ def hesapla(kod: str, d: dict, k: dict | None = None, c: float | None = None, tu
     geri = {g: v[1] for ad in gruplar for g, v in (d["geri"].get(ad) or {}).items() if basla <= g <= b}
     tah = [r["h"] for r in pencere if r.get("h")]
     out = {"durum": "tamam", "temettu": {"tl": sum(bugunku(r["g"], r["t"]) for r in tem), "kez": len({r["g"] for r in tem})},
-           "geri": {"tl": sum(bugunku(g, v) for g, v in geri.items())},
+           "geri": {"tl": sum(bugunku(g, v) for g, v in geri.items()), "belirsiz": kod in (d.get("geri_belirsiz") or ())},
            "bedelli": {"tl": sum(bugunku(r["g"], r["b"] * (r.get("f") or 1.0)) for r in bed), "kez": len({r["g"] for r in bed if r["b"] > 0}),
                        "son": max((r["g"] for r in bed if r["b"] > 0), default=None)},
            "tahsisli": {"kez": len(tah), "pay": 1 - 1 / math.prod(1 + h / 100 for h in tah)},
@@ -377,14 +451,19 @@ def yazi(s: dict, piyasa_tl: float | None = None) -> dict:
                        ("Ortağına verdiği, istediğinden fazla.", "artis") if v > i * YAKIN else
                        ("Ortağından istediği, verdiğinden fazla.", "uyarirenk") if i > v * YAKIN else
                        ("Ortağına verdiği ile istediği birbirine yakın.", ""))
+        if s["geri"]["belirsiz"] and v <= i * YAKIN:
+            yargi, renk = "Verdiği tam okunamadı, istediğiyle kıyaslanmadı.", ""
 
     def satir(ad: str, tl: float, kez: int | None, renk: str) -> list:
         tutar = "yok" if tl <= 0 else (f"{kez} kez, " if kez else "") + ba.tl_kisa(tl)
         pay = "" if tl <= 0 or not piyasa_tl else "%1'den az" if tl / piyasa_tl < 0.01 else ba.yuzde(tl / piyasa_tl)
         return [ad, tutar, pay, renk if tl > 0 else "sonuk"]
     tablo = [satir("Temettü verdi", s["temettu"]["tl"], s["temettu"]["kez"], "artis"),
-             satir("Kendi payını geri aldı", s["geri"]["tl"], None, "artis"),
+             satir("Kendi payını geri aldı", s["geri"]["tl"], None, "artis"),      # belirsizse aşağıda düzeltilir
              satir("Bedelliyle para istedi", s["istedi"], s["bedelli"]["kez"], "uyarirenk")]
+    if s["geri"]["belirsiz"]:
+        tablo[1][1:] = [f"en az {tablo[1][1]}", tablo[1][2], "artis"] if s["geri"]["tl"] > 0 else ["okunamadı", "", "sonuk"]
+        notlar.append("Geri alım: nakit akış tablosu, KAP bildirimlerindeki işlemlerden daha büyük bir tutar gösteriyor.")
     t = s["tahsisli"]
     if t["pay"] >= 0.01:
         tablo.append(["Yeni pay sattı (tahsisli)", f"{t['kez']} kez", f"payın {ba.yuzde(t['pay'])} küçüldü", ""])
@@ -412,3 +491,7 @@ ACIKLAMA = (
     "işaret taşıyan 281 raporun 51'inden, taşımayan 1.525 raporun 69'undan sonra bir yıl içinde bedelli kararı geldi. Yani işaret "
     "varken bile çoğu şirket bedelli yapmadı; bedellilerin yarıdan fazlası da işaret yokken geldi. Hissenin yükselip düşeceğini söylemez.",
 )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

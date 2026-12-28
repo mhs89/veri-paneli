@@ -28,6 +28,18 @@ def gun(m: str) -> str:
     return f"{y}-{a}-{g}"
 
 
+def form_metni(sayfa: str) -> str:
+    """KAP bildirim sayfasından formun etiketsiz metni; bulunamazsa boş."""
+    from src.kap_anlasma import _temizle
+
+    d = _temizle(sayfa)
+    i = d.find("Yapılan Açıklama Güncelleme mi")
+    if i < 0:
+        return ""
+    son = d.find('"sendData"', i)
+    return d[max(0, i - 200): son if 0 < son - i < 20000 else i + 9000]
+
+
 def _bolum(metin: str, bas: str) -> str:
     i = metin.find(bas)
     if i < 0:
