@@ -66,7 +66,7 @@ Net kâr	1,6 mr	4,3 mr	+%176
 9 ayda kasaya giren	4,6 mr, net kârın %42 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:31.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 29.12.2026 00:36.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -143,7 +143,7 @@ keyboard_arrow_right
 Beklenen büyüme nasıl hesaplanıyor
 
 Şirket sözünü tuttu mu?kendi açıkladığı hedefler
-Sık sık geride kaldı. 2024 ve 2025 için ilk açıkladığı 6 hedefin hepsinde geride kaldı. 2026 hedefini yıl içinde düşürdü.
+Sık sık geride kaldı. 2024 ve 2025 için ilk açıkladığı 6 hedefin hepsinde geride kaldı. 2026 yurt içi satış hedefini yıl içinde düşürdü.
 2026 hedefi	İlk	Şimdi
 Yurt içi satış (bin adet)	350-370	270-290
 İhracat (bin adet)	65-75	70-80
@@ -283,7 +283,7 @@ Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saa
 Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
 +%0,7
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol +%0,2 · Dolar/TL +%0,1 · Gram altın -%1,1
+Brent petrol +%0,1 · Dolar/TL +%0,1 · Gram altın -%1,1
 Hacim
 Dönem ortalaması önceki 50 günün 0,5 katı
 keyboard_arrow_right
@@ -358,8 +358,8 @@ Mobilya ve Beyaz Eşya Satıcılarının Yeni Derdi: Ürün Kapıya Geliyor, Dai
 Haber, Gerçek Taraf, 28.12 16:43
 Dev beyaz eşya markasına siber saldırı: 18 bin müşterinin kredi kartı bilgileri çalınmış olabilir
 Haber, GZT, 28.12 12:27
-Nail Çiler’den otomotiv ihracatı uyarısı! Kocaeli’de nitelikli eleman ihtiyacını gündeme getirdi
-Haber, Bağımsız Kocaeli Gazetesi, 28.12 12:11
+Pendik'te beyaz eşya ve kombi servisi nasıl bulunur?
+Haber, Uşak Haber Merkezi, 28.12 12:14
 
 Tümü Diğer › Sektörler'de.
 
@@ -414,8 +414,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 29.12.2026 00:30, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 29.12.2026 00:35, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 3f41c67 · son güncelleme 29.12.2026 00:29 (İstanbul)
+Sürüm a2900ed · son güncelleme 29.12.2026 00:34 (İstanbul)
