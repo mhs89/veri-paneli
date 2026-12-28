@@ -1,0 +1,335 @@
+"""Ortağına ne verdi, ondan ne istedi: hisse sayfası bölümü (28.12.2026). Yalnız bilgi: puana, listelere, sepete girmez.
+
+Verdiği: nakit temettü (İş Yatırım'ın tarihli kaydı) + pay geri alımı (KAP bildirimlerindeki işlem satırları; nakit akış tablosu
+çoğu şirkette bu satırı yazmıyor). İstediği: bedelli sermaye artırımı (nominal × kullandırma fiyatı, satılamayıp iptal edilen
+düşülür). Bedelsiz para hareketi değildir, sayılmaz; tahsisli satış (belirli alıcıya) ayrı satırdır.
+
+Bekleyen bedelli bir tahmin değil, şirketin kararıdır: KAP formu (src/bedelli.py) ve İş Yatırım'ın tarihsiz kaydı birlikte.
+Bedelli işareti ise geçmişte sınanmış bir olasılıktır (config/on_kayit.yaml > ortak_para).
+
+    python -m src.ortak_para   -> data/ortak_para.json (ortak_para.yml, hafta içi akşam); ilk kayıt config/ortak_para_ilk.json.gz
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import math
+import re
+import sys
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from src import bedelli as bd, bilanco_analisti as ba
+
+KOK = Path(__file__).resolve().parent.parent
+DOSYA = KOK / "data" / "ortak_para.json"                # gizli depo; ortak_para.yml yeniler
+ILK = KOK / "config" / "ortak_para_ilk.json.gz"         # 28.12.2026 taraması (herkese açık kayıtlar)
+BAS = "2022-01-01"      # geri alım kaydı buradan başlar
+YIL = 5
+TR = timezone(timedelta(hours=3))
+AYNI = 0.02             # KAP ve İş Yatırım bedelli tutarı bu kadar yakınsa aynı artırım
+YENI = 45               # gün: kararı bu kadar yeni olan bedelliyi İş Yatırım henüz yazmamış olabilir
+ACIK = 450              # gün: bu süredir bildirimi olmayan artırım bekleyen sayılmaz
+YAKIN = 1.25            # verdiği ile istediği arasında bu kattan az fark: "birbirine yakın"
+GRUPLU = ("KRDMA", "KRDMB", "KRDMD")                    # tek şirketin üç pay grubu: temettü kaydı grup başına, toplanır
+SAYFA = 70              # KAP bir adrese ~100 sayfa verip kesiyor; kalan bildirim ertesi güne
+GERI_CEKME = re.compile(r"geri çek|vazgeç|yürürlükten kald|iptal(?:i\b| edil| etme| kararı)|olumsuz|reddedil|işlemden kald|sonlandır", re.I)
+IPTAL_KONU = "Hak Kullanım Süreç İptal"      # KAP'ın ayrı bildirimi; İş Yatırım kaydı aylarca silinmeyebiliyor (HUBVC, HUNER)
+
+# Sınama (28.12.2026): 2021-2024 yıllık raporları, sonraki 12 ay
+ISARETLI, ISARETSIZ = 0.18, 0.05
+
+
+# ---------------------------------------------------------------- kayıt
+
+def isy_sadelestir(kayitlar: list[dict]) -> list[dict]:
+    """İş Yatırım satırları -> [{g: gün|None, t: temettü TL, b: bedelli nominal, f: pay başına fiyat, h: tahsisli oranı, x: tür}]; yalnız 2019 sonrası
+    (bedelli işareti 36 ay geriye bakar) ve tarihsiz (bekleyen) olanlar."""
+    out = []
+    for r in kayitlar:
+        ms, tur = r.get("SHHE_TARIH") or 0, r.get("SHT_KODU")
+        g = datetime.fromtimestamp(ms / 1000, TR).date().isoformat() if ms > 0 else None
+        if g and g < "2019-01-01" and tur != "99":
+            continue
+        b, nom = r.get("SHHE_BDLI_TUTAR") or 0.0, r.get("SHHE_BDLI_NOM_TUTAR") or 0.0
+        o = {"g": g, "x": tur, "t": r.get("SHHE_NAKIT_TM_TUTAR") or 0.0, "b": b if tur in ("01", "03", "06", "08") or (tur == "79" and nom > 0) else 0.0,
+             "f": abs(nom) / 1000, "h": (r.get("SHHE_RHK_ORAN") or 0.0) if tur == "07" else 0.0}
+        if o["t"] or o["b"] or o["h"] or tur == "99":
+            out.append({a: v for a, v in o.items() if v or a in ("g", "x")})
+    return sorted(out, key=lambda o: o["g"] or "9999")
+
+
+def surec_ekle(sureler: list[dict], no: str, gun: str, ozet: str, form: dict) -> None:
+    """Aynı yönetim kurulu kararının bildirimlerini tek satırda toplar; sonraki bildirim yalnız dolu alanı günceller."""
+    b = form["bedelli"]
+    s = next((x for x in sureler if x["karar"] == form["karar"]), None)
+    if s is None:
+        s = {"karar": form["karar"], "ilk": gun, "tutar": [], "oran": None, "fiyat": None, "bas": None, "bitis": None, "geri": None}
+        sureler.append(s)
+    s["ilk"], yeni = min(s["ilk"], gun), gun >= s.get("son", "")
+    if yeni:
+        s.update(son=gun, no=no)
+        for a, v in (("oran", b["oran"]), ("fiyat", b["fiyat"][0] if len(b["fiyat"]) == 1 else None), ("bas", form["baslangic"]), ("bitis", form["bitis"])):
+            s[a] = v if v is not None else s[a]
+    if b["tutar"] and all(abs(b["tutar"] / x - 1) > 1e-6 for x in s["tutar"]):
+        s["tutar"].append(b["tutar"])
+    if GERI_CEKME.search(ozet or ""):
+        s["geri"] = gun
+
+
+def bildirim_turu(konu: str, ozet: str) -> str | None:
+    """s: sermaye artırımı formu, i: bedelliden vazgeçildi, g: pay geri alımı."""
+    m = (ozet or "").replace("İ", "i").replace("I", "ı").lower()
+    if (konu or "").strip() == bd.KONU:
+        return "s"
+    if (konu or "").startswith(IPTAL_KONU):
+        return None if ("tahsisli" in m or "bedelsiz" in m or "iç kaynak" in m) and "bedelli" not in m else "i"
+    if konu == "Özel Durum Açıklaması" and "bedelli" in m and GERI_CEKME.search(m):
+        return "i"
+    return "g" if (konu or "").replace("İ", "i").replace("I", "ı").lower().startswith("payların geri alınmasına ilişkin") else None
+
+
+def iptal_ekle(sureler: list[dict], gun: str) -> None:
+    """Vazgeçme bildirimi, kararı ondan önce alınmış artırımları kapatır (aynı gün alınan yeni karar açık kalır: ALKA)."""
+    for s in sureler:
+        if s["karar"] < gun:
+            s["geri"] = min(s["geri"] or gun, gun)
+
+
+def geri_alim_gunluk(metin: str) -> dict[str, list[float]]:
+    """Bildirimdeki alım satırları -> {gün: [nominal, TL]}. Program sınırını aşan ya da okunamayan bildirimden bir şey alınmaz;
+    sermaye oranıyla nominali öteki satırlara uymayan (yazım hatası) satırın günü de alınmaz."""
+    from src import geri_alim as ga
+    p = ga.coz(metin)
+    if not p["islem"] or p["alim_nominal"] is None:
+        return {}
+    islem = metin.partition(" Ek Açıklamalar ")[0].partition("Geri Alım İşlemlerinin Detayları")[2]
+    islem = re.split(r" (?:Program Süresince Elden Çıkarılan|Geri Alım İşleminin (?:Sona Ermesi|Tamamlanması)) ", islem)[0]
+    satir = [(ga._gun(m[1]), ga._sayi(m[2]), ga._sayi(m[3]), ga._sayi(m[4])) for m in
+             re.finditer(rf"({ga._GUN}) ({ga._SAYI}) ({ga._SAYI}) ({ga._SAYI})(?: ({ga._SAYI}))?(?=\s|$)", islem)]
+    olcek = sorted(n / o for _, n, o, _ in satir if n > 0 and o >= 0.001)
+    orta = olcek[len(olcek) // 2] if len(olcek) >= 3 else None
+    bozuk = {g for g, n, o, _ in satir if orta and o >= 0.001 and not 1 / 3 < n / o / orta < 3}
+    out: dict[str, list[float]] = {}
+    for g, n, _, f in satir:
+        if g not in bozuk:
+            x = out.setdefault(g, [0.0, 0.0])
+            x[0], x[1] = x[0] + n, x[1] + n * f
+    return out
+
+
+def geri_ekle(gunler: dict[str, list[float]], yeni: dict[str, list[float]]) -> None:
+    """Her bildirim eski alımları yeniden listeler: günün toplamı en yeni bildirimden alınır (şirket yazım hatasını orada düzeltir)."""
+    for g, (n, tl) in yeni.items():
+        if g >= BAS and n > 0:
+            gunler[g] = [round(n), round(tl)]
+
+
+def fiyat_ayikla(gunler: dict[str, list[float]], piyasa: dict[str, float]) -> list[str]:
+    """Pay başına bedeli o haftanın piyasa fiyatının yarısından az ya da iki katından çok olan günü siler (12,50 yerine 12.500
+    yazılmış satır), silinen günler döner. piyasa: {gün: o günkü gerçek kapanış}. Fiyatı bulunamayan gün de silinir."""
+    sil = []
+    for g, (n, tl) in gunler.items():
+        yakin = min((abs((date.fromisoformat(g) - date.fromisoformat(p)).days), p) for p in piyasa) if piyasa else (99, "")
+        if yakin[0] > 10 or not 0.5 < tl / n / piyasa[yakin[1]] < 2:
+            sil.append(g)
+    for g in sil:
+        del gunler[g]
+    return sil
+
+
+def piyasa_fiyati(kod: str, bas: str) -> dict[str, float]:
+    """Yahoo haftalık kapanışı, sonraki bölünmeler geri alınarak: {gün: o gün ekranda görünen fiyat}."""
+    import yfinance as yf
+    h = yf.Ticker(f"{kod}.IS").history(start=(date.fromisoformat(bas) - timedelta(days=12)).isoformat(), auto_adjust=False, actions=True)
+    out, kat = {}, 1.0
+    for i, (t, r) in enumerate(reversed(list(h[["Close", "Stock Splits"]].iterrows()))):
+        if r["Close"] == r["Close"]:
+            out[t.date().isoformat()] = round(float(r["Close"]) * kat, 4)
+        kat *= r["Stock Splits"] or 1.0      # bölünme gününden önceki günler için geçerli
+    return out
+
+
+def oku(yol: Path | None = None) -> dict:
+    """{tarih, isy: {kod: [...]}, surec: {kod: [...]}, geri: {kod: {gün: [nominal, TL]}}, kuyruk: [...]}; yoksa depodaki ilk kayıt, o da yoksa boş."""
+    for y in (yol,) if yol else (DOSYA, ILK):
+        try:
+            ham = y.read_bytes()
+            d = json.loads(gzip.decompress(ham) if y.suffix == ".gz" else ham)
+            if isinstance(d.get("isy"), dict):
+                return d
+        except (OSError, ValueError, EOFError, AttributeError):
+            continue
+    return {}
+
+
+def guncelle(d: dict, bugun: date, kodlar: list[str], isy, liste, form, geri, piyasa) -> dict:
+    """isy(kod) -> ham kayıtlar; liste(bas, bit) -> KAP bildirimleri [{no, kodlar, gun, tur: s|i|g, ozet}]; form/geri(no) -> metin;
+    piyasa(kod, gün) -> {gün: fiyat}: yeni geri alım satırları onunla sınanmadan yazılmaz.
+    Okunamayan hissede ve bildirimde eski kayıt kalır; bildirim ertesi koşuda yeniden denenir."""
+    d = {"isy": {}, "surec": {}, "geri": {}, "kuyruk": []} | json.loads(json.dumps(d))
+    bas = date.fromisoformat(d["tarih"]) - timedelta(days=2) if d.get("tarih") else bugun - timedelta(days=10)
+    kuyruk = {x["no"]: x for x in d["kuyruk"]}
+    gorulen = set(d.get("okunan") or [])
+    son_geri: dict[str, dict] = {}
+    for x in sorted(liste(bas, bugun), key=lambda x: int(x["no"])):
+        if x["no"] in gorulen:
+            continue
+        if x["tur"] == "i":
+            for k in x["kodlar"]:
+                iptal_ekle(d["surec"].get(k, []), x["gun"])
+            gorulen.add(x["no"])
+        elif x["tur"] == "g":        # programın son bildirimi öncekileri de içerir
+            son_geri[",".join(x["kodlar"])] = x
+        else:
+            kuyruk[x["no"]] = x
+    kuyruk |= {x["no"]: x for x in son_geri.values()}
+    d["kuyruk"], kesik = [], 0
+    for i, x in enumerate(sorted(kuyruk.values(), key=lambda x: (x["tur"] != "s", int(x["no"])))):
+        try:
+            if i >= SAYFA or kesik >= 5:
+                raise RuntimeError("sıra sonraki koşuda")
+            if x["tur"] == "s":
+                o = bd.form_oku(form(x["no"]))
+                if o is None:
+                    raise ValueError("form yok")
+                for k in x["kodlar"] if o["bedelli"] and o["karar"] else ():
+                    surec_ekle(d["surec"].setdefault(k, []), x["no"], x["gun"], x["ozet"], o)
+            else:
+                g = geri_alim_gunluk(geri(x["no"]))
+                for k in [k for k in x["kodlar"] if k in kodlar] if g else ():
+                    eski, yeni = d["geri"].get(k, {}), {}
+                    geri_ekle(yeni, g)
+                    yeni = {t: v for t, v in yeni.items() if v != eski.get(t)}
+                    if yeni:
+                        fiyat_ayikla(yeni, piyasa(k, min(yeni)))
+                        d["geri"][k] = eski | yeni
+            gorulen.add(x["no"])
+            kesik = 0
+        except Exception as e:
+            kesik += 1
+            if (bugun - date.fromisoformat(x["gun"])).days <= 60:
+                d["kuyruk"].append(x)
+            if i < SAYFA and kesik < 5:
+                print(f"[uyari] KAP {x['no']}: {type(e).__name__}: {e}", file=sys.stderr)
+    hata = 0
+    for k in kodlar:
+        try:
+            d["isy"][k] = isy_sadelestir(isy(k)) or d["isy"].get(k, [])
+            hata = 0
+        except Exception as e:
+            hata += 1
+            print(f"[uyari] temettü kaydı {k}: {type(e).__name__}", file=sys.stderr)
+            if hata >= 8:
+                break
+    d["okunan"] = sorted(gorulen, key=int)[-1500:]
+    return d | {"tarih": bugun.isoformat()}
+
+
+# ---------------------------------------------------------------- hesap
+
+def endeks(gun: str, tufe: dict[str, float]) -> float | None:
+    """Çeyrek sonu TÜFE endekslerinden günün endeksi (iki çeyrek arası sabit hızla). Son çeyrekten sonrası son çeyrek sayılır."""
+    y, a, g = int(gun[:4]), int(gun[5:7]), int(gun[8:10])
+    x = y * 4 + ((a - 1) + g / 30.5) / 3
+    i = math.floor(x)
+
+    def q(n: int) -> float | None:
+        return tufe.get(f"{n // 4}Q{n % 4 + 1}")
+    a0, a1 = q(i - 1), q(i)
+    if a0 and a1:
+        return a0 * (a1 / a0) ** (x - i)
+    son = max(tufe) if tufe else None
+    return tufe[son] if son and f"{i // 4}Q{i % 4 + 1}" > son else None
+
+
+def _ayni(a: float, l: list[float]) -> bool:
+    return any(abs(a / x - 1) <= AYNI for x in l if x)
+
+
+def bekleyen(isy: list[dict], sureler: list[dict], bugun: date) -> dict | None:
+    """Kararı alınmış, ortağın parasını henüz ödemediği (ya da ödeme süresi süren) bedelli: {karar, oran, fiyat, no, bas, bitis}."""
+    if not sureler:
+        return None
+    s = max(sureler, key=lambda s: (s["karar"], s["son"]))
+    b = bugun.isoformat()
+    if s["geri"] or (bugun - date.fromisoformat(s["son"])).days > ACIK:
+        return None
+    tarihli = [r for r in isy if r["g"] and r["g"] >= s["karar"] and (r.get("b") or 0) > 0 and _ayni(r["b"], s["tutar"])]
+    bas = s["bas"] or (tarihli[0]["g"] if tarihli else None)
+    if bas and bas <= b:
+        if not s["bitis"] or s["bitis"] < b:
+            return None
+    elif not bas and not any(not r["g"] and _ayni(r.get("b") or 0.0, s["tutar"]) for r in isy) and (bugun - date.fromisoformat(s["son"])).days > YENI:
+        return None      # iki kaynaktan biri doğrulamıyor: bitmiş ya da vazgeçilmiş olabilir
+    if s["oran"] is None or s["fiyat"] is None:
+        return None
+    return {a: s[a] for a in ("karar", "oran", "fiyat", "no", "bitis")} | {"bas": bas}
+
+
+def isaretler(k: dict | None, c: float | None, isy: list[dict], bugun: date) -> list[str] | None:
+    """Bedelli işaretleri (ön kayıtlı tanım, son 12 ay ve son bilanço): vade | nakit | ozkaynak | gecmis. Ölçülemeyen ikiden çoksa None."""
+    from src import borc_kaynagi as bk, borc_ozeti as bo
+    son = (k or {}).get("son")
+    if not son or son.get("bicim") != "genel" or not son.get("bil"):
+        return None
+    b = son["bil"]
+
+    def akim(kalemler: tuple[str, ...], is_mi: bool = False):
+        def oku_(o, donem):
+            a = ((o or {}).get("nakit_akis") or {}).get(donem)
+            if not a or a.get("cfo") is None or (is_mi and a.get("sermaye_ihtiyaci") is None):
+                return None
+            return a["cfo"] - a["sermaye_ihtiyaci"] - bk._t(a, "faiz_o", "faiz_gelir_o") if is_mi else a["cfo"] + bk._t(a, *kalemler)
+        return bk._on_iki_ay(k, c, oku_)
+    kasa, kisa = None if b.get("nakit") is None else b["nakit"] + b["fin_yatirim"], b["borc_kv"] + b["borc_uv_kv"]
+    is12, serbest = akim((), True), akim(("yatirim", "yatirim_satis", "gayrimenkul", "gayrimenkul_satis", "faiz_f", "faiz_gelir_f", "faiz_gelir_i"))
+    oz = b.get("ozkaynak_toplam") if b.get("ozkaynak_toplam") is not None else b.get("ozkaynak")
+    esik = (bugun - timedelta(days=1096)).isoformat()
+    o = {"vade": None if kasa is None else False if kisa <= 0 or kasa >= kisa else None if is12 is None else (kasa + is12) / kisa < bo.VADE_KOTU,
+         "nakit": None if kasa is None or serbest is None else serbest < 0 and kasa < -serbest,
+         "ozkaynak": None if oz is None or not b.get("varlik") else oz / b["varlik"] < 0.20,
+         "gecmis": any(r["g"] and esik < r["g"] <= bugun.isoformat() and (r.get("b") or 0) > 0 for r in isy)}
+    return None if sum(v is None for v in o.values()) > 2 else [a for a, v in o.items() if v]
+
+
+ISARET_ADI = {"vade": "bir yılda ödeyeceği borcu kasası ve kazancı karşılamıyor", "nakit": "kasası bir yıllık nakit açığından az",
+              "ozkaynak": "özkaynağı varlıklarının beşte birinden az", "gecmis": "son 3 yılda zaten bedelli yaptı"}
+
+
+def hesapla(kod: str, d: dict, k: dict | None = None, c: float | None = None, tufe: dict[str, float] | None = None, bugun: date | None = None) -> dict:
+    """{durum: tamam|yok, verdi, istedi, temettu: {tl, kez}, geri: {tl}, bedelli: {tl, kez, son}, tahsisli: {kez, pay}, halka, bekleyen,
+    isaret: [ad]|None, reel: bool}. Tutarlar son çeyreğin parasıyla; endeks yoksa kendi gününün parasıyla (reel False)."""
+    bugun = bugun or date.today()
+    gruplar = GRUPLU if kod in GRUPLU else (kod,)
+    if not d or not all(g in d.get("isy", {}) for g in gruplar):
+        return {"durum": "yok"}
+    b, basla = bugun.isoformat(), max(BAS, (bugun - timedelta(days=365 * YIL + 1)).isoformat())
+    hepsi = [r for g in gruplar for r in d["isy"][g]]
+    halka = max((r["g"] for r in hepsi if r["x"] == "99" and r["g"]), default=None)
+    if halka and halka > basla:
+        basla = halka
+    else:
+        halka = None
+    tufe = tufe or {}
+    son = tufe[max(tufe)] if tufe else None
+
+    def bugunku(g: str, v: float) -> float:
+        e = endeks(g, tufe) if son else None
+        return v * son / e if e else v
+    pencere = [r for r in hepsi if r["g"] and basla <= r["g"] <= b]
+    tem = [r for r in pencere if r.get("t")]
+    bed = [r for r in pencere if r.get("b")]
+    geri = {g: v[1] for ad in gruplar for g, v in (d["geri"].get(ad) or {}).items() if basla <= g <= b}
+    tah = [r["h"] for r in pencere if r.get("h")]
+    out = {"durum": "tamam", "temettu": {"tl": sum(bugunku(r["g"], r["t"]) for r in tem), "kez": len({r["g"] for r in tem})},
+           "geri": {"tl": sum(bugunku(g, v) for g, v in geri.items())},
+           "bedelli": {"tl": sum(bugunku(r["g"], r["b"] * (r.get("f") or 1.0)) for r in bed), "kez": len({r["g"] for r in bed if r["b"] > 0}),
+                       "son": max((r["g"] for r in bed if r["b"] > 0), default=None)},
+           "tahsisli": {"kez": len(tah), "pay": 1 - 1 / math.prod(1 + h / 100 for h in tah)},
+           "halka": halka, "reel": son is not None, "basla": basla}
+    out["verdi"], out["istedi"] = out["temettu"]["tl"] + out["geri"]["tl"], out["bedelli"]["tl"]
+    out["bekleyen"] = bekleyen(d["isy"][gruplar[0]], [s for g in gruplar[:1] for s in d["surec"].get(g, [])], bugun)
+    out["isaret"] = None if out["bekleyen"] else isaretler(k, c, hepsi, bugun)
+    return out
