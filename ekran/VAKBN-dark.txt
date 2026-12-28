@@ -1,0 +1,335 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+VAKBN
+26,58 TL −%0,4
+Banka
+– / 5 puan
+Veri yetersiz. Fiyatı adil değer aralığının içinde.
+Adil değerTL, belirsizlik düşük
+fiyat 26,6
+21,3
+44,6
+Neden alınır
++
+Geliri asıl işinden geliyor
++
+F/K sektörüne göre düşük
+Neden alınmaz
+−
+Özkaynak kârlılığı enflasyonun altında
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Özkaynak kârlılığı	%19	enflasyonun (%30) üstüne çıkarsa
+Fiyat (TL)	26,6	44,6 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Geliri asıl işinden geliyor; ama özkaynak kârlılığı enflasyonun altında.
+
+TL	Geçen yıl	Bu yıl	Fark
+Net faiz (kâr payı) geliri	39,6 mr	69,4 mr	+%35
+Ücret ve komisyon geliri	20,3 mr	26,1 mr	−%1
+Net kâr	13,9 mr	18,1 mr	%0
+Gelirin kaynağı	%90 kadarı faiz ve komisyondan
+Özkaynak kârlılığı	yıllık %19, enflasyon %30
+Borç, nakit akışı	bankada uygun ölçü değil
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 05.11.2026, son bakış 28.12.2026 23:37.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+20
+40
+60
+80
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi ama yeni pay çıkarıp payını küçülttü.
+	TL	Piyasa değerinin
+Temettü verdi	yok	
+Payını geri aldı	4,1 mr	%2
+Bedelli istedi	yok	
+Tahsisli pay sattı	2 kez	payın %61 küçüldü
+
+Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: finans şirketinin kârı bu hesaba uymuyor.
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+30
+40
+25
+35
+En yüksek 42,22
+En düşük 26,10
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+200 günlük ortalama	31,88	+%20
+40 haftalık ortalama	31,67	+%19
+50 günlük ortalama	30,30	+%14
+Direnç	30,10	+%13
+Direnç	29,20	+%10
+Direnç	28,08	+%6
+Şu an	26,58	
+Destek	24,56	−%8
+Destek	21,38	−%20
+Destek	19,92	−%25
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 24,56 ile 25,54 TL
+Haftalık RSI	38, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%12; fiyat 1 ay önce aralığın içinde, şimdi aralığın içinde.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+20 mn
+40 mn
+60 mn
+80 mn
+
+Son gün hacmi ortalamanın 0,9 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %34 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 37,9 mn adet, ortalama 43,0 mn. Ortalamanın çok üstündeki 1 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 28.12.2026
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 23.12.2026
+BIST Pay Endeksleri
+KAP, 19.12.2026
+Borçlanma Araçları, Yatırım Fonları ve Varant İtfa/Kupon/Getiri/ Nakdi Uzlaşı Ödeme İşlemleri
+KAP, 18.12.2026
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 18.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (15 tane daha)
+
+Haber başlıkları (son 14 gün)
+BofA'dan 1.12 Milyar TL Alım: ASELS, KTLEV, VAKBN Hisseleri Toplandı
+Haber, Finans Hattı, 24.12 18:30
+VAKBN VAKIFLAR BANKASI Haberleri ve KAP Açıklamaları
+Haber, Uzmanpara, 23.12 18:10
+VakıfBank (VAKBN) hissesi teknik analizi
+Haber, Borsamatik, 22.12 12:46
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%0,4. Belirgin bir hareket yok (−%0,4). Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse Brent %10 düşünce ortalama +%1,7 ve dolar %10 artınca ortalama −%72,1 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 28.12.2026, kapanış 26,58 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,13
+−%0,3
+Sektör
+6 benzer hissenin ortancası -%0,8
+−%0,5
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%0,4
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,4 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 1,0 katı
+keyboard_arrow_right
+
+Dönemin olayları (1, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+11 kurum: 10 al, 1 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	43,90	+%65
+En yüksek	54,20	+%104
+En düşük	30,70	+%16
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+20
+30
+40
+50
+54,20
+43,90
+30,70
+Aracı kurum analizleri, son 3 ay
+Phillip Capital Endeks Üstü Get.
+18.12.2026 · rapor ↗
+Hedef 48,70 · +%83
+Gedik Yatırım Endeks Üstü Get.
+15.12.2026 · rapor ↗
+Hedef 41,70 · +%57
+İş Yatırım Al
+01.12.2026 · rapor ↗
+Hedef 45,00 · +%69
+Garanti BBVA Endeks Üstü Get.
+30.11.2026 · rapor ↗
+Hedef 51,00 · +%92
+Yapı Kredi Yatırım Al
+30.11.2026 · rapor ↗
+Hedef 40,50 · +%52
+keyboard_arrow_right
+
+Diğer kurumlar (6 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörBanka
+Banka endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Banka endeksi son 3 ayda BIST 100'ü %5 geçti.
+TCMB faiz indirimi ve düşen enflasyon olumlu (marj, kredi büyümesi)
+Sert TL değer kaybı ve siyasi kriz olumsuz (risk primi, yabancı çıkışı)
+Kredi büyüme sınırları / makroihtiyati düzenlemeler olumsuz
+Faiz düşüşünden olumlu etkilenme eğiliminde: mevduat maliyeti kredi getirisinden hızlı düştüğü için faiz marjı genişler, kredi talebi artar. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Kıbrıs bankacılık sektörü siber saldırılara karşı hazırlıklı
+Haber, ΚΥΠΕ, 28.12 14:44
+Bankaların TL mevduat faizleri güncellendi: 1 milyon TL'nin 32 günlük net getirisi değişti
+Haber, Haber3, 28.12 13:22
+Mevduat faizleri yükseldi! 2 milyon TL'nin mevduat faizi getirisi belli oldu
+Haber, Afyon Ana Haber, 28.12 13:21
+Haftanın Yıldızı Sektörler ve Hisseleri
+Haber, Borsa Gundem, 28.12 10:55
+Socgen: Japonya'da sert düşen savunma ve banka hisseleri 2027'de TOPIX'i geride bırakabilir
+Haber, Para Ajansı, 28.12 10:30
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+KAP faaliyet konusu alınamadı.
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	VAKBN	Sektör ortancası
+F/K	3,27	5,30
+PD/DD	0,70	0,95
+FD/FAVÖK	geçerli değil	–
+Özkaynak kârlılığı (%)	23,73	18,96
+Temettü verimi (%)	–	2,18
+Piyasa değeri	263,6 milyar TL
+Defter değeri (pay başı, TL)	37,84
+Hisse başı kâr (son 4 çeyrek, TL)	8,12
+Ödenmiş sermaye	9,9 milyar TL
+Fiili dolaşım	%5,8
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr). Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz.
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	4,5
+Kârlılık ve kalite	veri yok
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	3,0
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	3,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: veri yetersiz
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 23:34, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm f9de5f2 · son güncelleme 28.12.2026 23:31 (İstanbul)
