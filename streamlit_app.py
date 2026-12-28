@@ -302,6 +302,7 @@ st.markdown(
     .neden {padding: 7px 0 7px 22px; position: relative; border-bottom: 1px solid var(--cizgi); font-size: .95rem;
         line-height: 1.4;}
     .neden i {position: absolute; left: 2px; font-style: normal; font-weight: 800;}
+    .borcdurum {font-size: 1.05rem; line-height: 1.5; margin: 2px 0 10px;}
     .neden.iyi i {color: var(--yesil);} .neden.zayif i {color: var(--kirmizi);}
     .neden small {color: var(--gri); font-size: .8rem;}
     </style>
@@ -1528,6 +1529,14 @@ def _fmt(v, basamak=2):
     return "–" if v is None or (isinstance(v, float) and pd.isna(v)) else f"{v:.{basamak}f}".replace(".", ",")
 
 
+def sektor_bicimi(t: pd.DataFrame, bicim: dict, vurgula):
+    """Özkaynağı eksi satırda PD/DD ve ROE sayı yerine "özkaynak eksi" (NETAS −20,17 ve %31 görünüyordu, 28.12.2026)."""
+    s = t.style.apply(vurgula, axis=1).format(bicim, na_rep="–")
+    eksi = t.index[pd.to_numeric(t["PD/DD"], errors="coerce") <= 0] if "PD/DD" in t else []
+    kolon = [c for c in ("PD/DD", "ROE %") if c in t]
+    return s.format(lambda v: sr.EKSI_HUCRE, subset=pd.IndexSlice[list(eksi), kolon]) if len(eksi) else s
+
+
 def sektor_tablosu_goster(r: sr.Rapor) -> None:
     if r.sektor_tablosu.empty:
         st.info("Sektör tablosu alınamadı.")
@@ -1553,7 +1562,7 @@ def sektor_tablosu_goster(r: sr.Rapor) -> None:
     if "F/K" in bicim:   # zarar eden şirkette negatif F/K yerine "Zararda"
         bicim["F/K"] = lambda v: "–" if pd.isna(v) else ("Zararda" if v <= 0 else f"{v:,.2f}")
     bicim["Piy. değ. (mn TL)"] = "{:,.0f}"
-    st.dataframe(t.style.apply(vurgula, axis=1).format(bicim, na_rep="–"), use_container_width=True)
+    st.dataframe(sektor_bicimi(t, bicim, vurgula), use_container_width=True)
 
 
 def bilanco_rakamlari(b: dict) -> None:
@@ -2721,7 +2730,7 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
 
     analiz = (dosya or {}).get("analiz")
     kalan = ""
-    for baslik, liste, sinif, bos in zip(("Neden alınır", "Neden alınmaz"), dosya_gerekceleri(kod, r, analiz),
+    for baslik, liste, sinif, bos in zip(("Neden alınır", "Neden alınmaz"), dosya_gerekceleri(kod, r, analiz, ((dosya or {}).get("borc") or {}).get("ozet")),
                                          ("iyi", "zayif"), (hd.YOK_ALMA, hd.YOK_ALMAMA)):
         bolum(baslik)
         ilk = hd.sec(liste)
@@ -2998,7 +3007,10 @@ def borc_bolumu(dosya: dict | None) -> None:
     if b["durum"] != "tamam":
         st.caption(b["neden"])
         return
-    st.markdown(f"**{b['yon']}**" + (f"\n\n{b['sonuc']}" if b["sonuc"] else ""))
+    st.markdown(he.durum_html(b["ozet"]), unsafe_allow_html=True)
+    if kosul := he.kosul_satirlari(b["ozet"]):
+        tablo(kosul)
+    st.markdown(f"{b['yon']} {b['sonuc']}".strip())
     if b["tablo"]:
         tablo(he.borc_tablosu(b["tablo"]), ["TL", *b["tablo"]["basliklar"]])
         st.caption(" ".join([bk.TABLO_NOTU, *b["notlar"]]))
@@ -3006,6 +3018,8 @@ def borc_bolumu(dosya: dict | None) -> None:
     if satirlar:
         tablo(he.metin_satirlari(satirlar))
     bolum("Yatırımın durumu")
+    if b["yatirim_ozet"]:
+        st.markdown(f"<div class='borcdurum'><b class='{b['yatirim_ozet']['renk']}'>{b['yatirim_ozet']['metin']}</b></div>", unsafe_allow_html=True)
     tablo(he.metin_satirlari(b["yatirim"]))
     if b["takvim"]:
         from src.kap_bilanco import URL
@@ -3120,6 +3134,8 @@ def oranlar_bolumu(kod: str, r) -> None:
             yazi = "zararda"
         elif ad == "fd_favok" and (finans or sektor in sr.FAVOKSUZ_SEKTORLER):
             yazi = "geçerli değil"
+        elif ad in ("pddd", "roe") and (o.get("pddd") or r.oranlar.get("pddd") or 0) < 0:
+            yazi = sr.EKSI_HUCRE
         else:
             yazi = _fmt(deger)
         satirlar.append([{"roe": "Özkaynak kârlılığı (%)", "temettu": "Temettü verimi (%)"}.get(ad, sr.ORAN_ADLARI[ad]),
@@ -5559,9 +5575,10 @@ def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     if not kayit or d is not kayit[0]:
         yerel_kaydet(ad, d)
     tms29_hazirla()
-    return {"analiz": ba.analiz(kod, d["k"], sektor, tms29.carpan), "zaman": d["zaman"],
+    analiz = ba.analiz(kod, d["k"], sektor, tms29.carpan)
+    return {"analiz": analiz, "zaman": d["zaman"],
             "borc": bk.hesapla(kod, d["k"], sektor, tms29.carpan, doviz=doviz_borcu.hisse(doviz_borcu.kayit_oku(), kod, (d["k"] or {}).get("no")),
-                               takvim=kap_yatirim.hisse(y, kod, datetime.now(TR_SAAT).date()) if (y := kap_yatirim.oku()) else None)}
+                               takvim=kap_yatirim.hisse(y, kod, datetime.now(TR_SAAT).date()) if (y := kap_yatirim.oku()) else None, analiz=analiz)}
 
 
 DOSYA_ILK, DOSYA_BEKLE = 3, 20   # sn; ikinci bekleme sırasında sayfanın geri kalanı görünür
@@ -5576,9 +5593,9 @@ def dosya_al(kod: str, sektor: str | None, bekle: float = DOSYA_BEKLE) -> dict |
         return None
 
 
-def dosya_gerekceleri(kod: str, r, analiz: dict | None = None) -> tuple[list[dict], list[dict]]:
-    """(alma, almama) gerekçeleri, önem sırasıyla. Fiyatın adil değere göre yeri burada yazmaz: üstteki çubukta."""
-    from src import bilanco_analisti as ba, hisse_dosyasi as hd
+def dosya_gerekceleri(kod: str, r, analiz: dict | None = None, borc_ozet: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """(alma, almama) gerekçeleri, önem sırasıyla. borc_ozet: borç bölümünün durumu; "Neden alınır" onunla çelişmez. Fiyatın adil değere göre yeri burada yazmaz: üstteki çubukta."""
+    from src import bilanco_analisti as ba, borc_ozeti, hisse_dosyasi as hd
 
     k, bicak = {}, False
     try:
@@ -5598,9 +5615,10 @@ def dosya_gerekceleri(kod: str, r, analiz: dict | None = None) -> tuple[list[dic
     oranlar = [] if eski else r.oran_maddeleri
     if ba.listede_mi(kod):   # kaynağın yıl sonu kârı bu şirketlerde şişkin: son 12 aya dayanan ucuzluk gerekçe yazılmaz
         oranlar = [m for m in oranlar if m.baslik not in ("F/K", "FD/FAVÖK")]
-    return hd.adaylar([] if eski else r.bilanco_maddeleri, oranlar, analiz, elendi,
-                      sr.skor_uyarilari(r.skor) if r.skor else [],
-                      (k.get("tedbir_baslik") or "") if k.get("tedbir") else None, bicak, geri_alim)
+    alma, almama = hd.adaylar([] if eski else r.bilanco_maddeleri, oranlar, analiz, elendi,
+                              sr.skor_uyarilari(r.skor) if r.skor else [],
+                              (k.get("tedbir_baslik") or "") if k.get("tedbir") else None, bicak, geri_alim)
+    return [g for g in alma if not borc_ozeti.celisir(g, borc_ozet)], almama
 
 
 # ---------------------------------------------------------------- sektörler

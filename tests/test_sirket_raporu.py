@@ -337,3 +337,11 @@ def test_eksi_ozkaynakta_pddd_ucuz_sayilmaz():
         assert m.durum == "zayif" and "Özkaynağı eksi" in m.metin
         assert hd.madde_gerekceleri([m], "iyi") == []
         assert hd.madde_gerekceleri([m], "zayif")[0]["kisa"] == "özkaynağı eksi: borçları varlıklarından fazla"
+
+
+def test_ozkaynagi_eksi_sirketin_karliligi_ortancaya_ve_siraya_girmez():
+    """NETAS, 28.12.2026: özkaynağı eksi, ama kâr / özkaynak %31 çıkıyordu (tabloda PD/DD −20,17)."""
+    d = pd.DataFrame({"pddd": [-20.17, 1.0, 2.0, 3.0, 4.0], "roe": [31.0, 5.0, 10.0, 15.0, 20.0], "fk": [5.0] * 5}, index=list("ABCDE"))
+    assert sr.sektor_medyanlari(d)["roe"] == 12.5 and sr.sektor_medyanlari(d)["pddd"] == 2.5
+    assert "roe" not in sr.sektor_siralamasi("A", d) and "pddd" not in sr.sektor_siralamasi("A", d)
+    assert sr.sektor_medyanlari(d.drop(columns="pddd"))["roe"] == 15.0

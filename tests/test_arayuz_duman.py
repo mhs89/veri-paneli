@@ -356,10 +356,19 @@ def test_hisse_sayfasinda_borcun_kaynagi(sahte_veri, monkeypatch):
         o["ek"] = NETAS["son"]["ek"]
     monkeypatch.setattr(kb, "topla", lambda *a, **kw: k)
     metin = _sayfa_metni(_hisse_uygulamasi())
-    for parca in ("Borcun kaynağı<", "Yatırımın durumu<", "Kasadan geçmeyen<", "Bir yıl içinde ödenecek", "<td>Borç yükü<", bk.TABLO_NOTU):
-        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    for parca in ("Borcun kaynağı<", "Yatırımın durumu<", "Kasadan geçmeyen<", "class='borcdurum'><b class='", "<td>Borç yükü<", bk.TABLO_NOTU):
+        assert metin.count(parca) == 1 + (parca.startswith("class") and "Büyüme yatırımı" in metin), (parca, metin.count(parca))
+    assert metin.count("Bir yıl içinde ödenecek") + metin.count("Bir yılda ödeyeceği") == 1        # aynı rakam iki yerde yazmaz
     assert "Net borç (yıl sonuna göre)" not in metin
     st.cache_data.clear()
+
+
+def test_sektor_tablosunda_ozkaynagi_eksi_hisse(sahte_veri):
+    """PD/DD −20,17 ve ROE %31 yerine "özkaynak eksi" (NETAS, 28.12.2026)."""
+    app = _uygulama_modulu() if "_uygulama_modulu" in globals() else __import__("streamlit_app")
+    t = pd.DataFrame({"PD/DD": [-20.17, 1.5], "ROE %": [31.03, 9.0]}, index=["NETAS", "LOGO"])
+    h = app.sektor_bicimi(t, {"PD/DD": "{:,.2f}", "ROE %": "{:,.2f}"}, lambda s: [""] * len(s)).to_html()
+    assert h.count("özkaynak eksi") == 2 and "-20.17" not in h and "31.03" not in h and "1.50" in h and "9.00" in h
 
 
 def test_eski_ya_da_okunamayan_bilanco_yorumlanmaz(sahte_veri, monkeypatch):

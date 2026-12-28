@@ -404,6 +404,8 @@ def sektor_sirasi(kod: str, evren_df: pd.DataFrame | None) -> dict:
         s = pd.to_numeric(grup[sutun], errors="coerce").dropna()
         if dusuk_iyi:
             s = s[s > 0]
+        elif sutun == "roe" and "pddd" in grup:      # özkaynağı eksi şirketin kârlılık oranı anlamsız (NETAS, 28.12.2026)
+            s = s[~(pd.to_numeric(grup["pddd"], errors="coerce").loc[s.index] <= 0)]
         if kod not in s.index or len(s) < 5:   # 5'ten az şirkette sıra yanıltıcı (TTKOM analizi, 12.12.2026)
             continue
         sira = int(s.rank(ascending=dusuk_iyi, method="min")[kod])

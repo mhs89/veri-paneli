@@ -169,6 +169,14 @@ def tek_kaynak(oranlar: pd.DataFrame, evren_df: pd.DataFrame | None) -> pd.DataF
     return o
 
 
+def eksi_ozkaynak(oranlar: pd.DataFrame) -> pd.Series:
+    """PD/DD'si eksi, yani özkaynağı eksi satırlar. Orada kârlılık (kâr / özkaynak) anlamsızdır: zarar edenin oranı artı,
+    kâr edeninki eksi çıkar (NETAS %31, 28.12.2026)."""
+    if "pddd" not in oranlar:
+        return pd.Series(False, index=oranlar.index)
+    return pd.to_numeric(oranlar["pddd"], errors="coerce") <= 0
+
+
 def sektor_medyanlari(oranlar: pd.DataFrame) -> dict[str, float | None]:
     """Sektör medyanı. F/K, PD/DD, FD/FAVÖK'te zarar eden/negatif değerler hariç tutulur."""
     sonuc = {}
@@ -179,6 +187,8 @@ def sektor_medyanlari(oranlar: pd.DataFrame) -> dict[str, float | None]:
         s = oranlar[ad].dropna()
         if ad in ("fk", "pddd", "fd_favok"):
             s = s[s > 0]
+        if ad == "roe":
+            s = s[~eksi_ozkaynak(oranlar).loc[s.index]]
         sonuc[ad] = float(s.median()) if len(s) else None
     return sonuc
 
@@ -491,6 +501,7 @@ def _sayi_metni(v: float | None, basamak: int = 1) -> str:
 
 
 EKSI_OZKAYNAK = "Özkaynağı eksi"
+EKSI_HUCRE = "özkaynak eksi"
 
 
 def oran_yorumu(ad: str, deger: float | None, medyan: float | None, esik: float) -> Madde:
@@ -867,8 +878,7 @@ def sektor_siralamasi(kod: str, tablo_tum: pd.DataFrame) -> dict:
         if ad not in tablo_tum or kod not in tablo_tum.index or pd.isna(tablo_tum.at[kod, ad]):
             continue
         s = tablo_tum[ad].dropna()
-        if ad != "roe":
-            s = s[s > 0]
+        s = s[~eksi_ozkaynak(tablo_tum).loc[s.index]] if ad == "roe" else s[s > 0]
         if kod not in s.index:
             continue
         sirali = s.sort_values(ascending=artan)
@@ -977,7 +987,8 @@ def olustur(kod: str, oranlar: pd.DataFrame | None = None, sektor_listesi: list[
     if bil.empty:
         r.uyarilar.append("Bilanço alınamadı.")
     r.bilanco = bilanco_ozeti(bil, gy, gc, r.banka) if not bil.empty else {}
-    r.bilanco_maddeleri = bilanco_yorumu(r.bilanco, r.oranlar.get("roe"), r.medyanlar.get("roe"),
+    roe = None if (r.oranlar.get("pddd") or 0) < 0 else r.oranlar.get("roe")      # özkaynak eksiyse kârlılık oranı anlamsız
+    r.bilanco_maddeleri = bilanco_yorumu(r.bilanco, roe, r.medyanlar.get("roe"),
                                          enflasyon, ayar["bilanco_esikleri"], r.banka, r.sektor)
     if not r.banka and r.sektor not in FINANS_SEKTORLERI:
         r.bilanco_maddeleri += nakit_ve_faaliyet_maddeleri(satir)
