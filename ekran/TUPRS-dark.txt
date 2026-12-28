@@ -1,0 +1,354 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+TUPRS
+351,00 TL +%1,7
+Kimya, petrol, plastik
+3,7 / 5 puan
+Kriterlere uyuyor. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik yüksek
+fiyat 351
+566
+688
+Aralığa katılmayan sonuç: Net kâra göre 970 TL (fiyattan +%176) ve faaliyet kârı ve borca göre 1.446 TL (fiyattan +%312). Fiyattan aşırı uzak olduğu için sayılmadı; aralık yalnız bir yönteme dayanıyor.
+Neden alınır
++
+Ana iş kârı artıyor
++
+Net kâr artıyor
++
+F/K sektörüne göre düşük
+Neden alınmaz
+−
+PD/DD sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net nakit	204 mr	biterse
+Ana iş kâr marjı	%17,7	%7,4 altına inerse
+Fiyat (TL)	351	688 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana iş kârı artıyor ve 9 aylık kârı nakitle destekleniyor.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	286 mr	474 mr	+%66
+Ana iş kârı	21,1 mr	84,0 mr	4,0 katı
+Net kâr	15,8 mr	68,7 mr	4,4 katı
+9 ay kârı	ana işten
+9 ayda kasaya giren	206 mr, net kârın %169 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 06.11.2026, son bakış 28.12.2026 21:45.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+100
+50
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Rahat. Ana iş kârı artıyor ve nakdi borcundan fazla.
+Net borcu yok, 204 milyar TL net nakdi var (2024 sonunda 88,8 milyar TL net nakit vardı).
+Borç yükü	yok, nakdi borcundan fazla
+Bir yıl içinde ödenecek	borcun %20 kadarı, 10,4 mr; kasada 255 mr
+Yatırımın durumu
+Büyüme yatırımı yapıyor, kazancı da 2024 yılına göre arttı.
+Son 12 ay yatırım	34,1 mr, amortismanın 1,8 katı
+Yıllık FAVÖK	2024 yılında 82,5 mr, şimdi 182 mr: +%120 (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Fiyat, kârın geçmiştekinden hızlı küçüleceğini varsayıyor.
+Fiyatın istediği, en az	−⁠%11 ile −⁠%5 arası
+Kârın 2022'den beri yaptığı	−⁠%3
+Satışların 2022'den beri yaptığı	−⁠%10
+
+Bugünkü TL ile net kâr: 2022'de 144 mr, 2023'te 126 mr, son 12 ayda 130 mr. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+200
+300
+400
+En yüksek 417,25
+En düşük 183,10
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	424,25	+%21
+Şu an	351,00	
+50 günlük ortalama	340,70	−%3
+40 haftalık ortalama	315,63	−%10
+Destek	313,25	−%11
+200 günlük ortalama	311,75	−%11
+Destek	213,80	−%39
+Destek	182,40	−%48
+Alım bölgesi mi?	Henüz değil: trend yukarı ama fiyat desteğin epey üstünde.
+Giriş zamanı	Giriş koşulları sağlanıyor. Bölge 313,25 ile 325,78 TL
+Haftalık RSI	54, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%6; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+10 mn
+20 mn
+30 mn
+
+Son gün hacmi ortalamanın 0,8 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %36 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 13,7 mn adet, ortalama 17,7 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Faaliyetlerin Kısmen veya Tamamen Durdurulması ya da İmkansız Hale Gelmesi
+KAP, 28.12.2026
+Kredi Derecelendirmesi
+KAP, 28.12.2026, Kredi notu
+Kredi Derecelendirmesi
+KAP, 28.12.2026, Kredi notu
+Borsada İşlem Gören Tipe Dönüşüm Duyurusu
+KAP, 28.12.2026
+Borsada İşlem Gören Tipe Dönüşüm Duyurusu
+KAP, 22.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (5 tane daha)
+
+Haber başlıkları (son 14 gün)
+ASELS, THYAO ve TUPRS dahil 20 hisse için hedef fiyat
+Haber, Paratic Haber, 28.12 20:09
+Tüpraş (TUPRS) İzmit'te Üretime Ara Veriyor: Detaylar Belli Oldu
+Haber, Finans Hattı, 28.12 18:55
+Tüpraş (TUPRS) İzmit Rafinerisi fuel oil dönüşüm tesisi 45 gün duracak
+Haber, Rota Borsa, 28.12 18:50
+JCR Avrasya, Tüpraş’ın (TUPRS) notunu AAA olarak teyit etti
+Haber, Paratic Haber, 28.12 18:27
+Borsa İstanbul düşüşle kapandı: TUPRS ve ASTOR’da nakit...
+Haber, Hisse.net, 28.12 18:24
+keyboard_arrow_right
+
+Önceki haberler (10 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%1,7. Yükselişin (+%1,7) çoğu şirkete özel. Dönemdeki önemli olaylar: 28.12 Kredi Derecelendirmesi; 28.12 Faaliyetlerin Kısmen veya Tamamen Durdurulması ya da İmkansız Hale Gelmesi; 28.12 ASELS, THYAO ve TUPRS dahil 20 hisse için hedef fiyat. Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse Brent %10 düşünce ortalama −%5,1 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 28.12.2026, kapanış 351,00 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,51
+−%0,1
+Sektör
+Borsada başka rafineri yok; BIST'in 'Kimya, petrol, plastik' sektöründeki SASA, PETKM gibi şirketler farklı iş yapar. Sektör payı hesaplanmadı.
+%0,0
+Emtia/makro
+Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saatlerde kapanır.
+–
+Şirkete özel
+Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
++%1,8
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,0 · Dolar/TL +%0,1 · Gram altın -%1,3
+Hacim
+Dönem ortalaması önceki 50 günün 0,7 katı
+keyboard_arrow_right
+
+Emtia ve sektör başlıkları (20; bağlam, neden sayılmaz)
+
+keyboard_arrow_right
+
+Dönemin olayları (19, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+13 kurum: 10 al, 0 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	450,89	+%28
+En yüksek	510,00	+%45
+En düşük	261,00	−%26
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+200
+300
+400
+500
+510,00
+450,89
+261,00
+Aracı kurum analizleri, son 3 ay
+Gedik Yatırım End. Paralel Get.
+22.12.2026 · rapor ↗
+Hedef 485,00 · +%38
+Deniz Yatırım Al
+01.12.2026 · rapor ↗
+Hedef 494,00 · +%41
+Tacirler Yatırım Al
+01.12.2026 · rapor ↗
+Hedef 481,00 · +%37
+Garanti BBVA End. Paralel Get.
+30.11.2026 · rapor ↗
+Hedef 403,60 · +%15
+Ziraat Yatırım Al
+11.11.2026 · rapor ↗
+Hedef 490,00 · +%40
+keyboard_arrow_right
+
+Diğer kurumlar (8 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörKimya, petrol, plastik
+Kimya, petrol, plastik endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Petrol fiyatı ve rafineri marjları belirleyici
+Doğalgaz/enerji maliyeti artışı olumsuz
+Sektör haberleri (son 7 gün)
+Portekiz'de akaryakıt fiyatları bu hafta iki kez artacak: karbon vergisi güncellemesi
+Haber, Euronews.com, 28.12 17:39
+***PETKM*** (ANALİZ- Petrokimya Marjı Değerlendirmesi (Ahlatcı Yatırım))
+Haber, Uzmanpara, 28.12 17:35
+Güney Pars Gelecek Yıl Tam Kapasiteye Dönecek / Ham Madde İhracatından Geçiş
+Haber, Tasnim, 28.12 17:24
+Portekiz'de akaryakıt fiyatları bu hafta iki kez artacak: Karbon vergisi güncelleniyor
+Haber, Euronews.com, 28.12 16:09
+Alanya akaryakıt fiyatları 28 Aralık 2026: Benzin 79,59 TL
+Haber, Yeni Alanya, 28.12 16:04
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Şirket; tabi olduğu mevzuat uyarınca ilgili kurum ve kuruluşlardan gerekli izin, lisans vb.nin alınması kaydıyla, her çeşit ham petrol, petrol ürünleri ve kimyasal ürünleri temin ve rafine etmek, üretilen ve ithal…
+
+Brüt marj: son çeyrek %20, son 12 ay %15 (bir yıl önce %9, yükseliyor).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	TUPRS	Sektör ortancası
+F/K	5,21	9,50
+PD/DD	1,29	0,89
+FD/FAVÖK	2,64	7,45
+Özkaynak kârlılığı (%)	29,95	0,08
+Temettü verimi (%)	9,31	4,13
+Piyasa değeri	676,3 milyar TL
+Defter değeri (pay başı, TL)	271,38
+Hisse başı kâr (son 4 çeyrek, TL)	67,31
+Ödenmiş sermaye	1,9 milyar TL
+Fiili dolaşım	%49,0
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,8
+Kârlılık ve kalite	4,5
+Bilanço sağlamlığı	4,0
+Trend / BIST100'e göre güç	4,5
+Düşük risk	2,5
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	2,2
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 4,3 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 21:41, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm a2a2dfe · son güncelleme 28.12.2026 21:39 (İstanbul)
