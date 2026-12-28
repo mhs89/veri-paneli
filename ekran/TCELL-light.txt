@@ -1,0 +1,369 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+TCELL
+80,85 TL +%0,6
+Telekom
+3,1 / 5 puan
+Sınırda. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik yüksek
+fiyat 80,8
+89,2
+104
+Aralığa katılmayan sonuç: Faaliyet kârı ve borca göre 181 TL (fiyattan +%124). Fiyattan aşırı uzak olduğu için sayılmadı; aralık yalnız bir yönteme dayanıyor.
+Neden alınır
++
+9 aylık kârı nakitle destekleniyor
++
+Borç yükü düşük
++
+Kendi payını geri alıyor (son 90 günde 5 bildirim)
+Neden alınmaz
+−
+Net kâr düşüyor
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	0,8	3,0 üstüne çıkarsa
+Ana iş kâr marjı	%17,3	%18,0 üstüne çıkarsa
+Fiyat (TL)	80,8	104 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+9 aylık kârı nakitle destekleniyor ve borç yükü düşük; ama net kâr düşüyor.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	77,2 mr	82,0 mr	+%6
+Ana iş kârı	13,9 mr	14,2 mr	+%2
+Net kâr	7,0 mr	6,7 mr	−%4
+9 ay kârı	%43 kadarı yatırım gelirinden
+9 ayda kasaya giren	91,3 mr, net kârın %522 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 21:46.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+5
+10
+15
+20
+25
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Rahat ama zayıflıyor. Ana iş kârı pek değişmiyor ve borç yükü artıyor.
+Net borç 110 milyar TL (2024 sonunda 46,4 milyar TL). Büyüten: yatırım harcaması.
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+148 mr	+107 mr
+Alacak ve stoka giden	−2,9 mr	−9,4 mr
+Tedarikçi ve avanslardan	−3,8 mr	−12,4 mr
+Yatırım harcaması	−88,2 mr	−88,0 mr
+Faiz (net)	−1,9 mr	+5,8 mr
+Temettü ve sermaye	−11,5 mr	–
+İştirak ve diğer yatırım	−17,8 mr	−35,2 mr
+Kasadan geçmeyen	−40,9 mr	−12,5 mr
+Dönem sonu net borç	65,5 mr	110 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 0,8 katı, yıl sonunda 0,5
+Dövizli borç	borcun %93 kadarı, 210 mr
+Bir yıl içinde ödenecek	borcun %18 kadarı, 41,2 mr; kasada 116 mr
+Yatırımın durumu
+Daha çok eskiyeni yeniliyor, kazancı 2024 yılına göre arttı.
+Son 12 ay yatırım	121 mr, amortismanın 1,4 katı
+Yıllık FAVÖK	2024 yılında 115 mr, şimdi 133 mr: +%16 (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Geçmişle kıyas net değil: sonuç başlangıç yılına göre değişiyor.
+Fiyatın istediği, en az	−⁠%4 ile +⁠%3 arası
+Kârın 2022'den beri yaptığı	+⁠%9
+Satışların 2022'den beri yaptığı	+⁠%10
+
+Bugünkü TL ile net kâr: 2022'de 16,2 mr, 2023'te 29,5 mr, son 12 ayda 22,0 mr. Kârın %55 kadarı ana iş dışından geliyor; tekrarlanmazsa gereken büyüme daha yüksektir. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+80
+100
+120
+En yüksek 127,50
+En düşük 76,20
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	110,13	+%36
+Direnç	105,20	+%30
+200 günlük ortalama	101,99	+%26
+40 haftalık ortalama	100,97	+%25
+Direnç	100,22	+%24
+50 günlük ortalama	88,34	+%9
+Şu an	80,85	
+Destek	75,15	−%7
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 75,15 ile 78,16 TL
+Haftalık RSI	36, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%10; fiyat 1 ay önce aralığın içinde, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+10 mn
+20 mn
+30 mn
+40 mn
+
+Son gün hacmi ortalamanın 0,8 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %35 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 13,2 mn adet, ortalama 16,9 mn. Ortalamanın çok üstündeki 3 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Şirket Genel Bilgi Formu
+KAP, 24.12.2026
+Özel Durum Açıklaması
+KAP, 24.12.2026
+BIST Pay Endeksleri
+KAP, 19.12.2026
+Özel Durum Açıklaması
+KAP, 18.12.2026
+Pay Mali Hak Kullanım İşlemi - Nakit Ödeme
+KAP, 11.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (9 tane daha)
+
+Haber başlıkları (son 14 gün)
+BofA'dan Yüklü Alım: ASTOR, ASELS Ve TCELL Öne Çıktı
+Haber, Finans Hattı, 28.12 20:25
+***ASELS* *BRSAN* *GWIND* *MGROS* *TABGD* *TCELL* *THYAO* *TRGYO* *YKBNK*** (HİSSE DEĞERLENDİRMESİ- Phillip Capital, 2027 yılı Model Portföy
+Haber, Uzmanpara, 28.12 09:34
+TCELL Şirket Profili ve TURKCELL Ortaklık Yapısı
+Haber, Uzmanpara, 23.12 18:10
+Gedik Yatırım model portföyünü güncelledi: ASTOR çıktı, TCELL girdi
+Haber, Paratic Haber, 22.12 11:30
+Gedik Yatırım'dan TCELL Ve TTKOM'a Hedef Fiyat Güncellemesi
+Haber, Finans Hattı, 18.12 20:53
+keyboard_arrow_right
+
+Önceki haberler (1 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%0,6. Belirgin bir hareket yok (+%0,6).
+
+Son fiyat günü: 28.12.2026, kapanış 80,85 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,87
+−%0,2
+Sektör
+Yalnızca 1 benzer büyüklükte hisse var; sektör payı hesaplanmadı
+%0,0
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%0,8
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,1 · Dolar/TL +%0,1 · Gram altın -%1,3
+Hacim
+Dönem ortalaması önceki 50 günün 0,7 katı
+keyboard_arrow_right
+
+Dönemin olayları (3, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+16 kurum: 14 al, 1 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	153,32	+%90
+En yüksek	183,70	+%127
+En düşük	95,00	+%18
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+80
+100
+120
+140
+160
+180
+183,70
+153,32
+95,00
+Aracı kurum analizleri, son 3 ay
+Phillip Capital Endeks Üstü Get.
+28.12.2026 · rapor ↗
+Hedef 144,45 · +%79
+İnfo Yatırım Endeks Üstü Get.
+22.12.2026 · rapor ↗
+Hedef 154,00 · +%90
+Gedik Yatırım Endeks Üstü Get.
+18.12.2026 · rapor ↗
+Hedef 155,40 · +%92
+İş Yatırım Al
+17.12.2026 · rapor ↗
+Hedef 124,05 · +%53
+HSBC Yatırım Tut
+04.12.2026 · rapor ↗
+Hedef 95,00 · +%18
+keyboard_arrow_right
+
+Diğer kurumlar (11 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+Sektörİletişim
+İletişim endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+İletişim endeksi son 1 ayda BIST 100'ün %7 gerisinde.
+İletişim endeksi son 3 ayda BIST 100'ün %9 gerisinde.
+Fiyat artışlarının enflasyona yetişmesi belirleyici
+Regülasyon ve frekans ihaleleri izlenmeli
+Sektör haberleri (son 7 gün)
+BTK’dan Önemli Uyarı! Bu Cep Telefonları Günler Sonra Kapatılacak!
+Haber, Eskişehir Haber, 28.12 14:49
+Türk Telekom'dan internet hızı teklifi: Son sözü BTK söyleyecek
+Haber, Türkinform, 28.12 11:34
+TÜRSAB Konya BTK Başkanı Durmuş: 2027 turizmde yükseliş yılı olmalı
+Haber, Pusula Haber, 28.12 11:28
+Ankara Bilim Üniversitesi ile BTK arasında iş birliği görüşmesi
+Haber, Kulis TV, 28.12 11:20
+1 Ocak’ta cep telefonları kapanacak mı? BTK’nın IMEI düzenlemesi kimleri etkileyecek?
+Haber, Haberton, 28.12 10:47
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Ulaştırma Bakanlığı ile imzalanmış bulunan GSM Pan Avrupa Mobil Telefon Sistemi ihalesinde öngörülen iş hizmetleri ve 406 sayılı Telgraf ve Telefon kanununa aykırı olmamak üzere her türlü telefon ve telekomünikasyon ve…
+
+Brüt marj: son çeyrek %27, son 12 ay %26 (bir yıl önce %27, yatay).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	TCELL	Sektör ortancası
+F/K	8,10	–
+PD/DD	0,53	–
+FD/FAVÖK	2,16	–
+Özkaynak kârlılığı (%)	7,62	10,90
+Temettü verimi (%)	3,90	0,00
+Piyasa değeri	177,9 milyar TL
+Defter değeri (pay başı, TL)	151,49
+Hisse başı kâr (son 4 çeyrek, TL)	9,98
+Ödenmiş sermaye	2,2 milyar TL
+Fiili dolaşım	%35,5
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	4,0
+Kârlılık ve kalite	3,0
+Bilanço sağlamlığı	4,0
+Trend / BIST100'e göre güç	2,5
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,1 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 21:41, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm a2a2dfe · son güncelleme 28.12.2026 21:39 (İstanbul)
