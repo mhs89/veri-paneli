@@ -166,3 +166,30 @@ def test_on_iki_ay_yatirimi_bu_yilin_aylarindan_az_yazilmaz():
     k["yil"]["nakit_akis"]["kum"]["yatirim"] = -560.0 * MN
     y = bk.hesapla("NETAS", k, "Teknoloji", bugun=BUGUN)["yatirim"]
     assert y[0]["ad"] == "Yatırım" and y[0]["metin"].startswith("yılın ilk 9 ayında 3,1 mr")
+
+
+def _cumle(bas, son, **kalem):
+    """Tek dönemlik köprüden cümle; kasadan geçmeyen etki farktan bulunur (köprü hep tutar)."""
+    t = {x: 0.0 for x in ("is", "sermaye", "yatirim", "faiz", "ortak", "diger_yatirim")} | {k: v * 1e9 for k, v in kalem.items()}
+    t["artik"] = (bas - son) * 1e9 - sum(t.values())
+    t |= {"_alacak": 0.0, "_stok": 0.0, "tedarik": 0.0, "_geri_alim": 0.0, "_temettu": 0.0}
+    return bk.cumle([{"ad": "2025", "bas": bas * 1e9, "son": son * 1e9}], t, "Ulaştırma")[1]
+
+
+def test_nakit_fazlasi_varken_yetmedi_denmez():
+    """THYAO: kasaya giren para çıkandan fazla, net borcu yalnız kasadan geçmeyen etkiler büyütmüş (28.12.2026)."""
+    m = _cumle(276, 697, **{"is": 317, "sermaye": 6.6, "yatirim": -158.8, "faiz": 92.4, "ortak": -9.7, "diger_yatirim": -79.9})
+    assert m == ("Artışın nedeni kur farkı ve kiralama gibi kasadan geçmeyen etkiler (589 milyar TL); "
+                 "borçlanma hariç kasaya giren para çıkandan 168 milyar TL fazlaydı.")
+
+
+@pytest.mark.parametrize("son, kalem, var, yok", [
+    (150, {"is": 40, "yatirim": -80}, "yatırım harcaması (80,0 milyar TL) büyüttü; işten kazanılan 40,0 milyar TL bütün çıkışlara yetmedi", "Artışın"),
+    (150, {"is": 80, "yatirim": -80}, "başa baştı", "yetmedi"),                                  # nakit sıfır, artış kasadan geçmeyen
+    (100, {"is": 90, "yatirim": -60}, "çıkandan 30,0 milyar TL fazlaydı, net borç pek değişmedi", "yetmedi"),
+    (100, {"is": 60, "yatirim": -90}, "bütün çıkışlara yetmedi", "dengeledi"),                   # borç aynı kaldı ama kasadan değil
+    (150, {"is": -20, "yatirim": -30}, "büyüttü.", "kazanılan"),
+])
+def test_cumle_nakit_toplaminin_isaretine_uyar(son, kalem, var, yok):
+    m = _cumle(100, son, **kalem)
+    assert var in m and yok not in m

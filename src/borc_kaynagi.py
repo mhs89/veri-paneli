@@ -135,6 +135,13 @@ def _eritme(d: list[dict], tufe, uclar: list[tuple]) -> float | None:
     return top
 
 
+def _nakit_payi(ana: dict) -> tuple[float, int]:
+    """(borçlanma hariç kasaya giren − çıkan, işareti; başa başsa 0). Kasadan geçmeyen etki nakit açığı değildir (THYAO)."""
+    nakit = {x: v for x, v in ana.items() if x != "artik"}
+    top = sum(nakit.values())
+    return top, 0 if abs(top) < 0.03 * sum(-v for v in nakit.values() if v < 0) else 1 if top > 0 else -1
+
+
 def cumle(d: list[dict], t: dict, sektor: str, eritme: float | None = None) -> tuple[str, str]:
     """(net borcun yönü, borcu en çok ne büyüttü ya da küçülttü). Kasadan geçmeyen etki de sıralamaya girer."""
     b0, b1 = d[0]["bas"], d[-1]["son"]
@@ -146,12 +153,17 @@ def cumle(d: list[dict], t: dict, sektor: str, eritme: float | None = None) -> t
     ana = {x: t[x] for x in ("is", "sermaye", "yatirim", "faiz", "ortak", "diger_yatirim", "artik")}
     esik = YON * max(abs(b0), abs(b1))
     if fark > -esik:
+        nakit, isaret = _nakit_payi(ana)
+        kasa = "borçlanma hariç kasaya giren para " + (f"çıkandan {ba.tl(nakit)} fazlaydı" if isaret > 0 else "çıkanla başa baştı")
+        if fark >= esik and isaret >= 0:        # nakit açığı yok: artışın tamamı kasadan geçmeyen etkiden
+            return yon, f"Artışın nedeni {_nereye('artik', t, sektor)} ({ba.tl(-ana['artik'])}); {kasa}."
         cikan = sum(-v for v in ana.values() if v < 0)
         sec = sorted((x for x, v in ana.items() if v < 0 and -v >= ANA_PAY * cikan), key=lambda x: ana[x])[:2]
         if not sec:
             return yon, ""
         p = " ile ".join(_tutarli(_nereye(x, t, sektor), -ana[x]) for x in sec)
-        ek = "" if t["is"] <= 0 else f"; işten kazanılan {ba.tl(t['is'])} " + ("bütün çıkışlara yetmedi" if fark >= esik else "çıkışları dengeledi")
+        ek = (f"; ama {kasa}, net borç pek değişmedi" if isaret >= 0 else
+              "" if t["is"] <= 0 else f"; işten kazanılan {ba.tl(t['is'])} bütün çıkışlara yetmedi")
         return yon, f"Borcu en çok {p} büyüttü{ek}."
     en = max(ana, key=ana.get)
     if en == "artik" and eritme is not None and t["artik"] <= 1.15 * eritme:
@@ -351,7 +363,8 @@ ACIKLAMA = (
     "**İşten kazandığı:** alacak, stok ve tedarikçi hareketi hariç işletme nakdi (vergi düşülmüş). **Alacak ve stoka giden:** satıp "
     "tahsil etmediği ya da stokta duran para. **Tedarikçi ve avanslardan:** satıcıya geç ödeyerek ve müşteriden peşin alarak bulunan para.",
     "**Kasadan geçmeyen:** kur farkı, enflasyon düzeltmesi, yeni kiralama, işleyen faiz ve menkul kıymetin değer değişimi. Raporlar "
-    "bunları tek tek ayırmadığı için birlikte yazılır.",
+    "bunları tek tek ayırmadığı için birlikte yazılır. **Kasaya giren para:** işten kazanılanın yanında alınan faizi, varlık satışını ve "
+    "ortakların koyduğu sermayeyi de içerir.",
     "**Yatırımın durumu:** harcama, eskiyen varlıkların yıllık payıyla (amortisman) kıyaslanır; 1,5 katı ve üstü kapasite büyütme "
     "sayılır. FAVÖK'ün artması yatırımdan geldiğini kanıtlamaz.",
     "**Tarih:** şirketler yatırımın ne zaman kâra geçeceğini neredeyse hiç açıklamaz; burada devreye girme ya da üretime başlama "
