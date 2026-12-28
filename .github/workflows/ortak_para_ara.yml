@@ -1,0 +1,17 @@
+name: Ortak para ara kayit (yalniz test dali)
+on:
+  push:
+    branches: [claude/ortak-para-tani]
+    paths: [.github/workflows/ortak_para_ara.yml]
+permissions: {contents: write, actions: read}
+jobs:
+  kaydet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: tani/cikti, merge-multiple: true, pattern: "b*", run-id: 52365005581, github-token: "${{ github.token }}"}
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani/cikti; git commit -qm "bildirim listesi [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done
