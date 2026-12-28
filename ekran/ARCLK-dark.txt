@@ -1,0 +1,356 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+ARCLK
+55,40 TL −%0,2
+Beyaz eşya ve elektronik
+– / 5 puan
+Ön filtrede elendi. Tek bir adil değer verilemiyor.
+
+Bu hissenin rakamları doğrulanamadı; puanına ve adil değerine güvenme: günlük KAP kontrolü yapılmamış. Düzelene kadar takip listesine ve sepete girmez.
+
+Neden alınır
++
+Özkaynak kârlılığı yüksek
+Neden alınmaz
+−
+Düşük likidite: 20 günlük ort. hacim 47 mn TL
+−
+Düşen bıçak: fiyatı ve kârı birlikte geriliyor
+−
+Ana iş kârı düşüyor
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	7,5	3,0 altına inerse
+Ana iş kâr marjı	%0,1	%2,2 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana iş kârı düşüyor ve işletmesi nakit tüketiyor.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	161 mr	139 mr	−%14
+Ana iş kârı	3,6 mr	113 mn	−%97
+Net kâr	−2,7 mr	−6,2 mr	zarar büyüdü
+9 ay zararı	ana iş kârda, finansman gideri götürdü
+9 ayda kasaya giren	28,3 mr nakit çıktı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 26.10.2026, son bakış 28.12.2026 20:58.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+−20
+−10
+0
+10
+20
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+Riskli ve kötüleşiyor. Ana iş kârı düşüyor ve borç yükü artıyor.
+İyiye gider	Faiz yükü hafiflerse; son 12 ayda net 22,9 milyar TL faiz ödedi.
+Riske girer	Bir yılda ödeyeceği 192 milyar TL borcu yenileyemezse; kasada 70,1 milyar TL var.
+
+Net borç 218 milyar TL (2024 sonunda 142 milyar TL). Büyüten: faiz, sonra yatırım harcaması.
+
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+28,1 mr	+2,6 mr
+Alacak ve stoka giden	+10,1 mr	−8,4 mr
+Tedarikçi ve avanslardan	−8,8 mr	−22,5 mr
+Yatırım harcaması	−22,3 mr	−8,4 mr
+Faiz (net)	−25,4 mr	−17,2 mr
+Temettü ve sermaye	+5,4 mr	+1,2 mr
+İştirak ve diğer yatırım	−483 mn	+2,7 mr
+Kasadan geçmeyen	−16,3 mr	+3,6 mr
+Dönem sonu net borç	172 mr	218 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 7,5 katı, yıl sonunda 4,6
+Yatırımın durumu
+Büyüme yatırımı görünmüyor, kazancı 2024 yılına göre düştü.
+Son 12 ay yatırım	16,9 mr, amortismanın 0,7 katı
+Yıllık FAVÖK	2024 yılında 36,3 mr, şimdi 29,0 mr: −⁠%20 (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+60
+80
+100
+120
+140
+En yüksek 135,30
+En düşük 55,20
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	121,00	+%118
+Direnç	114,90	+%107
+Direnç	97,70	+%76
+200 günlük ortalama	91,47	+%65
+40 haftalık ortalama	89,56	+%62
+50 günlük ortalama	64,06	+%16
+Şu an	55,40	
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor
+Haftalık RSI	17, aşırı satım bölgesinde
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%13; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+1 mn
+2 mn
+
+Son gün hacmi ortalamanın 1,3 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %24 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 1,0 mn adet, ortalama 797,9 bin. Ortalamanın çok üstündeki 3 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Şirket Genel Bilgi Formu
+KAP, 24.12.2026
+İhraç Belgesi
+KAP, 24.12.2026
+İhraç Tavanına İlişkin Bildirim
+KAP, 24.12.2026
+Özel Durum Açıklaması
+KAP, 23.12.2026
+Kredi Derecelendirmesi
+KAP, 21.12.2026, Kredi notu
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (3 tane daha)
+
+Haber başlıkları (son 14 gün)
+Arçelik (ARCLK) için 110 TL hedef fiyat ve AL tavsiyesi
+Haber, Paratic Haber, 28.12 17:27
+Şeker Yatırım, ARCLK hissesi için hedef fiyatını ve tavsiyesini açıkladı
+Haber, Borsatek, 25.12 18:06
+Şeker Yatırım announces target price and recommendation for ARCLK stock
+Haber, Borsatek, 25.12 18:06
+Şeker Yatırım'dan ARCLK hissesi için 111 TL hedef fiyat
+Haber, YatırımX, 25.12 16:54
+***ARCLK* *VESBE*** (ANALİZ- Beyaz Eşya Sektörü Kasım Verileri (Şeker Yatırım))
+Haber, Uzmanpara, 25.12 13:51
+keyboard_arrow_right
+
+Önceki haberler (3 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%0,2. Belirgin bir hareket yok (−%0,2). Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse dolar %10 artınca ortalama −%51,9 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 28.12.2026, kapanış 55,40 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,87
+−%0,2
+Sektör
+6 benzer hissenin ortancası +%0,2
++%0,5
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
+−%0,4
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol -%0,2 · Dolar/TL +%0,1 · Gram altın -%1,2
+Hacim
+Dönem ortalaması önceki 50 günün 0,9 katı
+keyboard_arrow_right
+
+Dönemin olayları (4, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+13 kurum: 5 al, 5 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	116,48	+%110
+En yüksek	160,00	+%189
+En düşük	90,00	+%62
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+60
+80
+100
+120
+140
+160
+160,00
+116,48
+90,00
+Aracı kurum analizleri, son 3 ay
+Yapı Kredi Yatırım Al
+28.12.2026 · rapor ↗
+Hedef 110,00 · +%99
+Gedik Yatırım End. Paralel Get.
+25.12.2026 · rapor ↗
+Hedef 104,10 · +%88
+Şeker Yatırım Al
+25.12.2026 · rapor ↗
+Hedef 111,00 · +%100
+Tacirler Yatırım Tut
+22.12.2026 · rapor ↗
+Hedef 98,00 · +%77
+İş Yatırım Tut
+17.12.2026 · rapor ↗
+Hedef 98,16 · +%77
+keyboard_arrow_right
+
+Diğer kurumlar (8 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörMetal eşya, makine
+Metal eşya, makine endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Metal eşya, makine endeksi son 1 ayda BIST 100'ün %7 gerisinde.
+Metal eşya, makine endeksi son 3 ayda BIST 100'ün %19 gerisinde.
+Avrupa otomotiv ve sanayi talebi belirleyici
+Kredi faizleri iç talebi (otomotiv, beyaz eşya) etkiler
+Savunma siparişleri (ilgili şirketler) olumlu
+Faiz düşüşünden olumlu etkilenme eğiliminde: taksitli/kredili satış payı yüksek; faiz düşünce talep ve finansman gideri iyileşir. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Beyaz eşya satışı 3 milyon azaldı, ithalat yüzde 19 arttı: TÜRKBESD 2026 raporu
+Haber, Yeniçağ Gazetesi, 28.12 16:53
+Mobilya ve Beyaz Eşya Satıcılarının Yeni Derdi: Ürün Kapıya Geliyor, Daireye Giremiyor
+Haber, Gerçek Taraf, 28.12 16:43
+Dev beyaz eşya markasına siber saldırı: 18 bin müşterinin kredi kartı bilgileri çalınmış olabilir
+Haber, GZT, 28.12 12:27
+Beyaz Eşya Sektöründe Üretim Düşerken İthalat Arttı
+Haber, Ticari Hayat, 28.12 11:28
+Beyaz eşya üretiminde düşüş sürüyor: 11 ayda yüzde 10 geriledi
+Haber, Ekonomim, 28.12 09:59
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Arçelik Anonim Şirketi (Arçelik veya Şirket) ve bağlı ortaklıkları ile iştirakleri (Grup), dayanıklı tüketim ve tüketici elektroniğiu0026nbsp; alanlarında üretim, pazarlama, satış ve satış sonrası müşteri hizmetleri…
+
+Brüt marj: son çeyrek %29, son 12 ay %29 (bir yıl önce %28, yatay).
+
+Endeksler: BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	ARCLK	Sektör ortancası
+F/K	zararda	–
+PD/DD	0,50	–
+FD/FAVÖK	8,80	–
+Özkaynak kârlılığı (%)	-9,48	-63,86
+Temettü verimi (%)	2,73	0,42
+Piyasa değeri	37,4 milyar TL
+Defter değeri (pay başı, TL)	107,37
+Hisse başı kâr (son 4 çeyrek, TL)	-9,87
+Ödenmiş sermaye	675,7 milyon TL
+Fiili dolaşım	%17,5
+
+F/K ve PD/DD İş Yatırım'ın hazır değeri (kendi hesabımız bu hisse için yok).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,5
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	1,0
+Trend / BIST100'e göre güç	1,5
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 2,1 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 20:52, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 509de89 · son güncelleme 28.12.2026 20:51 (İstanbul)
