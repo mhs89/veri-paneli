@@ -1,0 +1,22 @@
+name: Ekran denemesi
+on:
+  push:
+    branches: [claude/fon-arama-ekran]
+    paths: ["ekran/**", "streamlit_app.py"]
+permissions:
+  contents: write
+jobs:
+  ekran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt playwright
+      - run: |
+          streamlit run ekran/ornek.py --server.headless true --client.toolbarMode minimal --server.port 8501 > st.log 2>&1 &
+          sleep 8; python ekran/cek.py; grep -v "^\s*$" st.log | grep -v "çevrimdışı\|gaierror" | tail -15
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f cikti; git commit -qm "Ekran [skip ci]"; git pull -q --rebase; git push -q
