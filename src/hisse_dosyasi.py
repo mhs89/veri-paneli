@@ -48,6 +48,8 @@ def madde_gerekceleri(maddeler: list, durum: str) -> list[dict]:
     for m in bul.values():   # çarpanlar: F/K, PD/DD, FD/FAVÖK
         if "Zararda" in m.metin:
             out.append(_g("kar", "son 12 ayda zarar etmiş", _ilk_cumle(m.metin)))
+        elif "Özkaynağı eksi" in m.metin:
+            out.append(_g("ozkaynak", "özkaynağı eksi: borçları varlıklarından fazla", _ilk_cumle(m.metin)))
         elif "negatif" in m.metin:
             out.append(_g("ana_is", "FAVÖK'ü negatif", _ilk_cumle(m.metin)))
         else:
@@ -192,7 +194,7 @@ def kap_oku(kod: str, kayit: dict | None = None, oku=None) -> dict:
         liste = ka._yeniden(liste_al, deneme=3, bekle=1.5)
         raporlar = kb.finansal_raporlar(liste)
         ilk = raporlar[0]["no"] if raporlar else None
-        if ilk and kayit and kayit.get("ilk") == ilk and (kayit.get("k") or {}).get("son"):
+        if ilk and kayit and kayit.get("ilk") == ilk and kb.tam_mi(kayit.get("k")):
             k = kayit["k"]
         else:
             k = kb.topla(liste, oku or kb.indir)

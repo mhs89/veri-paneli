@@ -327,3 +327,13 @@ def test_uzun_ceyrekler_kalem_listesi_degisse_de_eski_donemler_kalir(monkeypatch
     assert list(df.loc["Borç", "2025Q3"]) == [1.0, 2.0]
     assert pd.isna(df.loc["Yeni Kalem", "2025Q3"])
     sr._UZUN_ONBELLEK.clear()
+
+
+def test_eksi_ozkaynakta_pddd_ucuz_sayilmaz():
+    """NETAS (28.12.2026): özkaynak eksiyken PD/DD −22, "sektörüne göre düşük" diye alma nedeni yazıyordu."""
+    from src import hisse_dosyasi as hd
+    for m in (sr.oran_yorumu("pddd", -22.0, 1.8, 0.15), sr.oran_yorumu("pddd", -22.0, None, 0.15),
+              sr.kendi_gecmisi_yorumu("pddd", -22.0, 2.0, 0.15, 3)):
+        assert m.durum == "zayif" and "Özkaynağı eksi" in m.metin
+        assert hd.madde_gerekceleri([m], "iyi") == []
+        assert hd.madde_gerekceleri([m], "zayif")[0]["kisa"] == "özkaynağı eksi: borçları varlıklarından fazla"

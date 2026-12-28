@@ -407,6 +407,11 @@ def _duzelt(o: dict | None) -> dict | None:
     return o
 
 
+def _kisa(o: dict | None) -> dict | None:
+    """Borç bölümünün nakit akış satırları burada kullanılmaz; saklanan dosya büyümesin."""
+    return None if o is None else {a: v for a, v in o.items() if a not in ("nakit_akis", "ek")}
+
+
 def _olcekle(o: dict, k: float) -> dict:
     return {a: ({x: (v * k if v is not None else None) for x, v in d.items()} if isinstance(d, dict) else d) for a, d in o.items()}
 
@@ -487,7 +492,7 @@ def topla(kodlar: list[str], yol: Path = DEPO, bugun: date | None = None, sure_s
     from src import tms29
 
     bugun = bugun or date.today()
-    indir = indir or (lambda no: dene(lambda: kb.indir(no)))
+    indir = indir or (lambda no: _kisa(dene(lambda: kb.indir(no))))
     depo = depo_oku(yol)
     liste, rapor = depo.get("liste") or {}, depo.get("rapor") or {}
     try:

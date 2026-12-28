@@ -37,6 +37,38 @@ def ozet_satirlari(a: dict) -> list[list[str]]:
         ["Beklentiye göre", ba.BEKLENTI_YOK]]
 
 
+BORCA_TASINAN = ("Net borç", "Net nakit", "Borç yükü")   # borç bölümü çizilince Bilanço'da yinelenmez
+
+
+def borcsuz(a: dict) -> dict:
+    """Analizin borç satırları olmadan hali: borç rakamlarının tek yeri borç bölümüdür."""
+    return a | {x: [s for s in a[x] if not s["ad"].startswith(BORCA_TASINAN)] for x in ("tablo", "satirlar")}
+
+
+def borc_tablosu(t: dict) -> list[list[str]]:
+    return [[f"<b>{escape(s['ad'])}</b>" if s.get("son") else escape(s["ad"]),
+             *(f"<b>{_sayi(m)}</b>" if s.get("son") else _sayi(m) if iyi is None else
+               f"<span class='{'artis' if iyi else 'dusus'}'>{_sayi(m)}</span>" for m, iyi in s["hucre"])] for s in t["satirlar"]]
+
+
+def metin_satirlari(l: list[dict]) -> list[list[str]]:
+    return [[escape(x["ad"]), _renkli(x["metin"], x["iyi"])] for x in l]
+
+
+def takvim_html(l: list[dict], url: str) -> str:
+    """Şirketin kendi cümlesi, altında KAP tarihi; dokununca bildirim açılır."""
+    def gun(t: str) -> str:
+        return f"{t[8:10]}.{t[5:7]}.{t[:4]}"
+    return "".join(f"<div class='haber'><a href='{escape(url.format(no=x['no']))}' target='_blank'>“{escape(x['cumle'])}”"
+                   f"<small>Şirketin KAP açıklaması, {gun(x['tarih'])} ›</small></a></div>" for x in l)
+
+
+def borc_yuku(a: dict | None) -> list[dict]:
+    """Bilanço analistinin borç yükü satırı (borç/FAVÖK), borç bölümünün ilk satırı olarak."""
+    return [{"ad": x["ad"], "metin": x["metin"], "iyi": {"iyi": True, "zayif": False}.get(x["durum"])}
+            for x in (a or {}).get("satirlar") or [] if x["ad"] == "Borç yükü"]
+
+
 def bilanco_notu(dosya: dict) -> str:
     a = dosya["analiz"]
     return " ".join([a["tablo_notu"] + ".", *a["notlar"],
