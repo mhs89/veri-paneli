@@ -2,7 +2,7 @@ name: Sirket hedefi metinleri (yalniz test dali)
 on:
   push:
     branches: [claude/sirket-hedefi-tani]
-    paths: [tani/faal.py]
+    paths: [tani/is_r.json]
 permissions: {contents: write}
 jobs:
   oku:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 10
       matrix:
-        is: ["f 2026 0 4", "f 2026 1 4", "f 2026 2 4", "f 2026 3 4"]
+        is: ["r"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
