@@ -3029,6 +3029,24 @@ def borc_bolumu(dosya: dict | None) -> None:
     _aciklama("Borç ve yatırım nasıl hesaplanıyor", *bk.ACIKLAMA)
 
 
+def buyume_bolumu(kod: str, fiyat: float | None, dosya: dict | None) -> None:
+    """Hisse > Fiyatın beklediği büyüme (src/fiyat_buyume.py): bugünkü fiyatın istediği kâr büyümesi, 2022'den beri gerçekleşen
+    ve tek cümle. Uygun olmayan hissede yalnız nedeni. Puana girmez."""
+    from src import fiyat_buyume as fb
+
+    ev = evren()
+    s = fb.hesapla(ev.loc[kod] if ev is not None and kod in ev.index else None, fiyat, hisse_sektoru(kod), (dosya or {}).get("buyume"))
+    bolum("Fiyatın beklediği büyüme", "" if s["neden"] else "yılda, enflasyonun üstünde")
+    if s["neden"]:
+        st.caption(f"Hesaplanmadı: {s['neden']}.")
+        return
+    y = fb.yazi(s)
+    st.markdown(f"<div class='borcdurum'><b class='{y['renk']}'>{y['yargi']}</b> {y['ek']}</div>", unsafe_allow_html=True)
+    tablo([[ad, f"<b>{v}</b>"] for ad, v in y["satirlar"]])
+    st.caption(" ".join([*y["notlar"], fb.UYARI]))
+    _aciklama("Beklenen büyüme nasıl hesaplanıyor", *fb.ACIKLAMA)
+
+
 def fiyat_bolumu(kod: str, r, aralik: dict | None = None) -> None:
     """Hisse > Fiyat ve seviyeler: son 1 yıl grafiği, seviye tablosu, hacim."""
     oyn = pd.to_numeric((r.metrik or {}).get("yillik_oynaklik"), errors="coerce")
@@ -3247,7 +3265,7 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     neden_yeri = st.empty()
     hisse_dugmeleri(kod, hazir_zaman)
 
-    yerler = {ad: st.container() for ad in ("bilanco", "borc", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
+    yerler = {ad: st.container() for ad in ("bilanco", "borc", "buyume", "fiyat", "haber", "hareket", "kurum", "sektor", "sirket", "oran",
                                             "adil", "son")}
     isler = {"fiyat": lambda: fiyat_bolumu(kod, r, aralik),
              "oran": lambda: oranlar_bolumu(kod, r), "adil": lambda: _adil_aciklamasi(kod, r),
@@ -3260,7 +3278,8 @@ def hisse_raporu_goster(kod: str, r, hazir_zaman) -> None:
     isler["neden"] = lambda: neden_bolumu(kod, r, aralik, fiyat, dosya["d"])
     isler["bilanco"] = lambda: bilanco_bolumu(kod, r, dosya["d"])
     isler["borc"] = lambda: borc_bolumu(dosya["d"])
-    once = ["neden", "bilanco", "borc"]
+    isler["buyume"] = lambda: buyume_bolumu(kod, fiyat, dosya["d"])
+    once = ["neden", "bilanco", "borc", "buyume"]
     sira = [*once, *(a for a in isler if a not in once)]
     if dosya["d"] is None:
         neden_yeri.caption("Son bilanço KAP'tan okunuyor…")
@@ -3291,7 +3310,7 @@ def hisse_sonu(kod: str, r, hazir_zaman) -> None:
     st.download_button("Raporu indir (.md)", sr.markdown(r), file_name=f"{kod}_rapor.md", use_container_width=True)
     st.caption((f"Hazır veri {hazir_zaman:%d.%m.%Y %H:%M}, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. "
                 if hazir_zaman is not None else "")
-               + "Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri "
+               + "Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri "
                  "değiştirmez.")
 
 
@@ -5568,7 +5587,7 @@ def kap_bilanco_oku(no: str) -> dict | None:
 def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
     """{analiz, zaman}: KAP listesi yarım saatte bir okunur, yeni bilanço böyle kendiliğinden girer.
     Bilanço hazır veri paketinde varsa ve yenisi çıkmadıysa yeniden indirilmez; KAP kapalıysa son okunan gösterilir."""
-    from src import bilanco_analisti as ba, borc_kaynagi as bk, doviz_borcu, hisse_dosyasi as hd, kap_yatirim, tms29
+    from src import bilanco_analisti as ba, borc_kaynagi as bk, doviz_borcu, fiyat_buyume, hisse_dosyasi as hd, kap_yatirim, tms29
 
     ad = f"dosya_{kod}"
     kayit = hazir_kayit(ad)
@@ -5577,7 +5596,12 @@ def bilanco_dosyasi(kod: str, sektor: str | None) -> dict:
         yerel_kaydet(ad, d)
     tms29_hazirla()
     analiz = ba.analiz(kod, d["k"], sektor, tms29.carpan)
-    return {"analiz": analiz, "zaman": d["zaman"],
+    try:
+        buyume = fiyat_buyume.gerceklesen(kod, d["k"], tms29.carpan)
+    except Exception as e:      # bu bölümdeki hata bilançoyu ve borcu düşürmesin
+        print(f"[uyari] büyüme {kod}: {type(e).__name__}: {e}", file=sys.stderr)
+        buyume = None
+    return {"analiz": analiz, "zaman": d["zaman"], "buyume": buyume,
             "borc": bk.hesapla(kod, d["k"], sektor, tms29.carpan, doviz=doviz_borcu.hisse(doviz_borcu.kayit_oku(), kod, (d["k"] or {}).get("no")),
                                takvim=kap_yatirim.hisse(y, kod, datetime.now(TR_SAAT).date()) if (y := kap_yatirim.oku()) else None, analiz=analiz)}
 
