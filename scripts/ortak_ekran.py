@@ -16,7 +16,7 @@ with sync_playwright() as p:
         s = c.new_page()
         try:
             s.goto(f"http://localhost:8501/?s=hisse&h={kod}")
-            s.get_by_text("Bilanço", exact=False).first.wait_for(timeout=200000)
+            s.locator(".bolum", has_text="Fiyat ve seviyeler").first.wait_for(timeout=200000)
             time.sleep(30 if tema == "light" else 20)
             metin = s.locator("section.stMain, [data-testid=stMain]").first.inner_text()
             Path(f"ekran/{kod}-{tema}.txt").write_text(metin)
