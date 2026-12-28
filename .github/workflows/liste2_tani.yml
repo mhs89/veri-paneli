@@ -1,0 +1,32 @@
+name: Yatirim listesi ek (yalniz test dali)
+on:
+  push:
+    branches: [claude/borc-kaynagi-tani]
+    paths: [tani/liste2.py, .github/workflows/liste2_tani.yml]
+permissions: {contents: write}
+jobs:
+  oku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: PYTHONPATH=. python tani/liste2.py ${{ matrix.i }} 8
+      - uses: actions/upload-artifact@v4
+        with: {name: "p${{ matrix.i }}", path: cikti, retention-days: 3}
+  birlestir:
+    needs: oku
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: tani/cikti, merge-multiple: true}
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani/cikti; git commit -qm "liste ciktisi [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done; du -sh tani/cikti
