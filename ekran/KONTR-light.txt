@@ -1,0 +1,289 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+KONTR
+1,62 TL −%3,6
+Elektrik
+– / 5 puan
+Ön filtrede elendi. Adil değeri hesaplanamadı.
+Neden alınır
+
+Belirgin güçlü yan yok.
+
+Neden alınmaz
+−
+Bedelli sermaye artırımına hazırlanıyor: her 100 pay için 200 TL
+−
+Düşük likidite: 20 günlük ort. hacim 4 mn TL
+−
+Değer tuzağı riski: ucuz görünüyor ama kalite veya trend zayıf
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026/6 dönemi
+
+2026 3. çeyrek bilançosu KAP'ta görünmüyor. Son bilanço 2026 2. çeyrek; eski rakamla yorum yazılmadı.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satışlar	13,5 mr	15,0 mr	+%12
+Brüt kâr	1,7 mr	206 mn	−%88
+Esas faaliyet kârı	778 mn	−1,1 mr	zarara geçti
+FAVÖK	1,0 mr	−692 mn	zarara geçti
+Net kâr	−594 mn	−2,9 mr	zarar arttı
+Net borç	11,9 mr	13,5 mr	+%13
+Nakit	213 mn	163 mn	−%23
+Özkaynak	7,0 mr	6,4 mr	−%8
+
+Satış ve kâr son 4 çeyreğin toplamı. Tutarlar kendi döneminin parasıyla, fark enflasyonu da içerir.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+−3
+−2
+−1
+0
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağından para istemeye hazırlanıyor. Sermayesini %200 bedelli artırma kararı aldı (01.04.2026). Ödeme tarihi henüz belli değil. Hissen olursa her 100 pay için 200 TL koyman ya da hakkını satman gerekir.
+	TL	Piyasa değerinin
+Temettü verdi	4 kez, 230 mn	%11
+Payını geri aldı	437 mn	%21
+Bedelli istedi	2 kez, 1,2 mr	%56
+
+Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: şirket son 12 ayda zararda, büyüyecek kâr yok.
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+10
+5
+15
+En yüksek 14,43
+En düşük 1,27
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	11,44	+%606
+Direnç	6,60	+%307
+200 günlük ortalama	4,96	+%206
+40 haftalık ortalama	4,70	+%190
+Direnç	2,83	+%75
+50 günlük ortalama	2,00	+%23
+Şu an	1,62	
+Destek	1,26	−%22
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 1,26 ile 1,31 TL
+Haftalık RSI	34, aşırı satıma yakın
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%26; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+2 mn
+4 mn
+6 mn
+
+Son gün hacmi ortalamanın 1,2 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %49 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 2,7 mn adet, ortalama 2,2 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Özel Durum Açıklaması
+KAP, 11.12.2026
+Merkezi Kayıt Kuruluşu A.Ş. Duyurusu
+KAP, 04.12.2026
+Haber başlıkları (son 14 gün)
+
+Bu hisseyle ilgili haber başlığı bulunamadı.
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%3,6. Düşüşün (−%3,6) çoğu şirkete özel; bu dönemde hareketi açıklayan KAP bildirimi veya haber bulunamadı.
+
+Son fiyat günü: 28.12.2026, kapanış 1,62 TL
+
+Piyasa
+BIST 100 -%0,3, beta 0,92
+−%0,3
+Sektör
+6 benzer hissenin ortancası +%0,0
++%0,3
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
+−%3,6
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,4 · Dolar/TL +%0,1 · Gram altın -%1,2
+Hacim
+Dönem ortalaması önceki 50 günün 0,8 katı
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+1 kurum: 0 al, 0 tut, 1 sat	TL	Fiyata göre
+Ortalama hedef	39,00	+%2.307
+En yüksek	39,00	+%2.307
+En düşük	39,00	+%2.307
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+0
+10
+20
+30
+40
+39,00
+39,00
+39,00
+Aracı kurum analizleri, tüm kayıtlar (son 3 ayda yok)
+Deniz Yatırım Sat
+11.11.2025 · rapor ↗
+Hedef 39,00 · +%2.307
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörElektrik
+Elektrik endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Elektrik endeksi son 3 ayda BIST 100'ün %6 gerisinde.
+Regüle tarifeler ve elektrik fiyatlarına (PTF) duyarlı
+Yenilenebilir teşvikler (YEKDEM) olumlu, dövizli borç yüksekse kur riski
+Sektör haberleri (son 7 gün)
+İhale Dergisi | İhale Haberleri | İhale Sonuçları | İhale Bülteni
+Haber, Yatırımlar Dergisi, 28.12 15:17
+Spot piyasada elektrik fiyatları
+Haber, Anadolu Ajansı, 28.12 14:23
+Petrolde katılma payı binde 1
+Haber, Enerji Günlüğü, 28.12 13:30
+Kartepe'de elektrik dağıtım bedeli yüzde 100 arttı!
+Haber, İşte Kocaeli, 28.12 13:21
+Elektrik faturasında 820 TL sınırı 1 Ocak’ta başlıyor: Kimlerin desteği kesiliyor?
+Haber, İndigo Dergisi, 28.12 12:31
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Sermaye Piyasası Aracının İşlem Gördüğü Pazar GÖZALTI PAZARI / YAKIN İZLEME PAZARI Şirketin Dahil Olduğu Endeksler Bilgi Mevcut Değil Son Durum İtibariyle Ortaklık Sermaye Piyasası Araçlarının Kote Edildiği Diğer…
+
+Brüt marj: son çeyrek %-43, son 12 ay %1 (bir yıl önce %12, düşüyor).
+
+Diğer oranlar
+Oran	KONTR	Sektör ortancası
+F/K	zararda	6,89
+PD/DD	0,40	0,41
+FD/FAVÖK	-23,28	9,05
+Özkaynak kârlılığı (%)	-55,93	-2,12
+Temettü verimi (%)	0,15	0,35
+Piyasa değeri	2,1 milyar TL
+Defter değeri (pay başı, TL)	4,05
+Hisse başı kâr (son 4 çeyrek, TL)	-2,28
+Ödenmiş sermaye	1,3 milyar TL
+Fiili dolaşım	%88,0
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q2 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	5,0
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	1,5
+Düşük risk	1,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,5
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 2,1 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 23:33, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm f9de5f2 · son güncelleme 28.12.2026 23:31 (İstanbul)
