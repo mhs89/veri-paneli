@@ -26,6 +26,10 @@ with sync_playwright() as p:
             ust, alt = y("Borcun kaynağı") or y("Bilanço"), y("Fiyat ve seviyeler")
             print(kod, tema, "genislik", s.evaluate("document.documentElement.scrollWidth"), ust, alt)
             s.screenshot(path=f"ekran/{kod}-{tema}.png", clip={"x": 0, "y": max(ust - 12, 0), "width": 390, "height": min((alt or ust + 1500) - ust, 2200)})
+            if kod == "NETAS" and tema == "light":
+                e = s.locator("[data-testid=stExpander]", has_text="Benzer şirketler tablosu").first
+                e.locator("summary").click(); time.sleep(6)
+                e.screenshot(path=f"ekran/{kod}-sektor.png")
             n = y("Neden alınır")
             if n and tema == "light":
                 s.screenshot(path=f"ekran/{kod}-neden.png", clip={"x": 0, "y": n - 10, "width": 390, "height": min(ust - n, 1800)})
