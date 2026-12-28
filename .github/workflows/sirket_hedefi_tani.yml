@@ -1,33 +1,26 @@
-name: Sirket hedefi listesi (yalniz test dali)
+name: Sirket hedefi metinleri (yalniz test dali)
 on:
   push:
     branches: [claude/sirket-hedefi-tani]
-    paths: [tani/liste.py]
+    paths: [tani/metin.py]
 permissions: {contents: write}
 jobs:
-  liste:
+  oku:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 35
     strategy:
       fail-fast: false
-      max-parallel: 4
-      matrix: {i: [0, 1, 2, 3]}
+      max-parallel: 10
+      matrix:
+        is: ["a 0 8", "a 1 8", "a 2 8", "a 3 8", "a 4 8", "a 5 8", "a 6 8", "a 7 8", "b 0 8", "b 1 8", "b 2 8", "b 3 8", "b 4 8", "b 5 8", "b 6 8", "b 7 8", "k 0", "k 1", "k 2", "k 3"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: PYTHONPATH=. python tani/liste.py ${{ matrix.i }} 4
-      - uses: actions/upload-artifact@v4
-        with: {name: "l${{ matrix.i }}", path: cikti, retention-days: 3}
-  birlestir:
-    needs: [liste]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: {path: tani/cikti, merge-multiple: true}
+      - run: |
+          set -- ${{ matrix.is }}
+          if [ "$1" = k ]; then PYTHONPATH=. python tani/son_ay.py $2; else PYTHONPATH=. python tani/metin.py $2 $3 $1; fi
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f tani/cikti; git commit -qm "sirket hedefi listesi [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done; du -sh tani/cikti
+          mkdir -p tani/cikti; cp cikti/* tani/cikti/; git add -f tani/cikti; git commit -qm "metin ${{ matrix.is }} [skip ci]"; for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase && git push -q && break; sleep $((RANDOM % 7 + 2)); done
