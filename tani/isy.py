@@ -1,26 +1,20 @@
-"""Test dalı: İş Yatırım temettü + sermaye artırımı kayıtları (ham), 618 hisse; KAP yıl sonu rapor listesi (2021, 2022)."""
+"""Test dalı: İş Yatırım temettü + sermaye artırımı kayıtları (ham); süre bütçeli."""
 import gzip, json, sys, time
-from concurrent.futures import ThreadPoolExecutor
-from datetime import date
 from pathlib import Path
-from src import kap_denetimi as kd, tms29
+from src import kap_denetimi as kd
 from borsapy._providers.isyatirim import get_isyatirim_provider
-C = Path("cikti"); C.mkdir(exist_ok=True)
-kodlar = sorted(kd.depo_oku()["rapor"])
-p = get_isyatirim_provider()
+i, n = int(sys.argv[1]), int(sys.argv[2])
+kodlar = sorted(kd.depo_oku()["rapor"])[i::n]
+p, d, t = get_isyatirim_provider(), {}, time.time()
 def bir(k):
-    for i in range(4):
-        try:
-            return k, p._parse_sermaye_response(p._fetch_sermaye_data(k))
-        except Exception as e:
-            h = str(e)[:100]; time.sleep(2 * (i + 1))
-    return k, {"hata": h}
-with ThreadPoolExecutor(3) as h: d = dict(h.map(bir, kodlar))
-(C / "isy.json.gz").write_bytes(gzip.compress(json.dumps(d, ensure_ascii=False).encode()))
-print("isy", len(d), "hata", sum(isinstance(v, dict) for v in d.values()), "bos", sum(v == [] for v in d.values()))
-l = {}
-for a, b in ((date(2022, 2, 1), date(2022, 8, 31)), (date(2023, 2, 1), date(2023, 8, 31))):
-    kd.liste_guncelle(l, a, b)
-(C / "liste.json").write_text(json.dumps(l))
-tms29.yukle(); (C / "tufe.json").write_text(json.dumps(tms29._ENDEKS))
-print("liste", len(l), "tufe", list(tms29._ENDEKS or {})[-2:])
+    for a in range(3):
+        try: return p._parse_sermaye_response(p._fetch_sermaye_data(k))
+        except Exception as e: h = str(e)[:120]; time.sleep(1 + 2 * a)
+    return {"hata": h}
+for j, k in enumerate(kodlar):
+    if time.time() - t > 1200: break
+    d[k] = bir(k)
+    if j in (0, 5, 40): print(j, k, round(time.time() - t), str(d[k])[:300], flush=True)
+Path("cikti2").mkdir(exist_ok=True)
+Path(f"cikti2/isy_{i}.json.gz").write_bytes(gzip.compress(json.dumps(d, ensure_ascii=False).encode()))
+print("isy", len(d), "/", len(kodlar), "hata", sum(isinstance(v, dict) for v in d.values()), "bos", sum(v == [] for v in d.values()), round(time.time() - t))
