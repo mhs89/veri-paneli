@@ -2,7 +2,7 @@ name: Ortak para verisi (yalniz test dali)
 on:
   push:
     branches: [claude/ortak-para-tani]
-    paths: [tani/isy.py, tani/yil.py, tani/liste.py, .github/workflows/ortak_para_tani.yml]
+    paths: [tani/yil.py]
 permissions: {contents: write}
 jobs:
   liste:
