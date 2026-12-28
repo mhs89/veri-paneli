@@ -62,7 +62,7 @@ Net kâr	6,0 mr	9,1 mr	+%18
 9 ayda kasaya giren	16,2 mr, net kârın %156 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 21.10.2026, son bakış 29.12.2026 00:32.
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 21.10.2026, son bakış 29.12.2026 00:36.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -144,7 +144,7 @@ keyboard_arrow_right
 Beklenen büyüme nasıl hesaplanıyor
 
 Şirket sözünü tuttu mu?kendi açıkladığı hedefler
-Sözünü tuttu. 2024 ve 2025 için ilk açıkladığı 6 hedefin 5'i tuttu, 1'i aşıldı. 2026 hedefini yıl içinde düşürdü.
+Sözünü tuttu. 2024 ve 2025 için ilk açıkladığı 6 hedefin 5'i tuttu, 1'i aşıldı. 2026 için 3 hedefinden 2'sini yıl içinde düşürdü.
 2026 hedefi	İlk	Şimdi
 Ciro (milyon euro)	1.880-1.980	değişmedi
 FAVÖK (milyon euro)	590-650	580-630
@@ -274,7 +274,7 @@ Sektör
 Piyasa ve sektörle açıklanamayan kısım
 −%2,6
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol +%0,2 · Dolar/TL +%0,1 · Gram altın -%1,1
+Brent petrol +%0,1 · Dolar/TL +%0,1 · Gram altın -%1,1
 Hacim
 Dönem ortalaması önceki 50 günün 1,1 katı
 keyboard_arrow_right
@@ -402,8 +402,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 29.12.2026 00:30, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 29.12.2026 00:35, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 3f41c67 · son güncelleme 29.12.2026 00:29 (İstanbul)
+Sürüm a2900ed · son güncelleme 29.12.2026 00:34 (İstanbul)
