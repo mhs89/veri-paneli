@@ -1,0 +1,16 @@
+name: Dipnot ve takvim isi denemesi (yalniz test dali)
+on:
+  push:
+    branches: [claude/borc-kaynagi-ekran]
+    paths: [scripts/uretim_dene.py, .github/workflows/borc_uretim.yml]
+permissions: {contents: read}
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: PYTHONPATH=. python scripts/uretim_dene.py 2>&1 | tail -40
