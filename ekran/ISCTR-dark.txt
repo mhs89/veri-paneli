@@ -1,0 +1,380 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+ISCTR
+13,53 TL −%0,5
+Banka
+– / 5 puan
+Veri yetersiz. Fiyatı adil değer aralığının üstünde.
+Adil değerTL, belirsizlik düşük
+fiyat 13,5
+6,54
+12,6
+Neden alınır
++
+PD/DD sektörüne göre düşük
++
+Kendi payını geri alıyor (son 90 günde 5 bildirim)
+Neden alınmaz
+−
+Net kâr düşüyor
+−
+Özkaynak kârlılığı enflasyonun altında
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Özkaynak kârlılığı	%10	enflasyonun (%30) üstüne çıkarsa
+Fiyat (TL)	13,5	12,6 altına inerse
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Net kâr düşüyor ve özkaynak kârlılığı enflasyonun altında.
+
+TL	Geçen yıl	Bu yıl	Fark
+Net faiz (kâr payı) geliri	41,3 mr	56,1 mr	+%5
+Ücret ve komisyon geliri	32,8 mr	41,4 mr	−%3
+Net kâr	14,1 mr	10,3 mr	−%43
+Gelirin kaynağı	%71 kadarı faiz ve komisyondan
+Özkaynak kârlılığı	yıllık %10, enflasyon %30
+Borç, nakit akışı	bankada uygun ölçü değil
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 05.11.2026, son bakış 29.12.2026 00:32.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+20
+40
+60
+80
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	5 kez, 75,6 mr	%22
+Payını geri aldı	4,2 mr	%1
+Bedelli istedi	yok	
+
+Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: finans şirketinin kârı bu hesaba uymuyor.
+
+Şirket sözünü tuttu mu?kendi açıkladığı hedefler
+Sık sık geride kaldı. 2024 ve 2025 için ilk açıkladığı 4 hedefin hepsinde geride kaldı. 2026 hedefini yıl içinde düşürdü.
+2026 hedefi	İlk	Şimdi
+Net faiz marjı	yaklaşık %5	%3,2-3,4
+Maddi özkaynak kârlılığı	yaklaşık %30	yaklaşık %25
+Geçmiş yıllar	Hedef	Gerçekleşen
+Özkaynak kârlılığı
+2025	yaklaşık %30
+sonra yaklaşık %25	%18,6
+geride
+Net faiz marjı artışı (puan)
+2025	4,5
+sonra yaklaşık 3,5	2,85
+geride
+Özkaynak kârlılığı
+2024	%35 üstü
+sonra yaklaşık %30	%15,8
+geride
+Net faiz marjı
+2024	yaklaşık %4
+sonra yaklaşık %2	−%0,6
+geride
+
+Yalnız bilgi: puana girmez. Hedefini tutan şirketin hissesi daha çok kazanır denemez, ölçülmedi.
+
+keyboard_arrow_right
+
+Hedefler nereden geliyor, nasıl kıyaslanıyor
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+12
+14
+16
+18
+En yüksek 18,15
+En düşük 11,01
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	15,11	+%12
+Direnç	14,60	+%8
+Direnç	13,84	+%2
+Şu an	13,53	
+Destek	13,37	−%1
+200 günlük ortalama	13,25	−%2
+40 haftalık ortalama	13,22	−%2
+Destek	12,85	−%5
+50 günlük ortalama	12,29	−%9
+Destek	12,14	−%10
+Alım bölgesi mi?	Net değil: fiyat ortalamaların arasında, belirgin trend yok.
+Giriş zamanı	Giriş koşulları sağlanıyor. Bölge 13,37 ile 13,90 TL
+Haftalık RSI	54, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%15; fiyat 1 ay önce aralığın içinde, şimdi aralığın üstünde (spekülatif sayılmak için 1 ayda en az %20 yükseliş gerekir).
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+200 mn
+400 mn
+600 mn
+800 mn
+
+Son gün hacmi ortalamanın 2,2 katı: çok yüksek. Son 3 ayda hacim azalıyor (önceki 3 aya göre %28 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 1,2 mr adet, ortalama 557,5 mn. Ortalamanın çok üstündeki 3 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Payların Geri Alınmasına İlişkin Bildirim
+KAP, 28.12.2026, Pay geri alımı
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 25.12.2026
+Payların Geri Alınmasına İlişkin Bildirim
+KAP, 25.12.2026, Pay geri alımı
+Payların Geri Alınmasına İlişkin Bildirim
+KAP, 24.12.2026, Pay geri alımı
+Borçlanma Araçlarının / Kira Sertifikalarının İşlem Görmeye Başlaması
+KAP, 24.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (15 tane daha)
+
+Haber başlıkları (son 14 gün)
+BofA ISCTR, KCHOL ve EREGL hisselerinde satış yaptı
+Haber, Paratic Haber, 28.12 23:08
+HSBC'den ISCTR Ve MAVI'de Yüksek İşlem: İşte Detaylar
+Haber, Finans Hattı, 28.12 22:40
+İş Yatırım: ISCTR, SAHOL'de Alım! THYAO, TUPRS Satıldı!
+Haber, Finans Hattı, 28.12 21:55
+Ziraat Yatırım'dan KCHOL, THYAO Alımı; ASELS, ISCTR Satışı
+Haber, Finans Hattı, 28.12 21:40
+34 Şirketten Geri Alım Hamlesi: ISCTR Ve TUKAS Başrolde
+Haber, Finans Hattı, 28.12 20:55
+keyboard_arrow_right
+
+Önceki haberler (10 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%0,5. Belirgin bir hareket yok (−%0,5). Hacim ortalamanın 2,7 katı.
+
+Son fiyat günü: 28.12.2026, kapanış 13,53 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,16
+−%0,3
+Sektör
+6 benzer hissenin ortancası -%0,4
+−%0,1
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
+−%0,1
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 2,7 katı
+keyboard_arrow_right
+
+Dönemin olayları (16, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+13 kurum: 10 al, 1 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	18,50	+%37
+En yüksek	22,94	+%70
+En düşük	13,70	+%1
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+12
+14
+16
+18
+20
+22
+22,94
+18,50
+13,70
+Aracı kurum analizleri, son 3 ay
+Phillip Capital Endeks Üstü Get.
+18.12.2026 · rapor ↗
+Hedef 21,00 · +%55
+Gedik Yatırım Endeks Üstü Get.
+15.12.2026 · rapor ↗
+Hedef 15,93 · +%18
+Morgan Stanley End. Paralel Get.
+14.12.2026 · rapor ↗
+Hedef 13,70 · +%1
+Yapı Kredi Yatırım Al
+30.11.2026 · rapor ↗
+Hedef 17,50 · +%29
+Ziraat Yatırım Al
+06.11.2026 · rapor ↗
+Hedef 22,94 · +%70
+keyboard_arrow_right
+
+Diğer kurumlar (8 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörBanka
+Banka endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Banka endeksi son 3 ayda BIST 100'ü %5 geçti.
+TCMB faiz indirimi ve düşen enflasyon olumlu (marj, kredi büyümesi)
+Sert TL değer kaybı ve siyasi kriz olumsuz (risk primi, yabancı çıkışı)
+Kredi büyüme sınırları / makroihtiyati düzenlemeler olumsuz
+KAP 28.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 25.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 24.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 23.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 22.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+Faiz düşüşünden olumlu etkilenme eğiliminde: mevduat maliyeti kredi getirisinden hızlı düştüğü için faiz marjı genişler, kredi talebi artar. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Bankacılıkta Yeni Birincil Öncelik: Maliyeti Ne Olursa Olsun Siber
+Haber, Dosya Haber, 28.12 23:13
+Kıbrıs bankacılık sektörü siber saldırılara karşı hazırlıklı
+Haber, ΚΥΠΕ, 28.12 14:44
+Mevduat faizleri yükseldi! 2 milyon TL'nin mevduat faizi getirisi belli oldu
+Haber, Afyon Ana Haber, 28.12 13:21
+Haftanın Yıldızı Sektörler ve Hisseleri
+Haber, Borsa Gundem, 28.12 10:55
+Socgen: Japonya'da sert düşen savunma ve banka hisseleri 2027'de TOPIX'i geride bırakabilir
+Haber, Para Ajansı, 28.12 10:30
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+KAP faaliyet konusu alınamadı.
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	ISCTR	Sektör ortancası
+F/K	5,27	4,69
+PD/DD	0,74	0,95
+FD/FAVÖK	geçerli değil	–
+Özkaynak kârlılığı (%)	15,25	23,73
+Temettü verimi (%)	1,46	2,88
+Piyasa değeri	338,2 milyar TL
+Defter değeri (pay başı, TL)	18,33
+Hisse başı kâr (son 4 çeyrek, TL)	2,57
+Ödenmiş sermaye	25,0 milyar TL
+Fiili dolaşım	%29,3
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr). Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz.
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,7
+Kârlılık ve kalite	veri yok
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	4,5
+Düşük risk	2,5
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	3,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: veri yetersiz
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 29.12.2026 00:30, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 3f41c67 · son güncelleme 29.12.2026 00:29 (İstanbul)
