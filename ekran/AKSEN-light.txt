@@ -68,9 +68,13 @@ Net kâr	1,2 mr	1,6 mr	+%27
 9 ayda kasaya giren	10,4 mr, net kârın %287 kadarı
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 20:57.
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 28.12.2026 21:08.
 
 Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
 2025Q1
 2025Q2
 2025Q3
@@ -95,9 +99,7 @@ Borcun kaynağı
 İzlenmeli. Ana iş kârı artıyor ama borç yükü artıyor.
 İyiye gider	Yatırımı kazanca dönüşürse; son 12 ayda 24,1 milyar TL harcadı.
 Riske girer	FAVÖK'ü düşerse; net borcu zaten FAVÖK'ün 4,3 katı.
-
 Net borç 73,2 milyar TL (2024 sonunda 44,1 milyar TL). Büyüten: yatırım harcaması.
-
 TL	2025	2026 ilk 9 ay
 İşten kazandığı	+15,0 mr	+13,9 mr
 Alacak ve stoka giden	+3,1 mr	−5,0 mr
@@ -228,7 +230,7 @@ Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saa
 Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
 +%0,4
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol -%0,2 · Dolar/TL +%0,1 · Gram altın -%1,2
+Brent petrol -%0,1 · Dolar/TL +%0,1 · Gram altın -%1,3
 Hacim
 Dönem ortalaması önceki 50 günün 1,5 katı
 keyboard_arrow_right
@@ -311,7 +313,7 @@ Tümü Diğer › Sektörler'de.
 
 Şirket elektrik enerjisi üretim tesisi kurulması, işletmeye alınması, satın alınması, kiralanması, elektrik enerjisi üretimi, üretilen elektrik enerjisinin ve/veya kapasitenin müşterilere satışı ile iştigal eder.
 
-Brüt marj: son çeyrek %32, son 12 ay %30.
+Brüt marj: son çeyrek %32, son 12 ay %30 (bir yıl önce %25, yükseliyor).
 
 Endeksler: BIST 100 · Yıldız Pazar
 
@@ -346,7 +348,7 @@ Puan ve etiketler ne demek
 
 keyboard_arrow_right
 
-Mali tablo karnesi: 3,1 / 5
+Mali tablo karnesi: 2,9 / 5
 
 keyboard_arrow_right
 
@@ -358,8 +360,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 20:52, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 21:03, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 509de89 · son güncelleme 28.12.2026 20:51 (İstanbul)
+Sürüm ad3e2f8 · son güncelleme 28.12.2026 21:02 (İstanbul)
