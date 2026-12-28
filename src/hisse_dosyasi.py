@@ -99,6 +99,7 @@ def adaylar(bilanco_maddeleri: list, oran_maddeleri: list, analiz: dict | None =
         kisa = u.removeprefix("Kırmızı bayrak: ").split(" (")[0]
         almama.append(_g(f"uyari{i}", kisa[:1].lower() + kisa[1:], u))
     almama += (list(analiz["eksi"]) if var else []) + eski("zayif")
+    almama.sort(key=lambda g: not g["kisa"].startswith("özkaynağı eksi"))      # borcu varlığını aşan şirkette önce bu yazar
     return _tekil(alma), _tekil(almama)
 
 

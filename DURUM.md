@@ -27,7 +27,7 @@ Mustafa 28.12.2026 18:26 "Hisselerin borçları nerden geliyor bakabiliyor muyuz
 - **Dövizli borç payı (`src/doviz_borcu.py`):** rapor PDF'indeki döviz pozisyonu tablosundan; tablonun kendi toplamı, dönemi ve kuru tutmazsa yazılmaz. 226 hissede görünüyor.
 - **Devreye girme tarihi (`src/kap_yatirim.py`):** şirketin son 14 aydaki KAP bildirimlerinden ileri tarihli cümle AYNEN alıntılanır; tahmin yok. 31 hissede ileri tarih var, kalanında "bulunamadı" yazar. 112 bildirim okunamadı, günlük iş yeniden dener.
 - **NETAS:** net borç 1,8'den 3,2 milyar TL'ye; ilk neden kur ve kiralama etkisi (936 mn), sonra tahsil edilmeyen satışlar (711 mn). Yatırım neden değil (son 12 ayda 15 mn). Önceki "alacaktan geliyor olabilir" tahmini yarı doğruymuş.
-- **Bu sırada bulunan eski hata, aynı dalda düzeltildi:** özkaynağı eksi 9 hissede (ALVES ARZUM BIZIM BORLS BRMEN DIRIT NETAS TKNSA VKING) eksi PD/DD "sektörüne göre düşük" diye Neden alınır'da görünüyordu; artık "özkaynağı eksi" diye Neden alınmaz'da. Bu gerekçe yazısıdır, puan aynı.
+- **Bu sırada bulunan eski hata, aynı dalda düzeltildi:** özkaynağı eksi 9 hissede (ALVES ARZUM BIZIM BORLS BRMEN DIRIT NETAS TKNSA VKING) eksi PD/DD "sektörüne göre düşük" diye Neden alınır'da görünüyordu; artık "özkaynağı eksi" diye Neden alınmaz'ın ilk sırasında. Bu gerekçe yazısıdır, puan aynı.
 - **Günlük iş:** `.github/workflows/borc_yatirim.yml`, hafta içi 18:30 (zamanlayıcı listesine eklendi). İlk değerler `config/doviz_borcu_ilk.json`, `config/kap_yatirim_ilk.json.gz`. Veri sağlığına iki kaynak eklendi.
 - Yalnız deneme dalları, BİRLEŞTİRİLMEZ: `claude/borc-kaynagi-tani`, `claude/borc-kaynagi-ekran`.
 

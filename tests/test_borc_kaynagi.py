@@ -61,6 +61,7 @@ def test_netas_kaynagi_yatirim_degil_alacak_ve_kasadan_gecmeyen():
     b = bk.hesapla("NETAS", NETAS, "Teknoloji", bugun=BUGUN)
     assert b["durum"] == "tamam" and b["yon"].startswith("Net borç 3,2 milyar TL; 2024 sonunda 1,8 milyar TL idi")
     assert "kasadan geçmeyen etkiler" in b["sonuc"] and bk.SATIS in b["sonuc"] and "yatırım" not in b["sonuc"]
+    assert "tahsil edilmeyen satışlar (tedarikçi ve avanslardan gelen para düşülünce 711 milyon TL)" in b["sonuc"]      # tablodaki brüt 2,5 mr ile karışmasın
     metin = {x["ad"]: x for x in b["borc"]}
     assert metin["Bir yıl içinde ödenecek"]["iyi"] is False and "%85" in metin["Bir yıl içinde ödenecek"]["metin"]
     assert "8,6 mr" in metin["Tahsil edilmeyen satış"]["metin"] and "%65 kadarı grup şirketlerine" in metin["Tedarikçiye borç"]["metin"]
