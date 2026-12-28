@@ -53,7 +53,7 @@ def form_oku(metin: str) -> dict | None:
     if b:
         grup, _, top = b.partition("TOPLAM")
         t = re.match(rf"\s*({_S})\s+({_S})\s+({_S})", top)
-        fiyat = {round(sayi(x), 4) for x in re.findall(rf"(?:{_S})\s+(?:{_S}),?\d*\s+\d+,\d{{5}}\s+(\d+(?:\.\d{{3}})*(?:,\d+)?)(?=\s)", grup)}
+        fiyat = {round(sayi(x), 4) for x in re.findall(rf"(?:{_S})\s+(?:{_S}),?\d*\s+\d[\d.]*,\d{{5}}\s+(\d+(?:\.\d{{3}})*(?:,\d+)?)(?=\s)", grup)}
         o["bedelli"] = {"tutar": sayi(t.group(2)) if t else None, "oran": sayi(t.group(3)) if t else None, "fiyat": sorted(fiyat)}
     a = _bolum(ust, TAHSISLI)
     t = re.search(rf"TOPLAM\s+({_S})\s+({_S})", a)
