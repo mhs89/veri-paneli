@@ -15,20 +15,20 @@ def metin(h):
     if i < 0: return None
     son = d.find('"sendData"', i)
     return d[max(0, i - 200): son if 0 < son - i < 20000 else i + 9000]
+ust = [0]      # üst üste başarısız: KAP bir adresten ~200 sayfadan sonra kesiyor, gerisi boş kalır
 def bir(no):
     import httpx
-    for a in range(4):
+    for a in range(3 if ust[0] < 6 else 0):
         try:
             r = httpx.get(ka.KAP_URL.format(no=no), headers=ka.BASLIK, timeout=30, follow_redirects=True); r.raise_for_status()
             m = metin(r.text)
-            if m: return no, m
+            if m: ust[0] = 0; return no, m
         except Exception: pass
         time.sleep(1.5 * (a + 1))
+    ust[0] += 1
     return no, None
 t = time.time()
 with ThreadPoolExecutor(2) as h: d = dict(h.map(bir, nolar))
-for no in [k for k, v in d.items() if not v]:
-    time.sleep(2); d[no] = bir(no)[1]
 Path("cikti2").mkdir(exist_ok=True)
 Path(f"cikti2/f_{i}.json.gz").write_bytes(gzip.compress(json.dumps(d, ensure_ascii=False).encode()))
 print(len(d), "bos", sum(not v for v in d.values()), round(time.time() - t))
