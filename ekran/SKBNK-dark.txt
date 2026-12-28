@@ -1,0 +1,288 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+SKBNK
+3,08 TL +%1,7
+Banka
+– / 5 puan
+Veri yetersiz. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik düşük
+fiyat 3,08
+3,58
+5,98
+Neden alınır
++
+Net kâr artıyor
++
+Geliri asıl işinden geliyor
++
+PD/DD sektörüne göre düşük
+Neden alınmaz
+−
+Özkaynak kârlılığı enflasyonun altında
+−
+F/K sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ölçü	Şimdi	Şu olursa
+Özkaynak kârlılığı	%17	enflasyonun (%30) üstüne çıkarsa
+Fiyat (TL)	3,08	5,98 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Net kâr artıyor ve geliri asıl işinden geliyor; ama özkaynak kârlılığı enflasyonun altında.
+
+TL	Geçen yıl	Bu yıl	Fark
+Net faiz (kâr payı) geliri	3,4 mr	6,3 mr	+%43
+Ücret ve komisyon geliri	846 mn	1,6 mr	+%45
+Net kâr	580 mn	1,2 mr	+%63
+Gelirin kaynağı	tamamı faiz ve komisyondan
+Özkaynak kârlılığı	yıllık %17, enflasyon %30
+Borç, nakit akışı	bankada uygun ölçü değil
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 23:15.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+1
+2
+3
+4
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağından istediği, verdiğinden fazla.
+	TL	Piyasa değerine göre
+Temettü verdi	4 kez, 932 mn	%9
+Kendi payını geri aldı	63 mn	%1'den az
+Bedelliyle para istedi	2 kez, 2,2 mr	%21
+
+Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: finans şirketinin kârı bu hesaba uymuyor.
+
+Fiyat ve seviyelerson 1 yıl
+01.2026
+04.2026
+07.2026
+10.2026
+10
+5
+15
+En yüksek 15,27
+En düşük 2,88
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+200 günlük ortalama	7,06	+%129
+40 haftalık ortalama	6,98	+%127
+Direnç	4,47	+%45
+Direnç	4,32	+%40
+Direnç	4,06	+%32
+50 günlük ortalama	3,26	+%6
+Şu an	3,08	
+Destek	2,83	−%8
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 2,83 ile 2,94 TL
+Haftalık RSI	35, aşırı satıma yakın
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%4; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+0
+50 mn
+100 mn
+150 mn
+
+Son gün hacmi ortalamanın 1,3 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %61 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 72,6 mn adet, ortalama 56,3 mn. Ortalamanın çok üstündeki 1 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Haberler ve KAP
+Özel Durum Açıklaması
+KAP, 21.12.2026
+Pay Bazında Devre Kesici Bildirimi
+KAP, 21.12.2026
+BIST Pay Endeksleri
+KAP, 19.12.2026
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 11.12.2026
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 11.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (9 tane daha)
+
+Haber başlıkları (son 14 gün)
+
+Bu hisseyle ilgili haber başlığı bulunamadı.
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%1,7. Yükselişin (+%1,7) çoğu şirkete özel; bu dönemde hareketi açıklayan KAP bildirimi veya haber bulunamadı. Sert düşüşten toparlanma: 6 ayın zirvesinden (15,27) dibe −%81,1 indi, dipten +%6,9 döndü; zirveye göre hâlâ −%79,8.
+
+Son fiyat günü: 28.12.2026, kapanış 3,08 TL
+
+Piyasa
+BIST 100 -%0,3, beta 1,15
+−%0,3
+Sektör
+6 benzer hissenin ortancası -%0,8
+−%0,5
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%2,4
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,3 · Dolar/TL +%0,1 · Gram altın -%1,1
+Hacim
+Dönem ortalaması önceki 50 günün 1,2 katı
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+
+Bu hisse için kurum hedef fiyatı bulunamadı. Takip eden aracı kurum bulunamadı (hedef fiyat ve tavsiye yok).
+
+Tüm kurum raporlarını aç
+
+SektörBanka
+Banka endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Banka endeksi son 3 ayda BIST 100'ü %5 geçti.
+TCMB faiz indirimi ve düşen enflasyon olumlu (marj, kredi büyümesi)
+Sert TL değer kaybı ve siyasi kriz olumsuz (risk primi, yabancı çıkışı)
+Kredi büyüme sınırları / makroihtiyati düzenlemeler olumsuz
+Faiz düşüşünden olumlu etkilenme eğiliminde: mevduat maliyeti kredi getirisinden hızlı düştüğü için faiz marjı genişler, kredi talebi artar. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Kıbrıs bankacılık sektörü siber saldırılara karşı hazırlıklı
+Haber, ΚΥΠΕ, 28.12 14:44
+Bankaların TL mevduat faizleri güncellendi: 1 milyon TL'nin 32 günlük net getirisi değişti
+Haber, Haber3, 28.12 13:22
+Mevduat faizleri yükseldi! 2 milyon TL'nin mevduat faizi getirisi belli oldu
+Haber, Afyon Ana Haber, 28.12 13:21
+Haftanın Yıldızı Sektörler ve Hisseleri
+Haber, Borsa Gundem, 28.12 10:55
+Socgen: Japonya'da sert düşen savunma ve banka hisseleri 2027'de TOPIX'i geride bırakabilir
+Haber, Para Ajansı, 28.12 10:30
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+KAP faaliyet konusu alınamadı.
+
+Diğer oranlar
+Oran	SKBNK	Sektör ortancası
+F/K	2,80	2,28
+PD/DD	0,46	0,57
+FD/FAVÖK	geçerli değil	–
+Özkaynak kârlılığı (%)	24,11	22,18
+Temettü verimi (%)	0,93	0,00
+Piyasa değeri	10,8 milyar TL
+Defter değeri (pay başı, TL)	9,28
+Hisse başı kâr (son 4 çeyrek, TL)	1,54
+Ödenmiş sermaye	2,5 milyar TL
+Fiili dolaşım	%49,1
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr). Kontrol: F/K İş Yatırım'da 3,14 (dönem ya da kâr tanımı farkı). Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz.
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	4,0
+Kârlılık ve kalite	veri yok
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	1,5
+Düşük risk	2,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	3,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: veri yetersiz
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 28.12.2026 23:12, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm d2ce09f · son güncelleme 28.12.2026 23:10 (İstanbul)
