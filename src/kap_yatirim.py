@@ -30,7 +30,7 @@ _FIIL = re.compile(r"devreye (?:al|gir)|üretime (?:geç|başla|alın)|üretim\w
 _KIP = re.compile(r"planlan|öngörül|hedeflen|beklen|amaçlan|tahmin ed|(?:n|ıl|il|ul|ül|gir|geç|başla\w*|al)[ae]ca[kğ]|[ae]cektir|acaktır")
 _DISI = re.compile(r"pay devr|hisse devr|pay(?:lar)?ın(?:ın)? devr|devir işlem|pay sahip|sermaye artırım|bedelsiz|temettü|kar payı|kâr payı|genel kurul|birleşme|bölünme|"
                    r"halka arz|tahvil|bono|kira sertifika|kredi derece|geri alım|dava|sipariş|sevkiyat|müşteri|bakım|envanter sayım|oda_|there will|yüklenici sıfat|teslim(?:at|i\b|in)|ihale|sözleşme bedel|"
-                   r"onay sürec|başvuru|rapor(?:un|u)|sunum|tescil|kurul(?:u|una|unca) onay|iştirak edil|(?:hedeflen|planlan|beklen|öngörül)di[ğg]i|öngörüldü[ğg]ü|satın alma süre|finansman")
+                   r"onay sürec|başvuru|rapor(?:un|u)|sunum|tescil|kurul(?:u|una|unca) onay|iştirak edil|(?:hedeflen|planlan|beklen|öngörül)di[ğg]i|öngörüldü[ğg]ü|satın alma süre|finansman|sigorta|sınırlı kalma")
 _OLAY = re.compile(r"\b(?:20(?:2[5-9]|3\d))\b")
 _CEYREK = {"ilk": 1, "birinci": 1, "1": 1, "ikinci": 2, "2": 2, "üçüncü": 3, "3": 3, "dördüncü": 4, "son": 4, "4": 4}
 
@@ -50,6 +50,8 @@ def tarih_bul(c: str) -> date | None:
             ay = _CEYREK[q.group(1)] * 3
         elif q := re.match(r"['’]?\w{0,4}\s*(?:yılı\w*\s*)?(ilk|birinci|ikinci|son)\s*(?:yarı|altı ay|6 ay)", sonra):
             ay = 6 if q.group(1) in ("ilk", "birinci") else 12
+        elif re.match(r"['’]?\w{0,4}\s*(?:yılı\w*\s*)?ortası", sonra):
+            ay = 6
         elif (q := re.search(r"(\w+)\s*$", once)) and q.group(1) in _AY:
             ay = _AY[q.group(1)]
         elif (q := re.match(r"['’]?\w{0,4}\s*(?:yılı\w*\s*)?(\w+)", sonra)) and q.group(1) in _AY:
@@ -148,10 +150,13 @@ def guncelle(d: dict, bugun: date, sor, getir, en_cok: int = 150, ara: float = 0
 
 
 def hisse(d: dict, kod: str, bugun: date) -> list[dict]:
-    """Hedefi henüz geçmemiş açıklamalar, en yenisi önce, aynı hedef bir kez, en çok üç."""
+    """Hedefi henüz geçmemiş açıklamalar, en yenisi önce, aynı hedef bir kez, en çok üç. Daha yeni bir açıklamanın hedefi
+    geçtiyse (yatırım bitmiş ya da ertelenmiş olabilir) ondan eski cümleler gösterilmez."""
     out = []
     for x in d.get("kayit", {}).get(kod, []):
-        if x["hedef"] > bugun.isoformat() and all(x["hedef"] != y["hedef"] for y in out):
+        if x["hedef"] <= bugun.isoformat():
+            break
+        if all(x["hedef"] != y["hedef"] for y in out):
             out.append(x)
     return out[:3]
 

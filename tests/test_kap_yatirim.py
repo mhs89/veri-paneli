@@ -61,4 +61,8 @@ def test_guncelle_yalniz_yeniyi_okur_okunamayani_yeniden_dener():
 def test_hisse_yalniz_gelecek_hedef():
     d = {"kayit": {"AAA": [{"no": "1", "tarih": "2026-12-01", "hedef": "2027-04-01", "cumle": "a"}, {"no": "2", "tarih": "2026-05-01", "hedef": "2026-07-01", "cumle": "b"},
                            {"no": "3", "tarih": "2026-04-01", "hedef": "2027-04-01", "cumle": "c"}]}}
-    assert [x["cumle"] for x in ky.hisse(d, "AAA", BUGUN)] == ["a"] and ky.hisse(d, "BBB", BUGUN) == []
+    assert [x["cumle"] for x in ky.hisse(d, "AAA", BUGUN)] == ["a"] and ky.hisse(d, "AAA", date(2027, 5, 1)) == []
+    d["kayit"]["AAA"].reverse()     # en yeni açıklamanın hedefi geçmiş: eskisi güncel olmayabilir
+    d["kayit"]["AAA"][0]["hedef"] = "2026-11-01"
+    assert ky.hisse(d, "AAA", BUGUN) == []
+    assert ky.hisse(d, "BBB", BUGUN) == []
