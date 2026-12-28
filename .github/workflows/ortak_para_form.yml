@@ -10,8 +10,8 @@ jobs:
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      max-parallel: 10
-      matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]}
+      max-parallel: 14
+      matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,7 +19,7 @@ jobs:
       - run: pip install -q -r requirements.txt
       - uses: actions/download-artifact@v4
         with: {name: eksik, path: tani/cikti, run-id: 52367656715, github-token: "${{ github.token }}"}
-      - run: PYTHONPATH=. python tani/form.py ${{ matrix.i }} 28
+      - run: PYTHONPATH=. python tani/form.py ${{ matrix.i }} 18 b
       - uses: actions/upload-artifact@v4
         with: {name: "f${{ matrix.i }}", path: cikti2, retention-days: 3}
   birlestir:
