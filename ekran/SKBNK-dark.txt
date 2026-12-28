@@ -63,7 +63,7 @@ Gelirin kaynağı	tamamı faiz ve komisyondan
 Borç, nakit akışı	bankada uygun ölçü değil
 Beklentiye göre	beklenti verisi yok
 
-2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 23:15.
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 28.12.2026 23:34.
 
 Çeyrek çeyrek net kâr
 2024Q1
@@ -92,10 +92,10 @@ Bütün çeyrekler ve kârın yolu
 
 Ortağına ne verdi, ne istedison 5 yıl
 Ortağından istediği, verdiğinden fazla.
-	TL	Piyasa değerine göre
+	TL	Piyasa değerinin
 Temettü verdi	4 kez, 932 mn	%9
-Kendi payını geri aldı	63 mn	%1'den az
-Bedelliyle para istedi	2 kez, 2,2 mr	%21
+Payını geri aldı	63 mn	%1'den az
+Bedelli istedi	2 kez, 2,2 mr	%21
 
 Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
 
@@ -200,7 +200,7 @@ Sektör
 Piyasa ve sektörle açıklanamayan kısım
 +%2,4
 Piyasa göstergeleri (hisseye katkı değil)
-Brent petrol +%0,3 · Dolar/TL +%0,1 · Gram altın -%1,1
+Brent petrol +%0,4 · Dolar/TL +%0,1 · Gram altın -%1,1
 Hacim
 Dönem ortalaması önceki 50 günün 1,2 katı
 keyboard_arrow_right
@@ -281,8 +281,8 @@ Adil değer nasıl hesaplanıyor
 
 Raporu indir (.md)
 
-Hazır veri 28.12.2026 23:12, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+Hazır veri 28.12.2026 23:33, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm d2ce09f · son güncelleme 28.12.2026 23:10 (İstanbul)
+Sürüm f9de5f2 · son güncelleme 28.12.2026 23:31 (İstanbul)
