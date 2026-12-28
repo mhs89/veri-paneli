@@ -30,7 +30,7 @@ Mustafa 28.12.2026 18:26 "Hisselerin borçları nerden geliyor bakabiliyor muyuz
 - **NETAS:** net borç 1,8'den 3,2 milyar TL'ye; ilk neden kur ve kiralama etkisi (936 mn), sonra tahsil edilmeyen satışlar (711 mn). Yatırım neden değil (son 12 ayda 15 mn). Önceki "alacaktan geliyor olabilir" tahmini yarı doğruymuş.
 - **Bu sırada bulunan eski hata, aynı dalda düzeltildi:** özkaynağı eksi 9 hissede (ALVES ARZUM BIZIM BORLS BRMEN DIRIT NETAS TKNSA VKING) eksi PD/DD "sektörüne göre düşük" diye Neden alınır'da görünüyordu; artık "özkaynağı eksi" diye Neden alınmaz'ın ilk sırasında. Bu gerekçe yazısıdır, puan aynı.
 - **Günlük iş:** `.github/workflows/borc_yatirim.yml`, hafta içi 18:30 (zamanlayıcı listesine eklendi). İlk değerler `config/doviz_borcu_ilk.json`, `config/kap_yatirim_ilk.json.gz`. Veri sağlığına iki kaynak eklendi.
-- **Denetim:** günlük işin dipnot okuması 42 hissede ilk değerlerle birebir aynı; bütün testler ve duman testi GitHub'da geçti (son sayı aşağıdaki commit'te). Ekranlar açık ve koyu temada, 390 px: NETAS THYAO ASTOR EKGYO AKSEN SASA KCHOL.
+- **Denetim:** günlük işin dipnot okuması 42 hissede ilk değerlerle birebir aynı; bütün testler ve duman testi GitHub'da geçti (1280, 608ebe1). Ekranlar açık ve koyu temada, 390 px: NETAS THYAO ASTOR EKGYO AKSEN SASA KCHOL.
 - Yalnız deneme dalları, BİRLEŞTİRİLMEZ: `claude/borc-kaynagi-tani`, `claude/borc-kaynagi-ekran`.
 
 ## 28.12.2026 Fon arama: yazdıkça o harflerle başlayanlar (canlıda: 0448a88, Mustafa "Evet, canlıya al" 28.12.2026 09:35)
