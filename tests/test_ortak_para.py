@@ -178,9 +178,11 @@ def test_gunluk_yenileme_eskiyi_korur():
         return NETAS
     y = op.guncelle(d, BUGUN, ["NETAS", "B"], isy, lambda a, b: liste, form, geri, lambda k, g: ({"2026-11-05": 100.0}, {}))
     assert y["isy"]["B"] == d["isy"]["B"] and y["surec"]["NETAS"][0]["oran"] == 300.0 and okunan == ["7"]      # programın yalnız son bildirimi
-    assert len(y["geri"]["B"]) == 3 and [x["no"] for x in y["kuyruk"]] == ["8"] and y["tarih"] == "2026-12-28"
+    assert len(y["geri"]["B"]) == 3 and [x["no"] for x in y["kuyruk"]] == ["8"] 
+    assert y["kap_tarih"] == "2026-12-28" and y["tarih"] == "2026-12-20"      # iki hisseden biri okunamadı: kayıt yenilenmiş sayılmaz
     y2 = op.guncelle(y, BUGUN, ["NETAS"], isy, lambda a, b: liste[:3], lambda no: NETAS, geri, lambda k, g: ({}, {}))
     assert y2["kuyruk"] == [] and okunan == ["7"] and len(y2["surec"]["B"]) == 1      # eski bildirim yenisinin üstüne yazmaz
+    assert y2["tarih"] == "2026-12-28"
     iptal = [{"no": "9", "kodlar": ["NETAS"], "gun": "2026-12-26", "tur": "i", "ozet": ""}]
     assert op.guncelle(y, BUGUN, [], isy, lambda a, b: iptal, lambda no: NETAS, geri, None)["surec"]["NETAS"][0]["geri"] == "2026-12-26"
 
