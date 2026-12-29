@@ -1587,7 +1587,7 @@ SAYFALAR = ["Bugün", "Hisse", "Listeler", "Piyasa", "Emtia", "Fonlar", "Diğer"
 
 
 DIGER = {"raporlar": "Raporlar", "haberler": "Haberler", "sektor": "Sektörler", "bildirimler": "Bildirimler",
-         "veri": "Veri sağlığı", "yardim": "Yardım"}
+         "kor": "Kör bilanço", "veri": "Veri sağlığı", "yardim": "Yardım"}
 
 
 TASINAN = {"takip": "Listeler", "sepet": "Bugün", "dayananlar": "Listeler", "hareketler": "Listeler",
@@ -5085,6 +5085,151 @@ def sekme_listeler() -> None:
     sekme_tarama()
 
 
+# ---------------------------------------------------------------- kör bilanço alıştırması (src/kor_bilanco.py)
+
+def kor_depo():
+    """Cevapların gizli depodaki dosyası (favorilerle aynı klasör). Token ya da giriş yoksa None: yalnız oturumda durur."""
+    from src import kor_bilanco as kb, portfoy_kayit as pk
+
+    token, yollar = _sir("GITHUB_TOKEN"), kullanici_yollari()
+    ayar = sr.ayarlari_oku()["github"]
+    if not token or not yollar or not ayar.get("kisisel_repo"):     # gizli depo yoksa açık depoya yazılmaz
+        return None
+    return pk.GitHubDeposu(token, *pk.kisisel_repo(ayar), yol=yollar[1].rsplit("/", 1)[0] + "/" + kb.KAYIT_YOL.rsplit("/", 1)[1])
+
+
+def kor_yukle() -> list[dict]:
+    from src import kor_bilanco as kb
+
+    if "kor_cevaplar" not in st.session_state:
+        st.session_state["kor_cevaplar"] = []
+        try:
+            depo = kor_depo()
+            if depo:
+                st.session_state["kor_cevaplar"] = kb.ayristir(depo.ham_oku()[0])
+        except Exception as e:
+            print(f"[uyari] kör bilanço kaydı: {type(e).__name__}: {e}", file=sys.stderr)
+            st.session_state["kor_hata"] = "Önceki cevapların şu an okunamadı; sayfayı yenileyince yeniden denenir."
+    return st.session_state["kor_cevaplar"]
+
+
+def kor_cevapla(soru: str) -> None:
+    """Cevabı yazar. Önce güncel dosya okunur: başka cihazda verilen cevaplar silinmez, bir sorunun ilk cevabı geçerlidir."""
+    from src import kor_bilanco as kb
+
+    karar, neden = st.session_state.get(f"kor_karar_{soru}"), st.session_state.get(f"kor_neden_{soru}")
+    if karar not in (kb.AL, kb.ALMA) or neden not in kb.NEDENLER:
+        return
+    yeni = [*st.session_state.get("kor_cevaplar", []), {"soru": soru, "karar": karar, "neden": neden, "tarih": datetime.now(TR_SAAT).date().isoformat()}]
+    st.session_state["kor_acik"] = soru
+    st.session_state.pop("kor_hata", None)
+    try:
+        depo = kor_depo()
+        if depo:
+            eski, sha = depo.ham_oku()
+            yeni = [*kb.ayristir(eski), *yeni]
+            depo.ham_yaz(kb.metin(kb.ayristir(kb.metin(yeni))), sha, "Kör bilanço cevabı")
+    except Exception as e:
+        print(f"[uyari] kör bilanço kaydı: {type(e).__name__}: {e}", file=sys.stderr)
+        st.session_state["kor_hata"] = "Cevabın kaydedilemedi, yalnız bu oturumda duruyor. Sonraki cevabında yeniden denenir."
+    st.session_state["kor_cevaplar"] = kb.ayristir(kb.metin(yeni))
+
+
+def _kor_sirada() -> None:
+    st.session_state["kor_acik"] = None
+
+
+def kor_soru(s: dict, sira: str) -> None:
+    import html as _h
+
+    from src import kor_bilanco as kb
+
+    t = kb.tablo(s)
+    bolum("Kör bilanço", sira)
+    st.markdown(f"<div class='borcdurum'><b>{_h.escape(s['sektor'])}</b> şirketi, yıl sonu bilançosu. "
+                "Sence sonraki 12 ayda BIST 100'ü geçer mi?</div>", unsafe_allow_html=True)
+    tablo([[ad, f"<b>{a}</b>", b] for ad, a, b in t["is"]], ["Satışın her 100 TL'si için", "Bu yıl", "Geçen yıl"])
+    tablo([[f"{ad}<br><small class='sonuk'>{ek}</small>", f"<b>{v}</b>"] for ad, v, ek in t["bilanco"]])
+    st.caption("Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.")
+    karar = st.pills("Kararın", [kb.AL, kb.ALMA], key=f"kor_karar_{s['id']}", format_func={kb.AL: "Alırım", kb.ALMA: "Almam"}.get)
+    if not karar:
+        return
+    neden = st.pills("En çok neye bakarak?", list(kb.NEDENLER), key=f"kor_neden_{s['id']}", format_func=lambda n: kb.neden_adi(n, karar))
+    st.button("Cevabı aç", type="primary", use_container_width=True, disabled=not neden, on_click=kor_cevapla, args=(s["id"],))
+
+
+def kor_grafigi(s: dict) -> None:
+    """Karardan sonraki 12 ay: hisse ve BIST 100, ikisi de 100'den başlar."""
+    import altair as alt
+
+    c = s["cevap"]
+    df = pd.DataFrame(c["seri"], columns=["tarih", c["kod"], "BIST 100"]).assign(tarih=lambda d: pd.to_datetime(d["tarih"]))
+    df["etiket"] = [f"{g:%d.%m.%Y}: {c['kod']} {a:.0f}, BIST 100 {b:.0f}" for g, a, b in zip(df["tarih"], df[c["kod"]], df["BIST 100"])]
+    uzun = df.melt(id_vars=["tarih", "etiket"], value_vars=[c["kod"], "BIST 100"], var_name="seri", value_name="deger")
+    x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%m.%Y", labelOverlap=True, tickCount=5))
+    y = alt.Y("deger:Q", title=None, scale=alt.Scale(zero=False))
+    renk = alt.Color("seri:N", title=None, legend=alt.Legend(orient="bottom"), scale=alt.Scale(domain=[c["kod"], "BIST 100"], range=["#3b82f6", "#f59e0b"]))
+    grafik_goster(alt.layer(alt.Chart(uzun).mark_line().encode(x=x, y=y, color=renk),
+                            *dokun_katmanlari(df, x, "tarih", alt.Y(f"{c['kod']}:Q"))).properties(height=230))
+
+
+def kor_sonuc(veri: dict, s: dict, cevap: dict, sira: str, son: bool) -> None:
+    import html as _h
+
+    from src import kor_bilanco as kb
+
+    c, y = s["cevap"], kb.yargi(veri, s, cevap["karar"], cevap["neden"])
+    bolum("Kör bilanço", sira)
+    st.markdown(f"<div class='borcdurum'><b class='{y['renk']}'>{y['baslik']}</b></div>", unsafe_allow_html=True)
+    tablo([[f"<b>{c['kod']}</b> {_h.escape(c['ad'])}<br><small class='sonuk'>{c['yil']} yıl sonu bilançosu</small>", f"<b>{fark_html(c['getiri'], 0)}</b>"],
+           ["BIST 100", fark_html(c["bist"], 0)]], ["", "Sonraki 12 ay"])
+    if c.get("cikis"):
+        st.markdown(f"<span class='uyarirenk'>Borsadan çıktı:</span> {_h.escape(c['cikis'])}", unsafe_allow_html=True)
+    kor_grafigi(s)
+    st.markdown(f"{_h.escape(y['gerekce'])} {_h.escape(y['kacan'])}")
+    st.markdown(_h.escape(y["gecmis"]))
+    st.caption(" ".join(x for x in (c.get("not"), f"Alım {c['giris']}, açıklamadan sonraki ilk kapanış; temettü dahil. "
+                                    f"[KAP raporu](https://www.kap.org.tr/tr/Bildirim/{c['no']})") if x))
+    if not son:
+        st.button("Sıradaki soru", type="primary", use_container_width=True, on_click=_kor_sirada)
+
+
+def kor_karne(veri: dict, cevaplar: list[dict]) -> None:
+    from src import kor_bilanco as kb
+
+    k = kb.karne(veri, cevaplar)
+    if not k["n"]:
+        return
+    bolum("Neye güveniyorsun", f"{k['n']} karar")
+    st.markdown(f"<div class='borcdurum'><b>{k['hukum']}</b></div>", unsafe_allow_html=True)
+    tablo([[kb.GENEL_AD[n], kez, sag, tut] for n, kez, sag, tut in k["satirlar"]] + [["<b>Toplam</b>", f"<b>{k['n']}</b>", f"<b>{k['saglam']}</b>", f"<b>{k['tuttu']}</b>"]],
+          ["Gerekçen", "Seçtin", "Tablo destekledi", "Karar tuttu"])
+    st.caption("Tek yılın sonucunda şansın payı büyüktür; önce \"Tablo destekledi\" sütununa bak.")
+
+
+def sekme_kor_bilanco() -> None:
+    """Diğer > Kör bilanço: adı ve tarihi gizli gerçek bilançoya karar, sonra sonraki 12 ay. Yalnız alıştırma; puana girmez."""
+    from src import kor_bilanco as kb
+
+    veri, cevaplar = kb.oku(), kor_yukle()
+    if st.session_state.get("kor_hata"):
+        st.caption(st.session_state["kor_hata"])
+    verilen = {c["soru"]: c for c in cevaplar}
+    sorular = veri["sorular"]
+    kalan = [s for s in sorular if s["id"] not in verilen]
+    acik = kb.soru_bul(veri, st.session_state.get("kor_acik") or "")
+    if acik and acik["id"] in verilen:
+        kor_sonuc(veri, acik, verilen[acik["id"]], f"{len(sorular) - len(kalan)} / {len(sorular)}", son=not kalan)
+    elif kalan:
+        kor_soru(kalan[0], f"{len(sorular) - len(kalan) + 1} / {len(sorular)}")
+    kor_karne(veri, cevaplar)
+    if not kalan:
+        bolum("Bütün sorular", "bitti")
+        tablo([[f"<b>{s['cevap']['kod']}</b> {s['cevap']['yil']}", {kb.AL: "Alırım", kb.ALMA: "Almam"}[verilen[s["id"]]["karar"]],
+                fark_html(s["cevap"]["getiri"], 0), fark_html(s["cevap"]["bist"], 0)] for s in sorular], ["Şirket", "Kararın", "Hisse", "BIST 100"])
+    _aciklama("Sorular nasıl seçildi, işaretler ne demek", *veri["aciklama"])
+
+
 def _diger_secildi() -> None:
     st.session_state["alt_sayfa"] = st.session_state.get("diger_secim") or st.session_state.get("alt_sayfa")
 
@@ -5098,7 +5243,7 @@ def sekme_diger() -> None:
     st.pills("Bölüm", list(DIGER), key="diger_secim", format_func=DIGER.get, on_change=_diger_secildi,
              label_visibility="collapsed")
     {"raporlar": sekme_raporlar, "haberler": sekme_haberler, "sektor": sekme_sektorler, "bildirimler": sekme_bildirimler,
-     "veri": sekme_veri_sagligi, "yardim": sekme_yardim}[alt]()
+     "kor": sekme_kor_bilanco, "veri": sekme_veri_sagligi, "yardim": sekme_yardim}[alt]()
     giris_bolumu("diger")
 
 
