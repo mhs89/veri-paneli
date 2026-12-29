@@ -22,19 +22,35 @@ jobs:
       - run: pip install -r requirements.txt
         shell: bash
       - name: Fon yolu
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
         shell: bash
         run: |
-          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim" | grep -v "^\s*$" | head -40
-          from src.temel_skor import kurallari_oku
-          from src.geri_test import veri_hazirla
-          kural = kurallari_oku()["geri_test"]
-          print("TANI nakit_fon_kodu:", repr(kural.get("nakit_fon_kodu")))
-          k = {**kural, "evren_endeks": "XU100", "periyot": "2y"}
-          f, e, kars, _, _ = veri_hazirla(k)
-          print("TANI endeks basi:", e.index[0], "son:", e.index[-1], "uzunluk:", len(e))
-          print("TANI karsilastirma:", list(kars))
-          print("TANI fon_kullanilan:", k.get("_fon_kullanilan"))
-          from src import katilim_fonu
-          kod, s = katilim_fonu.seri(kural.get("nakit_fon_kodu"), e.index[0].strftime("%Y-%m-%d"))
-          print("TANI dogrudan:", kod, None if s is None else (len(s), str(s.index[0])))
+          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim|Traceback|Error" | grep -v "^\s*$" | head -60
+          import traceback, sys
+          from datetime import date
+          from src import katilim_fonu, tms29, evds
+          from src import birlesik_strateji as bs
+          asil = katilim_fonu._gecmis
+          def izle(kod, bas):
+              print("TANI _gecmis cagrisi:", kod, bas)
+              try:
+                  import borsapy as bp
+                  df = bp.Fund(kod).history(start=bas)
+                  print("TANI ham satir:", None if df is None else len(df), "sutunlar:", None if df is None else list(df.columns))
+              except Exception:
+                  print("TANI ham HATA:", traceback.format_exc()[-1500:])
+              s = asil(kod, bas)
+              print("TANI _gecmis sonuc:", None if s is None else len(s))
+              return s
+          katilim_fonu._gecmis = izle
+          katilim_fonu.seri.__defaults__ = (izle,)
+          bugun = date.today()
+          vr = bs.dengeleme_verisi(bugun)
+          evds.politika_faizi_yedek(); evds.tufe_yillik_yedek()
+          print("TANI veri tamam")
+          tms29.yukle()
+          print("TANI tms29 tamam")
+          kapanis, endeks, bist30, altin, fon, fon_ad, temettu = bs.veri_topla()
+          print("TANI veri_topla fon:", fon_ad, None if fon is None else len(fon), "altin:", None if altin is None else len(altin))
           PY
