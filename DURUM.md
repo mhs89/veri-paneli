@@ -29,6 +29,7 @@ Mustafa 28.12.2026 23:26 "finansal olarak beni daha cok okur yazar yapacak şey"
 - **İlk 10 sorunun denetimi:** satış, brüt kâr, giderler, net kâr, nakit ve sermaye KAP sayfasındaki satırlarla aynı; satış, brüt ve net kâr komşu yılın raporuyla da tutuyor; giriş ve çıkış kapanışlarının 20'si de Borsa İstanbul bülteniyle aynı. BOYP'ta 2018 bedellisi (400 milyon TL) getiriye doğru işlenmiş; YYAPI'de Yahoo'daki hatalı sıçrama elenmiş, bülten fiyatı esas.
 - **Veri kuralları:** ayrı raporlar kıyaslanmaz, geçen yıl aynı raporun kendi sütunundan; enflasyon muhasebesi olmayan raporda yıl ortalaması TÜFE ile bu yılın parasına çevrilir. 2021-2022 cevaplarında "kâr olduğundan iyi görünür" notu yazar. F/K ve PD/DD ortancası soruda sayı olarak yazılmaz (yılı ele verir), cevapta yazar.
 - **Bilinen eksik:** borsadan çıkan ya da birleşen hissede sonuç son fiyatta donar (DENCM'de ortaklara Şişecam payı verildi, cevapta yazıyor). Sorular ve cevaplar herkese açık depodaki dosyada durur: bakılırsa görülür. Yeni soru için `claude/kor-bilanco-tani` dalındaki `tani/k4.py` yeniden koşturulur.
+- **Testler:** 1371 test ve duman testi geçti (52519986138, 568d24f). Telefon ekranına açık ve koyu temada, on soru sonuna kadar oynanarak bakıldı; soru ekranlarında ad, yıl, KAP no yok. Gizli depoya yazma sahte depoyla denendi, canlıda ilk cevapla görülecek.
 - Test dalları (BİRLEŞTİRİLMEZ): `claude/kor-bilanco-tani`, `claude/kor-bilanco-ekran`.
 
 ## 28.12.2026 Hisse sayfası: ortağına ne verdi, ondan ne istedi (canlıda: PR #109, c952a39, Mustafa "Evet, canlıya al" 28.12.2026 23:41)
