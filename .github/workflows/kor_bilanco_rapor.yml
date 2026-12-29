@@ -1,0 +1,30 @@
+name: Kor bilanco rapor (yalniz test dali)
+on:
+  push:
+    branches: [claude/kor-bilanco-tani]
+    paths: [tani/k3.py, .github/workflows/kor_bilanco_rapor.yml]
+permissions: {contents: write}
+jobs:
+  r:
+    strategy: {fail-fast: false, max-parallel: 14, matrix: {i: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: PYTHONPATH=. python -u tani/k3.py ${{ matrix.i }} 28 a
+      - uses: actions/upload-artifact@v4
+        with: {name: "r${{ matrix.i }}", path: cikti2, retention-days: 30}
+  topla:
+    needs: r
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: "r*", path: tani/cikti, merge-multiple: true}
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani/cikti; git commit -qm "raporlar [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done; du -sh tani/cikti

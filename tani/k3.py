@@ -24,3 +24,4 @@ Path("cikti2").mkdir(exist_ok=True)
 Path(f"cikti2/r_{sys.argv[3]}{i}.json.gz").write_bytes(gzip.compress(json.dumps(d, ensure_ascii=False).encode()))
 s = [r["o"] for v in d.values() for r in v]
 print(len(d), "sayfa", len(s), "taninmayan", sum(o is None for o in s), "hata", sum(bool(o and o.get("hata")) for o in s), round(time.time() - t))
+# 11:46
