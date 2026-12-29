@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome")
     s = b.new_page(); s.goto(U); s.get_by_text("Kör bilanço").first.wait_for(timeout=240000); time.sleep(5); s.close()
     for tema in ("light", "dark"):
-        c = b.new_context(viewport={"width": 390, "height": 1500}, device_scale_factor=2, color_scheme=tema, locale="tr-TR", timezone_id="Europe/Istanbul")
+        c = b.new_context(viewport={"width": 390, "height": 1900}, device_scale_factor=2, color_scheme=tema, locale="tr-TR", timezone_id="Europe/Istanbul")
         s = c.new_page(); hata = []
         s.on("pageerror", lambda e: hata.append(str(e)[:200]))
         try:
