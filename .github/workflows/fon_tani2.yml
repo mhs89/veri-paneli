@@ -9,7 +9,7 @@ permissions:
 jobs:
   tani:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/kisisel-al
@@ -26,7 +26,7 @@ jobs:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
         shell: bash
         run: |
-          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim|Traceback|Error" | grep -v "^\s*$" | head -60
+          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim|Traceback|Error|SONUÇ|^\[hata\]" | grep -v "^\s*$" | head -80
           import traceback, sys
           from datetime import date
           from src import katilim_fonu, tms29, evds
@@ -45,12 +45,7 @@ jobs:
               return s
           katilim_fonu._gecmis = izle
           katilim_fonu.seri.__defaults__ = (izle,)
-          bugun = date.today()
-          vr = bs.dengeleme_verisi(bugun)
-          evds.politika_faizi_yedek(); evds.tufe_yillik_yedek()
-          print("TANI veri tamam")
-          tms29.yukle()
-          print("TANI tms29 tamam")
-          kapanis, endeks, bist30, altin, fon, fon_ad, temettu = bs.veri_topla()
-          print("TANI veri_topla fon:", fon_ad, None if fon is None else len(fon), "altin:", None if altin is None else len(altin))
+          from src import prova
+          kod = prova.main()
+          print("TANI prova kodu:", kod)
           PY
