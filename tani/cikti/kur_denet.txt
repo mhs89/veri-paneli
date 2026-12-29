@@ -1,0 +1,248 @@
+
+== k03 DENCM 2019 getiri -0.3314
+   2020-01-31 bulten 10.41 isy ham 10.41 duz 10.41 sermaye 15000000.0 yahoo None
+   2020-09-29 bulten 6.96 isy ham 6.96 duz 6.96 sermaye 15000000.0 yahoo None
+   duzeltme gunleri [] sermaye [] ilk sermaye 15000000.0
+   en buyuk gun 0.1 -0.117 gun 165 max bosluk 5
+   sayfa zamani 30.01.2020 21:38:27 nitelik Konsolide Olmayan carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['8.696.067', '187.322']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['46.644', '']
+     IssuedCapital | Ödenmiş Sermaye | ['15.000.000', '6.000.000']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['-5.978.604', '-379.482']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['65.354.266', '63.006.996']
+     Revenue | Hasılat | ['132.360.656', '106.599.117']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['17.526.495', '15.330.303']
+     GrossProfit | BRÜT KAR (ZARAR) | ['17.526.495', '15.330.303']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-10.367.686', '-7.039.600']
+     MarketingExpense | Pazarlama Giderleri | ['-3.469.532', '-3.552.530']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['3.039.728', '4.846.207']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['', '8.109']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['3.039.728', '4.847.519']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['-4.741.382', '-2.079.479']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['-5.978.604', '-379.482']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['-5.978.604', '-379.482']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['0', '']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['-5.978.604', '-379.482']
+
+== k04 ANGEN 2024 getiri -0.2111
+   2025-03-03 bulten 12.74 isy ham 12.74 duz 12.74 sermaye 220000000.0 yahoo 12.739999771118164
+   2026-03-03 bulten 10.05 isy ham 10.05 duz 10.05 sermaye 220000000.0 yahoo 10.050000190734863
+   duzeltme gunleri [] sermaye [] ilk sermaye 220000000.0
+   en buyuk gun 0.1 -0.1 gun 252 max bosluk 5
+   yahoo getiri -0.2111 2025-03-03 2026-03-03 en buyuk 0.1 -0.1
+   sayfa zamani 28.02.2025 18:33:36 nitelik Konsolide carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['205.023.951', '435.637.009']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['1.335.737', '10.519.630']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['0', '405.363']
+     IssuedCapital | Ödenmiş Sermaye | ['220.000.000', '220.000.000']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['-218.876.146', '-197.323.030']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['1.551.365.517', '1.751.677.032']
+     Revenue | Hasılat | ['529.831.707', '343.918.384']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['334.568.584', '274.513.650']
+     GrossProfit | BRÜT KAR (ZARAR) | ['334.568.584', '274.513.650']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-139.752.016', '-134.470.846']
+     MarketingExpense | Pazarlama Giderleri | ['-171.834.782', '-142.266.617']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['62.971.448', '102.683.721']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['13.561.244', '24.088.895']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['72.971.658', '112.913.558']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['-168.737.106', '-210.951.270']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['-218.876.146', '-197.323.031']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['-218.876.146', '-197.323.031']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['0', '0']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['-218.876.146', '-197.323.031']
+
+== k05 SNPAM 2016 getiri 0.6495
+   2017-03-02 bulten 2.86 isy ham 2.86 duz 0.5841 sermaye 79931250.0 yahoo 0.4320613443851471
+   2018-03-02 bulten 4.66 isy ham 4.66 duz 0.9635 sermaye 79931250.0 yahoo 0.7241899967193604
+   duzeltme gunleri [('2017-12-27', -0.012)] sermaye [] ilk sermaye 79931250.0
+   en buyuk gun 0.198 -0.163 gun 254 max bosluk 5
+   yahoo getiri 0.6761 2017-03-02 2018-03-02 en buyuk 0.198 -0.163
+   sayfa zamani 01.03.2017 20:49:16 nitelik Konsolide Olmayan carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['20.109.495', '22.616.050']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['', '60.145']
+     CurrentBorrowingsFromRelatedParties | İlişkili Taraflardan Kısa Vadeli Borçlanmalar | ['', '60.145']
+     IssuedCapital | Ödenmiş Sermaye | ['79.931.250', '79.931.250']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['13.351.111', '12.680.032']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['115.864.858', '102.527.384']
+     Revenue | Hasılat | ['36.097.234', '29.087.376']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['10.965.188', '11.004.753']
+     GrossProfit | BRÜT KAR (ZARAR) | ['10.965.188', '11.004.753']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-4.124.102', '-4.213.791']
+     MarketingExpense | Pazarlama Giderleri | ['-674.016', '-505.102']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['11.695.690', '11.270.824']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['713.702', '965.639']
+     ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsi | Özkaynak Yöntemiyle Değerlenen Yatırımların Karlarından (Zar | ['3.503.758', '2.929.345']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['15.913.150', '15.165.808']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['15.887.363', '15.154.309']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['13.351.111', '12.680.032']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['13.351.111', '12.680.032']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['0', '0']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['13.351.111', '12.680.032']
+
+== k06 YYAPI 2018 getiri 0.4244
+   2019-03-27 bulten 0.26 isy ham 0.26 duz 0.0622 sermaye 232707815.0 yahoo 0.09433899819850922
+   2020-03-26 bulten 0.37 isy ham 0.37 duz 0.0886 sermaye 232707815.0 yahoo 0.14339600503444672
+   duzeltme gunleri [] sermaye [] ilk sermaye 232707815.0
+   en buyuk gun 0.193 -0.195 gun 250 max bosluk 6
+   yahoo getiri 0.52 2019-03-27 2020-03-26 en buyuk 0.192 -0.302
+   sayfa zamani 26.03.2019 21:53:24 nitelik Konsolide carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['2.292.784', '3.068.007']
+     NoncurrentBiologicalAssets | Canlı Varlıklar | ['0', '0']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['36.554.666', '77.269.329']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['0', '0']
+     LongtermBorrowings | Uzun Vadeli Borçlanmalar | ['0', '0']
+     IssuedCapital | Ödenmiş Sermaye | ['232.707.815', '232.707.815']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['-15.177.805', '-8.791.880']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['348.571.183', '363.262.428']
+     Revenue | Hasılat | ['111.816.621', '111.737.195']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['25.140.347', '8.868.852']
+     GrossProfit | BRÜT KAR (ZARAR) | ['25.140.347', '8.868.852']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-2.284.124', '-2.294.097']
+     MarketingExpense | Pazarlama Giderleri | ['0', '-118.718']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['15.912.332', '-16.071.133']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['7.490.396', '13.051.726']
+     ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsi | Özkaynak Yöntemiyle Değerlenen Yatırımların Karlarından (Zar | ['-24.799.938', '10.329.448']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['-7.486.119', '2.384.670']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['-6.999.297', '-9.557.761']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['-14.691.245', '-7.768.079']
+     ProfitLossFromDiscontinuedOperations | DURDURULAN FAALİYETLER DÖNEM KARI (ZARARI) | ['0', '0']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['-14.691.245', '-7.768.079']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['486.560', '1.023.801']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['-15.177.805', '-8.791.880']
+
+== k07 YAPRK 2022 getiri 7.2272
+   2023-03-14 bulten 46.58 isy ham 46.58 duz 2.1625 sermaye 14200000.0 yahoo 2.162543773651123
+   2024-03-13 bulten 376.75 isy ham 376.75 duz 17.7914 sermaye 14200000.0 yahoo 17.791351318359375
+   duzeltme gunleri [('2023-05-10', -0.017)] sermaye [] ilk sermaye 14200000.0
+   en buyuk gun 0.1 -0.1 gun 254 max bosluk 6
+   yahoo getiri 7.227 2023-03-14 2024-03-13 en buyuk 0.1 -0.1
+   sayfa zamani 13.03.2023 17:49:08 nitelik Konsolide carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['24.410.993', '6.898.548']
+     CurrentFinancialAssetsAtFairValueThroughProfitOrLoss | Gerçeğe Uygun Değer Farkı Kar/Zarara Yansıtılan Finansal Var | ['7.869.138', '0']
+     CurrentBiologicalAssets | Canlı Varlıklar | ['8.048.736', '4.095.486']
+     NoncurrentBiologicalAssets | Canlı Varlıklar | ['97.075.860', '34.144.480']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['8.777.381', '12.774.282']
+     CurrentBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Kısa Vadeli Borçlanmalar | ['8.777.381', '12.774.282']
+     OtherShortTermBorrowingsFromUnrelatedParties | Diğer Kısa Vadeli Borçlanmalar | ['7.685.355', '5.899.670']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['25.365.463', '1.279.818']
+     CurrentPortionOfNoncurrentBorrowingsFromRelatedParties | İlişkili Taraflardan Uzun Vadeli Borçlanmaların Kısa Vadeli  | ['285.503', '211.810']
+     CurrentPortionOfNoncurrentBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Uzun Vadeli Borçlanmaların Kısa | ['25.079.960', '1.068.008']
+     LongtermBorrowings | Uzun Vadeli Borçlanmalar | ['7.961.080', '3.487.412']
+     LongTermBorrowingsFromRelatedParties | İlişkili Taraflardan Uzun Vadeli Borçlanmalar | ['0', '275.709']
+     LongTermBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Uzun Vadeli Borçlanmalar | ['7.961.080', '3.211.703']
+     IssuedCapital | Ödenmiş Sermaye | ['14.200.000', '14.200.000']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['68.166.525', '11.135.719']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['110.276.628', '42.465.103']
+     Revenue | Hasılat | ['101.145.034', '48.734.741']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['27.299.285', '6.908.889']
+     ChangeInFairValueOfBiologicalAssets | Canlı Varlıklar Gerçeğe Uygun Değer Farkları | ['65.699.592', '11.035.484']
+     GrossProfit | BRÜT KAR (ZARAR) | ['92.998.877', '17.944.373']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-6.404.038', '-4.056.872']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['88.957.102', '15.540.735']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['2.786.751', '78.626']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['85.192.283', '11.651.636']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['85.700.711', '13.971.251']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['68.166.525', '11.135.719']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['68.166.525', '11.135.719']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['0', '0']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['68.166.525', '11.135.719']
+
+== k08 BOYP 2017 getiri -0.0198
+   2018-02-28 bulten 8.63 isy ham 8.63 duz 4.1217 sermaye 257700000.0 yahoo None
+   2019-02-28 bulten 4.04 isy ham 4.04 duz 4.04 sermaye 657700000.0 yahoo None
+   duzeltme gunleri [('2018-12-05', -0.532)] sermaye [('2018-12-05', 657700000.0)] ilk sermaye 257700000.0
+   en buyuk gun 0.2 -0.2 gun 252 max bosluk 7
+   sayfa zamani 27.02.2018 19:59:11 nitelik Konsolide carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['356.896.837', '187.633.837']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['162.455.889', '181.956.206']
+     CurrentBorrowingsFromRelatedParties | İlişkili Taraflardan Kısa Vadeli Borçlanmalar | ['0', '0']
+     CurrentBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Kısa Vadeli Borçlanmalar | ['162.455.889', '181.956.206']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['574.540.507', '831.824.364']
+     CurrentPortionOfNoncurrentBorrowingsFromRelatedParties | İlişkili Taraflardan Uzun Vadeli Borçlanmaların Kısa Vadeli  | ['0', '0']
+     CurrentPortionOfNoncurrentBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Uzun Vadeli Borçlanmaların Kısa | ['574.540.507', '831.824.364']
+     LongtermBorrowings | Uzun Vadeli Borçlanmalar | ['1.595.119.106', '1.222.308.625']
+     LongTermBorrowingsFromRelatedParties | İlişkili Taraflardan Uzun Vadeli Borçlanmalar | ['0', '0']
+     LongTermBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Uzun Vadeli Borçlanmalar | ['1.595.119.106', '1.222.308.625']
+     IssuedCapital | Ödenmiş Sermaye | ['257.700.000', '57.700.000']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['-294.651.883', '-471.103.162']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['22.787.840', '122.595.705']
+     Revenue | Hasılat | ['4.230.282.696', '3.482.640.466']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['1.743.267.585', '1.438.909.814']
+     GrossProfit | BRÜT KAR (ZARAR) | ['1.743.267.585', '1.438.909.814']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-295.518.438', '-265.916.123']
+     MarketingExpense | Pazarlama Giderleri | ['-1.263.483.543', '-1.103.489.520']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['191.664.310', '34.109.510']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['1.034.443', '2.113.107']
+     ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsi | Özkaynak Yöntemiyle Değerlenen Yatırımların Karlarından (Zar | ['24.716', '1.485.624']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['191.764.460', '35.801.785']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['-266.810.492', '-405.485.437']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['-293.714.686', '-415.052.732']
+     ProfitLossFromDiscontinuedOperations | DURDURULAN FAALİYETLER DÖNEM KARI (ZARARI) | ['0', '-55.584.022']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['-293.714.686', '-470.636.754']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['937.197', '466.408']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['-294.651.883', '-471.103.162']
+
+== k09 BAGFS 2017 getiri -0.3716
+   2018-02-27 bulten 9.93 isy ham 9.93 duz 3.5391 sermaye 45000000.0 yahoo 3.5284366607666016
+   2019-02-27 bulten 6.24 isy ham 6.24 duz 2.224 sermaye 45000000.0 yahoo 2.223984718322754
+   duzeltme gunleri [] sermaye [] ilk sermaye 45000000.0
+   en buyuk gun 0.057 -0.083 gun 252 max bosluk 7
+   yahoo getiri -0.3697 2018-02-27 2019-02-27 en buyuk 0.067 -0.092
+   sayfa zamani 26.02.2018 15:59:38 nitelik Konsolide Olmayan carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['116.020.163', '76.046.119']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['1.635.876', '3.165.789']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['83.961.557', '64.317.655']
+     LongtermBorrowings | Uzun Vadeli Borçlanmalar | ['412.547.175', '371.395.282']
+     IssuedCapital | Ödenmiş Sermaye | ['45.000.000', '45.000.000']
+     AccumulatedGainsLossesFromFinancialAssetsMeasuredAtFairValue | Gerçeğe Uygun Değer Farkı Diğer Kapsamlı Gelire Yansıtılan F | ['185.005', '192.311']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['-10.210.831', '-37.585.667']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['473.707.112', '484.938.540']
+     Revenue | Hasılat | ['519.579.071', '498.836.412']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['104.371.916', '71.975.168']
+     GrossProfit | BRÜT KAR (ZARAR) | ['104.371.916', '71.975.168']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-17.755.916', '-18.309.952']
+     MarketingExpense | Pazarlama Giderleri | ['-22.751.616', '-21.978.201']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['44.916.102', '4.671.994']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['31.686.770', '29.643.816']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['53.779.772', '26.059.374']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['-50.729.134', '-51.201.462']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['-10.210.831', '-37.585.667']
+     ProfitLossFromDiscontinuedOperations | DURDURULAN FAALİYETLER DÖNEM KARI (ZARARI) | ['0', '0']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['-10.210.831', '-37.585.667']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['0', '0']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['-10.210.831', '-37.585.667']
+
+== k10 BURCE 2024 getiri 1.4148
+   2025-03-12 bulten 17.6 isy ham 17.6 duz 17.6 sermaye 84240000.0 yahoo 17.600000381469727
+   2026-03-12 bulten 42.5 isy ham 42.5 duz 42.5 sermaye 84240000.0 yahoo 42.5
+   duzeltme gunleri [] sermaye [] ilk sermaye 84240000.0
+   en buyuk gun 0.1 -0.1 gun 252 max bosluk 5
+   yahoo getiri 1.4148 2025-03-12 2026-03-12 en buyuk 0.1 -0.1
+   sayfa zamani 11.03.2025 19:54:57 nitelik Konsolide carpan 1.0 TL
+     CashAndCashEquivalents | Nakit ve Nakit Benzerleri | ['67.806.771', '189.112.100']
+     CurrentFinancialAssetsAtFairValueThroughProfitOrLoss | Gerçeğe Uygun Değer Farkı Kar/Zarara Yansıtılan Finansal Var | ['6.733', '20.135']
+     NoncurrentFinancialAssetsAtFairValueThroughProfitOrLoss | Gerçeğe Uygun Değer Farkı Kar/Zarara Yansıtılan Finansal Var | ['1.046.610', '537.787']
+     NoncurrentFinancialAssetsAtFairValueThroughOtherComprehensiv | Gerçeğe Uygun Değer Farkı Diğer Kapsamlı Gelire Yansıtılan F | ['103.640', '131.362']
+     CurrentBorowings | Kısa Vadeli Borçlanmalar | ['2.523.655', '6.903.793']
+     CurrentBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Kısa Vadeli Borçlanmalar | ['2.523.655', '6.903.793']
+     OtherShortTermBorrowingsFromUnrelatedParties | Diğer Kısa Vadeli Borçlanmalar | ['87.502', '210.463']
+     CurrentPortionOfNoncurrentBorrowings | Uzun Vadeli Borçlanmaların Kısa Vadeli Kısımları | ['7.781.722', '15.218.816']
+     CurrentPortionOfNoncurrentBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Uzun Vadeli Borçlanmaların Kısa | ['7.781.722', '15.218.816']
+     LongtermBorrowings | Uzun Vadeli Borçlanmalar | ['6.737.277', '23.939.521']
+     LongTermBorrowingsFromUnrelatedParties | İlişkili Olmayan Taraflardan Uzun Vadeli Borçlanmalar | ['6.737.277', '23.939.521']
+     IssuedCapital | Ödenmiş Sermaye | ['84.240.000', '8.424.000']
+     CurrentPeriodNetProfitOrLossClassifiedInEquity | Net Dönem Karı veya Zararı | ['48.107.498', '76.142.480']
+     Equity | TOPLAM ÖZKAYNAKLAR | ['999.208.175', '956.404.211']
+     Revenue | Hasılat | ['1.346.918.036', '950.944.976']
+     GrossProfitLossFromCommercialOperations | TİCARİ FAALİYETLERDEN BRÜT KAR (ZARAR) | ['333.818.317', '234.400.968']
+     GrossProfit | BRÜT KAR (ZARAR) | ['333.818.317', '234.400.968']
+     AdministrativeExpense | Genel Yönetim Giderleri | ['-98.308.822', '-73.418.788']
+     MarketingExpense | Pazarlama Giderleri | ['-34.010.149', '-24.000.382']
+     ProfitLossFromOperatingActivities | ESAS FAALİYET KARI (ZARARI) | ['152.670.202', '65.911.853']
+     InvestmentActivityIncome | Yatırım Faaliyetlerinden Gelirler | ['9.357.002', '3.546.238']
+     ProfitLossBeforeFinancingExpense | FİNANSMAN GELİRİ (GİDERİ) ÖNCESİ FAALİYET KARI (ZARARI) | ['160.701.786', '69.375.831']
+     ProfitLossBeforeTax | SÜRDÜRÜLEN FAALİYETLER VERGİ ÖNCESİ KARI (ZARARI) | ['102.792.507', '117.806.077']
+     ProfitLossFromContinuingOperations | SÜRDÜRÜLEN FAALİYETLER DÖNEM KARI (ZARARI) | ['69.246.931', '78.814.315']
+     ProfitLoss | DÖNEM KARI (ZARARI) | ['69.246.931', '78.814.315']
+     ProfitLossAttributableToNoncontrollingInterests | Kontrol Gücü Olmayan Paylar | ['21.139.433', '2.671.835']
+     ProfitLossAttributableToOwnersOfParent | Ana Ortaklık Payları | ['48.107.498', '76.142.480']
