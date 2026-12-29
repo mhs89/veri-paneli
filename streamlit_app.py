@@ -5188,7 +5188,8 @@ def kor_sonuc(veri: dict, s: dict, cevap: dict, sira: str, son: bool) -> None:
     kor_grafigi(s)
     st.markdown(f"{_h.escape(y['gerekce'])} {_h.escape(y['kacan'])}")
     st.markdown(_h.escape(y["gecmis"]))
-    st.caption(" ".join(x for x in (c.get("not"), f"Alım {c['giris']}, açıklamadan sonraki ilk kapanış; temettü dahil. "
+    st.caption(" ".join(x for x in (c.get("not"), f"Alım {c['giris']}, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K {_sayi_tr(s['olcu']['fk_ort'], 1)}, "
+                                    f"PD/DD {_sayi_tr(s['olcu']['pddd_ort'], 1)}. "
                                     f"[KAP raporu](https://www.kap.org.tr/tr/Bildirim/{c['no']})") if x))
     if not son:
         st.button("Sıradaki soru", type="primary", use_container_width=True, on_click=_kor_sirada)

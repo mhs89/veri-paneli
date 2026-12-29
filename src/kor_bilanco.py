@@ -83,6 +83,12 @@ def _tl(v: float) -> str:
     return _s(v, 0 if abs(v) >= 9.95 else 1)
 
 
+def _ortancaya(v: float, ort: float) -> str:
+    """O günlerin ortancası sayı olarak yazılmaz: piyasanın genel ucuzluğu yılı ele verir; cevapta yazar."""
+    k = v / ort
+    return "o günlerde ortancanın " + ("çok altında" if k <= 0.75 else "çok üstünde" if k >= 1.5 else "biraz altında" if k < 0.95 else "biraz üstünde" if k > 1.05 else "yakınında")
+
+
 def tablo(s: dict) -> dict[str, list[tuple]]:
     """Soru ekranının rakamları: {'is': [(ad, bu yıl, geçen yıl)], 'bilanco': [(ad, değer, açıklama)]}. Yargı ve renk yok:
     okumayı kullanıcı yapar."""
@@ -94,8 +100,8 @@ def tablo(s: dict) -> dict[str, list[tuple]]:
             ("Net borç", _tl(nb), "100 TL satışa karşı; ana işten nakit üretmiyor") if fv <= 0 else
             ("Net borç", _tl(nb), f"100 TL satışa karşı; {_s(nb / fv, 1)} yıllık FAVÖK"))
     b = [borc, ("Dönen varlık / kısa borç", _s(o["cari"], 1), "1'in altı: bir yıllık borcu karşılamıyor")]
-    b.append(("F/K", _s(o["fk"], 1) if o.get("fk") is not None else "zararda", f"o günlerde ortanca {_s(o['fk_ort'], 1)}"))
-    b.append(("PD/DD", _s(o["pddd"], 1) if o.get("pddd") is not None else "özkaynak eksi", f"o günlerde ortanca {_s(o['pddd_ort'], 1)}"))
+    b.append(("F/K", _s(o["fk"], 1), _ortancaya(o["fk"], o["fk_ort"])) if o.get("fk") is not None else ("F/K", "yok", "şirket zararda"))
+    b.append(("PD/DD", _s(o["pddd"], 1), _ortancaya(o["pddd"], o["pddd_ort"])) if o.get("pddd") is not None else ("PD/DD", "yok", "özkaynak eksi"))
     b.append(("Hisse, son 1 yıl", yuzde(o["gidis"]), "BIST 100'e göre"))
     return {"is": is_, "bilanco": b}
 
