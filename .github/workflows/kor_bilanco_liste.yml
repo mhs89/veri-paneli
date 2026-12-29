@@ -1,0 +1,20 @@
+name: Kor bilanco liste (yalniz test dali)
+on:
+  push:
+    branches: [claude/kor-bilanco-tani]
+    paths: [tani/k1b.py, .github/workflows/kor_bilanco_liste.yml]
+permissions: {contents: write}
+jobs:
+  l:
+    strategy: {fail-fast: false, matrix: {y: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: PYTHONPATH=. python -u tani/k1b.py liste ${{ matrix.y }} 2>&1 | tee tani/cikti/liste_${{ matrix.y }}.txt
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani; git commit -qm "liste ${{ matrix.y }} [skip ci]"; for i in 1 2 3 4 5 6 7; do git pull -q --rebase && git push -q && break; sleep $((RANDOM % 7 + 2)); done
