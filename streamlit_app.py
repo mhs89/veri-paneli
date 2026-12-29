@@ -5185,6 +5185,8 @@ def kor_sonuc(veri: dict, s: dict, cevap: dict, sira: str, son: bool) -> None:
            ["BIST 100", fark_html(c["bist"], 0)]], ["", "Sonraki 12 ay"])
     if c.get("cikis"):
         st.markdown(f"<span class='uyarirenk'>Borsadan çıktı:</span> {_h.escape(c['cikis'])}", unsafe_allow_html=True)
+    if c.get("ders"):
+        st.markdown(f"<span class='uyarirenk'>Bu şirkette:</span> {_h.escape(c['ders'])}", unsafe_allow_html=True)
     kor_grafigi(s)
     st.markdown(f"{_h.escape(y['gerekce'])} {_h.escape(y['kacan'])}")
     st.markdown(_h.escape(y["gecmis"]))
