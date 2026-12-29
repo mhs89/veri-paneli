@@ -5146,7 +5146,7 @@ def kor_soru(s: dict, sira: str) -> None:
 
     t = kb.tablo(s)
     bolum("Kör bilanço", sira)
-    st.markdown(f"<div class='borcdurum'><b>{_h.escape(s['sektor'])}</b> şirketi, yıl sonu bilançosu. "
+    st.markdown(f"<div class='borcdurum'><b>{_h.escape(kb.sektor_adi(s))}</b> şirketi, yıl sonu bilançosu. "
                 "Sence sonraki 12 ayda BIST 100'ü geçer mi?</div>", unsafe_allow_html=True)
     tablo([[ad, f"<b>{a}</b>", b] for ad, a, b in t["is"]], ["Satışın her 100 TL'si için", "Bu yıl", "Geçen yıl"])
     tablo([[f"{ad}<br><small class='sonuk'>{ek}</small>", f"<b>{v}</b>"] for ad, v, ek in t["bilanco"]])
@@ -5188,10 +5188,12 @@ def kor_sonuc(veri: dict, s: dict, cevap: dict, sira: str, son: bool) -> None:
     if c.get("ders"):
         st.markdown(f"<span class='uyarirenk'>Bu şirkette:</span> {_h.escape(c['ders'])}", unsafe_allow_html=True)
     kor_grafigi(s)
-    st.markdown(f"{_h.escape(y['gerekce'])} {_h.escape(y['kacan'])}")
+    st.markdown(_h.escape(y["gerekce"]))
     st.markdown(_h.escape(y["gecmis"]))
-    st.caption(" ".join(x for x in (c.get("not"), f"Alım {c['giris']}, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K {_sayi_tr(s['olcu']['fk_ort'], 1)}, "
-                                    f"PD/DD {_sayi_tr(s['olcu']['pddd_ort'], 1)}. "
+    alt_baslik("Tablo ne diyordu")
+    yon = {1: "<span class='artis'>iyi</span>", -1: "<span class='dusus'>kötü</span>", 0: "<span class='sonuk'>belirsiz</span>"}
+    tablo([[(f"<b>{ad}</b>" if k == cevap["neden"] else ad) + f"<br><small class='sonuk'>{metin}</small>", yon[i]] for k, ad, metin, i in kb.okuma(s)])
+    st.caption(" ".join(x for x in (c.get("not"), f"Alım {c['giris']}, açıklamadan sonraki ilk kapanış; temettü dahil. "
                                     f"[KAP raporu](https://www.kap.org.tr/tr/Bildirim/{c['no']})") if x))
     if not son:
         st.button("Sıradaki soru", type="primary", use_container_width=True, on_click=_kor_sirada)

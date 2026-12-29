@@ -27,6 +27,8 @@ NEDENLER = {
     "ucuz": ("Fiyatı ucuz", "Fiyatı pahalı", "Fiyatı ucuz", "Fiyatı pahalı"),
     "gidis": ("Hisse güçlü gidiyor", "Hisse zayıf gidiyor", "Son bir yılda BIST 100'ü geçmiş", "Son bir yılda BIST 100'ün gerisinde kalmış"),
 }
+GENEL_AD = {"satis": "Satış büyümesi", "marj": "Kâr marjı", "kaynak": "Kârın kaynağı", "nakit": "Kârın nakde dönmesi", "borc": "Borç",
+            "ucuz": "Fiyatın ucuzluğu", "gidis": "Hissenin gidişi"}
 AL, ALMA = "al", "alma"
 EN_AZ_SECIM, EN_AZ_RAPOR = 3, 100
 
@@ -99,7 +101,7 @@ def tablo(s: dict) -> dict[str, list[tuple]]:
     borc = (("Net borç", "yok", "kasası borcundan büyük") if nb <= 0 else
             ("Net borç", _tl(nb), "100 TL satışa karşı; ana işten nakit üretmiyor") if fv <= 0 else
             ("Net borç", _tl(nb), f"100 TL satışa karşı; {_s(nb / fv, 1)} yıllık FAVÖK"))
-    b = [borc, ("Dönen varlık / kısa borç", _s(o["cari"], 1), "1'in altı: bir yıllık borcu karşılamıyor")]
+    b = [borc, ("Dönen varlık / kısa borç", _s(o["cari"], 1), "1'in altı risklidir")]
     b.append(("F/K", _s(o["fk"], 1), _ortancaya(o["fk"], o["fk_ort"])) if o.get("fk") is not None else ("F/K", "yok", "şirket zararda"))
     b.append(("PD/DD", _s(o["pddd"], 1), _ortancaya(o["pddd"], o["pddd_ort"])) if o.get("pddd") is not None else ("PD/DD", "yok", "özkaynak eksi"))
     b.append(("Hisse, son 1 yıl", yuzde(o["gidis"]), "BIST 100'e göre"))
@@ -135,8 +137,26 @@ def gecmis_cumlesi(veri: dict, neden: str, karar: str) -> str:
             f"%{_s(pay * 100)}, bütün raporlarda %{_s(taban * 100)}. {ek}")
 
 
+def sektor_adi(s: dict) -> str:
+    return {"Taş, toprak (çimento)": "Cam, çimento, seramik"}.get(s["sektor"], s["sektor"])
+
+
+def okuma(s: dict) -> list[tuple[str, str, str, int]]:
+    """Cevaptaki 'Tablo ne diyordu' satırları: (neden, ad, dayandığı rakam, yön)."""
+    o = s["olcu"]
+    nb, fv = o["net_borc"], o["favok"]
+    fk = f"F/K {_s(o['fk'], 1)}, ortanca {_s(o['fk_ort'], 1)}" if o.get("fk") is not None else "zararda, F/K yok"
+    pd_dd = f"PD/DD {_s(o['pddd'], 1)}, ortanca {_s(o['pddd_ort'], 1)}" if o.get("pddd") is not None else "özkaynak eksi"
+    metin_ = {"satis": f"geçen yıla göre reel {yuzde(100 / o['satis0'] - 1)}",
+              "marj": f"100 TL satışta {_tl(100 * o['ana0'] / o['satis0'])} TL'den {_tl(o['ana'])} TL'ye",
+              "kaynak": f"ana iş {_tl(o['ana'])}, net {_tl(o['net'])}", "nakit": f"net {_tl(o['net'])}, kasaya giren {_tl(o['cfo'])}",
+              "borc": "net borç yok" if nb <= 0 else "ana işten nakit yok" if fv <= 0 else f"{_s(nb / fv, 1)} yıllık FAVÖK",
+              "ucuz": f"{fk}; {pd_dd}", "gidis": f"son 1 yılda BIST 100'e göre {yuzde(o['gidis'])}"}
+    return [(k, GENEL_AD[k], metin_[k], s["isaret"][k]) for k in NEDENLER]
+
+
 def yargi(veri: dict, s: dict, karar: str, neden: str) -> dict:
-    """Cevap ekranı: {baslik, renk, gerekce, kacan, gecmis}. Gerekçe sonuçtan bağımsız değerlendirilir."""
+    """Cevap ekranı: {baslik, renk, gerekce, gecmis}. Gerekçe sonuçtan bağımsız değerlendirilir."""
     tuttu, saglam = gecti_mi(s) == (karar == AL), saglam_mi(s, karar, neden)
     baslik, renk = {(True, True): ("Gerekçen sağlamdı, karar da tuttu", "artis"),
                     (True, False): ("Karar tuttu ama tablo gerekçeni desteklemiyordu", "uyarirenk"),
@@ -145,9 +165,7 @@ def yargi(veri: dict, s: dict, karar: str, neden: str) -> dict:
     yon, ist = s["isaret"].get(neden), 1 if karar == AL else -1
     gerekce = f"\"{neden_adi(neden, karar)}\": " + ("tablo bunu söylüyor." if saglam else "tabloda belirgin değildi." if not yon else
                                                     f"tablo tersini söylüyordu ({_yon_adi(neden, yon).lower()}).")
-    ters = [_yon_adi(k, v).lower() for k, v in s["isaret"].items() if v == -ist and k != neden]
-    kacan = ("Kararına ters düşen işaretler: " + ", ".join(ters) + ".") if ters else "Kararına ters düşen başka işaret yoktu."
-    return {"baslik": baslik, "renk": renk, "gerekce": gerekce, "kacan": kacan, "gecmis": gecmis_cumlesi(veri, neden, karar),
+    return {"baslik": baslik, "renk": renk, "gerekce": gerekce, "gecmis": gecmis_cumlesi(veri, neden, karar),
             "tuttu": tuttu, "saglam": saglam}
 
 
@@ -184,10 +202,6 @@ def karne(veri: dict, cevaplar: list[dict]) -> dict:
         x[2] += t
     sira = sorted(say.items(), key=lambda kv: (-kv[1][0], list(NEDENLER).index(kv[0])))
     return {"n": n, "tuttu": tuttu, "saglam": saglam, "satirlar": [(k, *v) for k, v in sira], "hukum": _hukum(veri, n, sira)}
-
-
-GENEL_AD = {"satis": "Satış büyümesi", "marj": "Kâr marjı", "kaynak": "Kârın kaynağı", "nakit": "Kârın nakde dönmesi", "borc": "Borç",
-            "ucuz": "Fiyatın ucuzluğu", "gidis": "Hissenin gidişi"}
 
 
 def _hukum(veri: dict, n: int, sira: list) -> str:
