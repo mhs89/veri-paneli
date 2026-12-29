@@ -1,0 +1,23 @@
+name: Kor bilanco kur (yalniz test dali)
+# tani/adim.txt: 1. satir havuz | sonuc
+on:
+  push:
+    branches: [claude/kor-bilanco-tani]
+    paths: [tani/adim.txt]
+permissions: {contents: write, actions: read}
+jobs:
+  k:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q --depth 1 origin claude/kor-bilanco && git show FETCH_HEAD:src/kor_bilanco.py > src/kor_bilanco.py
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt pyarrow
+      - run: gh run download 52511292941 -p 'fiyat-*' -D cikti
+        env: {GH_TOKEN: "${{ github.token }}"}
+      - run: PYTHONPATH=. python -u tani/k4.py $(sed -n 1p tani/adim.txt) 2>&1 | tee tani/cikti/kur_$(sed -n 1p tani/adim.txt).txt
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani/cikti; git commit -qm "kur [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done
