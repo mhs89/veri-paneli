@@ -42,11 +42,27 @@ BIST 100	−%2
 BLCYT
 BIST 100
 
-"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: kâr nakde dönüyor, fiyatı ucuz.
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük).
 
 Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
 
-Rapor enflasyon muhasebesiyle hazırlanmış. Alım 13.05.2024, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 23,7, PD/DD 3,1. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel −%61	kötü
+Kâr marjı
+100 TL satışta 24 TL'den 20 TL'ye	kötü
+Kârın kaynağı
+ana iş 20, net 80	kötü
+Kârın nakde dönmesi
+net 80, kasaya giren 85	iyi
+Borç
+net borç yok	iyi
+Fiyatın ucuzluğu
+F/K 4,8, ortanca 23,7; PD/DD 0,9, ortanca 3,1	iyi
+Hissenin gidişi
+son 1 yılda BIST 100'e göre −%6	belirsiz
+
+Rapor enflasyon muhasebesiyle hazırlanmış. Alım 13.05.2024, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -64,4 +80,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

@@ -32,6 +32,9 @@ Karar tutmadı, tablo da gerekçeni desteklemiyordu
 YAPRK Yaprak Süt ve Besi
 2022 yıl sonu bilançosu	+%723
 BIST 100	+%75
+
+Bu şirkette: Brüt kârın %71'i satıştan değil, sürünün kâğıt üzerindeki değer artışından geliyordu. Buradaki tabloda görünmüyordu, raporun kâr zarar tablosunda ayrı satırdır.
+
 04.2023
 07.2023
 10.2023
@@ -44,11 +47,27 @@ BIST 100	+%75
 YAPRK
 BIST 100
 
-"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: satışlar büyüyor, kâr marjı artıyor, kâr ana işten.
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük).
 
 Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
 
-O yıl enflasyon muhasebesi yoktu: yüksek enflasyon kârı olduğundan iyi gösterir, geçen yılla kıyas kabadır. Alım 14.03.2023, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 11,9, PD/DD 3,4. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel +%20	iyi
+Kâr marjı
+100 TL satışta 28 TL'den 86 TL'ye	iyi
+Kârın kaynağı
+ana iş 86, net 67	iyi
+Kârın nakde dönmesi
+net 67, kasaya giren −15	kötü
+Borç
+0,1 yıllık FAVÖK	iyi
+Fiyatın ucuzluğu
+F/K 9,7, ortanca 11,9; PD/DD 6,0, ortanca 3,4	belirsiz
+Hissenin gidişi
+son 1 yılda BIST 100'e göre −%43	kötü
+
+O yıl enflasyon muhasebesi yoktu: yüksek enflasyon kârı olduğundan iyi gösterir, geçen yılla kıyas kabadır. Alım 14.03.2023, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -68,4 +87,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

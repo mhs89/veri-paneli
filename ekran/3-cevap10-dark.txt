@@ -43,11 +43,27 @@ BIST 100	+%28
 BURCE
 BIST 100
 
-"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: satışlar büyüyor, kâr ana işten, kâr nakde dönüyor.
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük).
 
 Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
 
-Rapor enflasyon muhasebesiyle hazırlanmış. Alım 12.03.2025, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 21,7, PD/DD 2,2. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel +%42	iyi
+Kâr marjı
+100 TL satışta 13 TL'den 14 TL'ye	belirsiz
+Kârın kaynağı
+ana iş 14, net 3,6	iyi
+Kârın nakde dönmesi
+net 3,6, kasaya giren 3,9	iyi
+Borç
+net borç yok	iyi
+Fiyatın ucuzluğu
+F/K 30,8, ortanca 21,7; PD/DD 1,6, ortanca 2,2	belirsiz
+Hissenin gidişi
+son 1 yılda BIST 100'e göre −%16	belirsiz
+
+Rapor enflasyon muhasebesiyle hazırlanmış. Alım 12.03.2025, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Neye güveniyorsun10 karar
 Borç işaretine fazla güveniyorsun: 4 kararda seçtin, tablo 4 kez bunu desteklemiyordu.
@@ -77,4 +93,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

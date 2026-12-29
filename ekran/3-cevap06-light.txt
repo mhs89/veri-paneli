@@ -44,11 +44,27 @@ BIST 100	+%3
 YYAPI
 BIST 100
 
-"Fiyatı ucuz": tabloda belirgin değildi. Kararına ters düşen işaretler: satışlar küçülüyor, hisse zayıf gidiyor.
+"Fiyatı ucuz": tabloda belirgin değildi.
 
 Fiyatı ucuz 457 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
 
-Alım 27.03.2019, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 8,4, PD/DD 1,4. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel −%14	kötü
+Kâr marjı
+100 TL satışta 5,8 TL'den 20 TL'ye	iyi
+Kârın kaynağı
+ana iş 20, net −14	belirsiz
+Kârın nakde dönmesi
+net −14, kasaya giren 74	belirsiz
+Borç
+1,4 yıllık FAVÖK	iyi
+Fiyatın ucuzluğu
+zararda, F/K yok; PD/DD 0,2, ortanca 1,4	belirsiz
+Hissenin gidişi
+son 1 yılda BIST 100'e göre −%69	kötü
+
+Alım 27.03.2019, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -68,4 +84,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

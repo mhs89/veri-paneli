@@ -42,11 +42,27 @@ BIST 100	+%30
 SNPAM
 BIST 100
 
-"Kâr nakde dönüyor": tabloda belirgin değildi. Kararına ters düşen işaretler: kâr marjı düşüyor, kâr ana işten değil.
+"Kâr nakde dönüyor": tabloda belirgin değildi.
 
 Kârı nakde dönen 977 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
 
-Alım 02.03.2017, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 13,3, PD/DD 1,6. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel +%15	iyi
+Kâr marjı
+100 TL satışta 22 TL'den 17 TL'ye	kötü
+Kârın kaynağı
+ana iş 17, net 37	kötü
+Kârın nakde dönmesi
+net 37, kasaya giren 29	belirsiz
+Borç
+net borç yok	iyi
+Fiyatın ucuzluğu
+F/K 17,1, ortanca 13,3; PD/DD 2,0, ortanca 1,6	belirsiz
+Hissenin gidişi
+son 1 yılda BIST 100'e göre +%92	iyi
+
+Alım 02.03.2017, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -66,4 +82,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

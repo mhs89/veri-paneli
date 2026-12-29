@@ -35,6 +35,8 @@ BIST 100	−%12
 
 Borsadan çıktı: Bu 12 aydan sonra, Aralık 2019'dan beri borsada işlem görmüyor.
 
+Bu şirkette: Özkaynağı neredeyse bitmişti (PD/DD 107). Rapordan üç ay sonra ortaklarından 400 milyon TL istedi (bedelli); getiri bu artırıma göre düzeltilmiştir.
+
 04.2018
 07.2018
 10.2018
@@ -47,11 +49,27 @@ Borsadan çıktı: Bu 12 aydan sonra, Aralık 2019'dan beri borsada işlem görm
 BOYP
 BIST 100
 
-"Fiyatı ucuz": tablo tersini söylüyordu (fiyatı pahalı). Kararına ters düşen işaretler: borcu yüksek, hisse zayıf gidiyor.
+"Fiyatı ucuz": tablo tersini söylüyordu (fiyatı pahalı).
 
 Fiyatı ucuz 457 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
 
-Alım 28.02.2018, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 13,5, PD/DD 1,6. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel +%9	iyi
+Kâr marjı
+100 TL satışta 1,9 TL'den 4,3 TL'ye	iyi
+Kârın kaynağı
+ana iş 4,3, net −7,0	belirsiz
+Kârın nakde dönmesi
+net −7,0, kasaya giren 6,4	belirsiz
+Borç
+6,3 yıllık FAVÖK	kötü
+Fiyatın ucuzluğu
+zararda, F/K yok; PD/DD 107,1, ortanca 1,6	kötü
+Hissenin gidişi
+son 1 yılda BIST 100'e göre −%54	kötü
+
+Alım 28.02.2018, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -71,4 +89,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

@@ -46,11 +46,27 @@ BIST 100	+%3
 AYES
 BIST 100
 
-"Fiyatı ucuz": tablo bunu söylüyor. Kararına ters düşen başka işaret yoktu.
+"Fiyatı ucuz": tablo bunu söylüyor.
 
 Fiyatı ucuz 457 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
 
-Alım 12.03.2019, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 10,4, PD/DD 1,5. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel +%20	iyi
+Kâr marjı
+100 TL satışta 2,4 TL'den 3,8 TL'ye	iyi
+Kârın kaynağı
+ana iş 3,8, net 0,9	iyi
+Kârın nakde dönmesi
+net 0,9, kasaya giren 2,6	iyi
+Borç
+1,0 yıllık FAVÖK	iyi
+Fiyatın ucuzluğu
+F/K 6,2, ortanca 10,4; PD/DD 0,6, ortanca 1,5	iyi
+Hissenin gidişi
+son 1 yılda BIST 100'e göre −%6	belirsiz
+
+Alım 12.03.2019, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -69,4 +85,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

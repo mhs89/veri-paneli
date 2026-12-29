@@ -37,7 +37,7 @@ Net kâr	37	38
 Net borç
 kasası borcundan büyük	yok
 Dönen varlık / kısa borç
-1'in altı: bir yıllık borcu karşılamıyor	7,1
+1'in altı risklidir	7,1
 F/K
 o günlerde ortancanın biraz üstünde	17,1
 PD/DD
@@ -69,4 +69,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

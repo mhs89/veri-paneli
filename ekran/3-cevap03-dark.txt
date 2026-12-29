@@ -48,11 +48,27 @@ Borsadan çıktı: Eylül 2020'de Şişecam ile birleşti. Hesapta son fiyatınd
 DENCM
 BIST 100
 
-"Kâr nakde dönüyor": tabloda belirgin değildi. Kararına ters düşen işaretler: kâr marjı düşüyor, fiyatı pahalı.
+"Kâr nakde dönüyor": tabloda belirgin değildi.
 
 Kârı nakde dönen 977 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
 
-Alım 31.01.2020, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 8,3, PD/DD 1,4. KAP raporu
+Tablo ne diyordu
+Satış büyümesi
+geçen yıla göre reel +%8	iyi
+Kâr marjı
+100 TL satışta 4,3 TL'den 2,6 TL'ye	kötü
+Kârın kaynağı
+ana iş 2,6, net −4,5	belirsiz
+Kârın nakde dönmesi
+net −4,5, kasaya giren 14	belirsiz
+Borç
+net borç yok	iyi
+Fiyatın ucuzluğu
+zararda, F/K yok; PD/DD 2,4, ortanca 1,4	kötü
+Hissenin gidişi
+son 1 yılda BIST 100'e göre +%78	iyi
+
+Alım 31.01.2020, açıklamadan sonraki ilk kapanış; temettü dahil. KAP raporu
 
 Sıradaki soru
 
@@ -72,4 +88,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)

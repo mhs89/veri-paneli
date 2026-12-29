@@ -27,7 +27,7 @@ Veri sağlığı
 Yardım
 
 Kör bilanço3 / 10
-Taş, toprak (çimento) şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Cam, çimento, seramik şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
 Satışın her 100 TL'si için	Bu yıl	Geçen yıl
 Satış	100	93
 Brüt kâr	13	13
@@ -37,7 +37,7 @@ Net kâr	−4,5	−0,3
 Net borç
 kasası borcundan büyük	yok
 Dönen varlık / kısa borç
-1'in altı: bir yıllık borcu karşılamıyor	1,2
+1'in altı risklidir	1,2
 F/K
 şirket zararda	yok
 PD/DD
@@ -68,4 +68,4 @@ Sorular nasıl seçildi, işaretler ne demek
 
 Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
 
-Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
+Sürüm b1cbbb6 · son güncelleme 29.12.2026 15:24 (İstanbul)
