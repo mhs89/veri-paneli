@@ -145,6 +145,21 @@ def yargi(veri: dict, s: dict, karar: str, neden: str) -> dict:
             "tuttu": tuttu, "saglam": saglam}
 
 
+def aciklama(veri: dict) -> list[str]:
+    """'Nasıl hazırlandı' metni; eşikler isaretler() ile aynıdır."""
+    h = veri["havuz"]
+    return [
+        f"**Sorular:** KAP'taki {h['yil0']}-{h['yil1']} yıl sonu raporlarından kurulan havuzdan ({_s(h['rapor'])} rapor, {_s(h['sirket'])} şirket; {h['cikan']} tanesi "
+        "bugün borsada değil) sonuca bakılmadan rastgele çekildi. Banka, sigorta, GYO, holding ve yatırım ortaklıkları yok.",
+        "**Rakamlar:** şirketin ilk açıkladığı rapordan. O gün bilinmeyen hiçbir bilgi soruda yer almaz. Alım, açıklamadan sonraki ilk işlem gününün kapanışıdır; "
+        "sonuç temettü dahildir ve temettülü BIST 100'le kıyaslanır. İşlem bittiyse son fiyatta kalmış sayılır.",
+        "**Tablo ne zaman iyi, ne zaman kötü sayılır:** satış reel olarak %5 büyüdü ya da küçüldü; ana iş marjı 1 puan arttı ya da düştü; ana iş kârı net kârın en az "
+        "dörtte üçü ya da yarısından azı; işten kasaya giren, net kârın en az %80'i ya da yarısından azı; net borç FAVÖK'ün 1,5 katına kadar ya da 3,5 katından çok; "
+        "F/K ortancanın dörtte üçünden az ve PD/DD ortancanın altında, ya da F/K ortancanın 1,5 katı ve üstü; hisse son bir yılda BIST 100'den %20 iyi ya da kötü. Arası belirsizdir.",
+        "**FAVÖK:** ana iş kârı artı amortisman; işin kasaya bıraktığı paranın kaba ölçüsü. **F/K:** piyasa değeri kaç yıllık kâra eşit. **PD/DD:** piyasa değeri özkaynağın kaç katı.",
+        "Geçmiş oranlar bütün havuzdan hesaplandı ve gelecek için söz vermez. Yalnız alıştırma, puana girmez. Yatırım tavsiyesi değildir."]
+
+
 # ---------------------------------------------------------------- biriken kararlar
 
 def karne(veri: dict, cevaplar: list[dict]) -> dict:

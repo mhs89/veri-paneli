@@ -5227,7 +5227,7 @@ def sekme_kor_bilanco() -> None:
         bolum("Bütün sorular", "bitti")
         tablo([[f"<b>{s['cevap']['kod']}</b> {s['cevap']['yil']}", {kb.AL: "Alırım", kb.ALMA: "Almam"}[verilen[s["id"]]["karar"]],
                 fark_html(s["cevap"]["getiri"], 0), fark_html(s["cevap"]["bist"], 0)] for s in sorular], ["Şirket", "Kararın", "Hisse", "BIST 100"])
-    _aciklama("Sorular nasıl seçildi, işaretler ne demek", *veri["aciklama"])
+    _aciklama("Sorular nasıl seçildi, işaretler ne demek", *kb.aciklama(veri))
 
 
 def _diger_secildi() -> None:
