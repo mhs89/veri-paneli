@@ -1,0 +1,40 @@
+name: Fon fiyati tanisi 2 (yalniz test dali)
+# 29.12.2026: iki prova da "EKSİK: fon fiyatı"; tek başına KTV isteği sorunsuz. Provanın yolunu (gizli ayarlarla) izler,
+# yalnız fonla ilgili satırları yazar (hisse kodu yazılmaz). Birleştirilmez.
+on:
+  push:
+    branches: [claude/fon-fiyat-tani2]
+permissions:
+  contents: read
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+        shell: bash
+      - name: Fon yolu
+        shell: bash
+        run: |
+          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim" | grep -v "^\s*$" | head -40
+          from src.temel_skor import kurallari_oku
+          from src.geri_test import veri_hazirla
+          kural = kurallari_oku()["geri_test"]
+          print("TANI nakit_fon_kodu:", repr(kural.get("nakit_fon_kodu")))
+          k = {**kural, "evren_endeks": "XU100", "periyot": "2y"}
+          f, e, kars, _, _ = veri_hazirla(k)
+          print("TANI endeks basi:", e.index[0], "son:", e.index[-1], "uzunluk:", len(e))
+          print("TANI karsilastirma:", list(kars))
+          print("TANI fon_kullanilan:", k.get("_fon_kullanilan"))
+          from src import katilim_fonu
+          kod, s = katilim_fonu.seri(kural.get("nakit_fon_kodu"), e.index[0].strftime("%Y-%m-%d"))
+          print("TANI dogrudan:", kod, None if s is None else (len(s), str(s.index[0])))
+          PY
