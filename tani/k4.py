@@ -18,7 +18,7 @@ for f in sorted(T.glob("r_*.json.gz")):
 from src import evren, sektor_eslesme as se
 ADLAR, BUL = json.loads((T / "adlar.json").read_text()), json.loads((T / "bulten.json").read_text())
 CIKAN_SEK = {"ADANA": "Taş, toprak (çimento)", "AKPAZ": "Ticaret", "ANACM": "Taş, toprak (çimento)", "ANELT": "İletişim", "ASCEL": "Metal ana", "ASLAN": "Taş, toprak (çimento)", "ATPET": "Kimya, petrol, plastik",
-             "BAKAN": "Kağıt, basım", "BMEKS": "Ticaret", "BOLUC": "Taş, toprak (çimento)", "BOYP": "Ticaret", "DENCM": "Taş, toprak (çimento)", "DGZTE": "Kağıt, basım", "ESEMS": "Tekstil",
+             "BAKAN": "İletişim", "METAL": "Gayrimenkul", "BMEKS": "Ticaret", "BOLUC": "Taş, toprak (çimento)", "BOYP": "Ticaret", "DENCM": "Taş, toprak (çimento)", "DGZTE": "Kağıt, basım", "ESEMS": "Tekstil",
              "IZOCM": "Taş, toprak (çimento)", "KIPA": "Ticaret", "NTTUR": "Turizm", "OLMK": "Kağıt, basım", "OZBAL": "Metal ana", "PIMAS": "Kimya, petrol, plastik", "ROYAL": "Tekstil", "SODA": "Kimya, petrol, plastik",
              "TRKCM": "Taş, toprak (çimento)", "UNYEC": "Taş, toprak (çimento)"}
 SH = evren.sektor_haritasi(); print("sektor haritasi", len(SH))
