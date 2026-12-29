@@ -1,0 +1,72 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço9 / 10
+Kimya, petrol, plastik şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Satışın her 100 TL'si için	Bu yıl	Geçen yıl
+Satış	100	107
+Brüt kâr	20	15
+Ana iş kârı	12	6,8
+Net kâr	−2,0	−8,0
+İşten kasaya giren	17	16
+Net borç
+100 TL satışa karşı; 3,6 yıllık FAVÖK	74
+Dönen varlık / kısa borç
+1'in altı: bir yıllık borcu karşılamıyor	1,1
+F/K
+şirket zararda	yok
+PD/DD
+o günlerde ortancanın çok altında	0,9
+Hisse, son 1 yıl
+BIST 100'e göre	−%30
+
+Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.
+
+Kararın
+
+Alırım
+
+Almam
+
+Neye güveniyorsun8 karar
+Borç işaretine fazla güveniyorsun: 3 kararda seçtin, tablo 3 kez bunu desteklemiyordu.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	3	0	2
+Fiyatın ucuzluğu	3	1	3
+Kârın nakde dönmesi	2	0	1
+Toplam	8	1	6
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

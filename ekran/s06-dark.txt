@@ -1,0 +1,72 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço6 / 10
+İnşaat şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Satışın her 100 TL'si için	Bu yıl	Geçen yıl
+Satış	100	116
+Brüt kâr	22	9,2
+Ana iş kârı	20	6,7
+Net kâr	−14	−9,1
+İşten kasaya giren	74	−93
+Net borç
+100 TL satışa karşı; 1,4 yıllık FAVÖK	29
+Dönen varlık / kısa borç
+1'in altı: bir yıllık borcu karşılamıyor	1,3
+F/K
+şirket zararda	yok
+PD/DD
+o günlerde ortancanın çok altında	0,2
+Hisse, son 1 yıl
+BIST 100'e göre	−%69
+
+Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.
+
+Kararın
+
+Alırım
+
+Almam
+
+Neye güveniyorsun5 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Kârın nakde dönmesi	2	0	1
+Borç	2	0	2
+Fiyatın ucuzluğu	1	1	1
+Toplam	5	1	4
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

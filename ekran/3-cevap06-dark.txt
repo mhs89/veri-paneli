@@ -1,0 +1,71 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço6 / 10
+Karar tuttu ama tablo gerekçeni desteklemiyordu
+	Sonraki 12 ay
+YYAPI Yeşil Yapı
+2018 yıl sonu bilançosu	+%42
+BIST 100	+%3
+04.2019
+07.2019
+10.2019
+01.2020
+100
+150
+200
+250
+300
+YYAPI
+BIST 100
+
+"Fiyatı ucuz": tabloda belirgin değildi. Kararına ters düşen işaretler: satışlar küçülüyor, hisse zayıf gidiyor.
+
+Fiyatı ucuz 457 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
+
+Alım 27.03.2019, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 8,4, PD/DD 1,4. KAP raporu
+
+Sıradaki soru
+
+Neye güveniyorsun6 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Kârın nakde dönmesi	2	0	1
+Borç	2	0	2
+Fiyatın ucuzluğu	2	1	2
+Toplam	6	1	5
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

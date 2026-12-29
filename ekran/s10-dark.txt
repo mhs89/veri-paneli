@@ -1,0 +1,72 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço10 / 10
+Metal ana şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Satışın her 100 TL'si için	Bu yıl	Geçen yıl
+Satış	100	71
+Brüt kâr	25	17
+Ana iş kârı	14	9,2
+Net kâr	3,6	5,7
+İşten kasaya giren	3,9	15
+Net borç
+kasası borcundan büyük	yok
+Dönen varlık / kısa borç
+1'in altı: bir yıllık borcu karşılamıyor	1,5
+F/K
+o günlerde ortancanın biraz üstünde	30,8
+PD/DD
+o günlerde ortancanın çok altında	1,6
+Hisse, son 1 yıl
+BIST 100'e göre	−%16
+
+Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.
+
+Kararın
+
+Alırım
+
+Almam
+
+Neye güveniyorsun9 karar
+Kârın nakde dönmesi işaretine fazla güveniyorsun: 3 kararda seçtin, tablo 3 kez bunu desteklemiyordu.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Kârın nakde dönmesi	3	0	1
+Borç	3	0	2
+Fiyatın ucuzluğu	3	1	3
+Toplam	9	1	6
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

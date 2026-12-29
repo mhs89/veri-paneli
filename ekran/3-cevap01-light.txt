@@ -1,0 +1,67 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço1 / 10
+Karar tuttu ama tablo gerekçeni desteklemiyordu
+	Sonraki 12 ay
+BLCYT Bilici Yatırım
+2023 yıl sonu bilançosu	−%22
+BIST 100	−%2
+07.2024
+10.2024
+01.2025
+04.2025
+80
+100
+120
+BLCYT
+BIST 100
+
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: kâr nakde dönüyor, fiyatı ucuz.
+
+Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
+
+Rapor enflasyon muhasebesiyle hazırlanmış. Alım 13.05.2024, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 23,7, PD/DD 3,1. KAP raporu
+
+Sıradaki soru
+
+Neye güveniyorsun1 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	1	0	1
+Toplam	1	0	1
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

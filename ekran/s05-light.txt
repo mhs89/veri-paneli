@@ -1,0 +1,72 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço5 / 10
+Tekstil şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Satışın her 100 TL'si için	Bu yıl	Geçen yıl
+Satış	100	87
+Brüt kâr	30	33
+Ana iş kârı	17	19
+Net kâr	37	38
+İşten kasaya giren	29	15
+Net borç
+kasası borcundan büyük	yok
+Dönen varlık / kısa borç
+1'in altı: bir yıllık borcu karşılamıyor	7,1
+F/K
+o günlerde ortancanın biraz üstünde	17,1
+PD/DD
+o günlerde ortancanın biraz üstünde	2,0
+Hisse, son 1 yıl
+BIST 100'e göre	+%92
+
+Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.
+
+Kararın
+
+Alırım
+
+Almam
+
+Neye güveniyorsun4 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	2	0	2
+Kârın nakde dönmesi	1	0	0
+Fiyatın ucuzluğu	1	1	1
+Toplam	4	1	3
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

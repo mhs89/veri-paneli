@@ -1,0 +1,239 @@
+<!DOCTYPE html><html lang="en"><head><style id="react-aria-pressable-style">@layer {
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+}</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <link rel="shortcut icon" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'&gt;&lt;text y='.9em' font-size='90'&gt;📈&lt;/text&gt;&lt;/svg&gt;">
+    <link rel="preload" href="./static/media/SourceSansVF-Upright.ttf.BsWL4Kly.woff2" as="font" type="font/woff2" crossorigin="">
+
+    <title>Borsa Takip</title>
+
+    <!--
+      Machine-readable pointer to the agent API's own description, per RFC 8631.
+      Always present: the endpoint answers whether or not the API is enabled, so
+      following this link reports which, and enabling it needs no HTML change.
+      Relative, like the static assets, so it resolves under a base URL path or
+      a hosting prefix.
+    -->
+    <link rel="service-desc" href="./_stcore/agent/openapi.json">
+
+    <!-- initialize window.prerenderReady to false and then set to true in React app when app is ready for indexing -->
+    <script>
+      window.prerenderReady = false
+    </script>
+    <script type="module" crossorigin="" src="./static/js/index.Cf43AZAx.js"></script>
+    <link rel="modulepreload" crossorigin="" href="./static/js/rolldown-runtime.DJdMvP4l.js">
+    <link rel="stylesheet" crossorigin="" href="./static/css/index.C1JORDN2.css">
+  <style data-emotion="st-emotion-cache-global" data-s=""></style><style data-emotion="st-emotion-cache" data-s=""></style><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/rehype-raw.C3r1x2qZ.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/hastscript.B5hqSpOy.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/web-namespaces.BxZ_GhEx.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/ButtonGroup.GeallGXN.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/WidgetLabel.CZAnT4RA.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/styled-components.CGjeSxk6.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/WidgetLabelHelpIconInline.s_X48ZCF.js"><link rel="modulepreload" as="script" crossorigin="" href="http://localhost:8501/static/js/useBasicWidgetState.Dcus2YLg.js"></head>
+  <body>
+    <noscript>
+      <p>You need to enable JavaScript to run this app.</p>
+      <p>
+        Reading this without a browser? A Streamlit app can also offer its
+        contents and interactions as JSON over HTTP, the recommended way for AI
+        agents and other programs to use it without a browser. This page is an
+        empty shell until JavaScript renders the app's content into it.
+      </p>
+      <p>
+        The protocol is described at
+        <a href="./_stcore/agent/openapi.json">_stcore/agent/openapi.json</a>
+        under the app's root URL, not under a page's URL. That document also
+        says whether this app offers it. The protocol has one HTTP operation,
+        <code>POST _stcore/agent/interact</code>: a JSON body of
+        <code>{}</code> starts a session and returns the app's contents as
+        JSON. The same protocol is also an MCP server at
+        <code>_stcore/agent/mcp</code> under the app's root URL.
+      </p>
+    </noscript>
+    <div id="root"><div class="withScreencast" data-testid="stScreencast"><div class="stApp stAppEmbeddingId-tqt3k8yjrsml st-emotion-cache-1v0fnbn e1vju3fw0" data-testid="stApp" data-test-script-state="notRunning" data-test-connection-state="CONNECTED"><div class="stAppViewContainer appview-container st-emotion-cache-mlq6rc e1mdyqe20" data-testid="stAppViewContainer" data-layout="narrow"><a href="#stMain" data-testid="stSkipToContent" class="st-emotion-cache-id57o e1mdyqe21">Skip to main content</a><div class="st-emotion-cache-w4hxur e1mdyqe211"><header class="stAppHeader st-emotion-cache-ixz2lj e1p1pqux1" data-testid="stHeader"></header><main id="stMain" tabindex="0" class="stMain st-emotion-cache-1f7ugbu e1mdyqe22" data-testid="stMain"><div class="stMainBlockContainer block-container st-emotion-cache-r6kf2v e1mdyqe25" data-testid="stMainBlockContainer"><div direction="column" height="auto" class="stVerticalBlock st-emotion-cache-1a7fwqm es4gl084" data-testid="stVerticalBlock"><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><style>
+  .block-container {padding-top: 3.9rem; padding-bottom: 3rem; max-width: 760px;}
+  .kart {border-radius: 14px; padding: 14px 16px; margin: 8px 0; border: 1px solid rgba(128,128,128,.25);}
+  .kart h3 {margin: 0 0 4px 0; font-size: 1.05rem;}
+  .kart p {margin: 0; font-size: .95rem; line-height: 1.45;}
+  /* Az renk (22.12.2026): kart zemini nötr, durum rengi yalnız soldaki çizgide */
+  .kart.uygun, .kart.sinirda, .kart.uygun_degil, .kart.elendi, .kart.veri_yok {background: rgba(128,128,128,.07);
+      border-left-width: 4px;}
+  .kart.uygun {border-left-color: #16a34a;} .kart.sinirda {border-left-color: #ca8a04;}
+  .kart.uygun_degil, .kart.elendi {border-left-color: #dc2626;} .kart.veri_yok {border-left-color: #94a3b8;}
+  .nokta {display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; margin-right: 8px;}
+  .nokta.iyi {background: #16a34a;} .nokta.orta {background: #ca8a04;} .nokta.zayif {background: #dc2626;}
+  .madde {padding: 8px 0; border-bottom: 1px solid rgba(128,128,128,.15); font-size: .95rem; line-height: 1.45;}
+  .kucuk {font-size: .8rem; opacity: .7;}
+  div[data-testid="stMetricValue"] {font-size: 1.3rem;}
+  /* Açılış ekranı: tek karar kartı */
+  .karar {background: rgba(128,128,128,.07);}
+  .karar .ust {display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .8rem;
+      opacity: .75;}
+  .karar .karar-baslik {font-size: 1.3rem; font-weight: 700; line-height: 1.25; margin: 8px 0 2px 0;}
+  .karar .aciklama {font-size: .8rem; opacity: .85; margin-top: 6px; line-height: 1.45;}
+  .dagilim {margin: 2px 0 6px 0;}
+  .karar .reel {border-radius: 10px; padding: 10px 12px; margin-top: 12px; background: rgba(79,143,232,.10);}
+  .karar .reel-ust {display: flex; justify-content: space-between; align-items: baseline; font-weight: 600;}
+  .karar .reel-ust b {font-size: 1.25rem; font-variant-numeric: tabular-nums;}
+  .karar .reel-hesap {font-size: .82rem; opacity: .85; line-height: 1.45; margin-top: 2px;}
+  table.tb.isaret td {vertical-align: top;} table.tb.isaret td small {opacity: .75;}
+  table.tb.isaret td:nth-child(2) {white-space: normal;}
+  .cubuk {display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 14px 0 8px 0;}
+  .paylar {display: flex; justify-content: space-between; gap: 8px; font-size: .95rem;}
+  .paylar span {display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;}
+  .paylar i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+  .paylar b {font-variant-numeric: tabular-nums;}
+  .karar .uyari {border-radius: 10px; padding: 8px 10px; margin-top: 10px; background: rgba(234,179,8,.14);
+      font-size: .95rem; line-height: 1.45;}
+  .poz-satir {display: flex; justify-content: space-between; align-items: center; padding: 10px 2px;
+      border-bottom: 1px solid rgba(128,128,128,.15); font-size: 1.05rem;}
+  .poz-satir .sag {text-align: right;} .poz-satir .kucuk {font-size: .8rem; opacity: .7;}
+  .ozet-kart {background: rgba(128,128,128,.07);}
+  .ozet-kart .satir {padding: 2px 0 10px 0; margin-bottom: 8px; border-bottom: 1px solid rgba(128,128,128,.15);}
+  .ozet-kart .aciklama {font-size: .8rem; opacity: .8; margin-top: 3px; line-height: 1.45;}
+  .ozet-kart .dagilim {display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px;}
+  .ozet-kart .dagilim span {text-align: center; border-radius: 12px; padding: 8px 4px; font-size: .8rem;
+      background: rgba(128,128,128,.12); line-height: 1.3;}
+  .ozet-kart .dagilim b {display: block; font-size: 1.3rem;}
+  .etiket {display:inline-block; padding:2px 9px; margin:2px 4px 2px 0; border-radius:999px; font-size: .8rem;
+background:rgba(127,127,127,.15); border:1px solid rgba(127,127,127,.3);}
+  /* Markdown tabloları telefonda taşmasın: yatay kaydırma */
+  div[data-testid="stMarkdownContainer"] table {display: block; overflow-x: auto; white-space: nowrap; font-size: .8rem;}
+  /* Sayfa menüsü: yedi başlık, tek satır; açık sayfa mavi ve altı çizili */
+  /* Telefonda da yan yana kalan düğme çifti */
+  .st-key-hisse_dugmeler [data-testid="stHorizontalBlock"], .st-key-kap_suz [data-testid="stHorizontalBlock"] {flex-wrap: nowrap !important; gap: .5rem;}
+  .st-key-hisse_dugmeler [data-testid="stColumn"], .st-key-kap_suz [data-testid="stColumn"] {min-width: 0 !important; width: auto !important; flex: 1 1 0 !important;}
+  .st-key-hisse_dugmeler button p {font-size: .95rem; white-space: nowrap;}
+  .st-key-sayfa [role="radiogroup"] {display: grid !important; grid-template-columns: repeat(7, auto); gap: 0;
+      width: 100%; justify-content: space-between; border-bottom: 1px solid var(--cizgi);}
+  .st-key-sayfa [role="radiogroup"] button {min-width: 0; margin: 0 0 -1px 0 !important; border: none !important;
+      border-bottom: 3px solid transparent !important; border-radius: 0 !important; background: transparent !important;
+      padding: 6px 2px; justify-content: center;}
+  .st-key-sayfa button p {font-size: .95rem; white-space: nowrap; color: var(--gri);}
+  .st-key-sayfa [role="radiogroup"] button[data-selected="true"] {border-bottom-color: var(--mavi) !important;
+      background: transparent !important;}
+  .st-key-sayfa [role="radiogroup"] button[data-selected="true"] p {color: var(--mavi) !important; font-weight: 700;}
+  /* Rapor metinlerindeki başlıklar sayfa başlığını ezmesin */
+  div[data-testid="stMarkdownContainer"] h1 {font-size: 1.3rem; padding: .6rem 0 .3rem 0;}
+  div[data-testid="stMarkdownContainer"] h2 {font-size: 1.3rem; padding: .5rem 0 .25rem 0;}
+  div[data-testid="stMarkdownContainer"] h3 {font-size: 1.05rem;}
+  /* ---- Ortak tasarım dili: okunur yazı, dokunmaya uygun düğmeler, yuvarlak kartlar ---- */
+  html {font-size: 17px;}
+  [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {font-size: .8rem; line-height: 1.5;}
+  div[data-testid="stMarkdownContainer"] p, div[data-testid="stMarkdownContainer"] li {line-height: 1.55;}
+  div[data-testid="stMarkdownContainer"] h5 {font-size: 1.05rem; margin-top: .9rem; padding-bottom: .2rem;}
+  button[data-testid^="stBaseButton"] {min-height: 2.75rem; border-radius: 12px;}
+  [data-testid="stExpander"] details {border-radius: 14px;}
+  [data-testid="stExpander"] summary {padding-top: .75rem; padding-bottom: .75rem;}
+  [data-testid="stExpander"] summary p {font-weight: 400; font-size: 1.05rem;}
+  [data-testid="stAlertContainer"] {border-radius: 12px; padding: .7rem .9rem;}
+  [data-testid="stAlertContainer"] p {font-size: .95rem;}
+  [data-testid="stTextInputRootElement"], [data-baseweb="select"] > div {border-radius: 12px;}
+  .kart {border-radius: 16px; padding: 14px 16px; margin: 10px 0;}
+  .kart h3 {padding: 0 !important; line-height: 1.35;}
+  .kart p:empty {display: none;}
+  /* Hisse üst kartı: kod, ad, büyük fiyat */
+  /* Yapışkanlık kabın dış sarmalayıcısına verilir (yoksa yalnız kendi kutusu içinde kalır) */
+  div:has(> [class*="st-key-hisse_serit"]) {position: sticky; top: 3.75rem; z-index: 99;}
+  [class*="st-key-hisse_serit"] {padding: 4px 0 6px 0;}
+  .hisse-baslik {display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+      border-bottom: 1px solid var(--cizgi); padding-bottom: 6px; font-variant-numeric: tabular-nums;}
+  .hisse-baslik .kod {font-size: 1.45rem; font-weight: 800; line-height: 1.2;}
+  .hisse-baslik .sag {white-space: nowrap;}
+  .hisse-baslik .fiyat {font-size: 1.45rem; font-weight: 700; margin-right: 6px;}
+  .hisse-baslik .birim {font-size: .8rem; font-weight: 400; color: var(--gri);}
+  .hisse-alt {color: var(--gri); font-size: .85rem; margin: -4px 0 4px 0;}
+  @media (max-width: 640px) {
+      .block-container {padding-top: 3.9rem; padding-left: .8rem; padding-right: .8rem;}
+      h3 {font-size: 1.3rem !important;}
+      .st-key-sayfa [role="radiogroup"] button {padding: 6px 0 !important;}   /* yedi başlık 320 px'e de sığar */
+      .st-key-sayfa [role="radiogroup"] button p {font-size: clamp(.7rem, 3.85vw, .86rem); overflow: visible;}
+      .kart h3 {font-size: 1.05rem !important;}
+      .kart p, .madde {font-size: .95rem;}
+      /* Dönem ve kalem seçimleri tek satıra sığsın */
+      [data-testid="stButtonGroup"] button {padding: .2rem .5rem !important; min-height: 2.3rem;}
+      [data-testid="stButtonGroup"] button p {font-size: .82rem;}
+  }
+  /* ---- Satır düğmesi: başlık solda, kısa bilgi sağda, ok en sağda (22.12.2026 sade düzen) ---- */
+  [class*="st-key-satir_"] button {width: 100%; min-height: 3.1rem; padding: .35rem .15rem; border: none !important;
+      border-top: 1px solid rgba(128,128,128,.22) !important; border-radius: 0; background: transparent !important;
+      box-shadow: none !important; justify-content: flex-start;}
+  [class*="st-key-satir_"] button > div, [class*="st-key-satir_"] button > div > span,
+  [class*="st-key-satir_"] button [data-testid="stMarkdownContainer"] {width: 100%; min-width: 0;}
+  [class*="st-key-satir_"] button p {display: flex; align-items: center; width: 100%; gap: 10px; text-align: left;
+      font-size: 1.05rem; line-height: 1.35;}
+  [class*="st-key-satir_"] button p > span {margin-left: auto; font-size: .95rem; text-align: right;
+      overflow: hidden; text-overflow: ellipsis;}
+  [class*="st-key-satir_"] button p::after {content: "›"; opacity: .5; font-size: 1.3rem; line-height: 1;}
+  [class*="st-key-satir_"] button p:not(:has(> span))::after {margin-left: auto;}
+  [class*="st-key-satir_uyari"] button {border-left: 4px solid var(--turuncu) !important; padding-left: .6rem;}
+  [class*="st-key-satir_uyari"] button p {color: var(--turuncu); font-weight: 600;}
+  /* Açılır bölümler satır düğmeleriyle aynı görünsün */
+  [data-testid="stExpander"] details {border: none; border-top: 1px solid rgba(128,128,128,.22); border-radius: 0;
+      background: transparent;}
+  [data-testid="stExpander"] summary {padding-left: .15rem; padding-right: .15rem; background: transparent !important;}
+  [data-testid="stExpanderDetails"] {padding-left: .15rem; padding-right: .15rem;}
+  button[data-testid="stBaseButton-primary"] {background: #2563eb; border-color: #2563eb; color: #fff;}
+  [data-testid="stButtonGroup"] button[data-selected="true"] {border-color: #3b82f6 !important; color: inherit !important;
+      background: rgba(59,130,246,.14) !important;}
+  [data-testid="stButtonGroup"] button[data-selected="true"] p {color: inherit !important; font-weight: 600;}
+  /* ---- Açık ve okunur düzen (22.12.2026, Mustafa "yazı renkleri farklılaştırılmalı"): renklerin görevi ----
+     başlık mavi, ana rakam koyu ve kalın, açıklama gri, artış yeşil, düşüş kırmızı, uyarı turuncu */
+  .bolum {color: var(--mavi); font-size: 1.12rem; font-weight: 700; line-height: 1.3; margin: 1.5rem 0 .15rem 0;}
+  .bolum small {color: var(--gri); font-size: .8rem; font-weight: 400; margin-left: 8px;}
+  .altbaslik {font-size: .95rem; font-weight: 700; margin: .7rem 0 0 0;}
+  .artis {color: var(--yesil); font-weight: 600; white-space: nowrap;} .dusus {color: var(--kirmizi); font-weight: 600;
+      white-space: nowrap;}
+  .sonuk {color: var(--gri);} .uyarirenk {color: var(--turuncu); font-weight: 600;}
+  [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p, .kucuk {color: var(--gri) !important;
+      opacity: 1 !important;}
+  div[data-testid="stMarkdownContainer"] table.tb {display: table; width: 100%; border-collapse: collapse;
+      font-size: .95rem; white-space: normal; margin: 0; border: none;}
+  table.tb th, table.tb td {border: none !important; border-bottom: 1px solid var(--cizgi) !important; text-align: right !important;
+      padding: 8px 0 8px 8px !important; font-variant-numeric: tabular-nums; vertical-align: baseline;}
+  table.tb th {color: var(--gri) !important; font-size: .8rem; font-weight: 400 !important; padding: 4px 0 4px 8px !important;}
+  table.tb th:first-child, table.tb td:first-child {text-align: left !important; padding-left: 0 !important;}
+  table.tb td b {font-weight: 700;}
+  table.tb.yazi td:last-child {text-align: left !important; padding-left: 14px !important;}
+  table.tb tr.simdi td, table.tb td .simdi {font-weight: 700;}
+  /* Dokununca hisse açılan tablo satırı: düğmenin yazısı dört sütunlu ızgara */
+  .hisse-tablo-baslik, [class*="st-key-hissetablo_"] button p {display: grid !important; width: 100%; align-items: baseline;
+      grid-template-columns: 1.25fr 1.2fr 1fr .65fr 14px; column-gap: 6px; text-align: right;
+      font-variant-numeric: tabular-nums;}
+  .hisse-tablo-baslik {color: var(--gri); font-size: .8rem; padding: 4px 0; border-bottom: 1px solid var(--cizgi);
+      margin-bottom: 0;}
+  .hisse-tablo-baslik span:first-child, [class*="st-key-hissetablo_"] button p > :first-child {text-align: left;}
+  [class*="st-key-hissetablo_"] {gap: 0 !important;}
+  [class*="st-key-hissetablo_"] button {min-height: 2.75rem; padding: .2rem 0; border: none !important; border-radius: 0;
+      border-bottom: 1px solid var(--cizgi) !important; background: transparent !important; box-shadow: none !important;}
+  [class*="st-key-hissetablo_"] button > div, [class*="st-key-hissetablo_"] button > div > span,
+  [class*="st-key-hissetablo_"] button [data-testid="stMarkdownContainer"] {width: 100%; min-width: 0;}
+  [class*="st-key-hissetablo_"] button p {font-size: .95rem; line-height: 1.35;}
+  [class*="st-key-hissetablo_"] button p > * {white-space: nowrap;}
+  [class*="st-key-hissetablo_"] button p > :nth-child(2) {font-weight: 500;}
+  [class*="st-key-hissetablo_"] button p::after {content: "›"; color: var(--gri);}
+  /* Haber ve KAP satırı: başlık altında gri kaynak ve tarih */
+  .haber {padding: 8px 0; border-bottom: 1px solid var(--cizgi); font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere;}
+  .haber a {color: inherit !important; text-decoration: none;} .haber a:hover {text-decoration: underline;}
+  .haber small {display: block; color: var(--gri); font-size: .8rem; margin-top: 1px;}
+  /* Hisse üstü: puan ve sonuç; adil değer çubuğu; gerekçeler */
+  .sonuc {display: flex; align-items: center; gap: 14px; margin: 2px 0 4px 0;}
+  .sonuc .puan {font-size: 1.9rem; font-weight: 800; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums;}
+  .sonuc .puan small {font-size: .85rem; font-weight: 400; color: var(--gri);}
+  .sonuc .cumle {font-size: 1rem; line-height: 1.4;}
+  .adil {margin: 4px 0 2px 0;}
+  .adil .serit {position: relative; height: 10px; border-radius: 5px; background: var(--cizgi); margin: 26px 0 6px 0;}
+  .adil .bant {position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--mavi);}
+  .adil .im {position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px;
+      background: var(--yazi); box-shadow: 0 0 0 2px var(--zemin);}
+  .adil .imyazi {position: absolute; top: -25px; font-size: .8rem; font-weight: 700; white-space: nowrap;}
+  .adil .uclar {position: relative; height: 1.35rem; font-size: .9rem; font-variant-numeric: tabular-nums;}
+  .adil .uclar span {position: absolute; white-space: nowrap; font-weight: 700;}
+  .neden {padding: 7px 0 7px 22px; position: relative; border-bottom: 1px solid var(--cizgi); font-size: .95rem;
+      line-height: 1.4;}
+  .neden i {position: absolute; left: 2px; font-style: normal; font-weight: 800;}
+  .borcdurum {font-size: 1.05rem; line-height: 1.5; margin: 2px 0 10px;} .borcdurum b {white-space: normal;}
+  .borckaynak {margin: 12px 0 10px;}
+  .neden.iyi i {color: var(--yesil);} .neden.zayif i {color: var(--kirmizi);}
+  .neden small {color: var(--gri); font-size: .8rem;}
+  </style></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><style>:root {--mavi: #1d4ed8; --yesil: #15803d; --kirmizi: #b91c1c; --turuncu: #b45309; --gri: #5b6472; --cizgi: rgba(100,110,130,.24); --yazi: #111827; --zemin: #ffffff;}</style></div></div></div></div><div class="stElementContainer element-container st-key-sayfa st-emotion-cache-1211rma es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stButtonGroup st-emotion-cache-8atqhb e1op4q0f21" data-testid="stButtonGroup"><label data-testid="stWidgetLabel" class="st-emotion-cache-1v44329 eyxlljl0"><span aria-hidden="true"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Sayfa</p></div></span></label><div class="st-emotion-cache-1iw6lyw e1op4q0f26" data-rac="" aria-label="Sayfa" role="radiogroup" aria-orientation="horizontal" aria-disabled="false" data-orientation="horizontal"><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Bugün</p></div></span></span></div></button><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Hisse</p></div></span></span></div></button><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Listeler</p></div></span></span></div></button><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Piyasa</p></div></span></span></div></button><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Emtia</p></div></span></span></div></button><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Fonlar</p></div></span></span></div></button><button data-variant="segmented_control" class="st-emotion-cache-1xzebye e1op4q0f29" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="true" data-selected="true"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Diğer</p></div></span></span></div></button></div></div></div><div class="stElementContainer element-container st-key-diger_secim st-emotion-cache-15844yi es4gl081" data-testid="stElementContainer" data-stale="false" width="fit-content" height="auto" overflow="visible"><div class="stButtonGroup st-emotion-cache-68zbsl e1op4q0f21" data-testid="stButtonGroup"><label data-testid="stWidgetLabel" class="st-emotion-cache-1v44329 eyxlljl0"><span aria-hidden="true"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Bölüm</p></div></span></label><div class="st-emotion-cache-o89psv e1op4q0f26" data-rac="" aria-label="Bölüm" role="radiogroup" aria-orientation="horizontal" aria-disabled="false" data-orientation="horizontal"><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Raporlar</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Haberler</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Sektörler</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Bildirimler</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="true" data-selected="true"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Kör bilanço</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Veri sağlığı</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Yardım</p></div></span></span></div></button></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><div class="bolum" role="heading" aria-level="2">Kör bilanço<small>1 / 10</small></div></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><div class="borcdurum"><b>Tekstil</b> şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?</div></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><table class="tb"><thead><tr><th>Satışın her 100 TL'si için</th><th>Bu yıl</th><th>Geçen yıl</th></tr></thead><tbody><tr><td>Satış</td><td><b>100</b></td><td>259</td></tr><tr><td>Brüt kâr</td><td><b>30</b></td><td>72</td></tr><tr><td>Ana iş kârı</td><td><b>20</b></td><td>62</td></tr><tr><td>Net kâr</td><td><b>80</b></td><td>66</td></tr><tr><td>İşten kasaya giren</td><td><b>85</b></td><td>92</td></tr></tbody></table></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><table class="tb"><tbody><tr><td>Net borç<br><small class="sonuk">kasası borcundan büyük</small></td><td><b>yok</b></td></tr><tr><td>Dönen varlık / kısa borç<br><small class="sonuk">1'in altı: bir yıllık borcu karşılamıyor</small></td><td><b>11,8</b></td></tr><tr><td>F/K<br><small class="sonuk">o günlerde ortancanın çok altında</small></td><td><b>4,8</b></td></tr><tr><td>PD/DD<br><small class="sonuk">o günlerde ortancanın çok altında</small></td><td><b>0,9</b></td></tr><tr><td>Hisse, son 1 yıl<br><small class="sonuk">BIST 100'e göre</small></td><td><b>−%6</b></td></tr></tbody></table></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-1ucm3o4 e1ctih3t0" data-testid="stCaptionContainer"><p>Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.</p></div></div></div></div><div class="stElementContainer element-container st-key-kor_karar_k01 st-emotion-cache-15844yi es4gl081" data-testid="stElementContainer" data-stale="false" width="fit-content" height="auto" overflow="visible"><div class="stButtonGroup st-emotion-cache-68zbsl e1op4q0f21" data-testid="stButtonGroup"><label data-testid="stWidgetLabel" class="st-emotion-cache-1q7ru4x eyxlljl0"><span aria-hidden="true"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Kararın</p></div></span></label><div class="st-emotion-cache-o89psv e1op4q0f26" data-rac="" aria-label="Kararın" role="radiogroup" aria-orientation="horizontal" aria-disabled="false" data-orientation="horizontal"><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Alırım</p></div></span></span></div></button><button data-variant="pills" class="st-emotion-cache-1rtt18t e1op4q0f28" data-rac="" type="button" tabindex="0" data-react-aria-pressable="true" role="radio" aria-checked="false"><div class="st-emotion-cache-1lads1q e1op4q0f22"><span data-has-shortcut="false" class="st-emotion-cache-1kl7f1u e1op4q0f23"><span style="display: contents;"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Almam</p></div></span></span></div></button></div></div></div><div data-testid="stLayoutWrapper" class="st-emotion-cache-dll02n es4gl086" width="100%" height="auto" overflow="visible"><div class="stExpander st-emotion-cache-8atqhb e1u8u9eb1" data-testid="stExpander"><details class="st-emotion-cache-1ol66zk e1u8u9eb2"><summary class="st-emotion-cache-1m934e8 e1u8u9eb10"><span class="st-emotion-cache-nwb5ao e1u8u9eb3"><span class="st-emotion-cache-28gi3v e1s3hou2"><span color="inherit" data-testid="stIconMaterial" aria-hidden="true" translate="no" class="st-emotion-cache-1dkvzay e1vmumty0">keyboard_arrow_right</span></span><div class="st-emotion-cache-fj8n3n e1u8u9eb4"><div class="st-emotion-cache-d05b81 e1ctih3t0" data-testid="stMarkdownContainer"><p>Sorular nasıl seçildi, işaretler ne demek</p></div></div></span></summary><div data-testid="stExpanderDetails" inert="" class="st-emotion-cache-1dqp6tw e1u8u9eb11"><div direction="column" height="100%" class="stVerticalBlock st-emotion-cache-hfl284 es4gl084" data-testid="stVerticalBlock"><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><p><strong>Sorular:</strong> KAP'taki 2016-2024 yıl sonu raporlarından kurulan havuzdan (2.474 rapor, 427 şirket; 22 tanesi bugün borsada değil) sonuca bakılmadan rastgele çekildi. Banka, sigorta, GYO, holding ve yatırım ortaklıkları yok.</p></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><p><strong>Rakamlar:</strong> şirketin ilk açıkladığı rapordan. O gün bilinmeyen hiçbir bilgi soruda yer almaz. Alım, açıklamadan sonraki ilk işlem gününün kapanışıdır; sonuç temettü dahildir ve temettülü BIST 100'le kıyaslanır. İşlem bittiyse son fiyatta kalmış sayılır.</p></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><p><strong>Tablo ne zaman iyi, ne zaman kötü sayılır:</strong> satış reel olarak %5 büyüdü ya da küçüldü; ana iş marjı 1 puan arttı ya da düştü; ana iş kârı net kârın en az dörtte üçü ya da yarısından azı; işten kasaya giren, net kârın en az %80'i ya da yarısından azı; net borç FAVÖK'ün 1,5 katına kadar ya da 3,5 katından çok; F/K ortancanın dörtte üçünden az ve PD/DD ortancanın altında, ya da F/K ortancanın 1,5 katı ve üstü; hisse son bir yılda BIST 100'den %20 iyi ya da kötü. Arası belirsizdir.</p></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><p><strong>FAVÖK:</strong> ana iş kârı artı amortisman; işin kasaya bıraktığı paranın kaba ölçüsü. <strong>F/K:</strong> piyasa değeri kaç yıllık kâra eşit. <strong>PD/DD:</strong> piyasa değeri özkaynağın kaç katı.</p></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><p>Geçmiş oranlar bütün havuzdan hesaplandı ve gelecek için söz vermez. Yalnız alıştırma, puana girmez. Yatırım tavsiyesi değildir.</p></div></div></div></div></div></div></details></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-15ialw e1ctih3t0" data-testid="stMarkdownContainer"><div style="height: 1.2rem;"></div></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-1ucm3o4 e1ctih3t0" data-testid="stCaptionContainer"><p>Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.</p></div></div></div></div><div class="stElementContainer element-container st-emotion-cache-17rxzwy es4gl081" data-testid="stElementContainer" data-stale="false" width="100%" height="auto" overflow="visible"><div class="stMarkdown" data-testid="stMarkdown"><div class="st-emotion-cache-k2h9z6 ef3bkur2"><div class="st-emotion-cache-1ucm3o4 e1ctih3t0" data-testid="stCaptionContainer"><p>Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)</p></div></div></div></div></div></div><div data-testid="stAppIframeResizerAnchor" data-iframe-height="true" class="st-emotion-cache-1dumvfu e1mdyqe210"></div></main></div></div></div></div></div>
+  
+
+<div data-react-aria-top-layer="true" data-st-overlay-root="true" data-testid="portal" id="portal" class="st-emotion-cache-1q6lfs0 egah9gy0"></div><div data-react-aria-top-layer="true" data-st-overlay-root="true" id="stFloatingOverlayPortal"></div></body></html>

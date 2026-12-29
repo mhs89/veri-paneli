@@ -1,0 +1,71 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço7 / 10
+Karar tutmadı, tablo da gerekçeni desteklemiyordu
+	Sonraki 12 ay
+YAPRK Yaprak Süt ve Besi
+2022 yıl sonu bilançosu	+%723
+BIST 100	+%75
+04.2023
+07.2023
+10.2023
+01.2024
+0
+200
+400
+600
+800
+YAPRK
+BIST 100
+
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: satışlar büyüyor, kâr marjı artıyor, kâr ana işten.
+
+Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
+
+O yıl enflasyon muhasebesi yoktu: yüksek enflasyon kârı olduğundan iyi gösterir, geçen yılla kıyas kabadır. Alım 14.03.2023, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 11,9, PD/DD 3,4. KAP raporu
+
+Sıradaki soru
+
+Neye güveniyorsun7 karar
+Borç işaretine fazla güveniyorsun: 3 kararda seçtin, tablo 3 kez bunu desteklemiyordu.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	3	0	2
+Kârın nakde dönmesi	2	0	1
+Fiyatın ucuzluğu	2	1	2
+Toplam	7	1	5
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

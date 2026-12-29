@@ -1,0 +1,71 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço3 / 10
+Taş, toprak (çimento) şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Satışın her 100 TL'si için	Bu yıl	Geçen yıl
+Satış	100	93
+Brüt kâr	13	13
+Ana iş kârı	2,6	4,0
+Net kâr	−4,5	−0,3
+İşten kasaya giren	14	−5,3
+Net borç
+kasası borcundan büyük	yok
+Dönen varlık / kısa borç
+1'in altı: bir yıllık borcu karşılamıyor	1,2
+F/K
+şirket zararda	yok
+PD/DD
+o günlerde ortancanın çok üstünde	2,4
+Hisse, son 1 yıl
+BIST 100'e göre	+%78
+
+Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.
+
+Kararın
+
+Alırım
+
+Almam
+
+Neye güveniyorsun2 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	1	0	1
+Fiyatın ucuzluğu	1	1	1
+Toplam	2	1	2
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

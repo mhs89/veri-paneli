@@ -1,0 +1,75 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço3 / 10
+Karar tutmadı, tablo da gerekçeni desteklemiyordu
+	Sonraki 12 ay
+DENCM Denizli Cam
+2019 yıl sonu bilançosu	−%33
+BIST 100	+%26
+
+Borsadan çıktı: Eylül 2020'de Şişecam ile birleşti. Hesapta son fiyatında (6,96 TL) kalmış sayıldı; ortaklara Şişecam payı verildiği için gerçek sonuç farklıdır.
+
+04.2020
+07.2020
+10.2020
+01.2021
+40
+60
+80
+100
+120
+140
+DENCM
+BIST 100
+
+"Kâr nakde dönüyor": tabloda belirgin değildi. Kararına ters düşen işaretler: kâr marjı düşüyor, fiyatı pahalı.
+
+Kârı nakde dönen 977 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
+
+Alım 31.01.2020, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 8,3, PD/DD 1,4. KAP raporu
+
+Sıradaki soru
+
+Neye güveniyorsun3 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Kârın nakde dönmesi	1	0	0
+Borç	1	0	1
+Fiyatın ucuzluğu	1	1	1
+Toplam	3	1	2
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

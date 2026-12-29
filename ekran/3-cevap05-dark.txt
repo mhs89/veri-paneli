@@ -1,0 +1,69 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço5 / 10
+Karar tuttu ama tablo gerekçeni desteklemiyordu
+	Sonraki 12 ay
+SNPAM Sönmez Pamuklu
+2016 yıl sonu bilançosu	+%65
+BIST 100	+%30
+04.2017
+07.2017
+10.2017
+01.2018
+100
+200
+150
+SNPAM
+BIST 100
+
+"Kâr nakde dönüyor": tabloda belirgin değildi. Kararına ters düşen işaretler: kâr marjı düşüyor, kâr ana işten değil.
+
+Kârı nakde dönen 977 raporda BIST 100'ü geçme payı %47, bütün raporlarda %46. Bu işaret tek başına ayırmıyor.
+
+Alım 02.03.2017, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 13,3, PD/DD 1,6. KAP raporu
+
+Sıradaki soru
+
+Neye güveniyorsun5 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Kârın nakde dönmesi	2	0	1
+Borç	2	0	2
+Fiyatın ucuzluğu	1	1	1
+Toplam	5	1	4
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

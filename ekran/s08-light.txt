@@ -1,0 +1,72 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço8 / 10
+Ticaret şirketi, yıl sonu bilançosu. Sence sonraki 12 ayda BIST 100'ü geçer mi?
+Satışın her 100 TL'si için	Bu yıl	Geçen yıl
+Satış	100	92
+Brüt kâr	41	38
+Ana iş kârı	4,3	1,7
+Net kâr	−7,0	−12
+İşten kasaya giren	6,4	3,9
+Net borç
+100 TL satışa karşı; 6,3 yıllık FAVÖK	47
+Dönen varlık / kısa borç
+1'in altı: bir yıllık borcu karşılamıyor	0,9
+F/K
+şirket zararda	yok
+PD/DD
+o günlerde ortancanın çok üstünde	107,1
+Hisse, son 1 yıl
+BIST 100'e göre	−%54
+
+Tutarlar bu yılın satışı 100 sayılarak yazıldı; geçen yıl aynı satın alma gücüne çevrildi. Adı ve yılı cevaptan sonra açılır.
+
+Kararın
+
+Alırım
+
+Almam
+
+Neye güveniyorsun7 karar
+Borç işaretine fazla güveniyorsun: 3 kararda seçtin, tablo 3 kez bunu desteklemiyordu.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	3	0	2
+Kârın nakde dönmesi	2	0	1
+Fiyatın ucuzluğu	2	1	2
+Toplam	7	1	5
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

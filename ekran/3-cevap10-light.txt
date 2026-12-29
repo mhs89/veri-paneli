@@ -1,0 +1,80 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço10 / 10
+Karar tutmadı, tablo da gerekçeni desteklemiyordu
+	Sonraki 12 ay
+BURCE Burçelik
+2024 yıl sonu bilançosu	+%141
+BIST 100	+%28
+04.2025
+07.2025
+10.2025
+01.2026
+100
+200
+300
+400
+BURCE
+BIST 100
+
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: satışlar büyüyor, kâr ana işten, kâr nakde dönüyor.
+
+Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
+
+Rapor enflasyon muhasebesiyle hazırlanmış. Alım 12.03.2025, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 21,7, PD/DD 2,2. KAP raporu
+
+Neye güveniyorsun10 karar
+Borç işaretine fazla güveniyorsun: 4 kararda seçtin, tablo 4 kez bunu desteklemiyordu.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	4	0	2
+Kârın nakde dönmesi	3	0	1
+Fiyatın ucuzluğu	3	1	3
+Toplam	10	1	6
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+Bütün sorularbitti
+Şirket	Kararın	Hisse	BIST 100
+BLCYT 2023	Almam	−%22	−%2
+AYES 2018	Alırım	+%47	+%3
+DENCM 2019	Alırım	−%33	+%26
+ANGEN 2024	Almam	−%21	+%33
+SNPAM 2016	Alırım	+%65	+%30
+YYAPI 2018	Alırım	+%42	+%3
+YAPRK 2022	Almam	+%723	+%75
+BOYP 2017	Alırım	−%2	−%12
+BAGFS 2017	Alırım	−%37	−%12
+BURCE 2024	Almam	+%141	+%28
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)

@@ -1,0 +1,70 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+Raporlar
+
+Haberler
+
+Sektörler
+
+Bildirimler
+
+Kör bilanço
+
+Veri sağlığı
+
+Yardım
+
+Kör bilanço4 / 10
+Karar tuttu ama tablo gerekçeni desteklemiyordu
+	Sonraki 12 ay
+ANGEN Anatolia Tanı ve Biyoteknoloji
+2024 yıl sonu bilançosu	−%21
+BIST 100	+%33
+04.2025
+07.2025
+10.2025
+01.2026
+80
+100
+120
+140
+ANGEN
+BIST 100
+
+"Borcu yüksek": tablo tersini söylüyordu (borcu düşük). Kararına ters düşen işaretler: satışlar büyüyor, kâr marjı artıyor.
+
+Borcu yüksek 589 raporda BIST 100'ün gerisinde kalma payı %57, bütün raporlarda %54. Bu işaret tek başına ayırmıyor.
+
+Rapor enflasyon muhasebesiyle hazırlanmış. Alım 03.03.2025, açıklamadan sonraki ilk kapanış; temettü dahil. O günlerin ortancası: F/K 20,5, PD/DD 2,6. KAP raporu
+
+Sıradaki soru
+
+Neye güveniyorsun4 karar
+Hangi işarete fazla güvendiğini söylemek için aynı gerekçe en az 3 kez seçilmiş olmalı.
+Gerekçen	Seçtin	Tablo destekledi	Karar tuttu
+Borç	2	0	2
+Kârın nakde dönmesi	1	0	0
+Fiyatın ucuzluğu	1	1	1
+Toplam	4	1	3
+
+Tek yılın sonucunda şansın payı büyüktür; önce "Tablo destekledi" sütununa bak.
+
+keyboard_arrow_right
+
+Sorular nasıl seçildi, işaretler ne demek
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm 022ac89 · son güncelleme 29.12.2026 15:18 (İstanbul)
