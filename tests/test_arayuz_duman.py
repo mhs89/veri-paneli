@@ -2680,9 +2680,8 @@ def test_kor_bilanco_sorusu_cevabi_ve_kaydi(sahte_veri, monkeypatch):
     yazi = lambda: " ".join(m.value for m in (*at.markdown, *at.caption))
     assert "2 / 10" in yazi() and ilk["cevap"]["ad"] not in yazi() and ilk["cevap"]["no"] not in yazi()
     assert not [b for b in at.button if b.label == "Cevabı aç"]
-    karar = next(p for p in at.button_group if p.key == f"kor_karar_{ilk['id']}")
-    karar.set_value([kb.ALMA]).run()
-    next(p for p in at.button_group if p.key == f"kor_neden_{ilk['id']}").set_value(["borc"]).run()
+    at.pills(key=f"kor_karar_{ilk['id']}").set_value(kb.ALMA).run()
+    at.pills(key=f"kor_neden_{ilk['id']}").set_value("borc").run()
     next(b for b in at.button if b.label == "Cevabı aç").click().run()
     assert not at.exception and ilk["cevap"]["ad"] in yazi() and "Sonraki 12 ay" in yazi() and "2 karar" in yazi()
     kayit = kb.ayristir(Depo.metin)
