@@ -1,0 +1,38 @@
+name: Fon fiyati tanisi (yalniz test dali)
+# 29.12.2026 provası "EKSİK: fon fiyatı" dedi. KTV fiyatını prova ile aynı yoldan ister, hatayı yazar. Birleştirilmez.
+on:
+  push:
+    branches: [claude/fon-fiyat-tani]
+permissions:
+  contents: read
+jobs:
+  tani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: KTV
+        run: |
+          python - <<'PY'
+          import time, traceback, pandas as pd
+          from datetime import date, timedelta
+          import borsapy as bp
+          from src import katilim_fonu
+          for bas in [(date.today()-timedelta(days=740)).isoformat(), "2026-12-01"]:
+              for deneme in range(3):
+                  t=time.time()
+                  try:
+                      df = bp.Fund("KTV").history(start=bas)
+                      print(bas, deneme, "satir", None if df is None else len(df), "son", None if df is None or df.empty else df.index[-1], f"{time.time()-t:.1f}s")
+                      break
+                  except Exception as e:
+                      print(bas, deneme, "HATA", type(e).__name__, str(e)[:300], f"{time.time()-t:.1f}s")
+                      time.sleep(50)
+          kod, s = katilim_fonu.seri("KTV", (date.today()-timedelta(days=740)).isoformat())
+          print("katilim_fonu.seri:", kod, None if s is None else len(s))
+          PY
