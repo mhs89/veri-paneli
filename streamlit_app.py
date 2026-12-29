@@ -7322,7 +7322,7 @@ def sekme_yardim() -> None:
 - **Piyasa:** Endeksler ve grafikleri, faiz ve dağılım, piyasanın değerlemesi, hareketin nedeni, dünya piyasaları.
 - **Emtia:** Altın, gümüş, petrol, dolar ve euro: fiyat, grafik, hareketin nedeni.
 - **Fonlar:** Dağılımın her payı için aday fonlar.
-- **Diğer:** Raporlar, haberler, sektörler, bildirimler, veri sağlığı.
+- **Diğer:** Raporlar, haberler, sektörler, bildirimler, kör bilanço alıştırması, veri sağlığı.
 - **Puan:** 1–5 arası, 5 en iyi. 3,5 ve üstü kriterlere uyuyor, 3,0–3,5 sınırda, altı uymuyor.
 - **Renkler:** Yeşil artış, kırmızı düşüş, turuncu uyarı. Gri yazı açıklamadır, mavi yazı başlıktır.
 - **Sektör ortancası:** F/K, PD/DD ve FD/FAVÖK sektördeki şirketlerin ortancasıyla (medyan) kıyaslanır.

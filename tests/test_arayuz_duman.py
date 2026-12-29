@@ -2651,3 +2651,41 @@ def test_listeler_buyuk_anlasmalar(sahte_veri, monkeypatch):
     st.cache_data.clear()
     at.run()
     assert any("Henüz hesaplanmadı (hafta içi her akşam" in c.value for c in at.caption)
+
+
+def test_kor_bilanco_sorusu_cevabi_ve_kaydi(sahte_veri, monkeypatch):
+    """Ad ve yıl cevaptan önce sayfada yok; karar ve gerekçe seçilince açılır, cevap gizli depodaki dosyaya yazılır."""
+    from streamlit.testing.v1 import AppTest
+
+    from src import kor_bilanco as kb, portfoy_kayit as pk
+
+    class Depo:
+        metin, yol = None, None
+
+        def __init__(self, token, repo, dal="main", yol=""):
+            self.yol = yol
+
+        def ham_oku(self):
+            return (Depo.metin if "kor_bilanco" in self.yol else None), "sha"
+
+        def ham_yaz(self, metin, sha, mesaj):
+            Depo.metin, Depo.yol = metin, self.yol
+            return "sha2"
+    ilk = kb.oku()["sorular"][0]
+    Depo.metin = kb.metin([{"soru": kb.oku()["sorular"][1]["id"], "karar": kb.AL, "neden": "borc", "tarih": "2026-12-29"}])     # başka cihazdan
+    monkeypatch.setattr(pk, "GitHubDeposu", Depo)
+    at = AppTest.from_file(str(KOK / "streamlit_app.py"), default_timeout=60)
+    at.secrets["GITHUB_TOKEN"] = "x"
+    _ac(at, sayfa="Diğer", alt_sayfa="kor")
+    yazi = lambda: " ".join(m.value for m in (*at.markdown, *at.caption))
+    assert "2 / 10" in yazi() and ilk["cevap"]["ad"] not in yazi() and ilk["cevap"]["no"] not in yazi()
+    assert not [b for b in at.button if b.label == "Cevabı aç"]
+    karar = next(p for p in at.button_group if p.key == f"kor_karar_{ilk['id']}")
+    karar.set_value([kb.ALMA]).run()
+    next(p for p in at.button_group if p.key == f"kor_neden_{ilk['id']}").set_value(["borc"]).run()
+    next(b for b in at.button if b.label == "Cevabı aç").click().run()
+    assert not at.exception and ilk["cevap"]["ad"] in yazi() and "Sonraki 12 ay" in yazi() and "2 karar" in yazi()
+    kayit = kb.ayristir(Depo.metin)
+    assert Depo.yol == kb.KAYIT_YOL and [c["soru"] for c in kayit] == [kb.oku()["sorular"][1]["id"], ilk["id"]] and kayit[1]["karar"] == kb.ALMA
+    next(b for b in at.button if b.label == "Sıradaki soru").click().run()
+    assert not at.exception and "3 / 10" in yazi() and ilk["cevap"]["ad"] not in yazi()
