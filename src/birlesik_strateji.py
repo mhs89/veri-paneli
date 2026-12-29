@@ -447,6 +447,10 @@ def main() -> int:
             tamam, bekleme, kirmizi = dk.kontrol(bugun, vr["faiz"], vr["tufe_ay"],
                                                  dk.liste_bu_hafta(canli_takip.listeler(), bugun))
             kod = 0 if tamam or not kirmizi else 1
+        if not bekleme and ("fon" not in fiyat or not fon_ad):
+            # 29.12.2026 provası: TEFAS bir kez yanıt vermedi. Fiyatsız dengeleme fonu 6 ay 0 getiriyle sayardı
+            # (hatalı veri). Bu gün dengeleme yapılmaz, iş kırmızı biter; zamanlayıcı ayın 4-16'sı yeniden dener.
+            bekleme, kod = "katılım fonu fiyatı alınamadı", 1
         KLASOR.mkdir(parents=True, exist_ok=True)
         if bekleme:
             _durum_yaz(bugun, "bekliyor", bekleme)
