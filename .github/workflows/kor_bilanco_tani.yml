@@ -1,0 +1,20 @@
+name: Kor bilanco verisi (yalniz test dali)
+on:
+  push:
+    branches: [claude/kor-bilanco-tani]
+    paths: [tani/k1.py, .github/workflows/kor_bilanco_tani.yml]
+permissions: {contents: write}
+jobs:
+  k1:
+    strategy: {fail-fast: false, matrix: {ne: [liste, cikan]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: PYTHONPATH=. python -u tani/k1.py ${{ matrix.ne }} 2>&1 | tee tani/cikti_${{ matrix.ne }}.txt
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani; git commit -qm "k1 ${{ matrix.ne }} [skip ci]"; for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 4; done
