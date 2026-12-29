@@ -17,7 +17,7 @@ jobs:
       - run: pip install -q -r requirements.txt pyarrow
       - run: for r in 52511292941 52516275032; do gh run download $r -p 'fiyat-*' -D cikti/$r; done; find cikti -name '*.parquet' | wc -l
         env: {GH_TOKEN: "${{ github.token }}"}
-      - run: PYTHONPATH=. python -u tani/k4.py $(sed -n 1p tani/adim.txt) 2>&1 | tee tani/cikti/kur_$(sed -n 1p tani/adim.txt).txt
+      - run: PYTHONPATH=. python -u tani/$(test "$(sed -n 1p tani/adim.txt)" = denet && echo k5 || echo k4).py $(sed -n 1p tani/adim.txt) 2>&1 | tee tani/cikti/kur_$(sed -n 1p tani/adim.txt).txt
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f tani/cikti; git commit -qm "kur [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done
