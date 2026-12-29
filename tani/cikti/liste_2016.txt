@@ -1,0 +1,3 @@
+2016 {"publishDate": "19.01.2016 23:10:50", "fundCode": null, "kapTitle": "GALATASARAY SPORTİF SINAİ VE TİCARİ YATIRIMLAR A.Ş.", "isOldKap": false, "disclosureClass": "FR", "disclosureType": "FR", "disclosureCategory": null, "summary": "Finansal Tablo Dipnot Açıklamaları", "subject": "Finansal Rapor", "relatedStocks": null, "year": 2015, "ruleType": "6 Aylık", "period": 2, "disclosureIndex": 499986, "isLate": false, "stockCodes": "GSRAY", "hasMultiLanguageSupport": false, "attachmentCount": 1, "modifyStatus": null}
+2016 7195 kodsuz 20
+[((2016, 'yok'), 8)]
