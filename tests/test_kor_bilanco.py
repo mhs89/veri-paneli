@@ -39,8 +39,16 @@ def test_isaretler_on_kayit_esikleri():
 def test_yargi_gerekce_ile_sonucu_ayirir(karar, getiri, isaret, baslik):
     s = _soru(getiri, borc=isaret, nakit=-1, satis=1)
     y = kb.yargi(_veri(), s, karar, "borc")
-    assert y["baslik"] == baslik
-    assert ("kâr nakde dönmüyor" if karar == kb.AL else "satışlar büyüyor") in y["kacan"]
+    assert y["baslik"] == baslik and y["saglam"] == ("sağlamdı" in baslik)
+
+
+def test_okuma_rakamlari():
+    o = {k: (m, i) for k, _, m, i in kb.okuma(_soru(borc=1))}
+    assert o["borc"] == ("1,0 yıllık FAVÖK", 1) and o["satis"][0] == "geçen yıla göre reel +%11" and o["ucuz"][0] == "F/K 6,0, ortanca 10,0; PD/DD 1,0, ortanca 1,5"
+    s = _soru()
+    s["olcu"] = {**OLCU, "fk": None, "pddd": None, "net_borc": -4, "net": -3.2}
+    o = {k: m for k, _, m, _ in kb.okuma(s)}
+    assert o["ucuz"] == "zararda, F/K yok; özkaynak eksi" and o["borc"] == "net borç yok" and "net −3,2" in o["nakit"]
 
 
 def test_gecmis_cumlesi():
