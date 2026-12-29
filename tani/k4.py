@@ -72,6 +72,7 @@ def fiyat(kod, g):
 say, H = Counter(), []
 for key, (r, sorun) in sorted(SEC.items()):
     kod, y = key.split("|"); y = int(y); ad, sektor, durum = META.get(kod, [kod, None, None])
+    if y > 2024: continue          # 2025 raporu yalnız 2024'ün komşu kontrolü için okundu (12 ayı dolmadı)
     if r is None: say["rapor okunamadi/tanınmadı"] += 1; continue
     o = r["o"]
     if o["bicim"] != "genel" or sektor in ("GYO", "Holding", "Yatırım ortaklığı", "Spor", "Banka", "Sigorta", "Finansal kiralama/faktoring", "Aracı kurum"): say["kapsam dışı sektör"] += 1; continue
@@ -116,7 +117,7 @@ for h in H:
     h["olcu"] |= {"fk_ort": float(np.median(a)) if len(a) >= 30 else None, "pddd_ort": float(np.median(b)) if len(b) >= 30 else None}
     h["isaret"] = K.isaretler(h["olcu"])
 D = pd.DataFrame([{k: v for k, v in h.items() if k not in ("olcu", "ex", "isaret")} for h in H])
-print("RAPOR", len(SEC), "HAVUZ", len(H), "sirket", D.kod.nunique(), "\nELENEN", dict(say))
+print("RAPOR", sum(int(k[-4:]) <= 2024 for k in SEC), "HAVUZ", len(H), "sirket", D.kod.nunique(), "\nELENEN", dict(say))
 print("YIL", D.yil.value_counts().sort_index().to_dict(), "\nCIKAN sirket", D[D.durum == "cikti"].kod.nunique(), "rapor", int((D.durum == "cikti").sum()), sorted(D[D.durum == "cikti"].kod.unique()))
 print("KOMSU", D.komsu.value_counts().to_dict(), "KAYNAK", D.kaynak.value_counts().to_dict(), "12 ay dolmadan biten", int(D.erken.sum()), "SEKTOR", D.sektor.value_counts(dropna=False).to_dict())
 SEKB = {}
