@@ -83,6 +83,19 @@ def test_veri_yoksa_hedef_yazilmaz_ve_is_kirmizi(ortam, monkeypatch, eksik):
     assert bs.hedef(ortam)["dagilim"]["hisse"] == 0.4 and kod == 1
 
 
+def test_fon_fiyati_yoksa_dengeleme_yapilmaz(ortam, monkeypatch):
+    """29.12.2026 provası "EKSİK: fon fiyatı": fiyatsız dengeleme fonu 0 getiriyle sayardı; beklenir, iş kırmızı."""
+    _borsapy(monkeypatch)
+    idx = pd.date_range("2026-01-02", "2027-01-01", freq="W-FRI")
+    kap = pd.DataFrame({"ESKI": 11.0, "YENI": 20.0}, index=idx)
+    s = lambda v: pd.Series(v, index=idx)
+    monkeypatch.setattr(bs, "veri_topla", lambda: (kap, s(110.0), {"YENI"}, s(1.1), None, None, {}))
+    assert bs.main() == 1
+    assert [p.name for p in ortam.glob("dengeleme_*.json")] == ["dengeleme_2026-12-08.json"]
+    d = json.loads((ortam / "durum.json").read_text(encoding="utf-8"))
+    assert d["durum"] == "bekliyor" and "fon" in d["neden"]
+
+
 def test_yedek_kaynak_evds(ortam, monkeypatch):
     from src import evds
     _borsapy(monkeypatch, faiz=None, tufe=None)

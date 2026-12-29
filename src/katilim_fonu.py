@@ -7,25 +7,32 @@ KTV (Kuveyt Türk), PPG (Albaraka), PPK (QNB), TLK (Aktif), TLV (Tera), XZQ (Zir
 from __future__ import annotations
 
 import sys
+import time
 
 import pandas as pd
 
 ADAYLAR = ["KTV", "PPG", "PPK", "TLK", "TLV", "XZQ"]
 
 
-def _gecmis(kod: str, baslangic: str) -> pd.Series | None:
-    try:
-        import borsapy as bp
+DENEME, BEKLE = 3, 5   # 29.12.2026: TEFAS uzun koşuda ilk isteği yanıtsız kesti (RemoteProtocolError), ikincisi geldi
 
-        df = bp.Fund(kod).history(start=baslangic)
-        if df is None or df.empty or "Price" not in df:
-            return None
-        s = pd.to_numeric(df["Price"], errors="coerce")
-        s.index = pd.to_datetime(df.index).tz_localize(None)
-        return s[s > 0].dropna().sort_index()   # TEFAS bazı günlerde 0 fiyat döndürüyor
-    except Exception as e:
-        print(f"[uyari] fon {kod}: {type(e).__name__}: {e}", file=sys.stderr)
-        return None
+
+def _gecmis(kod: str, baslangic: str) -> pd.Series | None:
+    for i in range(DENEME):
+        try:
+            import borsapy as bp
+
+            df = bp.Fund(kod).history(start=baslangic)
+            if df is None or df.empty or "Price" not in df:
+                return None
+            s = pd.to_numeric(df["Price"], errors="coerce")
+            s.index = pd.to_datetime(df.index).tz_localize(None)
+            return s[s > 0].dropna().sort_index()   # TEFAS bazı günlerde 0 fiyat döndürüyor
+        except Exception as e:
+            print(f"[uyari] fon {kod} ({i + 1}/{DENEME}): {type(e).__name__}: {e}", file=sys.stderr)
+            if i + 1 < DENEME:
+                time.sleep(BEKLE * (i + 1))
+    return None
 
 
 def kodlar(ayar: str | list | None) -> list[str]:

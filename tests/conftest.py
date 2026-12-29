@@ -31,6 +31,13 @@ def _ag_kapali(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _fon_beklemesiz(monkeypatch):
+    """29.12.2026: fon fiyatı 3 kez denenir; ağsız testte denemeler arası beklenmez."""
+    from src import katilim_fonu
+    monkeypatch.setattr(katilim_fonu, "BEKLE", 0)
+
+
+@pytest.fixture(autouse=True)
 def _resmi_veri_yalitim():
     from src import resmi_veri
     resmi_veri._BELLEK.clear()
