@@ -26,7 +26,7 @@ jobs:
           EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
         shell: bash
         run: |
-          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim|Traceback|Error|SONUÇ|^\[hata\]" | grep -v "^\s*$" | head -80
+          python - <<'PY' 2>&1 | grep -iE "^TANI|fon|tefas|katılım|katilim|SONUÇ|^\[hata\]" | grep -v "^\s*$" | head -80
           import traceback, sys
           from datetime import date
           from src import katilim_fonu, tms29, evds
@@ -39,7 +39,7 @@ jobs:
                   df = bp.Fund(kod).history(start=bas)
                   print("TANI ham satir:", None if df is None else len(df), "sutunlar:", None if df is None else list(df.columns))
               except Exception:
-                  print("TANI ham HATA:", traceback.format_exc()[-1500:])
+                  print("TANI ham HATA:", traceback.format_exc()[-1500:].replace(chr(10), " | "))
               s = asil(kod, bas)
               print("TANI _gecmis sonuc:", None if s is None else len(s))
               return s
