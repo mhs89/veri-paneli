@@ -1,6 +1,5 @@
-"""Test dalı: üç hissenin son 2 yılda büyük temettüden önce anlaşma bildirimi var mı (kayıttaki oranı etkileyebilir)."""
-from src import kap_anlasma as ka
-from collections import Counter
-h = ka._liste(365); a = [x for x in ka.adaylar([{**x, "kod": k} for x in h for k in x["kodlar"]], set()) if x["kod"] in ("ISMEN", "NUHCM", "BASCM")]
-t = f"liste {len(h)} | " + str([(x["kod"], x["zaman"].date().isoformat(), x["baslik"]) for x in a])
+"""Test dalı: etkilenen hisselerin işlem hacmi sırası (3 aylık ortalama)."""
+from src import evren
+h = evren.evren_verisi(tanilama=False)["hacim_3a_mn_usd"].dropna().sort_values(ascending=False); l = list(h.index)
+t = f"hisse {len(l)}; 100. hacim {h.iloc[99]:.2f} mn$; " + "; ".join(f"{k} {l.index(k)+1 if k in l else None} ({h.get(k, float('nan')):.2f})" for k in "ISMEN NUHCM BASCM DOAS TTKOM GLCVY PSDTC ISYAT".split())
 print(t); open("tani/kap.txt", "w").write(t)
