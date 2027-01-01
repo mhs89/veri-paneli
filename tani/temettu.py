@@ -15,11 +15,15 @@ def bolum(fn):
     except Exception as e: y("HATA", fn.__name__, type(e).__name__, str(e)[:150]); traceback.print_exc()
 def olaylar():
     y("== 1) olay: kod gun carpan | ham getiri | temettulu seri getirisi")
-    for k, t, c in json.load(open("tani/olaylar.json")):
+    from concurrent.futures import ThreadPoolExecutor
+    def bir(x):
+        k, t, c = x
         d = pd.Timestamp(t); a = dict(start=(d - pd.Timedelta(days=15)).strftime("%Y-%m-%d"), end=(d + pd.Timedelta(days=6)).strftime("%Y-%m-%d"), interval="1d")
         h, tm = (dene(lambda: veri._standartlastir(x.history(**a))["Close"].pct_change()) for x in (bp.Ticker(k), tg._Temettulu(bp.Ticker(k))))
         g = lambda s: f"{s.get(d, np.nan)*100:.1f}" if isinstance(s, pd.Series) else type(s).__name__
-        y(k, t, c, "|", g(h), "|", g(tm))
+        return " ".join(str(v) for v in (k, t, c, "|", g(h), "|", g(tm)))
+    with ThreadPoolExecutor(4) as h:
+        for r in h.map(bir, json.load(open("tani/olaylar.json"))): y(r)
 def ham_df(k, p): return veri._standartlastir(bp.Ticker(k).history(period=p, interval="1d"))
 def olcu():
     y("== 2) bugunku olculer: simdiki (temettu dususu silinmis) / duz duzeltme (dusus kalirsa)")
@@ -59,5 +63,5 @@ def kayit():
     m = [ag.momentum_6_1(x).loc[t] for x in (kp, hp)]; o = [(x.pct_change(fill_method=None).rolling(52, min_periods=40).std() * np.sqrt(52)).loc[t] for x in (kp, hp)]
     s = [spekulatif(x).fillna(False).loc[t] for x in (kp, hp)]
     y("ilk100'de degisen momentum", [k for k in l100 if abs((m[0].get(k, 0) or 0) - (m[1].get(k, 0) or 0)) > 1e-9], "oynaklik", [k for k in l100 if abs(o[0][k] - o[1][k]) > 1e-9], "spek", [k for k in l100 if s[0][k] != s[1][k]])
-for f in (olaylar, olcu, skor, kayit): bolum(f)
-open("tani/ozet.txt", "w").write("\n".join(S))
+A = sys.argv[1]; bolum(globals()[A])
+open(f"tani/ozet-{A}.txt", "w").write("\n".join(S))
