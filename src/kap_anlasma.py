@@ -554,7 +554,7 @@ def calistir(gun: int = 35, tam: bool = False, yeniden: bool = False) -> dict:
     fiyatlar = {}
     for kod in sorted({b["kod"] for b in liste}):
         try:
-            fiyatlar[kod] = _yeniden(lambda: gercek_fiyat(fiyat_gecmisi(kod, "2y"), kod)["Close"], deneme=2)   # geçmiş piyasa değeri
+            fiyatlar[kod] = _yeniden(lambda: gercek_fiyat(fiyat_gecmisi(kod, "2y"))["Close"], deneme=2)   # geçmiş piyasa değeri
         except Exception:
             fiyatlar[kod] = None
     def isle(b):

@@ -1911,16 +1911,16 @@ def gercek_fiyat_gecmisi(kod: str, yil: int = 1) -> pd.DataFrame | None:
     büyük temettü düşüşünü zarar saymamak için siler; burada düşüş yerindedir."""
     from src import veri
     df = fiyat_gecmisi_2y(kod) if yil == 2 else fiyat_gecmisi_1y(kod)
-    return None if df is None else veri.gercek_fiyat(df, kod)
+    return None if df is None else veri.gercek_fiyat(df)
 
 
 def buyuk_temettu_notu(ham: pd.DataFrame | None, bas) -> str:
     """Grafikteki büyük temettü düşüşünün tek cümlelik açıklaması; `bas`tan sonra yoksa boş."""
-    tem = [(pd.Timestamp(g), c) for g, c in (getattr(ham, "attrs", {}).get("temettu") or []) if pd.Timestamp(g) >= pd.Timestamp(bas)]
+    tem = [(pd.Timestamp(g), c) for g, c in (getattr(ham, "attrs", {}).get("gercek_temettu") or []) if pd.Timestamp(g) >= pd.Timestamp(bas)]
     if not tem:
         return ""
-    return (" ".join(f"{g:%d.%m.%Y}: fiyat %{(1 - c) * 100:.0f} düşük açıldı, çünkü o gün büyük temettü ödendi." for g, c in tem)
-            + " Bu düşüş zarar değildir; puan, ortalamalar, destek ve dirençler onu saymaz.")
+    return (" ".join(f"{g:%d.%m.%Y}: o günkü düşüşün %{(1 - c) * 100:.0f} kadarı ödenen büyük temettüdür." for g, c in tem)
+            + " Bu kısım zarar değildir; puan, ortalamalar, destek ve dirençler onu saymaz.")
 
 
 ORT200_GUN = 200
@@ -1940,7 +1940,7 @@ def yillik_fiyat_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
     seri = pd.DataFrame({"tarih": tarih, "fiyat": kapanis.values}).sort_values("tarih")
     # Büyük temettü: ortalama, temettü düşüşünü zarar saymayan seriden alınır ve her günün kendi fiyat düzeyine çevrilir
     kat = pd.Series(1.0, index=seri.index)
-    for g, c in df.attrs.get("temettu") or []:
+    for g, c in df.attrs.get("gercek_temettu") or []:
         kat[seri["tarih"] < pd.Timestamp(g)] /= c
     seri["ort200"] = (seri["fiyat"] / kat).rolling(ORT200_GUN, min_periods=ORT200_GUN).mean() * kat
     seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(years=1)]

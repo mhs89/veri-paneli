@@ -5,7 +5,7 @@ puanlı hisseler arasında dolarda en ucuz olanlar rastgele seçimden ayrılmad�
 
 Fiyat: TradingView günlük kapanışı, bölünme, bedelsiz ve bedelliye göre düzeltilmiş, temettü dahil değil. Uzun geçmiş
 02.01.2027'de iki kaynakla sınandı; kaynağın düzeltmediği işlemler ve doğrulanamayan eski dönemler config/dolar_fiyat.yaml'da.
-(veri.kurumsal_islem_duzelt burada kullanılmaz: büyük temettü düşüşünü de bölünme sayıp geçmişi kaydırır; ISMEN, TTKOM.)
+(veri.kurumsal_islem_duzelt burada kullanılmaz: uzun geçmişte elle doğrulanmış düzeltmeler config/dolar_fiyat.yaml'da; temettü düşüşü yerinde kalır.)
 Kur: aynı günün dolar/TL kapanışı (piyasa.fx_gecmis). Haftanın son kapanışı çizilir.
 """
 from __future__ import annotations
