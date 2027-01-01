@@ -1,0 +1,402 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+SISE
+32,90 TL +%2,4
+Taş, toprak (çimento)
+1,9 / 5 puan
+Kriterlere uymuyor. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik yüksek
+fiyat 32,9
+38,3
+44,5
+Aralığa katılmayan sonuç: Faaliyet kârı ve borca göre 4,41 TL (fiyattan −%87). Fiyattan aşırı uzak olduğu için sayılmadı; aralık yalnız bir yönteme dayanıyor.
+Neden alınır
++
+9 aylık kârı nakitle destekleniyor
++
+Kısa vadeli borcunu rahat öder
++
+F/K sektörüne göre düşük
+Neden alınmaz
+−
+Ana işi zarara döndü
+−
+Net zarara döndü
+−
+FD/FAVÖK sektörüne göre yüksek
+Fikrimi ne değiştirir
+Ana iş kârı artmıyor, borcu azalmıyor.
+Düzeliyor mu	Geçen yıla göre	Sonuç
+Ana iş kârı, iki çeyrek üst üste	2. çeyrek zarara döndü, 3. çeyrek zarara döndü	Hayır
+Net borç	TL olarak +%31, enflasyon düşülünce neredeyse aynı	Hayır
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	9,8	3,0 altına inerse
+Kasaya giren / net kâr	%188	%80 altına inerse
+Fiyat (TL)	32,9	44,5 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Düzelip düzelmediğine nasıl bakılıyor
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+9 aylık kârı nakitle destekleniyor; ama ana işi zarara döndü ve 9 aylık kârı parasal kazanç olmasa zarardı.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	70,0 mr	66,3 mr	−%5
+Ana iş kârı	3,5 mr	−1,8 mr	zarara döndü
+Net kâr	1,9 mr	−295 mn	zarara döndü
+9 ay kârı	parasal kazanç olmasa zarardı, ana iş zararda
+9 ayda kasaya giren	7,9 mr, net kârın %188 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 05.11.2026, son bakış 02.01.2027 00:52.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+10
+5
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+İzlenmeli, kötüleşiyor. Ana işi zarara döndü ve borç yükü artıyor.
+İyiye gider	Faiz yükü hafiflerse; son 12 ayda net 8,7 milyar TL faiz ödedi.
+Riske girer	FAVÖK'ü düşerse; net borcu zaten FAVÖK'ün 9,8 katı.
+Net borç 150 milyar TL (2024 sonunda 120 milyar TL). Büyüten: yatırım harcaması, sonra faiz.
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+42,8 mr	+9,2 mr
+Alacak ve stoka giden	+9,3 mr	+6,8 mr
+Tedarikçi ve avanslardan	−5,9 mr	−10,3 mr
+Yatırım harcaması	−38,8 mr	−6,9 mr
+Faiz (net)	−19,3 mr	−6,9 mr
+Temettü ve sermaye	−3,3 mr	−2,0 mr
+İştirak ve diğer yatırım	−5,6 mr	+2,4 mr
+Kasadan geçmeyen	−9,1 mr	+8,2 mr
+Dönem sonu net borç	150 mr	150 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Tutarlar son bilanço tarihinin parasına çevrildi.
+
+Borç yükü	FAVÖK'ün 9,8 katı, yıl sonunda 6,4
+Dövizli borç	borcun %84 kadarı, 156 mr
+Bir yıl içinde ödenecek	borcun %13 kadarı, 24,9 mr; kasada 35,9 mr
+Yatırımın durumu
+Büyüme yatırımı görünmüyor, kazancı 2024 yılına göre düştü.
+Son 12 ay yatırım	18,9 mr, amortismanın 0,9 katı
+Yıllık FAVÖK	2024 yılında 17,6 mr, şimdi 15,3 mr: −⁠%13 (enflasyon düşülmüş)
+Devreye girme tarihi	şirketin son 14 aydaki KAP bildirimlerinde bulunamadı
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	5 kez, 21,8 mr	%22
+Payını geri aldı	9,8 mr	%10
+Bedelli istedi	yok	
+
+Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Fiyat, kârdaki düşüşün en azından yavaşlamasını istiyor.
+Fiyatın istediği, en az	−⁠%2 ile +⁠%6 arası
+Kârın 2022'den beri yaptığı	−⁠%36
+Satışların 2022'den beri yaptığı	−⁠%11
+
+Bugünkü TL ile net kâr: 2022'de 53,4 mr, 2023'te 40,2 mr, son 12 ayda 10,2 mr. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+04.2026
+07.2026
+10.2026
+30
+35
+40
+45
+50
+En yüksek 52,35
+En düşük 29,38
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	41,56	+%26
+200 günlük ortalama	40,58	+%23
+40 haftalık ortalama	40,44	+%23
+Direnç	37,88	+%15
+Direnç	36,72	+%12
+Şu an	32,90	
+50 günlük ortalama	32,40	−%2
+Destek	32,19	−%2
+Destek	29,36	−%11
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 32,19 ile 33,48 TL
+Haftalık RSI	42, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%3; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+01.01
+0
+50 mn
+
+Son gün hacmi ortalamanın 1,4 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %48 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 47,3 mn adet, ortalama 32,9 mn.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Dolar fiyatı2005 yılından beri
+0,63 $. Dolarda kendi geçmişine göre düşük. Haftaların %12 kadarında bundan ucuzdu. En yüksek 2,51 $ (Mart 2023), bugün onun %75 altında; en düşük 0,23 $ (Mart 2009).
+2010
+2015
+2020
+2025
+0.0
+0.5
+1.0
+1.5
+2.0
+2.5
+
+Kesikli çizgi bugünkü fiyat. Dolarda ucuz olması alım nedeni değildir (15 Aralık testi); puana girmez.
+
+keyboard_arrow_right
+
+Dolar fiyatı nasıl hesaplanıyor
+
+Haberler ve KAP
+Borsada İşlem Gören Tipe Dönüşüm Duyurusu
+KAP, 30.12.2026
+BIST Pay Endeksleri
+KAP, 19.12.2026
+Özel Durum Açıklaması
+KAP, 18.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 17.12.2026
+Kurumsal Yönetim İlkelerine Uyum Derecelendirmesi
+KAP, 16.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (5 tane daha)
+
+Haber başlıkları (son 14 gün)
+Düzce’de sise teslim oldu
+Haber, Bölgenin Sesi Gazetesi, 01.01 14:37
+Diyarbakır'da 1 Ocak hava durumu: Sise ve dona dikkat
+Haber, Diyarbakir.Net, 01.01 08:26
+Balıkesir'de kaçak ve sahte alkol operasyonunda bin 62 şişe içki ele geçirildi
+Haber, https://www.gazeteburdur.com.tr/, 31.12 22:34
+Karla kaplı zirveler sise büründü: Kastamonu’da büyüleyen kış manzarası
+Haber, Taşköprü Postası, 31.12 19:54
+Minik Ellerden Dev Seferberlik: Bir Haftada Tam 6 Bin 500 Şişe!
+Haber, Dünyanın En Büyük Gümüşhane Sitesi, 31.12 16:32
+keyboard_arrow_right
+
+Önceki haberler (10 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%2,4. Yükselişin (+%2,4) çoğu piyasa kaynaklı (BIST 100 +%2,1, beta 1,20).
+
+Son fiyat günü: 31.12.2026, kapanış 32,90 TL
+
+Piyasa
+BIST 100 +%2,1, beta 1,20
++%2,6
+Sektör
+6 benzer hissenin ortancası +%1,2
+−%0,9
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%0,8
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,0 · Gram altın +%0,0
+Hacim
+Dönem ortalaması önceki 50 günün 1,4 katı
+keyboard_arrow_right
+
+Dönemin olayları (17, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+8 kurum: 5 al, 2 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	54,62	+%66
+En yüksek	64,70	+%97
+En düşük	42,09	+%28
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+30
+40
+50
+60
+64,70
+54,62
+42,09
+Aracı kurum analizleri, son 3 ay
+Yatırım Finansman Endeks Üstü Get.
+30.12.2026 · rapor ↗
+Hedef 51,10 · +%55
+Gedik Yatırım Endeks Üstü Get.
+22.12.2026 · rapor ↗
+Hedef 58,48 · +%78
+Garanti BBVA End. Paralel Get.
+30.11.2026 · rapor ↗
+Hedef 50,80 · +%54
+Halk Yatırım Al
+06.11.2026 · rapor ↗
+Hedef 56,40 · +%71
+Vakıf Yatırım Endeks Üstü Get.
+06.11.2026 · rapor ↗
+Hedef 64,70 · +%97
+keyboard_arrow_right
+
+Diğer kurumlar (3 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörTaş, toprak (çimento)
+Taş, toprak (çimento) endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Taş, toprak (çimento) endeksi son 1 ayda BIST 100'ün %11 gerisinde.
+Taş, toprak (çimento) endeksi son 3 ayda BIST 100'ün %14 gerisinde.
+İnşaat ve deprem bölgesi yatırımları olumlu
+Enerji (kömür, elektrik) maliyeti olumsuz
+İhracat payı yüksek olanlar kurdan yararlanır
+Sektör haberleri (son 7 gün)
+ÇEİS, 2026’da Çimento Sektörü İnsan Kaynağının Gelişimine ve Güvenliğine Odaklandı
+Haber, Şantiye Dergisi, 30.12 22:24
+Fettah Tamince’nin 26 milyar dolarlık Şam projesinde faizsiz konut kredisi hazırlığı, Suriye’den yabancı sanayicilere fabrika çağrısı
+Haber, Patronlar Dünyası, 26.12 11:00
+Şirket ne iş yapıyor
+
+Şirket yukarıda yazılı amaçlarını gerçekleştirebilmek için; a) Şirket her türlü cam, cam eşya ve cam sanayini (ve/veya ikame sanayini) dolaylı veya dolaysız olarak ilgilendiren yardımcı ve tamamlayıcı sanayi kurar…
+
+Brüt marj: son çeyrek %25, son 12 ay %26 (bir yıl önce %27, yatay).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	SISE	Sektör ortancası
+F/K	9,88	29,36
+PD/DD	0,36	0,99
+FD/FAVÖK	18,39	6,15
+Özkaynak kârlılığı (%)	4,03	7,61
+Temettü verimi (%)	1,91	4,05
+Piyasa değeri	100,8 milyar TL
+Defter değeri (pay başı, TL)	90,23
+Hisse başı kâr (son 4 çeyrek, TL)	3,33
+Ödenmiş sermaye	3,1 milyar TL
+Fiili dolaşım	%43,8
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	2,8
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	1,0
+Trend / BIST100'e göre güç	2,0
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 2,8 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 02.01.2027 00:50, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, dolar fiyatı, toparlanma, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm d81b789 · son güncelleme 02.01.2027 00:49 (İstanbul)
