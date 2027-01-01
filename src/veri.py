@@ -115,8 +115,8 @@ def _temettulu_degisim(kod: str, gun: pd.Timestamp) -> float | None:
     import borsapy as bp
 
     try:
-        h = bp.Ticker(kod).history(start=f"{gun - pd.Timedelta(days=15):%Y-%m-%d}", end=f"{gun + pd.Timedelta(days=6):%Y-%m-%d}",
-                                   interval="1d", adjustment="dividends")
+        # end verilmez: kaynak en yeni mumlardan geriye sayar, kısa aralık istenince eski gün hiç gelmez
+        h = bp.Ticker(kod).history(start=f"{gun - pd.Timedelta(days=15):%Y-%m-%d}", interval="1d", adjustment="dividends")
         g = _standartlastir(h)["Close"].pct_change(fill_method=None).get(gun)
         return float(g) if g is not None and pd.notna(g) else None
     except Exception as e:

@@ -110,3 +110,24 @@ def test_grafik_gercek_fiyati_ve_notu_gosterir(monkeypatch):
     assert s["ort200"].iloc[-1] == pytest.approx(80) and s["ort200"].iloc[200] == pytest.approx(100)   # ortalama temettüyü düşüş saymaz
     n = sa.buyuk_temettu_notu(g, s["tarih"].iloc[0])
     assert "%20 düşük açıldı" in n and "temettü" in n and sa.buyuk_temettu_notu(ham, s["tarih"].iloc[0]) == ""
+
+
+def test_temettulu_seri_gunu_kapsayacak_kadar_istenir(monkeypatch):
+    """Kaynak en yeni mumdan geriye sayar: bitiş tarihi verilirse eski gün gelmiyordu (02.01.2027)."""
+    import sys
+    import types
+
+    istek = {}
+
+    class T:
+        def __init__(self, kod):
+            pass
+
+        def history(self, **k):
+            istek.update(k)
+            return _df([82] * 5 + [83] * 3)
+
+    monkeypatch.setitem(sys.modules, "borsapy", types.SimpleNamespace(Ticker=T))
+    assert veri._temettulu_degisim("ISMEN", pd.Timestamp(GUN)) == pytest.approx(83 / 82 - 1)
+    assert istek["adjustment"] == "dividends" and "end" not in istek and istek["start"] < GUN
+    assert veri._temettulu_degisim("ISMEN", pd.Timestamp("2025-01-08")) is None      # gün gelmediyse "bilinmiyor"
