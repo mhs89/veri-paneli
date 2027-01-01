@@ -61,6 +61,7 @@ def fiyat_gecmisi(kod: str, periyot: str = "5y", onbellek: bool = True,
 LIMIT_DEGISIM = pd.Timestamp("2020-03-13")
 ALT_ESIK, UST_ESIK = 0.85, 1.18            # 13.03.2020 ve sonrası (±%10 sınır)
 ESKI_ALT_ESIK, ESKI_UST_ESIK = 0.75, 1.25  # öncesi (±%20 sınır)
+EN_AZ_TEMETTU = 0.01  # iki seri arasındaki bundan küçük fark temettü sayılmaz
 AZAMI_GUN_ARASI = 5  # daha uzun veri boşluğundaki (işlem durdurma) sıçrama gerçek hareket sayılır
 
 
@@ -68,13 +69,15 @@ def kurumsal_islem_duzelt(df: pd.DataFrame, kod: str = "") -> pd.DataFrame:
     """Düzeltilmemiş bölünmeleri (bedelsiz vb.) geriye dönük düzeltir: o günden önceki fiyatlar
     açılıştaki boşluk oranıyla çarpılır, hacim ters orantılı düzeltilir.
 
-    Sınırı aşan temettü düşüşü de silinir (ISMEN 28.03.2025): dönen seri getiri serisidir, temettüyü zarar saymaz. Puan, trend,
-    oynaklık ve ileri kayıt bunu kullanır. O günkü gerçek TL fiyat gerekince (grafik, geçmiş piyasa değeri, temettünün
-    ayrıca eklendiği hesap) gercek_fiyat kullanılır. Düzeltilen günler attrs["sicrama"]'da: [[gün, çarpan], ...]."""
+    Sıçrama büyük temettüden geliyorsa (ISMEN 28.03.2025) yalnız temettü kadarı düzeltilir, o günkü gerçek düşüş kalır
+    (02.01.2027'ye kadar bütün boşluk siliniyordu: NUHCM 17.03.2026'da %6 temettüyle birlikte %10 gerçek kayıp da). Dönen seri
+    getiri serisidir: temettüyü zarar saymaz; puan, trend, oynaklık ve ileri kayıt bunu kullanır. O günkü gerçek TL fiyat
+    gerekince (grafik, geçmiş piyasa değeri, temettünün ayrıca eklendiği hesap) gercek_fiyat kullanılır. Düzeltilen temettüler
+    attrs["temettu"]'de: [[gün, çarpan], ...]."""
     if df is None or len(df) < 2 or "Close" not in df:
         return df
     df = df.copy()
-    sicrama = []
+    temettu = []
     onceki = df["Close"].shift(1)
     oran = df["Close"] / onceki
     try:
@@ -94,20 +97,23 @@ def kurumsal_islem_duzelt(df: pd.DataFrame, kod: str = "") -> pd.DataFrame:
         carpan = acilis / df["Close"].iloc[i - 1]
         if not (carpan < alt.iloc[i] or carpan > ust.iloc[i]):
             carpan = df["Close"].iloc[i] / df["Close"].iloc[i - 1]
+        tem = temettu_carpani(kod, t, carpan, float(oran.iloc[i])) if kod else None
+        if tem is not None:
+            carpan = tem
+            temettu.append([f"{t:%Y-%m-%d}", float(tem)])
         fiyat_sut = [c for c in ("Open", "High", "Low", "Close") if c in df]
         df.loc[df.index[:i], fiyat_sut] = df.loc[df.index[:i], fiyat_sut] * carpan
         if "Volume" in df:
             df.loc[df.index[:i], "Volume"] = df.loc[df.index[:i], "Volume"] / carpan
-        sicrama.append([f"{t:%Y-%m-%d}", float(carpan)])
-        print(f"[bilgi] {kod} {t:%Y-%m-%d}: tek günde x{carpan:.2f} sıçrama, sermaye işlemi sayılıp geçmiş düzeltildi",
+        print(f"[bilgi] {kod} {t:%Y-%m-%d}: tek günde x{carpan:.2f} {'temettü' if tem is not None else 'sıçrama, sermaye işlemi sayılıp'} geçmiş düzeltildi",
               file=sys.stderr)
-    if sicrama:
-        df.attrs["sicrama"] = sicrama
+    if temettu:
+        df.attrs["temettu"] = temettu
     return df
 
 
 # ----------------------------------------------------------------- gerçek TL fiyat (büyük temettü, 02.01.2027)
-_TEMETTU: dict[tuple[str, str], bool] = {}     # (kod, gün) -> TradingView'in cevabı
+_TEMETTU: dict[tuple[str, str], float] = {}     # (kod, gün) -> o günün temettüsü geri eklenmiş değişimi (TradingView)
 
 
 def _temettulu_degisim(kod: str, gun: pd.Timestamp) -> float | None:
@@ -132,31 +138,38 @@ def _temettu_kaydi(kod: str, gun: pd.Timestamp) -> bool:
                for r in (ortak_para.oku().get("isy") or {}).get(kod, []))
 
 
-def temettu_mu(kod: str, gun, carpan: float) -> bool:
-    """Bölünme sayılan düşüş gerçekte temettü mü? Temettüsü geri eklenmiş seride sıçrama kalmıyorsa evet; o seri alınamazsa
-    temettü kaydına bakılır. İkisi de göstermiyorsa bölünme sayılır."""
-    if carpan >= 1:
-        return False
+def temettu_carpani(kod: str, gun, bosluk: float, oran: float) -> float | None:
+    """Sınır dışı düşüş temettüden geliyorsa temettünün çarpanı (%12 temettü: 0,88), bölünmeyse None.
+
+    bosluk: açılıştaki boşluk; oran: o günün kapanışı / önceki kapanış. Temettüsü geri eklenmiş seride sıçrama kalmıyorsa
+    temettüdür ve iki serinin o günkü oranı temettünün kendisidir. O seri alınamazsa temettü kaydına bakılır; kayıt yalnız günü
+    bildiği için bütün boşluk temettü sayılır. İkisi de göstermiyorsa bölünmedir."""
+    if bosluk >= 1 or oran >= 1:
+        return None
     gun = pd.Timestamp(gun)
     anahtar = (kod, f"{gun:%Y-%m-%d}")
     if anahtar not in _TEMETTU:
         g = _temettulu_degisim(kod, gun)
         if g is None:
-            return _temettu_kaydi(kod, gun)
-        _TEMETTU[anahtar] = 1 + g >= (ESKI_ALT_ESIK if gun < LIMIT_DEGISIM else ALT_ESIK)
-    return _TEMETTU[anahtar]
+            return float(bosluk) if _temettu_kaydi(kod, gun) else None
+        if gun.date() < date.today():      # hak günü seans sürerken iki seri de oynar
+            _TEMETTU[anahtar] = g
+    else:
+        g = _TEMETTU[anahtar]
+    duz = 1 + g
+    carpan = oran / duz if duz > 0 else 1.0
+    return float(carpan) if duz >= (ESKI_ALT_ESIK if gun < LIMIT_DEGISIM else ALT_ESIK) and carpan < 1 - EN_AZ_TEMETTU else None
 
 
-def gercek_fiyat(df: pd.DataFrame, kod: str) -> pd.DataFrame:
+def gercek_fiyat(df: pd.DataFrame) -> pd.DataFrame:
     """kurumsal_islem_duzelt sonrası seriyi o günlerde gerçekten işlem gören TL fiyata çevirir: bölünme ve bedelsiz düzeltmesi
-    kalır, temettü düşüşü geri konur. Geri konan temettüler attrs["temettu"]'de: [[gün, çarpan], ...]. Sıçraması olmayan
-    hissede (hemen hepsi) seri aynen döner, ağ isteği yapılmaz."""
-    sicrama = getattr(df, "attrs", {}).get("sicrama") or []
-    tem = [[g, c] for g, c in sicrama if temettu_mu(kod, g, c)]
+    kalır, temettü kadar yapılan düzeltme geri alınır. Geri konanlar attrs["gercek_temettu"]'de: [[gün, çarpan], ...].
+    Büyük temettüsü olmayan hissede (hemen hepsi) seri aynen döner."""
+    tem = getattr(df, "attrs", {}).get("temettu") or []
     if not tem:
         return df
     df = df.copy()
-    df.attrs = {"sicrama": [x for x in sicrama if x not in tem], "temettu": tem}
+    df.attrs = {"gercek_temettu": tem}
     for g, c in tem:
         once = df.index < pd.Timestamp(g)
         sut = [x for x in ("Open", "High", "Low", "Close") if x in df]
