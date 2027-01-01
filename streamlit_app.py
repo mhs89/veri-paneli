@@ -3110,7 +3110,7 @@ def dolar_kuru() -> pd.Series:
 def dolar_serisi(kod: str) -> pd.DataFrame:
     """Hissenin 2005'ten (ya da halka arzdan) beri haftalık dolar fiyatı."""
     from src import dolar_fiyat
-    return dolar_fiyat.seri(dolar_fiyat.fiyat(kod)["Close"], dolar_kuru())
+    return dolar_fiyat.seri(dolar_fiyat.fiyat(kod), dolar_kuru())
 
 
 def dolar_bolumu(kod: str) -> None:
@@ -3142,7 +3142,8 @@ def dolar_bolumu(kod: str) -> None:
                        alt.Chart(simdi).mark_text(align="left", x=4, dy=-7, fontSize=11, color=yazi).encode(y=y, text="yazi:N"),
                        *dokun_katmanlari(d, x, "tarih", y))
     grafik_goster(grafik.properties(height=240))
-    st.caption(df_.UYARI + (f" Son işlem {o['tarih']:%d.%m.%Y}." if (pd.Timestamp.now() - o["tarih"]).days > 10 else ""))
+    st.caption(df_.UYARI + (" Daha eski fiyatı doğrulanamadığı için çizilmedi." if df_.kesik(kod) else "")
+               + (f" Son işlem {o['tarih']:%d.%m.%Y}." if (pd.Timestamp.now() - o["tarih"]).days > 10 else ""))
     _aciklama("Dolar fiyatı nasıl hesaplanıyor", *df_.ACIKLAMA)
 
 

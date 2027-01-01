@@ -411,7 +411,7 @@ def test_hisse_sayfasinda_dolar_fiyati(sahte_veri, monkeypatch):
     metin = _sayfa_metni(_hisse_uygulamasi())
     assert metin.count("Uzun fiyat geçmişi ya da kur şu an alınamadı") == 1
     gun = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=1300)
-    monkeypatch.setattr(df_, "fiyat", lambda kod: pd.DataFrame({"Close": [100.0] * 1000 + [50.0] * 300}, index=gun))
+    monkeypatch.setattr(df_, "fiyat", lambda kod: pd.Series([100.0] * 1000 + [50.0] * 300, gun))
     monkeypatch.setattr(df_, "kur", lambda: pd.Series(40.0, gun))
     st.cache_data.clear()
     metin = _sayfa_metni(_hisse_uygulamasi())

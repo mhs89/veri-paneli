@@ -45,3 +45,25 @@ def test_kisa_gecmiste_yargi_yok():
 
 def test_alim_isareti_gibi_okunmaz():
     assert "alım nedeni değildir" in df_.UYARI and "puana girmez" in df_.UYARI
+
+
+def test_dogrulanmis_duzeltmeler():
+    g = pd.bdate_range("2021-08-02", periods=10)
+    a = {"carpan": {"X": {"2021-08-06": 0.5}}, "atla": {"X": ["2021-08-10"]}, "baslangic": {"X": "2021-08-03"}}
+    d = df_.duzelt("X", pd.Series([10, 10, 10, 10, 5, 5, 99, 5, 5, 5], g), a)
+    assert d.tolist() == [5.0] * 8 and d.index[0] == g[1] and g[6] not in d.index
+
+
+def test_sinamadan_sonra_yalniz_bariz_bolunme_duzeltilir():
+    g = pd.bdate_range("2027-03-01", periods=6)
+    assert df_.duzelt("X", pd.Series([8.0, 8, 2, 2, 2, 2], g), {}).tolist() == [2.0] * 6
+    assert df_.duzelt("X", pd.Series([8.0, 8, 6.4, 6.4, 6.4, 6.4], g), {}).tolist()[0] == 8.0          # büyük temettü: fiyat gerçekten düştü
+    g = pd.bdate_range("2014-03-03", periods=3)
+    assert df_.duzelt("X", pd.Series([8.0, 2, 2], g), {}).tolist()[0] == 8.0                  # geçmiş elle sınandı
+
+
+def test_ayar_dosyasi():
+    a = df_.ayar()
+    assert set(a) == {"carpan", "baslangic", "atla"} and df_.kesik("KARTN") and not df_.kesik("SISE")
+    assert all(0.4 < c < 2.5 for d in a["carpan"].values() for c in d.values())
+    assert 0.09 < pd.Series(list(a["carpan"]["VAKFN"].values())).prod() < 0.11            # iki kaynağın bugünkü seviye farkı

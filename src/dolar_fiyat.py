@@ -3,12 +3,22 @@
 Yalnız bilgi: puana, listelere, sepete girmez. Dolarda ucuz olmak tek başına alım nedeni değildir: 15.12.2026 testinde iyi
 puanlı hisseler arasında dolarda en ucuz olanlar rastgele seçimden ayrılmadı (DURUM.md).
 
-Fiyat: TradingView günlük kapanışı, bölünme ve bedelsize göre düzeltilmiş (veri.kurumsal_islem_duzelt ikinci kontrol), temettü
-dahil değil. Kur: aynı günün dolar/TL kapanışı (piyasa.fx_gecmis). Haftanın son kapanışı çizilir.
+Fiyat: TradingView günlük kapanışı, bölünme, bedelsiz ve bedelliye göre düzeltilmiş, temettü dahil değil. Uzun geçmiş
+02.01.2027'de iki kaynakla sınandı; kaynağın düzeltmediği işlemler ve doğrulanamayan eski dönemler config/dolar_fiyat.yaml'da.
+(veri.kurumsal_islem_duzelt burada kullanılmaz: büyük temettü düşüşünü de bölünme sayıp geçmişi kaydırır; ISMEN, TTKOM.)
+Kur: aynı günün dolar/TL kapanışı (piyasa.fx_gecmis). Haftanın son kapanışı çizilir.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
+
 import pandas as pd
+import yaml
+
+AYAR = Path(__file__).resolve().parent.parent / "config" / "dolar_fiyat.yaml"
+SINANDI = "2027-01-01"      # uzun geçmiş bu güne kadar sınandı; sonrasında yalnız bariz bölünme kendiliğinden düzeltilir
+BOLUNME = (0.70, 1.40)      # bir günde bunun dışına çıkan kapanış (sınır ±%10; en büyük temettüler %20-30)
 
 BAS = "2005-01-01"          # altı sıfır bu gün atıldı; öncesi ayrı para birimi
 KUR_BOSLUK = 7              # gün: bundan eski kurla çevrilmez
@@ -16,12 +26,34 @@ EN_AZ_HAFTA = 156           # üç yıldan kısa geçmişte "kendi geçmişine g
 ALT_PAY, UST_PAY = 0.20, 0.80     # haftaların bu payı bugünden ucuzsa: düşük / yüksek
 
 
-def fiyat(kod: str) -> pd.DataFrame:
-    """Günlük OHLCV, 2005'ten (ya da halka arzdan) beri."""
+@lru_cache(maxsize=1)
+def ayar() -> dict:
+    return yaml.safe_load(AYAR.read_text(encoding="utf-8")) or {}
+
+
+def duzelt(kod: str, tl: pd.Series, a: dict | None = None) -> pd.Series:
+    """Doğrulanmış düzeltmeler: bozuk günler atılır, eksik sermaye işlemleri uygulanır, doğrulanamayan eski dönem kesilir."""
+    a = ayar() if a is None else a
+    tl = tl.drop([t for t in map(pd.Timestamp, (a.get("atla") or {}).get(kod, ())) if t in tl.index]).astype(float)
+    for gun, c in ((a.get("carpan") or {}).get(kod) or {}).items():
+        tl[tl.index < pd.Timestamp(gun)] *= c
+    oran = tl / tl.shift(1)
+    for t in oran.index[((oran < BOLUNME[0]) | (oran > BOLUNME[1])) & (oran.index > pd.Timestamp(SINANDI))]:
+        tl[tl.index < t] *= oran[t]
+    return tl[tl.index >= pd.Timestamp((a.get("baslangic") or {}).get(kod, BAS))]
+
+
+def kesik(kod: str) -> bool:
+    return kod in (ayar().get("baslangic") or {})
+
+
+def fiyat(kod: str) -> pd.Series:
+    """Günlük kapanış, 2005'ten (ya da halka arzdan) beri."""
     import borsapy as bp
 
     from src import veri
-    return veri.kurumsal_islem_duzelt(veri._standartlastir(bp.Ticker(kod).history(start=BAS, interval="1d")), kod)
+    d = veri._standartlastir(bp.Ticker(kod).history(start=BAS, interval="1d"))
+    return duzelt(kod, pd.to_numeric(d["Close"], errors="coerce").dropna())
 
 
 def kur() -> pd.Series:
@@ -29,10 +61,10 @@ def kur() -> pd.Series:
     return piyasa.fx_gecmis("USD", baslangic=BAS)
 
 
-def seri(tl: pd.Series, usd: pd.Series, bas: str | None = None) -> pd.DataFrame:
+def seri(tl: pd.Series, usd: pd.Series) -> pd.DataFrame:
     """Haftalık (tarih, tl, kur, dolar); tarih o haftanın son işlem günüdür."""
     tl = pd.to_numeric(tl, errors="coerce").dropna()
-    tl = tl[(tl > 0) & (tl.index >= pd.Timestamp(bas or BAS))].sort_index()
+    tl = tl[(tl > 0) & (tl.index >= pd.Timestamp(BAS))].sort_index()
     usd = pd.to_numeric(usd, errors="coerce").dropna()
     usd = usd[usd > 0].sort_index()
     if tl.empty or usd.empty:
