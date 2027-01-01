@@ -1,0 +1,368 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+GARAN
+142,00 TL −%0,1
+Banka
+– / 5 puan
+Veri yetersiz. Tek bir adil değer verilemiyor.
+Adil değerTL, yöntemlere göre
+Yöntem	Aralık	Ortası
+Tekrarlayan kâra göre F/K	95,4–164	127
+Özkaynak kârlılığına göre PD/DD	69,2–168	128
+Hesabın verdiği aralık, tek bir adil değer demek için çok geniş.
+Neden alınır
++
+Geliri asıl işinden geliyor
++
+Kendi payını geri alıyor (son 90 günde 29 bildirim)
+Neden alınmaz
+−
+Net kâr artışı enflasyonun altında
+Fikrimi ne değiştirir
+
+Kâr ve borç düzeliyor mu: bankada, sigortada ve finans şirketinde uygulanmaz; borç işin kendisidir.
+
+Ölçü	Şimdi	Şu olursa
+Özkaynak kârlılığı	%27	enflasyonun (%30) üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Geliri asıl işinden geliyor; ama net kâr artışı enflasyonun altında.
+
+TL	Geçen yıl	Bu yıl	Fark
+Net faiz (kâr payı) geliri	54,1 mr	86,9 mr	+%24
+Ücret ve komisyon geliri	38,8 mr	50,4 mr	%0
+Net kâr	30,5 mr	33,2 mr	−%16
+Gelirin kaynağı	%93 kadarı faiz ve komisyondan
+Özkaynak kârlılığı	yıllık %27, enflasyon %30
+Borç, nakit akışı	bankada uygun ölçü değil
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 28.10.2026, son bakış 02.01.2027 00:51.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+100
+50
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	5 kez, 115 mr	%19
+Payını geri aldı	7,7 mr	%1
+Bedelli istedi	yok	
+
+Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: finans şirketinin kârı bu hesaba uymuyor.
+
+Fiyat ve seviyelerson 1 yıl
+04.2026
+07.2026
+10.2026
+120
+130
+140
+150
+160
+En yüksek 165,00
+En düşük 120,00
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	169,70	+%20
+Direnç	155,07	+%9
+Direnç	146,13	+%3
+Şu an	142,00	
+50 günlük ortalama	139,94	−%1
+200 günlük ortalama	133,89	−%6
+40 haftalık ortalama	133,67	−%6
+Destek	133,20	−%6
+Destek	124,70	−%12
+Destek	120,30	−%15
+Alım bölgesi mi?	Henüz değil: trend yukarı ama fiyat desteğin epey üstünde.
+Giriş zamanı	Giriş koşulları sağlanıyor. Bölge 133,20 ile 138,53 TL
+Haftalık RSI	56, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%1; adil aralık hesaplanamadığı için yorum yapılamıyor.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+01.01
+0
+20 mn
+40 mn
+
+Son gün hacmi ortalamanın 1,6 katı: yüksek. Son 3 ayda hacim azalıyor (önceki 3 aya göre %26 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 35,3 mn adet, ortalama 21,5 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Dolar fiyatı2005 yılından beri
+2,74 $. Dolarda kendi geçmişine göre ortalarda. Haftaların %53 kadarında bundan ucuzdu. En yüksek 6,50 $ (Kasım 2010), bugün onun %58 altında; en düşük 0,71 $ (Aralık 2021).
+2010
+2015
+2020
+2025
+0
+1
+2
+3
+4
+5
+6
+7
+
+Kesikli çizgi bugünkü fiyat. Dolarda ucuz olması alım nedeni değildir (15 Aralık testi); puana girmez.
+
+keyboard_arrow_right
+
+Dolar fiyatı nasıl hesaplanıyor
+
+Haberler ve KAP
+Özel Durum Açıklaması
+KAP, 30.12.2026
+Kredi Derecelendirmesi
+KAP, 30.12.2026, Kredi notu
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 29.12.2026
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 25.12.2026
+Pay Dışında Sermaye Piyasası Aracı İşlemlerine İlişkin Bildirim (Faiz İçeren)
+KAP, 24.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (15 tane daha)
+
+Haber başlıkları (son 14 gün)
+JCR Eurasia’dan Garanti BBVA’nın (GARAN) işlemine en yüksek ulusal not
+Haber, Paratic Haber, 30.12 18:45
+Garanti Bankası (GARAN) Kredi Notu: Notları Açıklandı
+Haber, Finans Hattı, 30.12 18:25
+Garanti Bankası'nın (GARAN) sentetik seküritizasyon işlemine JCR'den AAA notu
+Haber, Borsatek, 30.12 18:22
+Garanti Bankası (GARAN) kredi derecelendirme notu açıklandı
+Haber, İşçi Haber, 30.12 18:21
+5 bankada hedef fiyat belirlendi: AKBNK ve GARAN öne çıkarıldı
+Haber, Paratic Haber, 30.12 11:24
+keyboard_arrow_right
+
+Önceki haberler (7 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: −%0,1. Piyasa %2,1 yükselirken hisse yerinde saydı (−%0,1); piyasanın %2,3 gerisinde. Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse Brent %10 düşünce ortalama +%1,4 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 31.12.2026, kapanış 142,00 TL
+
+Piyasa
+BIST 100 +%2,1, beta 1,05
++%2,2
+Sektör
+6 benzer hissenin ortancası +%0,8
+−%1,3
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
+−%1,1
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,0 · Gram altın +%0,0
+Hacim
+Dönem ortalaması önceki 50 günün 1,4 katı
+keyboard_arrow_right
+
+Dönemin olayları (9, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+16 kurum: 15 al, 1 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	188,57	+%33
+En yüksek	211,30	+%49
+En düşük	160,00	+%13
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+120
+140
+160
+180
+200
+211,30
+188,57
+160,00
+Aracı kurum analizleri, son 3 ay
+Yatırım Finansman Endeks Üstü Get.
+30.12.2026 · rapor ↗
+Hedef 195,40 · +%38
+İş Yatırım Al
+30.12.2026 · rapor ↗
+Hedef 195,00 · +%37
+Ünlü Menkul Al
+29.12.2026 · rapor ↗
+Hedef 195,58 · +%38
+İnfo Yatırım Endeks Üstü Get.
+22.12.2026 · rapor ↗
+Hedef 193,50 · +%36
+Phillip Capital Endeks Üstü Get.
+18.12.2026 · rapor ↗
+Hedef 190,40 · +%34
+keyboard_arrow_right
+
+Diğer kurumlar (11 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörBanka
+Banka endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+TCMB faiz indirimi ve düşen enflasyon olumlu (marj, kredi büyümesi)
+Sert TL değer kaybı ve siyasi kriz olumsuz (risk primi, yabancı çıkışı)
+Kredi büyüme sınırları / makroihtiyati düzenlemeler olumsuz
+KAP 18.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 17.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 16.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 15.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+KAP 14.12.2026: Pay geri alımı (Payların Geri Alınmasına İlişkin Bildirim)
+Faiz düşüşünden olumlu etkilenme eğiliminde: mevduat maliyeti kredi getirisinden hızlı düştüğü için faiz marjı genişler, kredi talebi artar. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Çift haneli büyüme hedeflerine ulaşmak için banka sermaye akışlarının önünü açmak.
+Haber, Vietnam.vn, 01.01 19:43
+İhtiyaç kredisi faizleri düştü, mevduat faizleri yükseldi! 1 Ocak 2027 güncel banka faiz oranları
+Haber, Sanayi Gazetesi, 01.01 19:28
+100 bin TL'nin 32 günlük mevduat getirisi ne kadar?
+Haber, Ege Saati, 01.01 15:53
+700 bin TL'nin 32 günlük getirisi belli oldu! İşte en yüksek mevduat faizi veren bankalar
+Haber, Ulusal Kanal, 01.01 15:00
+İhtiyaç kredisi kullanacaklar ve mevduat sahipleri dikkat, faizlerde yeni oranlar belli oldu
+Haber, Ekonomim, 01.01 14:39
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+A) Her türlü Banka İşlemleri, B) Bankacılık Kanununun verdiği imkanlar dairesinde her çeşit teşebbüslere girişmek ve şirket kurmak ve bunların hisse senetlerini satın almak ve satmak, C) Bankacılıkta müteraffik vekalet…
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	GARAN	Sektör ortancası
+F/K	4,85	5,58
+PD/DD	1,14	0,96
+FD/FAVÖK	geçerli değil	–
+Özkaynak kârlılığı (%)	47,59	18,96
+Temettü verimi (%)	3,57	1,82
+Piyasa değeri	596,4 milyar TL
+Defter değeri (pay başı, TL)	124,44
+Hisse başı kâr (son 4 çeyrek, TL)	29,29
+Ödenmiş sermaye	4,2 milyar TL
+Fiili dolaşım	%12,7
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr). Banka, sigorta ve finans şirketlerinde FAVÖK tanımlı olmadığı için FD/FAVÖK hesaplanmaz.
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,3
+Kârlılık ve kalite	veri yok
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	5,0
+Düşük risk	4,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	2,2
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: veri yetersiz
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 02.01.2027 00:50, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, dolar fiyatı, toparlanma, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm d81b789 · son güncelleme 02.01.2027 00:49 (İstanbul)
