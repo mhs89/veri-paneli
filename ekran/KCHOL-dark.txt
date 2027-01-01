@@ -1,0 +1,379 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+KCHOL
+186,70 TL +%1,4
+Holding
+2,9 / 5 puan
+Kriterlere uymuyor. Fiyatı adil değer aralığının altında.
+Adil değerTL, belirsizlik yüksek
+fiyat 187
+282
+360
+Aralığa katılmayan sonuç: Özkaynak kârlılığına göre 628 TL (fiyattan +%236). Fiyattan aşırı uzak olduğu için sayılmadı; aralık yalnız bir yönteme dayanıyor.
+Neden alınır
++
+Ana iş kârı artıyor
++
+Net kâr artıyor
++
+F/K sektörüne göre düşük
+Neden alınmaz
+−
+Kısa vadeli borcu dönen varlığından fazla
+−
+Özkaynağı zayıf
+Fikrimi ne değiştirir
+Ana iş kârı iki çeyrektir artıyor.
+Düzeliyor mu	Rakamlar	Oldu mu
+Ana iş kârı, iki çeyrek üst üste (geçen yıla göre)	2. çeyrek +%69, 3. çeyrek +%125	Evet
+
+Grubun içinde finans şirketi olduğu için borcuna bakılmadı. Holdingde kazancın çoğu iştiraklerden gelir, ana iş kârı onu göstermez.
+
+Ölçü	Şimdi	Şu olursa
+Ana iş kâr marjı	%10,7	%5,5 altına inerse
+Kasaya giren / net kâr	%114	%80 altına inerse
+Fiyat (TL)	187	360 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+Ana iş kârı artıyor ve 9 aylık kârı nakitle destekleniyor.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	894 mr	1.031 mr	+%15
+Ana iş kârı	48,9 mr	110 mr	+%125
+Net kâr	9,9 mr	34,9 mr	3,5 katı
+Net borç (yıl sonuna göre)	1.131 mr	1.037 mr	−%8
+9 ay kârı	ana işten
+9 ayda kasaya giren	137 mr, net kârın %114 kadarı
+Borç yükü	özkaynağın %74 kadarı (borç/FAVÖK burada uygun ölçü değil)
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Rakamlar enflasyondan arındırılmış. KAP raporu 09.11.2026, son bakış 02.01.2027 00:46.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+20
+40
+60
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+
+Grubun içinde banka ya da finans şirketi var; onların borcu karıştığı için kaynağı ayrılamıyor.
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	5 kez, 113 mr	%24
+Payını geri aldı	yok	
+Bedelli istedi	yok	
+
+Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyüme
+
+Hesaplanmadı: holdingin fiyatını kârı değil, elindeki şirketler belirler.
+
+Fiyat ve seviyelerson 1 yıl
+04.2026
+07.2026
+10.2026
+180
+200
+220
+En yüksek 225,50
+En düşük 174,80
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	214,70	+%15
+Direnç	202,30	+%8
+200 günlük ortalama	199,55	+%7
+40 haftalık ortalama	199,49	+%7
+50 günlük ortalama	190,79	+%2
+Direnç	189,53	+%2
+Şu an	186,70	
+Destek	179,83	−%4
+Destek	163,85	−%12
+Destek	146,55	−%22
+Alım bölgesi mi?	Hayır: düşüş trendi sürüyor.
+Giriş zamanı	Bekle: teknik toparlanma bekleniyor. Bölge 179,83 ile 187,02 TL
+Haftalık RSI	44, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda −%2; fiyat 1 ay önce aralığın altında, şimdi aralığın altında.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+01.01
+0
+10 mn
+20 mn
+30 mn
+40 mn
+
+Son gün hacmi ortalamanın 1,1 katı: normal. Son 3 ayda hacim önceki 3 ayla aynı düzeyde.
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 21,1 mn adet, ortalama 19,0 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Dolar fiyatı2005 yılından beri
+3,60 $. Dolarda kendi geçmişine göre ortalarda. 2005 yılından beri haftaların %49 kadarında bundan ucuzdu. En yüksek 7,71 $ (Mayıs 2024), bugün onun %53 altında; en düşük 0,92 $ (Mart 2009).
+2010
+2015
+2020
+2025
+0
+2
+4
+6
+8
+bugün 3,60 $
+
+Dolarda ucuz olması alım nedeni değildir: 15 Aralık testinde iyi puanlı hisselerin dolarda en ucuz olanları rastgele seçimden ayrılmadı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Dolar fiyatı nasıl hesaplanıyor
+
+Haberler ve KAP
+Kurumsal Yönetim Bilgi Formu (Güncelleme) - Yönetim Kurulu-2
+KAP, 30.12.2026
+Şirket Genel Bilgi Formu
+KAP, 30.12.2026
+Yönetim Kurulu Komiteleri
+KAP, 30.12.2026
+Sermaye Artırımı - Azaltımı İşlemlerine İlişkin Bildirim
+KAP, 29.12.2026, Sermaye artırımı
+Toptan Alış Satış İşlemi Duyurusu
+KAP, 28.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (11 tane daha)
+
+Haber başlıkları (son 14 gün)
+6 Hissede Özel Emir İşlemi: THYAO ve KCHOL Listede
+Haber, Finans Hattı, 01.01 13:55
+THYAO ve KCHOL dahil 6 hissede özel emirle işlem yapıldı
+Haber, Rota Borsa, 01.01 13:43
+Bugün Para Çıkışı Yaşayan Hisseler: TUPRS, KCHOL Ve Diğerleri
+Haber, Finans Hattı, 30.12 22:40
+Yatırım Finansman'dan KCHOL Için Hedef Fiyat Ve Tavsiye Değişikliği
+Haber, Finans Hattı, 30.12 16:25
+Koç Holding (KCHOL) hisse hedef fiyat 2026
+Haber, Rota Borsa, 30.12 16:14
+keyboard_arrow_right
+
+Önceki haberler (10 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%1,4. Belirgin bir hareket yok (+%1,4).
+
+Son fiyat günü: 31.12.2026, kapanış 186,70 TL
+
+Piyasa
+BIST 100 +%2,1, beta 0,96
++%2,0
+Sektör
+6 benzer hissenin ortancası +%1,3
+−%0,8
+Şirkete özel
+Piyasa ve sektörle açıklanamayan kısım
++%0,1
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,0 · Gram altın +%0,0
+Hacim
+Dönem ortalaması önceki 50 günün 0,9 katı
+keyboard_arrow_right
+
+Dönemin olayları (11, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+12 kurum: 10 al, 1 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	323,67	+%73
+En yüksek	358,48	+%92
+En düşük	265,10	+%42
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+150
+200
+250
+300
+350
+358,48
+323,67
+265,10
+Aracı kurum analizleri, son 3 ay
+Yatırım Finansman End. Paralel Get.
+30.12.2026 · rapor ↗
+Hedef 265,10 · +%42
+Tacirler Yatırım Al
+22.12.2026 · rapor ↗
+Hedef 342,00 · +%83
+İş Yatırım Al
+17.12.2026 · rapor ↗
+Hedef 308,00 · +%65
+J. P. Morgan Nötr
+10.12.2026 · rapor ↗
+Hedef 300,00 · +%61
+Garanti BBVA Endeks Üstü Get.
+30.11.2026 · rapor ↗
+Hedef 318,40 · +%71
+keyboard_arrow_right
+
+Diğer kurumlar (7 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörHolding
+Holding endeksi düşüş trendinde (40 haftalık ortalamanın altında, ortalama düşüyor).
+Holding endeksi son 1 ayda BIST 100'ün %6 gerisinde.
+Holding endeksi son 3 ayda BIST 100'ün %12 gerisinde.
+Genelde BIST genelini izler; iştiraklerin sektör haberleri belirleyici
+Holding iskontosu açılıp kapanabilir
+Faiz düşüşünden olumlu etkilenme eğiliminde: çoğunun içinde banka ve borçlu iştirakler var; finansman gideri düşer. Genel iş modeli eğilimi, test edilmedi; puana girmez.
+Sektör haberleri (son 7 gün)
+Holdinglerin 2026 Karnesi: RALYH dipte, TKFEN zirvede
+Haber, YatırımX, 02.01 00:09
+2026 yılında en çok kazandıran Sanayi hisseleri
+Haber, Rota Borsa, 01.01 16:43
+2026'da Holding Hisseleri: TKFEN %148 Kazandırdı!
+Haber, Finans Hattı, 01.01 15:55
+2026 yılında en çok kazandıran Holding hisseleri
+Haber, Rota Borsa, 01.01 15:42
+Borsa İstanbul günü yükselişle kapattı
+Haber, Aydınlık, 30.12 20:30
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+Şirket; çeşitli şirketlerin kurulmasını temin etmek veya sermayelerine katılmak ve kurduğu ve sermayesine iştirak ettiği veya sair herhangi bir şekilde yönetimine katıldığı şirketlerin, çalışma alanlarındaki…
+
+Brüt marj: son çeyrek %21, son 12 ay %18 (bir yıl önce %15, yükseliyor).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	KCHOL	Sektör ortancası
+F/K	7,27	9,88
+PD/DD	0,56	0,49
+FD/FAVÖK	geçerli değil	16,36
+Özkaynak kârlılığı (%)	8,70	4,03
+Temettü verimi (%)	4,46	1,75
+Piyasa değeri	473,5 milyar TL
+Defter değeri (pay başı, TL)	335,88
+Hisse başı kâr (son 4 çeyrek, TL)	25,67
+Ödenmiş sermaye	2,5 milyar TL
+Fiili dolaşım	%26,2
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr). Holdingde FAVÖK banka, sanayi ve enerji iştiraklerinin karışımıdır; FD/FAVÖK yorumlanmaz, değerleme PD/DD ve iştirak değeriyle yapılır.
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	3,7
+Kârlılık ve kalite	2,0
+Bilanço sağlamlığı	veri yok
+Trend / BIST100'e göre güç	3,5
+Düşük risk	4,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	1,0
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,1 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 02.01.2027 00:44, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, dolar fiyatı, toparlanma, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm fb5a55c · son güncelleme 02.01.2027 00:43 (İstanbul)
