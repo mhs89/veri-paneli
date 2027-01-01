@@ -113,22 +113,21 @@ def kar_sorusu(son: dict | None, onceki: dict | None) -> dict:
 
 
 def borc_sorusu(b: float | None, b0: float | None, enf: float | None) -> dict:
-    """b: bugünkü net borç, b0: bir yıl önceki (o günün parasıyla), enf: aradaki TÜFE çarpanı."""
+    """Tutar yazılmaz, yeri borç bölümüdür. b: bugünkü net borç, b0: bir yıl önceki (o günün parasıyla), enf: aradaki TÜFE çarpanı."""
     if b is None:
         return {"durum": YOK, "metin": "net borç okunamadı"}
     if b <= 0:
         return {"durum": EVET, "metin": "net borcu yok"}
-    simdi = ba.tl_kisa(b)
     if b0 is None or not enf:
-        return {"durum": YOK, "metin": f"{simdi}; bir yıl önceki rakam yok"}
+        return {"durum": YOK, "metin": "bir yıl önceki rakam yok"}
     if b0 <= 0:
-        return {"durum": HAYIR, "metin": f"{simdi}; bir yıl önce net borcu yoktu"}
+        return {"durum": HAYIR, "metin": "bir yıl önce net borcu yoktu"}
     nom, reel = b / b0 - 1, b / (b0 * enf) - 1
     durum = EVET if max(nom, reel) <= -BORC_ESIK else KISMEN if reel <= -BORC_ESIK else HAYIR
 
     def yon(v: float) -> str:
         return "neredeyse aynı" if abs(v) < BORC_ESIK else f"{ba.kat(v + 1)} katı" if v >= 2 else f"{'+' if v > 0 else '−'}{ba.yuzde(v)}"
-    return {"durum": durum, "metin": f"{simdi}; bir yılda TL olarak {yon(nom)}, enflasyon düşülünce {yon(reel)}"}
+    return {"durum": durum, "metin": f"TL olarak {yon(nom)}, enflasyon düşülünce {yon(reel)}"}
 
 
 def _yargi(kar: str, borc: str | None, borcsuz: bool) -> tuple[str, str]:
