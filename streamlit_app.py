@@ -1919,8 +1919,8 @@ def buyuk_temettu_notu(ham: pd.DataFrame | None, bas) -> str:
     tem = [(pd.Timestamp(g), c) for g, c in (getattr(ham, "attrs", {}).get("gercek_temettu") or []) if pd.Timestamp(g) >= pd.Timestamp(bas)]
     if not tem:
         return ""
-    return (" ".join(f"{g:%d.%m.%Y}: o günkü düşüşün %{(1 - c) * 100:.0f} kadarı ödenen büyük temettüdür." for g, c in tem)
-            + " Bu kısım zarar değildir; puan, ortalamalar, destek ve dirençler onu saymaz.")
+    return (" ".join(f"{g:%d.%m.%Y} günü ödenen büyük temettü fiyatı %{(1 - c) * 100:.0f} düşürdü." for g, c in tem)
+            + " Bu zarar değildir; puan, ortalamalar, destek ve dirençler onu saymaz.")
 
 
 ORT200_GUN = 200

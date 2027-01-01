@@ -127,7 +127,7 @@ def test_grafik_gercek_fiyati_ve_notu_gosterir(monkeypatch):
     assert s["fiyat"].iloc[0] == pytest.approx(100) and s["fiyat"].iloc[-1] == pytest.approx(80)
     assert s["ort200"].iloc[-1] == pytest.approx(80) and s["ort200"].iloc[200] == pytest.approx(100)   # ortalama temettüyü düşüş saymaz
     n = sa.buyuk_temettu_notu(g, s["tarih"].iloc[0])
-    assert "%20 kadarı ödenen büyük temettüdür" in n and sa.buyuk_temettu_notu(ham, s["tarih"].iloc[0]) == ""
+    assert "büyük temettü fiyatı %20 düşürdü" in n and sa.buyuk_temettu_notu(ham, s["tarih"].iloc[0]) == ""
 
 
 def test_temettulu_seri_gunu_kapsayacak_kadar_istenir(monkeypatch):
