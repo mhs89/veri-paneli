@@ -1,0 +1,36 @@
+name: Yükseliş ölçümü
+
+# Yalnız bilgi. Dal claude/yukselis-olcumu, birleştirilmez. Özet yalnız grup rakamı yazar: puan, liste, sepet adı yok.
+on:
+  push:
+    branches: [claude/yukselis-olcumu]
+    paths: [".github/yukselis_adim"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  kos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kisisel-al
+        with:
+          token: ${{ secrets.KISISEL_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Adım
+        run: |
+          mkdir -p cikti
+          python -m $(head -1 .github/yukselis_adim) > cikti/ozet.txt 2> cikti/hata.txt || { grep -E '^[A-Za-z.]*Error|File "/home/runner/work' cikti/hata.txt | tail -n 12; exit 1; }
+      - name: Özet
+        if: always()
+        run: head -c 20000 cikti/ozet.txt; echo; echo "uyarı $(wc -l < cikti/hata.txt)"
