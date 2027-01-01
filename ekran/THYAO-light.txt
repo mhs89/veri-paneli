@@ -1,0 +1,417 @@
+Bugün
+
+Hisse
+
+Listeler
+
+Piyasa
+
+Emtia
+
+Fonlar
+
+Diğer
+
+THYAO
+344,00 TL +%0,3
+Havayolu
+3,0 / 5 puan
+Sınırda. Fiyatı adil değer aralığının içinde.
+Adil değerTL, belirsizlik yüksek
+fiyat 344
+312
+366
+Aralığa katılmayan sonuç: Faaliyet kârı ve borca göre 98,1 TL (fiyattan −%71). Fiyattan aşırı uzak olduğu için sayılmadı; aralık yalnız bir yönteme dayanıyor.
+Neden alınır
++
+9 aylık kârı nakitle destekleniyor
++
+Özkaynak kârlılığı yüksek
+Neden alınmaz
+−
+Değer tuzağı riski: ucuz görünüyor ama kalite veya trend zayıf
+−
+Ana iş kârı düşüyor
+−
+Net kâr artışı enflasyonun altında
+Fikrimi ne değiştirir
+Ana iş kârı artmıyor, borcu azalmıyor.
+Düzeliyor mu	Geçen yıla göre	Sonuç
+Ana iş kârı, iki çeyrek üst üste	2. çeyrek zarara döndü, 3. çeyrek −⁠%28	Hayır
+Net borç	TL olarak +%81, enflasyon düşülünce +%40	Hayır
+Ölçü	Şimdi	Şu olursa
+Net borç/FAVÖK	4,6	3,0 altına inerse
+Kasaya giren / net kâr	%172	%80 altına inerse
+Fiyat (TL)	344	366 üstüne çıkarsa
+
+Yeşil: almama nedeni zayıflar. Kırmızı: alma nedeni zayıflar.
+
+Kurallarla yazılmış bilgidir; puana girmez, geçmişte denenmiş bir al ya da sat sinyali değildir.
+
+keyboard_arrow_right
+
+Düzelip düzelmediğine nasıl bakılıyor
+
+keyboard_arrow_right
+
+Gerekçelerin rakamları
+
+Favoriye ekle
+
+Canlı güncelle
+
+Bilanço2026 3. çeyrek
+
+9 aylık kârı nakitle destekleniyor; ama ana iş kârı düşüyor ve 9 aylık kârının çoğu yatırım gelirlerinden.
+
+TL	Geçen yıl	Bu yıl	Fark
+Satış	283 mr	396 mr	+%8
+Ana iş kârı	37,7 mr	35,3 mr	−%28
+Net kâr	56,1 mr	61,5 mr	−%15
+9 ay kârı	%87 kadarı yatırım gelirinden
+9 ayda kasaya giren	138 mr, net kârın %172 kadarı
+Beklentiye göre	beklenti verisi yok
+
+2026 3. çeyrek. Farktan yıllık enflasyon (%30) düşüldü. KAP raporu 04.11.2026, son bakış 02.01.2027 00:53.
+
+Çeyrek çeyrek net kâr
+2024Q1
+2024Q2
+2024Q3
+2024Q4
+2025Q1
+2025Q2
+2025Q3
+2025Q4
+2026Q1
+2026Q2
+2026Q3
+0
+100
+50
+milyar TL
+
+Gri çubuk çeyrek, turuncu çizgi son 4 çeyreğin toplamı.
+
+Bu şirket enflasyon muhasebesi uygulamıyor, ama grafiğin kaynağı 2024 ve 2025 yıl sonu rakamlarını yine de enflasyonla büyütüyor: o yılların 4. çeyreği olduğundan yüksek görünür.
+
+keyboard_arrow_right
+
+Bütün çeyrekler ve kârın yolu
+
+Borcun kaynağı
+İzlenmeli, kötüleşiyor. Ana iş kârı düşüyor ve borç yükü artıyor.
+İyiye gider	Yatırımı kazanca dönüşürse; son 12 ayda 107 milyar TL harcadı.
+Riske girer	FAVÖK'ü düşerse; net borcu zaten FAVÖK'ün 4,6 katı.
+Net borç 697 milyar TL (2024 sonunda 276 milyar TL). Büyüten yalnız kur farkı ve kiralama etkisi; kasaya giren para çıkana yetti.
+TL	2025	2026 ilk 9 ay
+İşten kazandığı	+193 mr	+124 mr
+Alacak ve stoka giden	−19,6 mr	−30,8 mr
+Tedarikçi ve avanslardan	+12,0 mr	+45,0 mr
+Yatırım harcaması	−76,8 mr	−82,0 mr
+Faiz (net)	+42,7 mr	+49,7 mr
+İştirak ve diğer yatırım	−40,0 mr	−39,9 mr
+Kasadan geçmeyen	−322 mr	−268 mr
+Dönem sonu net borç	495 mr	697 mr
+
+Artı borcu azaltır, eksi büyütür. Küçük kalemler yazılmadı. Şirket enflasyon düzeltmesi yapmıyor, tutarlar kendi döneminin parasıyla.
+
+Borç yükü	FAVÖK'ün 4,6 katı, yıl sonunda 3,1
+Bir yıl içinde ödenecek	borcun %20 kadarı, 198 mr; kasada 315 mr
+Yatırımın durumu
+Son 12 ay yatırım	107 mr (kiralamayla gelen varlıklar hariç)
+Yıllık FAVÖK	2024 yılında 222 mr, şimdi 153 mr: −⁠%31 (enflasyon düşülmüş)
+Ne zaman devreye girecek
+“Hedef Şirket'in sürdürülebilir havacılık yakıtı üretimi tesisinin, 2029 yılı itibarıyla faaliyete geçmesi ve yıllık 100.000 ton sürdürülebilir havacılık yakıtı üretim kapasitesine sahip olması öngörülmektedir.”
+Şirketin KAP açıklaması, 01.04.2026 ›
+keyboard_arrow_right
+
+Borç ve yatırım nasıl hesaplanıyor
+
+Ortağına ne verdi, ne istedison 5 yıl
+Ortağına para verdi, hiç istemedi.
+	TL	Piyasa değerinin
+Temettü verdi	2 kez, 13,0 mr	%3
+Payını geri aldı	3,1 mr	%1'den az
+Bedelli istedi	yok	
+
+Yeni bir bedelli için belirgin işaret yok. Tutarlar enflasyonla bugüne taşındı. Yalnız bilgi, puana girmez.
+
+keyboard_arrow_right
+
+Verdiği ve istediği nasıl hesaplanıyor
+
+Fiyatın beklediği büyümeyılda, enflasyonun üstünde
+Fiyatın istediği, şirketin geçmişte yaptığına yakın.
+Fiyatın istediği, en az	−⁠%15 ile −⁠%10 arası
+Kârın 2022'den beri yaptığı	−⁠%12
+Satışların 2022'den beri yaptığı	%0
+
+Bugünkü TL ile net kâr: 2022'de 188 mr, 2023'te 466 mr, son 12 ayda 117 mr. Kârın %57 kadarı ana iş dışından geliyor; tekrarlanmazsa gereken büyüme daha yüksektir. Yalnız bilgi: puana girmez, alım sinyali olarak denenmedi.
+
+keyboard_arrow_right
+
+Beklenen büyüme nasıl hesaplanıyor
+
+Fiyat ve seviyelerson 1 yıl
+04.2026
+07.2026
+10.2026
+240
+260
+280
+300
+320
+340
+En yüksek 348,25
+En düşük 242,20
+Fiyat
+200 günlük ort.
+Seviye	TL	Fiyata uzaklık
+Direnç	354,00	+%3
+Şu an	344,00	
+50 günlük ortalama	311,93	−%9
+40 haftalık ortalama	308,80	−%10
+Destek	307,50	−%11
+200 günlük ortalama	307,05	−%11
+Destek	282,25	−%18
+Destek	269,00	−%22
+Alım bölgesi mi?	Henüz değil: trend yukarı ama fiyat desteğin epey üstünde.
+Giriş zamanı	Giriş koşulları sağlanıyor. Bölge 307,50 ile 319,80 TL
+Haftalık RSI	62, nötr
+keyboard_arrow_right
+
+Seviyeler nasıl hesaplanıyor
+
+Belirsiz Son 1 ayda +%8; fiyat 1 ay önce aralığın içinde, şimdi aralığın içinde.
+Hacim, son 3 ay
+01.10
+01.11
+01.12
+01.01
+0
+20 mn
+40 mn
+
+Son gün hacmi ortalamanın 1,2 katı: normal. Son 3 ayda hacim azalıyor (önceki 3 aya göre %37 az).
+
+Yeşil çubuk: fiyatın yükseldiği gün, kırmızı: düştüğü gün; turuncu çizgi 20 günlük ortalama. Son gün 30,7 mn adet, ortalama 25,5 mn. Ortalamanın çok üstündeki 2 gün tepeden kesik gösterilir.
+
+keyboard_arrow_right
+
+Günlük teknik göstergeler (kısa vade)
+
+Dolar fiyatı2005 yılından beri
+6,64 $. Dolarda kendi geçmişine göre yüksek. Haftaların %85 kadarında bundan ucuzdu. En yüksek 10,07 $ (Mayıs 2024), bugün onun %34 altında; en düşük 0,29 $ (Ekim 2008).
+2010
+2015
+2020
+2025
+0
+2
+4
+6
+8
+10
+
+Kesikli çizgi bugünkü fiyat. Dolarda ucuz olması alım nedeni değildir (15 Aralık testi); puana girmez.
+
+keyboard_arrow_right
+
+Dolar fiyatı nasıl hesaplanıyor
+
+Haberler ve KAP
+Özel Durum Açıklaması
+KAP, 31.12.2026
+Özel Durum Açıklaması
+KAP, 30.12.2026
+Kamuyu Aydınlatma Platformu Duyurusu
+KAP, 29.12.2026
+Pay Alım Satım Bildirimi
+KAP, 28.12.2026
+Kamuyu Aydınlatma Platformu Duyurusu
+KAP, 28.12.2026
+keyboard_arrow_right
+
+Önceki KAP bildirimleri (12 tane daha)
+
+Haber başlıkları (son 14 gün)
+6 Hissede Özel Emir İşlemi: THYAO ve KCHOL Listede
+Haber, Finans Hattı, 01.01 13:55
+THYAO ve KCHOL dahil 6 hissede özel emirle işlem yapıldı
+Haber, Rota Borsa, 01.01 13:43
+Para Girişi Olan Hisseler Açıklandı: ASELS, TUPRS, THYAO
+Haber, Finans Hattı, 01.01 12:10
+BofA’dan 1,7 milyar TL’lik satış: ISCTR, THYAO, KTLEV
+Haber, Paratic Haber, 31.12 23:22
+THY’nin (THYAO) Air Europa yatırımı 2027’ye kaldı
+Haber, Paratic Haber, 31.12 18:14
+keyboard_arrow_right
+
+Önceki haberler (10 tane daha)
+
+Neden düştü / yükseldi
+
+Günlük
+
+Haftalık
+
+Aylık
+
+3 Aylık
+
+6 Aylık
+
+1 Yıllık
+
+Günlük: +%0,3. Piyasa %2,1 yükselirken hisse yerinde saydı (+%0,3); piyasanın %1,8 gerisinde. Şirkete özel zayıflık −%2,5. Dönemdeki önemli olaylar: 31.12 Özel Durum Açıklaması; 01.01 6 Hissede Özel Emir İşlemi: THYAO ve KCHOL Listede; 01.01 THYAO ve KCHOL dahil 6 hissede özel emirle işlem yapıldı. Makro duyarlılık: son 1 yılın haftalık hareketlerine göre, piyasa etkisi ayrılınca hisse Brent %10 düşünce ortalama +%2,7 hareket etti (geçmiş ilişki, yalnız bilgi).
+
+Son fiyat günü: 31.12.2026, kapanış 344,00 TL
+
+Piyasa
+BIST 100 +%2,1, beta 0,93
++%2,0
+Sektör
+4 benzer hissenin ortancası +%2,9
++%0,8
+Emtia/makro
+Günlük dönemde ölçülmez: Borsa İstanbul ile emtia piyasaları farklı saatlerde kapanır.
+–
+Şirkete özel
+Piyasa, sektör ve ölçülen emtia/makro etkisiyle açıklanamayan kısım
+−%2,5
+Piyasa göstergeleri (hisseye katkı değil)
+Brent petrol +%0,2 · Dolar/TL +%0,0 · Gram altın +%0,0
+Hacim
+Dönem ortalaması önceki 50 günün 1,0 katı
+keyboard_arrow_right
+
+Emtia ve sektör başlıkları (20; bağlam, neden sayılmaz)
+
+keyboard_arrow_right
+
+Dönemin olayları (18, önem sırasıyla)
+
+keyboard_arrow_right
+
+Payları nasıl hesaplıyoruz
+
+Kurum tahminleri
+18 kurum: 15 al, 2 tut, 0 sat	TL	Fiyata göre
+Ortalama hedef	460,53	+%34
+En yüksek	585,00	+%70
+En düşük	300,00	−%13
+10.2025
+01.2026
+04.2026
+07.2026
+10.2026
+01.2027
+04.2027
+300
+400
+500
+600
+585,00
+460,53
+300,00
+Aracı kurum analizleri, son 3 ay
+Yatırım Finansman End. Paralel Get.
+30.12.2026 · rapor ↗
+Hedef 429,20 · +%25
+Phillip Capital Endeks Üstü Get.
+28.12.2026 · rapor ↗
+Hedef 483,00 · +%40
+Tacirler Yatırım Al
+22.12.2026 · rapor ↗
+Hedef 424,00 · +%23
+İnfo Yatırım Endeks Üstü Get.
+22.12.2026 · rapor ↗
+Hedef 486,00 · +%41
+KuveytTürk Yatırım Al
+21.12.2026 · rapor ↗
+Hedef 429,00 · +%25
+keyboard_arrow_right
+
+Diğer kurumlar (13 tane daha)
+
+Hedefler kurumların kendi tahminleridir, genelde 12 aylıktır.
+
+Tüm kurum raporlarını aç
+
+SektörUlaştırma
+Ulaştırma endeksi yükseliş trendinde.
+Ulaştırma endeksi son 3 ayda BIST 100'ü %19 geçti.
+Petrol yükselişi (yakıt maliyeti) olumsuz
+Turizm sezonu ve dış talep olumlu; döviz geliri kur artışından yararlanır
+Jeopolitik risk ve savaş olumsuz
+Sektör haberleri (son 7 gün)
+Pegasus CEO'su Öztürk: 2026, havacılık sektörü için zorlukların ve belirsizliklerin yoğun yaşandığı bir yıl oldu
+Haber, Herdem Aviation, 31.12 12:30
+Lojistik sektörü "Dijital Dönüşüm Programı"nı değerlendirdi
+Haber, Anadolu Ajansı, 31.12 07:17
+"İsrail''e jet yakıtı satmadık"
+Haber, Yeni Şafak, 31.12 05:47
+Antalya'daki jet yakıtı sızıntısı ne kadar tehlikeli? İnsan sağlığına etkileri neler?
+Haber, Antalya Körfez Gazetesi, 30.12 09:54
+Antalya'da kazı sırasında büyük tehlike! NATO'ya ait jet yakıtı boru hattı delindi
+Haber, A Haber, 30.12 09:29
+
+Tümü Diğer › Sektörler'de.
+
+Şirket ne iş yapıyor
+
+ULAŞTIRMA, HABERLEŞME VE DEPOLAMA / ULAŞTIRMA / HAVA TAŞIMACILIĞI
+
+Brüt marj: son çeyrek %17, son 12 ay %12 (bir yıl önce %17, düşüyor).
+
+Endeksler: BIST 30 · BIST 100 · Yıldız Pazar
+
+Diğer oranlar
+Oran	THYAO	Sektör ortancası
+F/K	4,04	–
+PD/DD	0,42	–
+FD/FAVÖK	7,68	–
+Özkaynak kârlılığı (%)	14,78	2,04
+Temettü verimi (%)	2,33	0,00
+Piyasa değeri	474,7 milyar TL
+Defter değeri (pay başı, TL)	822,55
+Hisse başı kâr (son 4 çeyrek, TL)	85,14
+Ödenmiş sermaye	1,4 milyar TL
+Fiili dolaşım	%49,1
+
+F/K, PD/DD, defter değeri ve hisse başı kâr kendi hesabımız (2026Q3 bilançosu, son 4 çeyrek kâr). Kontrol: F/K İş Yatırım'da 3,25 (dönem ya da kâr tanımı farkı).
+
+Puan nereden geliyor
+Grup	1 ile 5 arası
+Değerleme (ucuzluk)	4,3
+Kârlılık ve kalite	1,0
+Bilanço sağlamlığı	1,0
+Trend / BIST100'e göre güç	5,0
+Düşük risk	3,0
+Fon / yabancı akışı	veri yok
+Kurum hedef revizyonu	veri yok
+Sektör trendi	4,5
+keyboard_arrow_right
+
+Puan ve etiketler ne demek
+
+keyboard_arrow_right
+
+Mali tablo karnesi: 3,2 / 5
+
+keyboard_arrow_right
+
+Benzer şirketler tablosu
+
+keyboard_arrow_right
+
+Adil değer nasıl hesaplanıyor
+
+Raporu indir (.md)
+
+Hazır veri 02.01.2027 00:51, hafta içi sabah ve akşam güncellenir; fiyat canlıdır. Adil değer, beklenen büyüme, dolar fiyatı, toparlanma, teknik göstergeler, haberler, kurum tahminleri ve karne yalnız bilgidir; puanı ve listeleri değiştirmez.
+
+Kurallardan ve herkese açık verilerden hesaplanır. Yatırım tavsiyesi değildir.
+
+Sürüm d81b789 · son güncelleme 02.01.2027 00:49 (İstanbul)
