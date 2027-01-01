@@ -28,6 +28,7 @@ Mustafa 02.01.2027 00:23 "Evet, şimdi ekle" (dolar grafiği), "Fikrini değişt
 - **Dağılım (KAP 3. çeyrek 2026):** 565 hissede ölçüldü, 33 uygulanmaz, 20 raporu eski. Kâr: evet 104, kısmen 137, hayır 305, ölçülemedi 19. Borç: evet 263 (219'u net borçsuz), kısmen 71, hayır 198, ölçülemedi 24.
 - **SISE:** 0,63 $; 2005'ten beri haftaların %12'sinde bundan ucuzdu, en yüksek 2,51 $ (Mart 2023), en düşük 0,23 $ (Mart 2009). Ana iş 2. ve 3. çeyrekte 1,8'er milyar TL zarar (geçen yıl 2,7 ve 3,5 kâr); net borç TL olarak +%31, enflasyona göre aynı. İki koşul da olmadı. (Basındaki 260 mn TL esas faaliyet kârı diğer faaliyet gelirlerini içerir.)
 - **Günlük iş:** `toparlanma.yml` (hafta içi 18:30, zamanlayıcıda), `data/toparlanma.json`; ilk hali `config/toparlanma_ilk.json.gz`. Veri sağlığına eklendi.
+- Bütün testler ve duman testi GitHub'da geçti (1415, 128bb8d, koşu 53204805534); ekranlar açık ve koyu temada, 390 px: SISE THYAO GARAN KCHOL ASTOR.
 - Test dalları (BİRLEŞTİRİLMEZ): `claude/dolar-toparlanma-tani`, `claude/dolar-toparlanma-ekran`.
 
 ## 01.01.2027 Sert düşüşte al, %10-20 kârda sat (kısa vade): DÖRDÜ DE ELENDİ, yalnız bilgi (dal `claude/giris-yollari` endeks, `claude/genis-sepet` hisse, BİRLEŞTİRİLMEZ; canlıda değişiklik yok)
