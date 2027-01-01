@@ -18,7 +18,7 @@ def olaylar():
     from concurrent.futures import ThreadPoolExecutor
     def bir(x):
         k, t, c = x
-        d = pd.Timestamp(t); a = dict(start=(d - pd.Timedelta(days=15)).strftime("%Y-%m-%d"), end=(d + pd.Timedelta(days=6)).strftime("%Y-%m-%d"), interval="1d")
+        d = pd.Timestamp(t); a = dict(start=(d - pd.Timedelta(days=15)).strftime("%Y-%m-%d"), interval="1d")
         h, tm = (dene(lambda: veri._standartlastir(x.history(**a))["Close"].pct_change()) for x in (bp.Ticker(k), tg._Temettulu(bp.Ticker(k))))
         g = lambda s: f"{s.get(d, np.nan)*100:.1f}" if isinstance(s, pd.Series) else type(s).__name__
         return " ".join(str(v) for v in (k, t, c, "|", g(h), "|", g(tm)))
