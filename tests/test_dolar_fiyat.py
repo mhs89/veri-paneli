@@ -26,15 +26,15 @@ def test_eski_kurla_cevrilmez_ve_2005_oncesi_alinmaz():
 @pytest.mark.parametrize("son,yer", [(5, "düşük"), (50, "ortalarda"), (95, "yüksek")])
 def test_kendi_gecmisine_gore_yeri(son, yer):
     o = df_.ozet(_seri([1 + i % 100 for i in range(400)] + [son]))
-    assert o["yargi"] == f"Dolarda kendi geçmişine göre {yer}." and o["ek"].startswith("2010 yılından beri haftaların %")
+    assert o["yargi"] == f"Dolarda kendi geçmişine göre {yer}." and o["ek"].startswith("Haftaların %")
 
 
 def test_uclar_ve_yazim():
     o = df_.ozet(_seri([2.0] * 200 + [0.5] + [1.0] * 10))
     assert o["en_cok"][0] == 2.0 and o["en_az"][0] == 0.5 and "bugün onun %50 altında; en düşük 0,50 $" in o["ek"]
     assert df_.ozet(_seri([2.0] * 200 + [1.0]))["ek"].count("düşük") == 0          # bugün en düşükse ikinci kez yazmaz
-    assert "bundan ucuz olduğu hafta yok" in df_.ozet(_seri([2.0] * 200 + [1.0]))["ek"]
-    assert "hep bundan ucuzdu" in df_.ozet(_seri([2.0] * 200 + [3.0]))["ek"]
+    assert "Bundan ucuz olduğu hafta yok" in df_.ozet(_seri([2.0] * 200 + [1.0]))["ek"]
+    assert "Hep bundan ucuzdu" in df_.ozet(_seri([2.0] * 200 + [3.0]))["ek"]
     assert [df_.dolar_yaz(v) for v in (1234.5, 123.4, 2.3, 0.0312, 0.00213)] == ["1.234 $", "123,4 $", "2,30 $", "0,031 $", "0,0021 $"]
 
 

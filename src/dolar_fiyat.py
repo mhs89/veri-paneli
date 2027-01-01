@@ -78,9 +78,10 @@ def seri(tl: pd.Series, usd: pd.Series) -> pd.DataFrame:
 # ---------------------------------------------------------------- özet ve yazı
 
 AYLAR = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
-UYARI = ("Dolarda ucuz olması alım nedeni değildir: 15 Aralık testinde iyi puanlı hisselerin dolarda en ucuz olanları rastgele "
-         "seçimden ayrılmadı. Yalnız bilgi, puana girmez.")
+UYARI = "Kesikli çizgi bugünkü fiyat. Dolarda ucuz olması alım nedeni değildir (15 Aralık testi); puana girmez."
 ACIKLAMA = (
+    "**Neden alım nedeni değil:** 15 Aralık 2026 testinde iyi puanlı hisseler arasında dolarda en ucuz olanlar rastgele seçimden "
+    "ayrılmadı. Puanına bakmadan en ucuzları almak çok kazandırmıştı, ama kazanç çökmüş şirketlerin toparlanmasından geldi.",
     "**Dolar fiyatı:** hissenin kapanışı, aynı günün dolar/TL kuruna bölünür; her haftanın son kapanışı çizilir. Bölünme ve "
     "bedelsizler düzeltilmiştir. Temettüler dahil değildir: temettü veren hissede gerçek kazanç çizgiden yüksektir.",
     "**Geçmişine göre yeri:** bugünkü dolar fiyatından ucuz geçen haftaların payı. %20'nin altındaysa düşük, %80'in üstündeyse "
@@ -119,4 +120,4 @@ def ozet(d: pd.DataFrame) -> dict | None:
     yer = "düşük" if pay <= ALT_PAY else "yüksek" if pay >= UST_PAY else "ortalarda"
     oran = ("bundan ucuz olduğu hafta yok" if pay == 0 else "hep bundan ucuzdu" if pay == 1 else
             f"haftaların %{min(max(round(pay * 100), 1), 99)} kadarında bundan ucuzdu")
-    return o | {"yargi": f"Dolarda kendi geçmişine göre {yer}.", "renk": "", "ek": f"{o['bas'].year} yılından beri {oran}. {uc}"}
+    return o | {"yargi": f"Dolarda kendi geçmişine göre {yer}.", "renk": "", "ek": f"{oran[0].upper()}{oran[1:]}. {uc}"}

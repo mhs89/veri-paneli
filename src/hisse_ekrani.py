@@ -32,7 +32,7 @@ SORU_RENK = {"evet": "artis", "kısmen": "uyarirenk", "hayır": "dusus"}
 
 def toparlanma_satirlari(t: dict) -> list[list[str]]:
     """Kâr ve borç düzeliyor mu: [soru, rakamlar, evet / kısmen / hayır]."""
-    return [[escape(x["ad"]), escape(x["metin"]).replace("−%", "−\u2060%"),
+    return [[escape(x["ad"]), escape(x["metin"]).replace("−%", "−\u2060%").replace(". çeyrek ", ".&nbsp;çeyrek&nbsp;"),
              f"<b class='{SORU_RENK.get(x['durum'], 'sonuk')}'>{escape(ba._bas(x['durum']))}</b>"] for x in t["satirlar"]]
 
 

@@ -396,9 +396,9 @@ def test_hisse_sayfasinda_toparlanma(sahte_veri, monkeypatch):
     kayit = {"c": {"THYAO": {tp.once(son["bitis"], 3): {"a": 1e9, "a0": 2e9, "t": True, "b": 1.0}, tp.once(son["bitis"], 12): {"a": 1, "a0": 1, "t": True, "b": 1e9}}}}
     monkeypatch.setattr(tp, "oku", lambda *a, **k: kayit)
     metin = _sayfa_metni(_hisse_uygulamasi())
-    for parca in ("Fikrimi ne değiştirir<", "<th>Oldu mu</th>", "<td>Ana iş kârı, iki çeyrek üst üste (geçen yıla göre)</td>", "<td>Net borç, bir yıl öncesine göre</td>"):
+    for parca in ("Fikrimi ne değiştirir<", "<th>Düzeliyor mu</th>", "<td>Ana iş kârı, iki çeyrek üst üste</td>", "<th>Geçen yıla göre</th>"):
         assert metin.count(parca) == 1, (parca, metin.count(parca))
-    assert metin.index("Neden alınmaz<") < metin.index("<th>Oldu mu</th>") < metin.index("Yıllık özkaynak" if "Yıllık özkaynak" in metin else "beklenti verisi yok")
+    assert metin.index("Neden alınmaz<") < metin.index("<th>Düzeliyor mu</th>") < metin.index("Yıllık özkaynak" if "Yıllık özkaynak" in metin else "beklenti verisi yok")
     st.cache_data.clear()
 
 
