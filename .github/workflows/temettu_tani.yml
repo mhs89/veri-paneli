@@ -8,7 +8,7 @@ jobs:
   oku:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {b: [olaylar]}}
+    strategy: {fail-fast: false, matrix: {b: [skor]}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

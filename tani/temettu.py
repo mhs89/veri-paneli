@@ -45,9 +45,10 @@ def skor():
     a = tarama.puanla(kod, ev).set_index("kod")
     veri.fiyat_gecmisi = lambda k, p="5y", *z, **w: ham_df(k, p)
     b = tarama.puanla(kod, ev).set_index("kod"); veri.fiyat_gecmisi = asil
-    su = [c for c in a if c in b and pd.api.types.is_numeric_dtype(a[c])]
+    for k in kod: y(k, "PUAN", a.at[k, "skor"], "->", b.at[k, "skor"])
+    su = [c for c in a if c in b and c not in ("sektor", "ad") and a[c].map(lambda v: isinstance(v, (int, float, np.number)) and not isinstance(v, (bool, np.bool_))).all()]
     for k in kod:
-        y(k, "simdiki", a.at[k, "skor"], "dusus kalirsa", b.at[k, "skor"], {c: [round(float(a.at[k, c]), 3), round(float(b.at[k, c]), 3)] for c in su if pd.notna(a.at[k, c]) and pd.notna(b.at[k, c]) and abs(a.at[k, c] - b.at[k, c]) > 1e-6})
+        y(k, "simdiki", a.at[k, "skor"], "dusus kalirsa", b.at[k, "skor"], {c: [round(float(a.at[k, c]), 3), round(float(b.at[k, c]), 3)] for c in su if pd.notna(a.at[k, c]) and pd.notna(b.at[k, c]) and abs(float(a.at[k, c]) - float(b.at[k, c])) > 1e-6})
 def kayit():
     from src import adil_test as at, agirlik_testi as ag, model_testi as mt
     from src.teknik_filtreler import spekulatif
