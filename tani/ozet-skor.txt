@@ -1,0 +1,2 @@
+== 3) canli skor
+HATA skor TypeError numpy boolean subtract, the `-` operator, is not supported, use the bitwise_xor, the `^` operator, or the logical_xor function instead.
