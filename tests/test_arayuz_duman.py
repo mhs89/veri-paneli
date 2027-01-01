@@ -386,6 +386,40 @@ def test_hisse_sayfasinda_ortaga_verdigi_ve_istedigi(sahte_veri, monkeypatch):
     st.cache_data.clear()
 
 
+def test_hisse_sayfasinda_toparlanma(sahte_veri, monkeypatch):
+    """Kâr ve borç düzeliyor mu: "Fikrimi ne değiştirir" altında bir kez; düzelen marj satırı yinelenmez."""
+    import streamlit as st
+    from src import kap_bilanco as kb, toparlanma as tp
+
+    _sahte_bilanco(monkeypatch)
+    son = kb.topla()["son"]
+    kayit = {"c": {"THYAO": {tp.once(son["bitis"], 3): {"a": 1e9, "a0": 2e9, "t": True, "b": 1.0}, tp.once(son["bitis"], 12): {"a": 1, "a0": 1, "t": True, "b": 1e9}}}}
+    monkeypatch.setattr(tp, "oku", lambda *a, **k: kayit)
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    for parca in ("Fikrimi ne değiştirir<", "<th>Düzeliyor mu</th>", "<td>Ana iş kârı, iki çeyrek üst üste</td>", "<th>Geçen yıla göre</th>"):
+        assert metin.count(parca) == 1, (parca, metin.count(parca))
+    assert metin.index("Neden alınmaz<") < metin.index("<th>Düzeliyor mu</th>") < metin.index("Yıllık özkaynak" if "Yıllık özkaynak" in metin else "beklenti verisi yok")
+    st.cache_data.clear()
+
+
+def test_hisse_sayfasinda_dolar_fiyati(sahte_veri, monkeypatch):
+    """Uzun dolar grafiği fiyattan sonra, alım nedeni olmadığı yazar; veri gelmezse kısa not."""
+    import streamlit as st
+    from src import dolar_fiyat as df_
+
+    st.cache_data.clear()
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert metin.count("Uzun fiyat geçmişi ya da kur şu an alınamadı") == 1
+    gun = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=1300)
+    monkeypatch.setattr(df_, "fiyat", lambda kod: pd.Series([100.0] * 1000 + [50.0] * 300, gun))
+    monkeypatch.setattr(df_, "kur", lambda: pd.Series(40.0, gun))
+    st.cache_data.clear()
+    metin = _sayfa_metni(_hisse_uygulamasi())
+    assert metin.count("1,25 &#36;. Dolarda kendi geçmişine göre düşük.") == 1 and metin.count("Dolarda ucuz olması alım nedeni değildir") == 1
+    assert metin.index("Fiyat ve seviyeler<") < metin.index("Dolar fiyatı<") < metin.index("Haberler ve KAP<")
+    st.cache_data.clear()
+
+
 def test_hisse_sayfasinda_fiyatin_bekledigi_buyume(sahte_veri, monkeypatch):
     """Borçtan sonra, fiyattan önce: cümle, aralık ve gerçekleşen birer kez; sayı verilmeyen hissede yalnız neden."""
     import streamlit as st

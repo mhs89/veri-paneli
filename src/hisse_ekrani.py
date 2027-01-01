@@ -27,6 +27,15 @@ def sinir_satirlari(sinirlar: list[dict]) -> list[list[str]]:
     return [[escape(x["olcu"]), f"<b>{escape(x['simdi'])}</b>", _renkli(x["sinir"], x["yon"] == "guclendirir")] for x in sinirlar]
 
 
+SORU_RENK = {"evet": "artis", "kısmen": "uyarirenk", "hayır": "dusus"}
+
+
+def toparlanma_satirlari(t: dict) -> list[list[str]]:
+    """Kâr ve borç düzeliyor mu: [soru, rakamlar, evet / kısmen / hayır]."""
+    return [[escape(x["ad"]), escape(x["metin"]).replace("−%", "−\u2060%").replace(". çeyrek ", ".&nbsp;çeyrek&nbsp;"),
+             f"<b class='{SORU_RENK.get(x['durum'], 'sonuk')}'>{escape(ba._bas(x['durum']))}</b>"] for x in t["satirlar"]]
+
+
 def bilanco_satirlari(a: dict) -> list[list[str]]:
     return [[escape(t["ad"]), _sayi(t["once"]), f"<b>{_sayi(t['simdi'])}</b>", _renkli(t["fark"], t["iyi"])] for t in a["tablo"]]
 
