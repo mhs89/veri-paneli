@@ -17,6 +17,11 @@ D = Path("data")
 p1 = lambda a: f"{a*100:+.1f}"
 
 
+def sira(a, b):
+    d = pd.concat([a, b], axis=1).dropna().rank()
+    return d.iloc[:, 0].corr(d.iloc[:, 1])
+
+
 def main():
     # 28.12 oranları (11:00 UTC öncesi son kayıt)
     h = subprocess.run(["git", "-C", "_kisisel", "log", "-1", "--before=2026-12-28T12:00:00Z", "--format=%H", "--", "data/oranlar.csv"], capture_output=True, text=True).stdout.strip()
@@ -91,9 +96,9 @@ def main():
         gr = {a: r[s.index[q == a]] for a in ("yüksek", "orta", "düşük")}
         b = Zt["beta"]
         print(f"[{ad}, {pen}] endeks {p1(E[pen])}; puanlı {len(s)} ort {p1(r[s.index].mean())} ortanca {p1(r[s.index].median())}; likit evren ortanca {p1(r[U].median())} ort {p1(r[U].mean())}; BIST100 üyeleri ortanca {p1(r[U][b100].median())} ort {p1(r[U][b100].mean())}")
-        print("   " + "; ".join(f"{a} n={len(z)} ort {p1(z.mean())} ortanca {p1(z.median())} endeksi geçen {int((z > E[pen]).sum())} beta {b[z.index].mean():.2f} oynaklık {Zt['oynaklık'][z.index].median():.2f}" for a, z in gr.items()) + f"; rho {s.corr(r[s.index], method='spearman'):+.2f}")
+        print("   " + "; ".join(f"{a} n={len(z)} ort {p1(z.mean())} ortanca {p1(z.median())} endeksi geçen {int((z > E[pen]).sum())} beta {b[z.index].mean():.2f} oynaklık {Zt['oynaklık'][z.index].median():.2f}" for a, z in gr.items()) + f"; rho {sira(s, r[s.index]):+.2f}")
         art = r[s.index] - b[s.index] * E[pen]
-        print(f"   beta düşülünce rho {s.corr(art, method='spearman'):+.2f}; yüksek {p1(art[gr['yüksek'].index].mean())} düşük {p1(art[gr['düşük'].index].mean())}")
+        print(f"   beta düşülünce rho {sira(s, art):+.2f}; yüksek {p1(art[gr['yüksek'].index].mean())} düşük {p1(art[gr['düşük'].index].mean())}")
     puan_kiyas("puan 28.12", sp("2026-12-28"), "28-31", Z)
     puan_kiyas("puan 21.12", sp("2026-12-21"), "28-31", Z)
     puan_kiyas("puan 28.12", sp("2026-12-28"), "25-31", Z)
@@ -130,7 +135,7 @@ def main():
             z = Z.loc[K, s]
             m = (lambda q: f"%{q.mean()*100:.0f}") if s == "zarar" else (lambda q: f"{q.median():.2f}")
             n = z.notna().sum()
-            rho = z.corr(rr, method="spearman")
+            rho = sira(z, rr)
             print(f"   {s}: {m(z[A])} / {m(z[B])}  rho {rho:+.2f} t {rho*np.sqrt((n-2)/(1-rho**2)):+.1f} (n={n})")
         bb = Z["beta"]
         print(f"   beta payı: fark {p1(rr[A].mean()-rr[B].mean())}, betanın açıkladığı {p1((bb[A].mean()-bb[B].mean())*E['28-31'])}")
