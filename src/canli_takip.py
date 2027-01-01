@@ -137,8 +137,8 @@ def main() -> int:
     fiyatlar = {}
     for k in kodlar:
         g = metrikler._guvenli(lambda k=k: veri.fiyat_gecmisi(k, "2y"), etiket=f"{k} fiyat")
-        if g is not None and len(g):
-            fiyatlar[k] = g["Close"]
+        if g is not None and len(g):   # listedeki kapanış gerçek TL: sonradan gelen büyük temettü biten ufku değiştirmesin
+            fiyatlar[k] = veri.gercek_fiyat(g, k)["Close"]
     e = metrikler._guvenli(lambda: veri.endeks_gecmisi("XU100", "2y"), etiket="XU100")
     endeks = e["Close"] if e is not None and len(e) else None
     tufe = getiri.aylik_tufe(f"{min(ls):%Y-%m}-01")
