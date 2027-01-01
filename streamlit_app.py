@@ -2752,6 +2752,8 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
         tablo(he.toparlanma_satirlari(top), ["Düzeliyor mu", "Geçen yıla göre", "Sonuç"])
         if top["notlar"]:
             st.caption(" ".join(top["notlar"]))
+        else:
+            st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)      # iki tablo bitişmesin
     elif top["durum"] == "uygulanmaz":
         st.caption(top["neden"])
     if sinirlar:
