@@ -2749,7 +2749,7 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
         alt_baslik("Fikrimi ne değiştirir")
     if top["durum"] == "tamam":
         st.markdown(f"<div class='borcdurum'><b class='{top['renk']}'>{top['yargi']}.</b></div>", unsafe_allow_html=True)
-        tablo(he.toparlanma_satirlari(top), ["Düzeliyor mu", "Rakamlar", "Oldu mu"], "soru")
+        tablo(he.toparlanma_satirlari(top), ["Düzeliyor mu", "Geçen yıla göre", "Sonuç"])
         if top["notlar"]:
             st.caption(" ".join(top["notlar"]))
     elif top["durum"] == "uygulanmaz":
@@ -2760,6 +2760,9 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
     if not analiz or analiz["durum"] == "yok":
         st.caption("Son bilanço KAP'tan okunamadı; nedenler günlük rapordan.")
     st.caption(ba.NOT)
+    if top["durum"] == "tamam":
+        from src import toparlanma
+        _aciklama("Düzelip düzelmediğine nasıl bakılıyor", *toparlanma.ACIKLAMA)
     tamam = bool(analiz) and analiz["durum"] == "tamam"
     eski = bool(analiz) and analiz["durum"] == "eski"
     with st.expander("Gerekçelerin rakamları"):
@@ -3135,11 +3138,8 @@ def dolar_bolumu(kod: str) -> None:
     ust = float(d["dolar"].max())
     x = alt.X("tarih:T", title=None, axis=alt.Axis(format="%Y", labelOverlap=True, tickCount=6))
     y = alt.Y("dolar:Q", title=None, scale=alt.Scale(domain=[0, ust * 1.08], nice=False))
-    yazi = _grafik_yazi_rengi()
-    simdi = pd.DataFrame({"dolar": [o["simdi"]], "yazi": [f"bugün {df_.dolar_yaz(o['simdi'])}"]})
-    cizgi = alt.Chart(simdi).mark_rule(strokeDash=[4, 4], color="#f59e0b").encode(y=y)
+    cizgi = alt.Chart(pd.DataFrame({"dolar": [o["simdi"]]})).mark_rule(strokeDash=[4, 4], color="#f59e0b").encode(y=y)
     grafik = alt.layer(alt.Chart(d).mark_line(strokeWidth=1.6, color="#3b82f6").encode(x=x, y=y), cizgi,
-                       alt.Chart(simdi).mark_text(align="left", x=4, dy=-7, fontSize=11, color=yazi).encode(y=y, text="yazi:N"),
                        *dokun_katmanlari(d, x, "tarih", y))
     grafik_goster(grafik.properties(height=240))
     st.caption(df_.UYARI + (" Daha eski fiyatı doğrulanamadığı için çizilmedi." if df_.kesik(kod) else "")

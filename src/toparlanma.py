@@ -164,7 +164,7 @@ def hesapla(kod: str, k: dict | None, sektor: str | None = None, tufe=None, kayi
     dokuz = k.get("dokuz")
     r0 = gecmis.get(on) or (olcum(dokuz, None, tufe, tms) if dokuz and dokuz["bitis"] == on else None)
     kar = kar_sorusu(ceyrek_farki(bitis, r1, tufe), ceyrek_farki(on, r0, tufe))
-    satir = [{"ad": "Ana iş kârı, iki çeyrek üst üste (geçen yıla göre)"} | kar]
+    satir = [{"ad": "Ana iş kârı, iki çeyrek üst üste"} | kar]
     d = son["kum"]
     finans_kolu = bool(d.get("brut")) and abs(d["finans_brut"]) > ba.FINANS_KOLU * abs(d["brut"])
     borc, notlar = None, []
@@ -177,7 +177,7 @@ def hesapla(kod: str, k: dict | None, sektor: str | None = None, tufe=None, kayi
             b0 = ba.net_borc(son.get("bil0"))
             b0 = b0 / enf if b0 is not None and tms and enf else b0 if not tms else None
         borc = borc_sorusu(r1["b"], b0, enf)
-        satir.append({"ad": "Net borç, bir yıl öncesine göre"} | borc)
+        satir.append({"ad": "Net borç"} | borc)
     if sektor == "Holding":
         notlar.append("Holdingde kazancın çoğu iştiraklerden gelir, ana iş kârı onu göstermez.")
     elif sektor == "GYO":
@@ -186,6 +186,17 @@ def hesapla(kod: str, k: dict | None, sektor: str | None = None, tufe=None, kayi
         notlar.append("4. çeyrek, 12 aydan 9 ay düşülerek bulundu; yaklaşıktır.")
     yargi, renk = _yargi(kar["durum"], borc and borc["durum"], bool(borc) and r1["b"] is not None and r1["b"] <= 0)
     return bos | {"durum": "tamam", "yargi": yargi, "renk": renk, "satirlar": satir, "notlar": notlar}
+
+
+ACIKLAMA = (
+    "**Ana iş kârı:** brüt kârdan pazarlama, genel yönetim ve Ar-Ge giderleri düşülür; kur farkı, faiz ve diğer faaliyet gelirleri "
+    "girmez. Bu yüzden haberlerde geçen esas faaliyet kârından farklı çıkabilir. Mevsim yanıltmasın diye her çeyrek geçen yılın "
+    "aynı çeyreğiyle, enflasyon düşülerek kıyaslanır. Son iki çeyrek de arttıysa ve son çeyrek kârdaysa evet; yalnız son çeyrek "
+    "arttıysa ya da zarar küçülüp sürüyorsa kısmen.",
+    "**Net borç:** bir yıl önceki aynı tarihle kıyaslanır. TL olarak da en az %5 azaldıysa ya da net borç yoksa evet; yalnız "
+    "enflasyon düşülünce azaldıysa kısmen, çünkü bu, borç ödenmeden de olabilir.",
+    "İkisinin birden evet olması almak için yeterli değildir; geçmişte işe yarayıp yaramadığı denenmedi. Puana girmez.",
+)
 
 
 # ---------------------------------------------------------------- günlük yenileme

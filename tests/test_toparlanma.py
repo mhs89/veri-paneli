@@ -152,7 +152,7 @@ def test_marj_satiri_yinelenmez():
 
 def test_satir_yazimi():
     h = he.toparlanma_satirlari({"satirlar": [{"ad": "A<b", "metin": "3. çeyrek −%5", "durum": "hayır"}, {"ad": "B", "metin": "x", "durum": "ölçülemedi"}]})
-    assert h[0] == ["A&lt;b", "3. çeyrek −\u2060%5", "<b class='dusus'>Hayır</b>"] and h[1][2] == "<b class='sonuk'>Ölçülemedi</b>"
+    assert h[0] == ["A&lt;b", "3.&nbsp;çeyrek&nbsp;−\u2060%5", "<b class='dusus'>Hayır</b>"] and h[1][2] == "<b class='sonuk'>Ölçülemedi</b>"
 
 
 def test_ilk_kayit_okunur():
