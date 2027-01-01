@@ -71,7 +71,7 @@ def main():
         vol = r.loc[:t0].iloc[-52:].reindex(columns=s.index).std() * 52 ** .5
         q = V["q"].reindex(s.index)
         sat = {"hafta": t.date(), "endeks": x.loc[t], "n": len(s), "ort": w.mean(), "yuk": w[yuk].mean() - w.mean(), "liste": w[lis].mean() - w.mean() if lis else np.nan,
-               "nlis": len(lis), "rho": s.corr(w, method="spearman"), "beta_yuk": b[yuk].mean(), "beta_hep": b.mean(),
+               "nlis": len(lis), "rho": s.rank().corr(w.rank()), "beta_yuk": b[yuk].mean(), "beta_hep": b.mean(),
                "beta_yuk_fark": (b[yuk].mean() - b.mean()) * x.loc[t]}
         for ad, h in ufuk.items():
             son_ = min(i + h, len(idx) - 1)
