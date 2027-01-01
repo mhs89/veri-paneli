@@ -66,10 +66,15 @@ AZAMI_GUN_ARASI = 5  # daha uzun veri boşluğundaki (işlem durdurma) sıçrama
 
 def kurumsal_islem_duzelt(df: pd.DataFrame, kod: str = "") -> pd.DataFrame:
     """Düzeltilmemiş bölünmeleri (bedelsiz vb.) geriye dönük düzeltir: o günden önceki fiyatlar
-    açılıştaki boşluk oranıyla çarpılır, hacim ters orantılı düzeltilir."""
+    açılıştaki boşluk oranıyla çarpılır, hacim ters orantılı düzeltilir.
+
+    Sınırı aşan temettü düşüşü de silinir (ISMEN 28.03.2025): dönen seri getiri serisidir, temettüyü zarar saymaz. Puan, trend,
+    oynaklık ve ileri kayıt bunu kullanır. O günkü gerçek TL fiyat gerekince (grafik, geçmiş piyasa değeri, temettünün
+    ayrıca eklendiği hesap) gercek_fiyat kullanılır. Düzeltilen günler attrs["sicrama"]'da: [[gün, çarpan], ...]."""
     if df is None or len(df) < 2 or "Close" not in df:
         return df
     df = df.copy()
+    sicrama = []
     onceki = df["Close"].shift(1)
     oran = df["Close"] / onceki
     try:
@@ -93,8 +98,71 @@ def kurumsal_islem_duzelt(df: pd.DataFrame, kod: str = "") -> pd.DataFrame:
         df.loc[df.index[:i], fiyat_sut] = df.loc[df.index[:i], fiyat_sut] * carpan
         if "Volume" in df:
             df.loc[df.index[:i], "Volume"] = df.loc[df.index[:i], "Volume"] / carpan
+        sicrama.append([f"{t:%Y-%m-%d}", float(carpan)])
         print(f"[bilgi] {kod} {t:%Y-%m-%d}: tek günde x{carpan:.2f} sıçrama, sermaye işlemi sayılıp geçmiş düzeltildi",
               file=sys.stderr)
+    if sicrama:
+        df.attrs["sicrama"] = sicrama
+    return df
+
+
+# ----------------------------------------------------------------- gerçek TL fiyat (büyük temettü, 02.01.2027)
+_TEMETTU: dict[tuple[str, str], bool] = {}     # (kod, gün) -> TradingView'in cevabı
+
+
+def _temettulu_degisim(kod: str, gun: pd.Timestamp) -> float | None:
+    """O günün değişimi, temettüsü geri eklenmiş seride (TradingView). Kaynak vermezse None."""
+    import borsapy as bp
+
+    try:
+        h = bp.Ticker(kod).history(start=f"{gun - pd.Timedelta(days=15):%Y-%m-%d}", end=f"{gun + pd.Timedelta(days=6):%Y-%m-%d}",
+                                   interval="1d", adjustment="dividends")
+        g = _standartlastir(h)["Close"].pct_change(fill_method=None).get(gun)
+        return float(g) if g is not None and pd.notna(g) else None
+    except Exception as e:
+        print(f"[bilgi] {kod} temettülü seri alınamadı: {type(e).__name__}", file=sys.stderr)
+        return None
+
+
+def _temettu_kaydi(kod: str, gun: pd.Timestamp) -> bool:
+    """Günlük temettü kaydında (İş Yatırım, src/ortak_para.py) o gün nakit temettü var mı."""
+    from src import ortak_para
+
+    return any(r.get("t") and r.get("g") and abs((pd.Timestamp(r["g"]) - gun).days) <= 1
+               for r in (ortak_para.oku().get("isy") or {}).get(kod, []))
+
+
+def temettu_mu(kod: str, gun, carpan: float) -> bool:
+    """Bölünme sayılan düşüş gerçekte temettü mü? Temettüsü geri eklenmiş seride sıçrama kalmıyorsa evet; o seri alınamazsa
+    temettü kaydına bakılır. İkisi de göstermiyorsa bölünme sayılır."""
+    if carpan >= 1:
+        return False
+    gun = pd.Timestamp(gun)
+    anahtar = (kod, f"{gun:%Y-%m-%d}")
+    if anahtar not in _TEMETTU:
+        g = _temettulu_degisim(kod, gun)
+        if g is None:
+            return _temettu_kaydi(kod, gun)
+        _TEMETTU[anahtar] = 1 + g >= (ESKI_ALT_ESIK if gun < LIMIT_DEGISIM else ALT_ESIK)
+    return _TEMETTU[anahtar]
+
+
+def gercek_fiyat(df: pd.DataFrame, kod: str) -> pd.DataFrame:
+    """kurumsal_islem_duzelt sonrası seriyi o günlerde gerçekten işlem gören TL fiyata çevirir: bölünme ve bedelsiz düzeltmesi
+    kalır, temettü düşüşü geri konur. Geri konan temettüler attrs["temettu"]'de: [[gün, çarpan], ...]. Sıçraması olmayan
+    hissede (hemen hepsi) seri aynen döner, ağ isteği yapılmaz."""
+    sicrama = getattr(df, "attrs", {}).get("sicrama") or []
+    tem = [[g, c] for g, c in sicrama if temettu_mu(kod, g, c)]
+    if not tem:
+        return df
+    df = df.copy()
+    df.attrs = {"sicrama": [x for x in sicrama if x not in tem], "temettu": tem}
+    for g, c in tem:
+        once = df.index < pd.Timestamp(g)
+        sut = [x for x in ("Open", "High", "Low", "Close") if x in df]
+        df.loc[once, sut] = df.loc[once, sut] / c
+        if "Volume" in df:
+            df.loc[once, "Volume"] = df.loc[once, "Volume"] * c
     return df
 
 

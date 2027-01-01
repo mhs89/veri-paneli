@@ -1,0 +1,112 @@
+"""Büyük temettü düşüşü bölünme sanılıp TL geçmişini kaydırmasın (02.01.2027): ISMEN 28.03.2025, NUHCM 17.03.2026, BASCM 21.10.2026."""
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from src import veri
+
+GUN = "2026-01-08"
+
+
+def _df(c, hacim=1000.0, bas="2026-01-01"):
+    s = pd.Series([float(x) for x in c], pd.bdate_range(bas, periods=len(c)))
+    return pd.DataFrame({"Open": s, "High": s, "Low": s, "Close": s, "Volume": hacim})
+
+
+@pytest.fixture(autouse=True)
+def temiz(monkeypatch):
+    monkeypatch.setattr(veri, "_TEMETTU", {})
+    monkeypatch.setattr(veri, "_temettu_kaydi", lambda kod, gun: False)
+
+
+def _kaynak(monkeypatch, cevap):
+    istek = []
+    monkeypatch.setattr(veri, "_temettulu_degisim", lambda kod, gun: istek.append((kod, f"{gun:%Y-%m-%d}")) or cevap)
+    return istek
+
+
+def test_temettu_dususu_geri_konur_getiri_serisi_degismez(monkeypatch):
+    istek = _kaynak(monkeypatch, 0.01)                     # temettü geri eklenince o gün +%1
+    ham = _df([100, 102, 104, 103, 100, 82, 83, 84])       # 8 Ocak: 18 TL temettü
+    duz = veri.kurumsal_islem_duzelt(ham, "ISMEN")
+    assert duz["Close"].iloc[0] == pytest.approx(82) and duz["Volume"].iloc[0] == pytest.approx(1000 / 0.82)   # puanın okuduğu seri eskisi gibi
+    assert duz.attrs["sicrama"] == [[GUN, pytest.approx(0.82)]]
+    g = veri.gercek_fiyat(duz, "ISMEN")
+    pd.testing.assert_frame_equal(g, ham, check_flags=False)
+    assert g.attrs["temettu"] == [[GUN, pytest.approx(0.82)]] and g.attrs["sicrama"] == []
+    assert duz["Close"].iloc[0] == pytest.approx(82)       # girdi bozulmaz
+    assert veri.gercek_fiyat(g, "ISMEN") is g              # ikinci kez uygulanınca bir daha kaydırmaz
+    veri.gercek_fiyat(duz, "ISMEN")
+    assert istek == [("ISMEN", GUN)]                       # aynı gün bir kez sorulur
+
+
+def test_bolunme_ve_bedelli_duzeltmesi_kalir(monkeypatch):
+    _kaynak(monkeypatch, -0.50)                            # temettülü seride de sıçrama var: bölünme
+    duz = veri.kurumsal_islem_duzelt(_df([100, 102, 104, 103, 100, 50, 51, 52]), "VAKFN")
+    assert veri.gercek_fiyat(duz, "VAKFN") is duz and duz["Close"].iloc[0] == pytest.approx(50)
+
+
+def test_sermaye_azaltimi_temettu_sayilmaz(monkeypatch):
+    istek = _kaynak(monkeypatch, 0.0)
+    duz = veri.kurumsal_islem_duzelt(_df([1, 1, 1, 1, 1, 2.16, 2.2, 2.2]), "TSPOR")
+    assert veri.gercek_fiyat(duz, "TSPOR") is duz and not istek
+
+
+def test_bolunme_ve_temettu_ayni_hissede(monkeypatch):
+    monkeypatch.setattr(veri, "_temettulu_degisim", lambda kod, gun: 0.0 if f"{gun:%Y-%m-%d}" == GUN else -0.5)
+    duz = veri.kurumsal_islem_duzelt(_df([100, 100, 50, 50, 50, 40, 40]), "X")     # 3. gün bölünme, 6. gün %20 temettü
+    g = veri.gercek_fiyat(duz, "X")["Close"].tolist()
+    assert g == pytest.approx([50, 50, 50, 50, 50, 40, 40])
+
+
+def test_kaynak_yoksa_temettu_kaydina_bakilir(monkeypatch):
+    _kaynak(monkeypatch, None)
+    duz = veri.kurumsal_islem_duzelt(_df([100, 102, 104, 103, 100, 82, 83]), "ISMEN")
+    assert veri.gercek_fiyat(duz, "ISMEN") is duz          # kayıt da bilmiyorsa bölünme sayılır
+    monkeypatch.setattr(veri, "_temettu_kaydi", lambda kod, gun: True)
+    assert veri.gercek_fiyat(duz, "ISMEN")["Close"].iloc[0] == pytest.approx(100)
+    assert veri._TEMETTU == {}                             # kaynak geri gelince yeniden sorulur
+
+
+def test_temettu_kaydi_depodaki_ilk_kayittan(monkeypatch):
+    monkeypatch.undo()
+    from src import ortak_para
+
+    monkeypatch.setattr(ortak_para, "DOSYA", ortak_para.KOK / "yok.json")
+    for kod, gun in (("ISMEN", "2025-03-28"), ("NUHCM", "2026-03-17"), ("BASCM", "2026-10-21"), ("TTKOM", "2022-04-28")):
+        assert veri._temettu_kaydi(kod, pd.Timestamp(gun))
+    assert not veri._temettu_kaydi("VAKFN", pd.Timestamp("2021-07-07")) and not veri._temettu_kaydi("YOK", pd.Timestamp("2026-01-08"))
+
+
+def test_onbellek_dosyasi_sicramayi_saklar(tmp_path):
+    pytest.importorskip("pyarrow")
+    duz = veri.kurumsal_islem_duzelt(_df([100, 100, 100, 100, 100, 82]), "ISMEN")
+    duz.to_parquet(tmp_path / "a.parquet")
+    assert pd.read_parquet(tmp_path / "a.parquet").attrs["sicrama"] == [[GUN, pytest.approx(0.82)]]
+
+
+def test_kagit_yarisi_buyuk_temettuyu_bir_kez_sayar(monkeypatch):
+    from src import fonlar, kagit_yarisi as ky, toplam_getiri as tg
+
+    _kaynak(monkeypatch, 0.0)
+    ham = _df([100] * 5 + [80] * 5)                        # 20 TL temettü: brüt getiri 0, net -%3
+    monkeypatch.setattr(veri, "fiyat_gecmisi", lambda *a, **k: veri.kurumsal_islem_duzelt(ham, "AAA"))
+    monkeypatch.setattr(tg, "isy_verisi", lambda kodlar: ({"AAA": pd.Series({pd.Timestamp(GUN): 20.0})}, {}))
+    monkeypatch.setattr(fonlar, "endeks_serisi", lambda *a, **k: ham["Close"])
+    monkeypatch.setattr(fonlar, "fon_gecmis", lambda kod: ham["Close"])
+    hisse = ky.veri(["AAA"], date(2026, 1, 1))[0]
+    assert hisse["AAA"].iloc[-1] / hisse["AAA"].iloc[0] == pytest.approx(0.8 + 0.2 * ky.tanim()["temettu_net"])
+
+
+def test_grafik_gercek_fiyati_ve_notu_gosterir(monkeypatch):
+    import streamlit_app as sa
+
+    _kaynak(monkeypatch, 0.0)
+    ham = _df([100] * 300 + [80] * 30, bas="2025-09-01")
+    g = veri.gercek_fiyat(veri.kurumsal_islem_duzelt(ham, "BASCM"), "BASCM")
+    s = sa.yillik_fiyat_serisi(g)
+    assert s["fiyat"].iloc[0] == pytest.approx(100) and s["fiyat"].iloc[-1] == pytest.approx(80)
+    assert s["ort200"].iloc[-1] == pytest.approx(80) and s["ort200"].iloc[200] == pytest.approx(100)   # ortalama temettüyü düşüş saymaz
+    n = sa.buyuk_temettu_notu(g, s["tarih"].iloc[0])
+    assert "%20 düşük açıldı" in n and "temettü" in n and sa.buyuk_temettu_notu(ham, s["tarih"].iloc[0]) == ""

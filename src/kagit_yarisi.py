@@ -115,7 +115,8 @@ def veri(kodlar: list[str], bas: date) -> tuple[pd.DataFrame, pd.Series, pd.Seri
     tem, art = tg.isy_verisi(kodlar)
     sutun = {}
     for k in kodlar:
-        s = vr.fiyat_gecmisi(k, "2y", onbellek=False)["Close"].dropna()
+        # Temettü aşağıda eklenir; büyük temettü düşüşü silinmiş seride aynı temettü iki kez sayılırdı (02.01.2027)
+        s = vr.gercek_fiyat(vr.fiyat_gecmisi(k, "2y", onbellek=False), k)["Close"].dropna()
         s.index = pd.DatetimeIndex(s.index).tz_localize(None).normalize()
         s = s[~s.index.duplicated(keep="last")].sort_index()
         d = temettu_getirisi(tem.get(k), art.get(k), s).reindex(s.index).fillna(0.0)

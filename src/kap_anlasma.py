@@ -526,7 +526,7 @@ def _piyasa_degerleri() -> dict[str, float]:
 
 
 def calistir(gun: int = 35, tam: bool = False, yeniden: bool = False) -> dict:
-    from src.veri import fiyat_gecmisi
+    from src.veri import fiyat_gecmisi, gercek_fiyat
 
     # Kaynaklar önce, eksiksiz alınır; kayda ancak hepsi geldikten sonra dokunulur
     pdler = _kaynak("İş Yatırım", _tam_piyasa_degerleri)
@@ -554,7 +554,7 @@ def calistir(gun: int = 35, tam: bool = False, yeniden: bool = False) -> dict:
     fiyatlar = {}
     for kod in sorted({b["kod"] for b in liste}):
         try:
-            fiyatlar[kod] = _yeniden(lambda: fiyat_gecmisi(kod, "2y")["Close"], deneme=2)
+            fiyatlar[kod] = _yeniden(lambda: gercek_fiyat(fiyat_gecmisi(kod, "2y"), kod)["Close"], deneme=2)   # geçmiş piyasa değeri
         except Exception:
             fiyatlar[kod] = None
     def isle(b):
