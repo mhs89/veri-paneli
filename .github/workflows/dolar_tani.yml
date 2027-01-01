@@ -1,0 +1,34 @@
+name: Dolar ve toparlanma verisi (yalniz test dali)
+on:
+  push:
+    branches: [claude/dolar-toparlanma-tani]
+    paths: ["tani/*.py", .github/workflows/dolar_tani.yml]
+permissions: {contents: write}
+jobs:
+  oku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        is: [fiyat 0 8, fiyat 1 8, fiyat 2 8, fiyat 3 8, fiyat 4 8, fiyat 5 8, fiyat 6 8, fiyat 7 8, ceyrek 0 8, ceyrek 1 8, ceyrek 2 8, ceyrek 3 8, ceyrek 4 8, ceyrek 5 8, ceyrek 6 8, ceyrek 7 8, sermaye 0 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: set -- ${{ matrix.is }}; PYTHONPATH=. python tani/$1.py $2 $3; echo "AD=$1$2" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: {name: "p${{ env.AD }}", path: cikti2, retention-days: 3}
+  birlestir:
+    needs: oku
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: tani/cikti, merge-multiple: true}
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tani/cikti; git commit -qm "tani ciktisi [skip ci]"; for i in 1 2 3; do git pull -q --rebase && git push -q && break; done; du -sh tani/cikti
