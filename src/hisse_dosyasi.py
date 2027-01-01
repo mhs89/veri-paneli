@@ -134,10 +134,11 @@ def _pct1(v: float) -> str:
     return ("−" if v < 0 else "") + f"%{abs(v) * 100:.1f}".replace(".", ",")
 
 
-def sinirlar(analiz: dict | None, aralik: dict | None = None, fiyat: float | None = None) -> list[dict]:
+def sinirlar(analiz: dict | None, aralik: dict | None = None, fiyat: float | None = None, kar_yazildi: bool = False) -> list[dict]:
     """[{olcu, simdi, sinir, yon}]: ölçülebilir eşikler ve bugünkü değerleri, en çok 3.
 
-    yon 'zayiflatir': gerçekleşirse alma nedeni zayıflar; 'guclendirir': gerçekleşirse almama nedeni zayıflar."""
+    yon 'zayiflatir': gerçekleşirse alma nedeni zayıflar; 'guclendirir': gerçekleşirse almama nedeni zayıflar.
+    kar_yazildi: ana iş kârının toparlanması üstteki tabloda yazıyor (src/toparlanma.py), marjın düzelmesi yinelenmez."""
     out = []
 
     def ekle(yon: str, olcu: str, simdi: str, sinir: str) -> None:
@@ -151,7 +152,7 @@ def sinirlar(analiz: dict | None, aralik: dict | None = None, fiyat: float | Non
     elif nb is not None and nb <= 0:
         ekle("zayiflatir", "Net nakit", ba.tl_kisa(-nb), "biterse")
     m, m0 = o.get("marj"), o.get("marj0")
-    if m is not None and m0 is not None:
+    if m is not None and m0 is not None and not (kar_yazildi and (m <= 0 or m <= m0)):
         if m <= 0:
             ekle("guclendirir", "Ana iş kâr marjı", _pct1(m), "artıya geçerse")
         elif m > m0:
