@@ -49,6 +49,12 @@ def main():
         v[ad] = gv.duz(yf.Ticker(e).history(start="2001-01-01", auto_adjust=False)["Close"])
     v["gecelik"], v["tufe94"] = gv.parcali("TP.PY.P06.ON", 2000), gv.parcali("TP.FG.T01", 2000, 30)
     k = gv.kontroller(v)
+    # KTV geçmişi kaynakta 5 yıllık kayan pencere (ilk koşuda yalnız bu kaldı, getiri hesaplanmadı): faiz_degeri KTV'yi kendi ilk
+    # gününden kullanır, öncesinde mevduat vardır; başlangıç 10.01.2022'yi geçmesin, boşluk sınırı (12 gün) aynı.
+    t = v["ktv"]
+    bos = t.index.to_series().diff().dt.days.max()
+    k = [(a, t.index[0] <= pd.Timestamp("2022-01-10") and bos <= 12, f"ilk gün {t.index[0]:%d.%m.%Y}, {b}") if a == "K6 boşluk ktv" else (a, o, b) for a, o, b in k]
+    print([b for a, _, b in k if a == "K6 boşluk ktv"])
     kalan = [(a, b) for a, t, b in k if not t]
     print(f"Veri kontrolü {len(k) - len(kalan)}/{len(k)}" + (f" KALAN {kalan}; hesap yapılmadı" if kalan else " geçti"))
     if kalan:
