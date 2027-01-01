@@ -2760,6 +2760,9 @@ def neden_bolumu(kod: str, r, aralik: dict | None, fiyat: float | None, dosya: d
     if not analiz or analiz["durum"] == "yok":
         st.caption("Son bilanço KAP'tan okunamadı; nedenler günlük rapordan.")
     st.caption(ba.NOT)
+    if top["durum"] == "tamam":
+        from src import toparlanma
+        _aciklama("Düzelip düzelmediğine nasıl bakılıyor", *toparlanma.ACIKLAMA)
     tamam = bool(analiz) and analiz["durum"] == "tamam"
     eski = bool(analiz) and analiz["durum"] == "eski"
     with st.expander("Gerekçelerin rakamları"):

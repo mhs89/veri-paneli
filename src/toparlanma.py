@@ -188,6 +188,17 @@ def hesapla(kod: str, k: dict | None, sektor: str | None = None, tufe=None, kayi
     return bos | {"durum": "tamam", "yargi": yargi, "renk": renk, "satirlar": satir, "notlar": notlar}
 
 
+ACIKLAMA = (
+    "**Ana iş kârı:** brüt kârdan pazarlama, genel yönetim ve Ar-Ge giderleri düşülür; kur farkı, faiz ve diğer faaliyet gelirleri "
+    "girmez. Bu yüzden haberlerde geçen esas faaliyet kârından farklı çıkabilir. Mevsim yanıltmasın diye her çeyrek geçen yılın "
+    "aynı çeyreğiyle, enflasyon düşülerek kıyaslanır. Son iki çeyrek de arttıysa ve son çeyrek kârdaysa evet; yalnız son çeyrek "
+    "arttıysa ya da zarar küçülüp sürüyorsa kısmen.",
+    "**Net borç:** bir yıl önceki aynı tarihle kıyaslanır. TL olarak da en az %5 azaldıysa ya da net borç yoksa evet; yalnız "
+    "enflasyon düşülünce azaldıysa kısmen, çünkü bu, borç ödenmeden de olabilir.",
+    "İkisinin birden evet olması almak için yeterli değildir; geçmişte işe yarayıp yaramadığı denenmedi. Puana girmez.",
+)
+
+
 # ---------------------------------------------------------------- günlük yenileme
 
 def _bagli(son: dict, o: dict) -> bool:
