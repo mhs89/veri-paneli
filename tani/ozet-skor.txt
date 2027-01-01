@@ -1,2 +1,11 @@
 == 3) canli skor
-HATA skor TypeError numpy boolean subtract, the `-` operator, is not supported, use the bitwise_xor, the `^` operator, or the logical_xor function instead.
+ISMEN PUAN 3.85 -> 3.85
+NUHCM PUAN nan -> nan
+BASCM PUAN nan -> nan
+DOAS PUAN 2.43 -> 2.43
+TTKOM PUAN 3.13 -> 3.13
+ISMEN simdiki 3.85 dusus kalirsa 3.85 {}
+NUHCM simdiki nan dusus kalirsa nan {'p_asagi_yon_riski': [4.0, 3.0]}
+BASCM simdiki nan dusus kalirsa nan {'p_trend_goreceli_guc': [2.5, 1.5], 'p_asagi_yon_riski': [4.0, 3.0], 'goreceli_guc_26h': [-0.034, -0.174]}
+DOAS simdiki 2.43 dusus kalirsa 2.43 {}
+TTKOM simdiki 3.13 dusus kalirsa 3.13 {}
