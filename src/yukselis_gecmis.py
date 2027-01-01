@@ -70,7 +70,7 @@ def main():
         b = beta(t0, s.index)
         vol = r.loc[:t0].iloc[-52:].reindex(columns=s.index).std() * 52 ** .5
         q = V["q"].reindex(s.index)
-        sat = {"hafta": t.date(), "endeks": x.loc[t], "n": len(s), "ort": w.mean(), "yuk": w[yuk].mean() - w.mean(), "liste": w[lis].mean() - w.mean() if lis else np.nan,
+        sat = {"hafta": t.date(), "endeks": x.loc[t], "dip": (1 + x.fillna(0)).cumprod().pipe(lambda e: e.loc[t0] / e.loc[:t0].iloc[-52:].max() - 1), "n": len(s), "ort": w.mean(), "yuk": w[yuk].mean() - w.mean(), "liste": w[lis].mean() - w.mean() if lis else np.nan,
                "nlis": len(lis), "rho": s.rank().corr(w.rank()), "beta_yuk": b[yuk].mean(), "beta_hep": b.mean(),
                "beta_yuk_fark": (b[yuk].mean() - b.mean()) * x.loc[t]}
         for ad, h in ufuk.items():
@@ -101,6 +101,9 @@ def main():
         o = [d.loc[d.index < pd.Timestamp('2021-01-01').date(), ad], d.loc[d.index >= pd.Timestamp('2021-01-01').date(), ad]]
         print(f"   2016-20: {f(o[0].mean())} (n={len(o[0])}), 2021-26: {f(o[1].mean())} (n={len(o[1])})")
     T = pd.DataFrame(T)
+    for ad, m in (("endeks zirvesinden %10+ aşağıda", (S.dip <= -.10).values), ("diğer", (S.dip > -.10).values)):
+        print(f"SONRADAN bakış, {ad}: n={m.sum()}, yüksek puan farkı ort {f(S.yuk[m].mean())} geride {int((S.yuk[m] < 0).sum())}, rho {S.rho[m].mean():+.2f}; yükselenlerde zirveden uzaklık {T['zirveden düşüş'][m].mean():+.2f}, büyüklük {T['büyüklük'][m].mean():+.2f}, oynaklık {T['oynaklık'][m].mean():+.2f}; "
+              + "; ".join(f"{u} {f(S[u][m].mean())} önde {int((S[u][m] > 0).sum())}/{int(S[u][m].notna().sum())}" for u in ufuk))
     print("Yükselenlerin sıra farkı (0 = fark yok; + yüksek): " + "; ".join(f"{a} {T[a].mean():+.2f} (aynı yön {max((T[a] > 0).sum(), (T[a] < 0).sum())}/{len(T)})" for a in T))
 
     # Bütün haftalar: Ocak/Temmuz puanı sonraki karara kadar taşınır
