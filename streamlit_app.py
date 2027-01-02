@@ -1905,6 +1905,24 @@ def fiyat_gecmisi_2y(kod: str) -> pd.DataFrame | None:
     return df if isinstance(df, pd.DataFrame) and not df.empty else None
 
 
+@st.cache_data(ttl=900, show_spinner=False)
+def gercek_fiyat_gecmisi(kod: str, yil: int = 1) -> pd.DataFrame | None:
+    """O günlerde gerçekten işlem gören TL fiyat (grafikler ve geçmiş piyasa değeri). Puanın ve teknik ölçülerin okuduğu seri
+    büyük temettü düşüşünü zarar saymamak için siler; burada düşüş yerindedir."""
+    from src import veri
+    df = fiyat_gecmisi_2y(kod) if yil == 2 else fiyat_gecmisi_1y(kod)
+    return None if df is None else veri.gercek_fiyat(df)
+
+
+def buyuk_temettu_notu(ham: pd.DataFrame | None, bas) -> str:
+    """Grafikteki büyük temettü düşüşünün tek cümlelik açıklaması; `bas`tan sonra yoksa boş."""
+    tem = [(pd.Timestamp(g), c) for g, c in (getattr(ham, "attrs", {}).get("gercek_temettu") or []) if pd.Timestamp(g) >= pd.Timestamp(bas)]
+    if not tem:
+        return ""
+    return (" ".join(f"{g:%d.%m.%Y} günü ödenen büyük temettü fiyatı %{(1 - c) * 100:.0f} düşürdü." for g, c in tem)
+            + " Bu zarar değildir; puan, ortalamalar, destek ve dirençler onu saymaz.")
+
+
 ORT200_GUN = 200
 
 
@@ -1920,7 +1938,11 @@ def yillik_fiyat_serisi(df: pd.DataFrame | None) -> pd.DataFrame | None:
     if getattr(tarih, "tz", None) is not None:
         tarih = tarih.tz_localize(None)
     seri = pd.DataFrame({"tarih": tarih, "fiyat": kapanis.values}).sort_values("tarih")
-    seri["ort200"] = seri["fiyat"].rolling(ORT200_GUN, min_periods=ORT200_GUN).mean()
+    # Büyük temettü: ortalama, temettü düşüşünü zarar saymayan seriden alınır ve her günün kendi fiyat düzeyine çevrilir
+    kat = pd.Series(1.0, index=seri.index)
+    for g, c in df.attrs.get("gercek_temettu") or []:
+        kat[seri["tarih"] < pd.Timestamp(g)] /= c
+    seri["ort200"] = (seri["fiyat"] / kat).rolling(ORT200_GUN, min_periods=ORT200_GUN).mean() * kat
     seri = seri[seri["tarih"] > seri["tarih"].iloc[-1] - pd.DateOffset(years=1)]
     return seri.reset_index(drop=True) if len(seri) >= 2 else None
 
@@ -2101,7 +2123,7 @@ def fiyat_grafigi_bolumu(kod: str) -> pd.DataFrame | None:
     (hacim grafiği seviyelerin altında çizilir)."""
     ham = None
     try:
-        ham = fiyat_gecmisi_2y(kod)
+        ham = gercek_fiyat_gecmisi(kod, 2)
         seri = yillik_fiyat_serisi(ham)
     except Exception as e:  # veri alınamazsa sayfanın geri kalanı etkilenmesin
         print(f"[uyari] fiyat_grafigi {kod}: {type(e).__name__}: {e}", file=sys.stderr)
@@ -2141,6 +2163,8 @@ def fiyat_grafigi_bolumu(kod: str) -> pd.DataFrame | None:
     grafik_goster(grafik.properties(height=260))
     if pd.isna(seri["ort200"].iloc[-1]):
         st.caption("200 günlük ortalama için yeterli fiyat geçmişi yok; yalnız fiyat gösteriliyor.")
+    if not_ := buyuk_temettu_notu(ham, seri["tarih"].iloc[0]):
+        st.caption(not_)
     return ham
 
 
@@ -2197,7 +2221,7 @@ def kurum_raporlari_bolumu(kod: str, r=None) -> None:
     raporlar = k.get("raporlar") or []
     fiyatlar = None
     try:
-        fiyatlar = fiyat_gecmisi_1y(kod)
+        fiyatlar = gercek_fiyat_gecmisi(kod)
     except Exception:
         pass
     fiyat = float(fiyatlar["Close"].dropna().iloc[-1]) if fiyatlar is not None else None
@@ -2667,7 +2691,8 @@ def on_gorunum(kod: str) -> None:
 def _canli_guncelle(kod: str) -> None:
     st.session_state[f"canli_{kod}"] = True
     # Fiyata bağlı bölümler (alım bölgesi, seviyeler, grafik, son fiyat) da bu hisse için baştan alınır
-    for fn, args in ((seviye_analizi, (kod,)), (fiyat_gecmisi_1y, (kod,)), (fiyat_gecmisi_2y, (kod,)), (son_fiyat, (kod,)), (rapor, (kod,))):
+    for fn, args in ((seviye_analizi, (kod,)), (fiyat_gecmisi_1y, (kod,)), (fiyat_gecmisi_2y, (kod,)),
+                     (gercek_fiyat_gecmisi, (kod,)), (gercek_fiyat_gecmisi, (kod, 2)), (son_fiyat, (kod,)), (rapor, (kod,))):
         try:
             fn.clear(*args)
         except Exception:
@@ -5416,7 +5441,7 @@ def kap_anlasma_canli(no: str, kod: str, baslik: str, zaman_iso: str) -> dict | 
         if ev is not None and "piyasa_degeri_mn_tl" in ev.columns and kod in ev.index:
             v = ev.loc[kod, "piyasa_degeri_mn_tl"]
             pd_mn = float(v) if pd.notna(v) else None
-        fiyat = fiyat_gecmisi_1y(kod)
+        fiyat = gercek_fiyat_gecmisi(kod)
         return ka.canli(no, kod, baslik, datetime.fromisoformat(zaman_iso), pd_mn,
                         None if fiyat is None else fiyat["Close"])
     except Exception:
